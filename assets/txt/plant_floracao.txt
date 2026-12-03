@@ -1,0 +1,13 @@
+# "b" é a cor do bud: o jogo troca pela cor da genética
+.......bw
+......bbbo
+...g..bwbb..g
+..gGg.bbbb.gGg
+...gGgbwbbgGg
+.g..gGbbbbGg..g
+.gGg.gGbdbGg.gGg
+..gGGgGGdGGgGGg
+....gGbbdbbGg
+......gGdGg
+........d
+........d

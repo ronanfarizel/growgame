@@ -1,0 +1,30 @@
+# Paleta dos sprites em texto: <caractere> <cor hex>
+# "." é sempre transparente. Use poucas cores: claro, médio e escuro de cada coisa.
+# folhas
+g #6cbf45
+G #3f8a2a
+d #24561a
+y #c9b84a
+Y #8f7d2a
+m #6b5a3a
+# buds
+b #cfe07a
+v #b98fd6
+w #f3ecd6
+o #e8893a
+# semente / terra
+s #4a3020
+S #2e1d12
+n #c9a46a
+# personagem
+h #4a2c1a
+H #2e1a0e
+k #f1c08f
+K #cf9567
+E #1a1a1a
+c #3d7fb8
+C #2b5c87
+j #3a3f5c
+J #24283c
+x #2a1d14
+a #e8e1c8

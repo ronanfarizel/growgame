@@ -1,0 +1,57 @@
+"""Constantes do jogo: tela, grade isométrica, tempo e balanço."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "assets"
+SAVES = ROOT / "saves"
+SCREENS = ROOT / "screens"
+
+# Tela: tudo é desenhado em 480x270 e ampliado por um fator inteiro (pixels nítidos)
+INTERNAL_W, INTERNAL_H = 480, 270
+SCALE = 3
+FPS = 60
+TITLE = "GrowGame"
+
+# Grade isométrica 2:1
+TILE_W, TILE_H = 32, 16
+WALL_H = 44
+ROOM_COLS, ROOM_ROWS = 8, 8
+
+# Sprites
+SPRITE_W, SPRITE_H = 16, 24
+
+# Tempo: 1 dia de jogo = 120 s reais na velocidade 1
+GAME_MINUTES_PER_SECOND = 24 * 60 / 120
+SPEEDS = [1, 10, 60]          # F2 alterna (debug)
+LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoperíodo" horas
+
+# Jogador
+PLAYER_SPEED = 3.0            # tiles por segundo
+REACH = 1.6                   # distância máxima para interagir (em tiles)
+
+# Genéticas (protótipo: duas)
+GENETICS = {
+    "rapida": {"nome": "Rápida", "veg_dias": 4, "flor_dias": 6, "rend_base": 28.0,
+               "preco_g": 4.0, "preco_semente": 20, "cor_bud": "b"},
+    "lenta": {"nome": "Lenta", "veg_dias": 7, "flor_dias": 10, "rend_base": 55.0,
+              "preco_g": 5.0, "preco_semente": 45, "cor_bud": "v"},
+}
+
+# Lâmpadas: nível -> potência e preço
+LAMPS = {
+    1: {"nome": "Lâmpada fraca", "potencia": 0.6, "preco": 0},
+    2: {"nome": "LED forte", "potencia": 1.0, "preco": 350},
+}
+
+# Economia
+START_MONEY = 150
+START_SEEDS = {"rapida": 3, "lenta": 0}
+START_FERT = 2
+FERT_PACK = 5
+FERT_PACK_PRICE = 30
+POT_PRICE = 120
+POT_SLOTS = [(2, 2), (4, 2), (2, 4), (4, 4)]   # posições possíveis dos vasos
+TABLE_POS = (6, 1)
+SWITCH_POS = (0, 6)
+LAMP_CENTER = (3.5, 3.5)
+STAR_PRICE = {1: 0.7, 2: 1.0, 3: 1.4}

@@ -1,0 +1,3 @@
+# planta, fase semente (16x24). A última linha encosta na terra do vaso.
+.......n
+......nGn
