@@ -117,6 +117,8 @@ class Sprites:
         exp = (SPRITE_W, SPRITE_H)
         self.player.clear()
         self.player_idle.clear()
+        self.smoke: list[pygame.Surface] = []
+        self.smoke_custom = False
         sheet = _load_png(PNG / "player.png")
         rows = sheet.get_height() // SPRITE_H if sheet else 0
         drawn: dict[tuple[str, int], pygame.Surface] = {}
@@ -151,6 +153,13 @@ class Sprites:
             for f, img in enumerate(frames):
                 self.player[(d, f)] = img
             self.player_idle[d] = [base, animate.breathe(base)]
+        # fumando (de frente): 0 = baseado na mão, 1 = tragando. PNG próprio tem prioridade.
+        base = self.player_idle["s"][0]
+        self.smoke = []
+        for i in range(2):
+            img = _load_png(PNG / "player" / f"fumar_{i}.png", exp)
+            self.smoke.append(img if img is not None else animate.smoke_pose(base, bool(i)))
+        self.smoke_custom = all((PNG / "player" / f"fumar_{i}.png").exists() for i in range(2))
 
     def idle(self, d: str, t: float) -> pygame.Surface:
         """Parado: respira (quadro 1 por ~0,5 s a cada ~1,6 s)."""

@@ -134,3 +134,61 @@ def walk_cycle(frame0: pygame.Surface, frame1: pygame.Surface | None, direction:
     side = direction in ("l", "o")
     mid = frame1 if frame1 is not None else frame0
     return [frame0, step(frame0, side, +1), mid, step(frame0, side, -1)]
+
+
+# ---------------------------------------------------------------- fumando (personagem de frente)
+PAPER_C = pygame.Color(236, 230, 214)
+EMBER = pygame.Color(255, 136, 40)
+
+
+def mouth(base: pygame.Surface) -> tuple[int, int]:
+    """Posição aproximada da boca no desenho de frente (pela caixa do desenho)."""
+    bb = base.get_bounding_rect()
+    return bb.centerx - 2, bb.top + 20
+
+
+def _hand_color(base: pygame.Surface) -> pygame.Color:
+    bb = base.get_bounding_rect()
+    for y in range(bb.bottom - 1, bb.top + 30, -1):
+        for x in range(bb.left, bb.left + 6):
+            c = base.get_at((x, y))
+            if c.a and c.r > c.g > c.b and c.r > 120:
+                return pygame.Color(c)
+    return pygame.Color(220, 160, 110)
+
+
+def smoke_pose(base: pygame.Surface, raised: bool) -> pygame.Surface:
+    """Desenho de frente segurando um baseado: na altura do quadril (raised=False) ou na boca (tragando).
+    Arte provisória feita sobre o quadro parado; o artista pode desenhar player/fumar_0.png e fumar_1.png."""
+    s = base.copy()
+    bb = base.get_bounding_rect()
+    top, left = bb.top, bb.left
+    mx, my = mouth(base)
+    sleeve = pygame.Color(base.get_at((left + 2, top + 38)))
+    dark = sleeve.lerp(pygame.Color(0, 0, 0), 0.45)
+    skin = _hand_color(base)
+    if raised:
+        for y in range(top + 42, top + 55):          # apaga o antebraço caído
+            for x in range(left, left + 5):
+                s.set_at((x, y), (0, 0, 0, 0))
+        elbow, hand = (left + 3, top + 40), (mx - 3, my + 4)
+        pygame.draw.line(s, dark, elbow, hand, 6)
+        pygame.draw.line(s, sleeve, elbow, hand, 4)
+        pygame.draw.rect(s, dark, (hand[0] - 2, hand[1] - 3, 6, 6))
+        pygame.draw.rect(s, skin, (hand[0] - 1, hand[1] - 2, 4, 4))
+        pygame.draw.line(s, PAPER_C, (mx, my), (mx + 5, my - 1))
+        pygame.draw.rect(s, EMBER, (mx + 6, my - 2, 2, 2))
+    else:
+        hx, hy = left + 1, top + 50
+        pygame.draw.line(s, PAPER_C, (hx, hy), (hx - 4, hy - 2))
+        s.set_at((hx - 5, hy - 3), EMBER)
+    return s
+
+
+def joint_tip(base: pygame.Surface, raised: bool) -> tuple[int, int]:
+    """Ponta acesa do baseado no desenho (de onde sai a fumacinha)."""
+    bb = base.get_bounding_rect()
+    if raised:
+        mx, my = mouth(base)
+        return mx + 7, my - 2
+    return bb.left - 4, bb.top + 47

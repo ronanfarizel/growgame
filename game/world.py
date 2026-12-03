@@ -1,12 +1,13 @@
-"""Estado do cômodo: vasos, lâmpada, timer, relógio e inventário. Sem desenho aqui."""
+"""Estado do quarto: vasos, luz, timer, móveis, relógio e inventário. Sem desenho aqui."""
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass
 
 from game.clock import Clock, light_on
-from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, TABLE_POS, SWITCH_POS, LAMPS,
-                         LAMP_CENTER, GENETICS)
+from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
+                         BED_TILES, DESK_POS, CHAIR_POS, PLAYER_START, WINDOW_PHOTOPERIOD)
 from game.economy import Inventory
 from game.plant import Plant
 
@@ -23,9 +24,9 @@ class World:
         self.clock = Clock()
         self.inv = Inventory()
         self.photoperiod = 18
-        self.lamp_level = 1
+        self.lamp_level = 0
         self.pots: list[Pot] = [Pot(*POT_SLOTS[0])]
-        self.player_pos = [5.5, 5.5]
+        self.player_pos = list(PLAYER_START)
 
     # ---------- espaço ----------
     def inside(self, c: int, r: int) -> bool:
@@ -35,17 +36,21 @@ class World:
         for p in self.pots:
             if (p.col, p.row) == (c, r):
                 return p
-        if (c, r) == TABLE_POS:
-            return "mesa"
-        if (c, r) == SWITCH_POS:
+        if (c, r) == DESK_POS:
+            return "pc"
+        if (c, r) == SWITCH_POS and self.has_timer:
             return "timer"
+        if (c, r) in BED_TILES:
+            return "cama"
+        if (c, r) == CHAIR_POS:
+            return "cadeira"
         return None
 
     def blocked(self, c: int, r: int) -> bool:
         return not self.inside(c, r) or self.object_at(c, r) is not None
 
     def interactables(self) -> list[tuple[int, int]]:
-        return [(p.col, p.row) for p in self.pots] + [TABLE_POS, SWITCH_POS]
+        return [(p.col, p.row) for p in self.pots] + [DESK_POS] + ([SWITCH_POS] if self.has_timer else [])
 
     def add_pot(self) -> None:
         used = {(p.col, p.row) for p in self.pots}
@@ -56,10 +61,23 @@ class World:
 
     # ---------- luz e tempo ----------
     @property
+    def has_timer(self) -> bool:
+        """O poste do timer vem junto com a primeira lâmpada."""
+        return self.lamp_level >= 1
+
+    @property
+    def light_period(self) -> int:
+        """Horas de luz por dia: o timer da lâmpada ou, sem lâmpada, o dia lá fora (12/12)."""
+        return self.photoperiod if self.has_timer else WINDOW_PHOTOPERIOD
+
+    @property
     def lamp_on(self) -> bool:
-        return light_on(self.clock.hour, self.photoperiod)
+        """Tem luz agora (lâmpada acesa ou, sem lâmpada, dia na janela)."""
+        return light_on(self.clock.hour, self.light_period)
 
     def light_power_at(self, c: int, r: int) -> float:
+        if not self.has_timer:
+            return LAMPS[0]["potencia"]
         dist = math.dist((c + 0.5, r + 0.5), LAMP_CENTER)
         return LAMPS[self.lamp_level]["potencia"] * max(0.6, 1 - 0.1 * dist)
 
@@ -68,16 +86,26 @@ class World:
         hours = self.clock.advance(real_seconds, speed)
         for i in range(1, hours + 1):
             hour = (start_hour_abs + i) % 24
-            on = light_on(hour, self.photoperiod)
+            on = light_on(hour, self.light_period)
             for p in self.pots:
                 if p.plant:
-                    p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.photoperiod)
+                    p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period)
 
     # ---------- ações ----------
     def toggle_timer(self) -> str:
         self.photoperiod = 12 if self.photoperiod == 18 else 18
         return f"Timer da lâmpada: {self.photoperiod}/{24 - self.photoperiod}" + (
             " (floração)" if self.photoperiod == 12 else " (vegetativo)")
+
+    def crumble_prensado(self, rnd: random.Random | None = None) -> tuple[int, str]:
+        """Dichava um pedaço do prensado (e fuma o resto): solta 1-2 sementes. Devolve (sementes, mensagem)."""
+        if self.inv.prensado <= 0:
+            return 0, "Acabou o prensado."
+        rnd = rnd or random.Random(self.clock.day * 100 + self.inv.prensado)
+        n = 2 if self.inv.prensado == 1 and self.inv.seeds.get("prensado", 0) == 0 else rnd.choice((1, 1, 2))
+        self.inv.prensado -= 1
+        self.inv.seeds["prensado"] = self.inv.seeds.get("prensado", 0) + n
+        return n, f"+{n} semente{'s' if n > 1 else ''} do prensado"
 
     def use_tool(self, tool: str, pot: Pot) -> str:
         pl = pot.plant
@@ -86,12 +114,14 @@ class World:
             if pl is not None:
                 return "O vaso já está ocupado."
             if self.inv.seeds.get(gen, 0) <= 0:
-                return f"Sem sementes {GENETICS[gen]['nome']}. Compre na mesa."
+                if GENETICS[gen]["preco_semente"] is None:
+                    return "Sem sementes. Dichave o prensado."
+                return f"Sem sementes {GENETICS[gen]['nome']}. Compre no PC."
             self.inv.seeds[gen] -= 1
             pot.plant = Plant(gen)
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
-            return "Vaso vazio. Escolha uma semente (4/5)."
+            return "Vaso vazio. Escolha uma semente."
         if tool == "mao":
             if pl.harvestable:
                 grams, stars = pl.harvest()
@@ -109,7 +139,7 @@ class World:
             return "Regou." + (" Cuidado: encharcada!" if pl.water > 1.0 else "")
         if tool == "adubo":
             if self.inv.fert <= 0:
-                return "Sem adubo. Compre na mesa."
+                return "Sem adubo. Compre no PC."
             self.inv.fert -= 1
             pl.give_nutrients()
             return "Adubou." + (" Cuidado: excesso queima!" if pl.nutrients > 1.0 else "")
@@ -118,7 +148,7 @@ class World:
     # ---------- save ----------
     def to_dict(self) -> dict:
         return {
-            "versao": 1,
+            "versao": 2,
             "clock": self.clock.to_dict(),
             "inv": self.inv.to_dict(),
             "photoperiod": self.photoperiod,
@@ -138,4 +168,9 @@ class World:
         w.pots = [Pot(p["col"], p["row"], Plant.from_dict(p["plant"]) if p["plant"] else None)
                   for p in d["pots"]]
         w.player_pos = list(d["player_pos"])
+        if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
+            for p, slot in zip(w.pots, POT_SLOTS):
+                p.col, p.row = slot
+            w.pots = w.pots[:len(POT_SLOTS)]
+            w.player_pos = list(PLAYER_START)
         return w

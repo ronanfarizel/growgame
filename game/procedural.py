@@ -1,4 +1,4 @@
-"""Cenário gerado por código: piso, paredes (com detalhes), vaso, mesa, timer, lâmpada, luz e ícones."""
+"""Cenário gerado por código (reserva da arte PNG): quarto, móveis, vaso, timer, lâmpada, luz e ícones."""
 from __future__ import annotations
 
 import math
@@ -6,7 +6,8 @@ import random
 
 import pygame
 
-from game.config import TILE_W as _TW, TILE_H as _TH, WALL_H as _WH, ROOM_COLS, ROOM_ROWS, ART_SCALE, ASSETS
+from game.config import (TILE_W as _TW, TILE_H as _TH, WALL_H as _WH, ROOM_COLS, ROOM_ROWS, ART_SCALE, ASSETS,
+                         WINDOW_PIECE, POSTER_PIECE, DESK_POS)
 from game.pixel import ramp, pick, shade, finish, seed_of
 
 C = pygame.Color
@@ -21,8 +22,8 @@ def _up(s: pygame.Surface) -> pygame.Surface:
 
 WORLD_PNG = ASSETS / "png" / "world"
 # Peças de parede com detalhe (índice do pedaço ao longo da parede -> arquivo).
-WALL_DECALS_R = {1: "parede_dir_mylar", 5: "parede_dir_exaustor"}
-WALL_DECALS_L = {4: "parede_esq_ventilador", 6: "parede_esq_higrometro"}
+WALL_DECALS_R = {WINDOW_PIECE: "quarto_parede_dir_janela"}
+WALL_DECALS_L = {POSTER_PIECE: "quarto_parede_esq_poster"}
 
 
 def world_png(name: str, size: tuple[int, int] | None = None) -> pygame.Surface | None:
@@ -51,11 +52,18 @@ def _x2(fn):
     wrap.__name__, wrap.__doc__ = fn.__name__, fn.__doc__
     return wrap
 
-FLOOR_A = ramp("#5e5a53", "#77726a", "#8f897f", "#a8a196", "#bdb6aa")
-FLOOR_B = ramp("#55514b", "#6b665f", "#827c73", "#9a9389", "#aea79c")
-GROUT = C("#3a3733")
-WALL_R = ramp("#262d37", "#323b48", "#404b5a", "#4f5c6d", "#5f6e81", "#708196")
-WALL_L = ramp("#2e3744", "#3c4756", "#4b5868", "#5b697b", "#6c7c8f", "#7e8fa3")
+FLOOR_A = ramp("#3b2414", "#5a3820", "#7a4f2d", "#94653a", "#ad7d4c", "#c49562")   # taco
+WALL_R = ramp("#25302a", "#334136", "#425444", "#536853", "#667c63", "#7b9177")   # papel de parede
+WALL_L = ramp("#2d3a32", "#3c4c40", "#4d6050", "#5f7561", "#738a72", "#8aa186")
+CLOTH = ramp("#4a1f1f", "#6e2c28", "#8f3d33", "#ad5443", "#c76f58")             # cortina
+CLOTH_B = ramp("#1f2a44", "#2c3c63", "#3f5488", "#5a72a8")                      # camiseta
+GLASS = ramp("#0e1424", "#1a2540", "#2a3a5e", "#40567e", "#6a82a6")
+RUG = ramp("#3a1d2e", "#5c2c44", "#7e3f58", "#a0596c", "#c98a7c")
+POSTER = ramp("#1c1230", "#2c1c48", "#43295f", "#5e3a78")
+LEAF = ramp("#16341a", "#24552a", "#357a35", "#4f9e3e", "#7cc85a")
+BEIGE = ramp("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")    # plástico do PC
+FABRIC = ramp("#20283a", "#2e3a55", "#405074", "#5a6c94")
+SHEET = ramp("#7c7a74", "#a19e96", "#c4c0b6", "#e0ddd4")
 POT = ramp("#3f1c0c", "#5e2c14", "#82401f", "#a5562e", "#c47148", "#da9068")
 SOIL = ramp("#1a110a", "#2a1b10", "#3d2a1a", "#523b27", "#6a5038")
 WOOD = ramp("#33200f", "#4f3219", "#6d4624", "#8c5c31", "#a8743f", "#c18f58")
@@ -68,92 +76,119 @@ LIGHT = C("#fff2b0")
 METAL_D = METAL[1]
 
 
-# ---------------------------------------------------------------- piso e paredes
+# ---------------------------------------------------------------- piso e paredes do quarto
 def floor_tile(variant: int = 0) -> pygame.Surface:
-    """Piso de cerâmica: 4 placas por tile, rejunte, bisel claro em cima e ruído leve."""
-    rnd = random.Random(seed_of("piso", variant))
+    """Piso de taco: 4 réguas por tile ao longo de c, emendas desencontradas, veio e desgaste."""
+    rnd = random.Random(seed_of("taco", variant))
     s = pygame.Surface((TILE_W, TILE_H), pygame.SRCALPHA)
-    noise = {}
+    offs = [rnd.random() for _ in range(4)]
+    tone = [rnd.uniform(-0.07, 0.07) for _ in range(4)]
     for y in range(TILE_H):
         for x in range(TILE_W):
             a = (x + 0.5 - HW) / HW
             b = (y + 0.5) / HH
-            gx, gy = (a + b) / 2, (b - a) / 2
-            if not (0 <= gx < 1 and 0 <= gy < 1):
+            gc, gr = (a + b) / 2, (b - a) / 2
+            if not (0 <= gc < 1 and 0 <= gr < 1):
                 continue
-            u, v = gx * 2, gy * 2
-            iu, iv = int(u), int(v)
-            fu, fv = u - iu, v - iv
-            r = FLOOR_A if (iu + iv) % 2 == 0 else FLOOR_B
-            if fu < 0.045 or fv < 0.045:
-                s.set_at((x, y), GROUT)
+            k = min(3, int(gr * 4))
+            fr = gr * 4 - k
+            if fr < 0.1:
+                s.set_at((x, y), FLOOR_A[0])
                 continue
-            key = (iu, iv)
-            if key not in noise:
-                noise[key] = rnd.uniform(-0.06, 0.06)
-            val = 0.5 + noise[key] + rnd.uniform(-0.05, 0.05)
-            if fu < 0.11 or fv < 0.11:
-                val += 0.28
-            elif fu > 0.93 or fv > 0.93:
-                val -= 0.22
-            s.set_at((x, y), pick(r, val, x, y))
+            if abs(((gc + offs[k]) % 1.0) - 0.5) < 0.025:
+                s.set_at((x, y), FLOOR_A[1])
+                continue
+            grain = math.sin(gc * 38 + k * 2.1 + math.sin(gc * 9 + k) * 1.5) * 0.05
+            v = 0.55 + tone[k] + grain + (0.1 if fr < 0.25 else 0) - (0.06 if fr > 0.85 else 0)
+            s.set_at((x, y), pick(FLOOR_A, v, x, y))
+    for _ in range(rnd.randint(0, 2)):          # risco de desgaste
+        x, y = rnd.randint(20, 44), rnd.randint(10, 22)
+        if s.get_at((x, y)).a:
+            s.set_at((x, y), FLOOR_A[4])
     return s
 
 
 def _wall_color(r, along: int, h: int, x: int, y: int, rnd) -> pygame.Color:
-    if h <= 6:                                  # rodapé
-        return pick(METAL, 0.62 if h == 6 else 0.28, x, y)
-    if h >= WALL_H - 4:                         # acabamento de cima
-        return pick(r, 0.95 if h == WALL_H - 4 else 0.75, x, y)
-    seam = along % HW
-    if seam == 0:
-        return r[0]
-    if seam == 1:
-        return pick(r, 0.72, x, y)
-    val = 0.52 + rnd.uniform(-0.04, 0.04) + 0.12 * (h / WALL_H)
-    if h < 22:                                  # sombra perto do chão
-        val -= (22 - h) / 22 * 0.3
+    """Papel de parede listrado e gasto, rodapé de madeira, sanca em cima."""
+    if h <= 7:                                  # rodapé de madeira
+        return pick(WOOD, 0.75 if h == 7 else 0.42, x, y)
+    if h >= WALL_H - 4:
+        return pick(r, 0.95 if h == WALL_H - 4 else 0.7, x, y)
+    stripe = along % 12
+    val = 0.5 + 0.12 * (h / WALL_H) + rnd.uniform(-0.03, 0.03)
+    if stripe in (0, 1):
+        val -= 0.12
+    elif stripe == 6 and h % 10 in (3, 4):      # florzinha do papel
+        val += 0.18
+    if h < 26:                                  # encardido perto do chão
+        val -= (26 - h) / 26 * 0.22
+    stain = math.sin(along * 0.13) * math.sin(h * 0.09 + along * 0.02)
+    if stain > 0.8:                             # mancha de umidade
+        val -= 0.1
     return pick(r, val, x, y)
 
 
 def _decal_right(along: int, h: int, x: int, y: int):
-    """Exaustor/grade de ventilação na parede de trás à direita."""
-    if 150 <= along < 196 and 46 <= h < 72:
-        if along in (150, 195) or h in (46, 71):
-            return METAL[1]
-        if along in (151, 194) or h in (47, 70):
-            return METAL[4]
-        return METAL[0] if (h - 48) % 4 < 2 else pick(METAL, 0.55, x, y)
-    if 40 <= along < 90 and 14 <= h < 78:   # painel refletivo (mylar)
-        if along in (40, 89) or h in (14, 77):
-            return METAL[2]
-        v = 0.7 + 0.25 * math.sin((along * 0.3) + h * 0.15)
-        return pick(METAL, v, x, y)
-    return None
+    """Janela com cortina na parede da direita."""
+    a0 = WINDOW_PIECE * HW + 3
+    a1 = a0 + HW - 6
+    if not (a0 <= along < a1 and 62 <= h < 132):
+        return None
+    if along in (a0, a1 - 1) or h in (62, 131):
+        return WOOD[1]
+    if along in (a0 + 1, a1 - 2) or h in (63, 130):
+        return WOOD[4]
+    if h < 66:                                  # peitoril
+        return pick(WOOD, 0.6, x, y)
+    curtain = 7
+    if along < a0 + 2 + curtain or along >= a1 - 2 - curtain:
+        fold = (along % 3 == 0)
+        return pick(CLOTH, 0.45 if fold else 0.7 + 0.1 * (h / 132), x, y)
+    if along == (a0 + a1) // 2 or h == 98:      # caixilho
+        return WOOD[3]
+    val = 0.3 + 0.5 * ((h - 66) / 66) + (0.25 if (along + h) % 9 == 0 else 0)
+    return pick(GLASS, val, x, y)
 
 
 def _decal_left(along: int, h: int, x: int, y: int):
-    """Ventilador redondo e termo-higrômetro na parede da esquerda."""
-    cx, ch, rad = 100, 50, 20
-    d = math.hypot(along - cx, (h - ch) * 1.0)
-    if d < rad:
-        if d > rad - 2:
-            return METAL[1]
-        if d > rad - 4:
-            return METAL[4]
-        if d < 4:
-            return METAL[3] if d < 2 else METAL[1]
-        ang = math.atan2(h - ch, along - cx)
-        blade = (ang * 3 / math.pi) % 2 < 0.9
-        return pick(METAL, 0.62 if blade else 0.18, x, y)
-    if 190 <= along < 220 and 40 <= h < 60:
-        if along in (190, 219) or h in (40, 59):
-            return METAL[2]
-        if 193 <= along < 217 and 43 <= h < 57:
-            digits = (along // 3 + h // 3) % 3 == 0 and 45 <= h < 55 and along % 5 != 0
-            return SCREEN[4] if digits else SCREEN[1]
-        return METAL[4]
+    """Pôster de folha na parede da esquerda e tomada perto da escrivaninha."""
+    a0 = POSTER_PIECE * HW + 6
+    a1 = a0 + HW - 12
+    if a0 <= along < a1 and 70 <= h < 128:
+        if along in (a0, a1 - 1) or h in (70, 127):
+            return PAPER[1]
+        cx, cy = (a0 + a1) / 2, 98
+        dx, dy = along - cx, h - cy
+        ang = math.atan2(dy, dx)
+        dist = math.hypot(dx, dy * 0.8)
+        lobes = abs(math.cos(ang * 3.5))     # 7 folíolos
+        if dy > -24 and dist < 4 + 16 * lobes ** 3 and dy < 22:
+            return pick(LEAF, 0.45 + 0.4 * (1 - dist / 22), x, y)
+        if abs(dx) < 1 and -22 < dy < -8:
+            return LEAF[1]
+        return pick(POSTER, 0.35 + 0.4 * ((h - 70) / 58), x, y)
+    t0 = (DESK_POS[1]) * HW + 22                # tomada
+    if t0 <= along < t0 + 5 and 34 <= h < 41:
+        return PAPER[4] if not (along == t0 + 2 and h in (36, 38)) else METAL[0]
     return None
+
+
+def _floor_decor(s, ox, oy) -> None:
+    """Tapete no meio do quarto e uma camiseta largada no chão."""
+    P = lambda c, r: (ox + (c - r) * HW, oy + (c + r) * HH)  # noqa: E731
+    pygame.draw.polygon(s, RUG[1], [P(2.7, 2.9), P(4.7, 2.9), P(4.7, 4.5), P(2.7, 4.5)])
+    pygame.draw.polygon(s, RUG[3], [P(2.85, 3.05), P(4.55, 3.05), P(4.55, 4.35), P(2.85, 4.35)])
+    pygame.draw.polygon(s, RUG[2], [P(3.15, 3.3), P(4.25, 3.3), P(4.25, 4.1), P(3.15, 4.1)])
+    pygame.draw.polygon(s, RUG[4], [P(3.5, 3.55), P(3.9, 3.55), P(3.9, 3.85), P(3.5, 3.85)])
+    for i in range(0, 21, 2):                   # franja
+        c = 2.7 + i * 0.1
+        x, y = P(c, 4.5)
+        s.set_at((x, y + 1), RUG[4])
+    shirt = [P(4.6, 4.9), P(5.3, 4.7), P(5.5, 5.2), P(5.2, 5.5), P(4.7, 5.4)]
+    pygame.draw.polygon(s, CLOTH_B[2], shirt)
+    pygame.draw.polygon(s, CLOTH_B[1], shirt, 1)
+    x, y = P(5.05, 5.1)
+    pygame.draw.line(s, CLOTH_B[3], (x - 3, y), (x + 3, y - 1))
 
 
 def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
@@ -165,9 +200,9 @@ def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
 def _room_png():
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
-    tiles = [world_png(f"piso_{i}", (tw, th)) for i in range(4)]
+    tiles = [world_png(f"quarto_piso_{i}", (tw, th)) for i in range(4)]
     wsize = (hw, wh + hh)
-    wall_r, wall_l = world_png("parede_dir", wsize), world_png("parede_esq", wsize)
+    wall_r, wall_l = world_png("quarto_parede_dir", wsize), world_png("quarto_parede_esq", wsize)
     if any(t is None for t in tiles) or wall_r is None or wall_l is None:
         return None
     width = (ROOM_COLS + ROOM_ROWS) * hw + 8
@@ -183,6 +218,9 @@ def _room_png():
     for r in range(ROOM_ROWS):
         for c in range(ROOM_COLS):
             s.blit(tiles[(c * 7 + r * 13) % 4], (ox + (c - r) * hw - hw, oy + (c + r) * hh))
+    rug = world_png("quarto_tapete")                # tapete e roupa no chão: uma imagem do tamanho do quarto
+    if rug is not None:
+        s.blit(rug, rug.get_rect(midtop=(ox, oy)))
     return s, (ox, oy)
 
 
@@ -216,6 +254,7 @@ def _room_code() -> tuple[pygame.Surface, tuple[int, int]]:
             x = ox + (c - r) * HW - HW
             y = oy + (c + r) * HH
             s.blit(tiles[(c * 7 + r * 13) % 4], (x, y))
+    _floor_decor(s, ox, oy)
     return s, (ox, oy)
 
 
@@ -258,41 +297,132 @@ def _pot() -> pygame.Surface:
     return finish(s, rim=0)
 
 
-def table() -> pygame.Surface:
-    img = world_png("mesa", (120, 100))
-    return img if img is not None else _table()
+# ---------------------------------------------------------------- móveis do quarto
+def _canvas(fc: float, fr: float, height: int):
+    """Superfície para um móvel de fc x fr tiles e `height` px de altura. Devolve (s, P), P(c, r, z) -> pixel."""
+    w = int((fc + fr) * HW) + 4
+    h = int((fc + fr) * HH) + height + 4
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    ox, oy = int(fr * HW) + 2, height + 2
+
+    def P(c, r, z=0):
+        return (round(ox + (c - r) * HW), round(oy + (c + r) * HH - z))
+    return s, P, (ox, oy)
+
+
+def _box(s, P, c0, r0, fc, fr, z0, h, rmp, top=0.8, left=0.55, right=0.35) -> None:
+    """Caixa isométrica com 3 faces visíveis (topo, frente-esquerda, frente-direita), com dithering."""
+    c1, r1, z1 = c0 + fc, r0 + fr, z0 + h
+
+    def face(pts, v):
+        tmp = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+        pygame.draw.polygon(tmp, (255, 255, 255), pts)
+        rect = tmp.get_bounding_rect()
+        for y in range(rect.top, rect.bottom):
+            for x in range(rect.left, rect.right):
+                if tmp.get_at((x, y)).a:
+                    s.set_at((x, y), pick(rmp, v, x, y))
+    if h > 0:
+        face([P(c0, r1, z1), P(c1, r1, z1), P(c1, r1, z0), P(c0, r1, z0)], left)
+        face([P(c1, r0, z1), P(c1, r1, z1), P(c1, r1, z0), P(c1, r0, z0)], right)
+    face([P(c0, r0, z1), P(c1, r0, z1), P(c1, r1, z1), P(c0, r1, z1)], top)
+
+
+def bed() -> tuple[pygame.Surface, tuple[int, int]]:
+    """Cama de solteiro (2 x 1 tile) encostada na parede da direita. Origem = canto (4, 0) da grade."""
+    img = world_png("quarto_cama")
+    if img is not None:
+        return img, (HW * ART_SCALE, img.get_height() - 3 * HH * ART_SCALE)   # losango 2x1 encosta embaixo
+    return _bed()
 
 
 @_x2
-def _table() -> pygame.Surface:
-    """Mesa de venda 60x50 com balança e potes."""
-    s = pygame.Surface((60, 50), pygame.SRCALPHA)
-    top = [(30, 4), (58, 18), (30, 32), (2, 18)]
-    # tampo com veio de madeira
-    pygame.draw.polygon(s, WOOD[3], top)
-    for y in range(4, 33):
-        for x in range(2, 59):
-            if s.get_at((x, y)) == WOOD[3]:
-                grain = math.sin((x * 0.5 + y) * 0.55) * 0.08
-                s.set_at((x, y), pick(WOOD, 0.66 + grain + (0.12 if y < 10 else 0), x, y))
-    pygame.draw.polygon(s, WOOD[2], [(2, 18), (30, 32), (30, 37), (2, 23)])
-    pygame.draw.polygon(s, WOOD[1], [(30, 32), (58, 18), (58, 23), (30, 37)])
-    for x, y in ((5, 23), (30, 37), (55, 23)):
-        pygame.draw.rect(s, WOOD[1], (x - 1, y, 3, 11))
-        pygame.draw.line(s, WOOD[3], (x - 1, y), (x - 1, y + 10))
-    # balança digital
-    pygame.draw.polygon(s, METAL[4], [(18, 13), (27, 9), (34, 13), (25, 17)])
-    pygame.draw.polygon(s, METAL[2], [(18, 13), (25, 17), (25, 19), (18, 15)])
-    pygame.draw.polygon(s, METAL[1], [(25, 17), (34, 13), (34, 15), (25, 19)])
-    s.set_at((22, 15), SCREEN[4])
-    s.set_at((23, 16), SCREEN[4])
-    # potes de vidro com tampa
-    for jx, jy in ((38, 15), (44, 18)):
-        pygame.draw.rect(s, C("#9fc4c8"), (jx, jy - 7, 6, 8))
-        pygame.draw.rect(s, C("#d8eef0"), (jx + 1, jy - 6, 1, 6))
-        pygame.draw.rect(s, C("#4f8f3a"), (jx + 2, jy - 3, 3, 3))
-        pygame.draw.rect(s, METAL[3], (jx, jy - 9, 6, 2))
-    return finish(s, rim=0)
+def _bed():
+    s, P, o = _canvas(2, 1, 30)
+    _box(s, P, 0, 0.05, 1.95, 0.9, 0, 9, WOOD, 0.7, 0.5, 0.3)              # estrado
+    _box(s, P, 0.04, 0.1, 1.87, 0.8, 9, 5, SHEET, 0.85, 0.6, 0.4)          # colchão
+    _box(s, P, 0.12, 0.2, 0.36, 0.6, 14, 3, SHEET, 0.95, 0.7, 0.5)         # travesseiro
+    _box(s, P, 0.62, 0.08, 1.32, 0.86, 14, 2, FABRIC, 0.75, 0.55, 0.35)    # coberta
+    _box(s, P, 1.2, 0.4, 0.3, 0.45, 16, 2, FABRIC, 0.55, 0.4, 0.25)        # dobra amassada
+    _box(s, P, 0, 0.05, 0.1, 0.9, 0, 26, WOOD, 0.8, 0.6, 0.38)             # cabeceira
+    return finish(s, rim=0), o
+
+
+def desk(screen_on: bool = True) -> tuple[pygame.Surface, tuple[int, int]]:
+    """Escrivaninha com PC de tubo (monitor CRT bege, teclado, gabinete). Origem = canto do tile."""
+    img = world_png("quarto_pc_on" if screen_on else "quarto_pc_off")
+    if img is not None:
+        return img, (img.get_width() // 2, img.get_height() - 2 * HH * ART_SCALE)
+    return _desk(screen_on)
+
+
+@_x2
+def _desk(screen_on: bool):
+    s, P, o = _canvas(1, 1, 56)
+    for c, r in ((0.08, 0.08), (0.84, 0.08), (0.84, 0.86), (0.08, 0.86)):  # pernas
+        _box(s, P, c, r, 0.07, 0.07, 0, 19, WOOD, 0.6, 0.45, 0.3)
+    _box(s, P, 0.6, 0.12, 0.3, 0.16, 0, 16, BEIGE, 0.7, 0.55, 0.35)       # gabinete embaixo
+    _box(s, P, 0.04, 0.04, 0.9, 0.9, 19, 3, WOOD, 0.75, 0.5, 0.3)         # tampo
+    _box(s, P, 0.08, 0.22, 0.42, 0.56, 22, 3, BEIGE, 0.6, 0.45, 0.3)      # base do monitor
+    _box(s, P, 0.06, 0.16, 0.5, 0.68, 25, 21, BEIGE, 0.85, 0.62, 0.48)    # tubo
+    # tela na face da frente (c = 0.56), com borda e brilho
+    c, r0, r1, z0, z1 = 0.561, 0.24, 0.76, 28, 43
+    pts = [P(c, r0, z1), P(c, r1, z1), P(c, r1, z0), P(c, r0, z0)]
+    pygame.draw.polygon(s, BEIGE[1], [(x - 1, y) for x, y in pts], 0)
+    glass = SCREEN if screen_on else ramp("#101418", "#1c2228", "#283038")
+    tmp = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+    pygame.draw.polygon(tmp, (255, 255, 255), pts)
+    rect = tmp.get_bounding_rect()
+    for y in range(rect.top, rect.bottom):
+        for x in range(rect.left, rect.right):
+            if tmp.get_at((x, y)).a:
+                v = 0.55 + (0.25 if (y % 2) else 0) - 0.3 * ((y - rect.top) / max(1, rect.height))
+                s.set_at((x, y), pick(glass, v, x, y))
+    if screen_on:
+        x, y = P(c, 0.36, 39)
+        pygame.draw.line(s, SCREEN[4], (x, y), (x + 4, y + 2))
+        x, y = P(c, 0.36, 35)
+        pygame.draw.line(s, SCREEN[3], (x, y), (x + 3, y + 1))
+    _box(s, P, 0.62, 0.22, 0.24, 0.56, 22, 1, BEIGE, 0.9, 0.6, 0.4)       # teclado
+    x, y = P(0.7, 0.92, 23)
+    pygame.draw.ellipse(s, BEIGE[3], (x - 1, y - 1, 3, 2))                # mouse
+    return finish(s, rim=0), o
+
+
+def chair() -> tuple[pygame.Surface, tuple[int, int]]:
+    """Cadeira de escritório velha virada para a escrivaninha."""
+    img = world_png("quarto_cadeira")
+    if img is not None:
+        return img, (img.get_width() // 2, img.get_height() - 2 * HH * ART_SCALE)
+    return _chair()
+
+
+@_x2
+def _chair():
+    s, P, o = _canvas(1, 1, 34)
+    _box(s, P, 0.45, 0.45, 0.1, 0.1, 0, 12, METAL, 0.6, 0.4, 0.25)          # coluna
+    _box(s, P, 0.2, 0.25, 0.55, 0.5, 12, 3, FABRIC, 0.7, 0.5, 0.3)         # assento
+    _box(s, P, 0.7, 0.25, 0.08, 0.5, 15, 15, FABRIC, 0.7, 0.55, 0.35)      # encosto
+    for c, r in ((0.2, 0.5), (0.75, 0.5), (0.5, 0.2), (0.5, 0.8)):
+        x, y = P(c, r, 1)
+        s.set_at((x, y), METAL[0])
+    return finish(s, rim=0), o
+
+
+@_x2
+def glow(radius: int, rgb: tuple[int, int, int], flat: float = 0.5) -> pygame.Surface:
+    """Mancha de luz para somar à tela (anéis em elipse): sol da janela, brilho do monitor."""
+    w, h = radius * 2, max(2, int(radius * 2 * flat))
+    s = pygame.Surface((w, h))
+    rings = 6
+    for i in range(rings):
+        f = 1 - i / rings
+        rect = pygame.Rect(0, 0, int(w * f), int(h * f))
+        rect.center = (w // 2, h // 2)
+        add = pygame.Surface(rect.size)
+        pygame.draw.ellipse(add, rgb, add.get_rect())
+        s.blit(add, rect, special_flags=pygame.BLEND_RGB_ADD)
+    return s
 
 
 def switch(on_12: bool) -> pygame.Surface:
@@ -423,6 +553,31 @@ def tool_icon(tool: str, bud_ramp=None) -> pygame.Surface:
         pygame.draw.line(s, PAPER[0], (5, 7), (18, 7))
         pygame.draw.circle(s, C("#4f9e32"), (12, 14), 4)
         pygame.draw.line(s, C("#24561a"), (12, 11), (12, 17))
+    elif tool == "prensado":
+        BRICK = ramp("#2a2410", "#433a18", "#5e5222", "#7a6c2e", "#988a40")
+        for y in range(7, 19):                       # tijolinho prensado com fita
+            for x in range(3, 21):
+                v = 0.62 - (y - 7) / 12 * 0.35 + (0.12 if (x * 7 + y * 13) % 11 == 0 else 0)
+                s.set_at((x, y), pick(BRICK, v, x, y))
+        for x in range(3, 21):
+            s.set_at((x, 7), BRICK[4])
+        for y in range(7, 19):
+            s.set_at((9, y), C("#c9b98a"))
+            s.set_at((10, y), C("#a8986a"))
+        for x, y in ((14, 11), (17, 14), (6, 15)):  # sementinhas aparecendo
+            s.set_at((x, y), C("#6b4a2a"))
+            s.set_at((x + 1, y), C("#3a2614"))
+    elif tool == "semente:prensado":
+        BAG = ramp("#5a6a70", "#8aa0a8", "#c4d6dc", "#eef6f8")
+        for y in range(6, 21):                       # saquinho plástico com fecho
+            for x in range(6, 18):
+                if (x + y) % 5 == 0 or x in (6, 17) or y == 20:
+                    s.set_at((x, y), pick(BAG, 0.5, x, y))
+        pygame.draw.line(s, C("#c0392b"), (6, 6), (17, 6))
+        pygame.draw.line(s, C("#7a1f18"), (6, 7), (17, 7))
+        for x, y in ((9, 15), (12, 17), (14, 14), (11, 12)):
+            pygame.draw.ellipse(s, C("#6b4a2a"), (x, y, 3, 2))
+            s.set_at((x + 1, y), C("#9a7448"))
     else:
         for y in range(3, 22):
             for x in range(5, 19):

@@ -1,67 +1,85 @@
-# Briefing para o Gemini: arte do GrowGame
+# Briefing para o Gemini: arte do GrowGame (parte 2: o quarto)
 
 Copie daqui para baixo e cole no Gemini. Peça **uma tarefa por vez** e confira o resultado antes da próxima.
+Mande junto as imagens de referência (veja "Para o Ronan" no fim).
 
 ---
 
-Estou fazendo um jogo em Python (pygame) de cultivo indoor, em **pixel art isométrica**, visual
-inspirado em jogos de fazenda em pixel (arte original, sem copiar nenhum jogo). Preciso de **sprites PNG
-com fundo transparente**, pixel art de verdade (sem anti-aliasing, sem borrão, sem degradê suave,
-sem sombra projetada no chão: o jogo desenha a sombra).
+Estou fazendo um jogo em Python (pygame) de cultivo indoor, em **pixel art isométrica**, com arte original
+(sem copiar nenhum jogo). O jogo agora começa num **quarto pequeno e pobre**: cama velha, escrivaninha com um
+**computador antigo de monitor de tubo (CRT) bege**, piso de taco, papel de parede listrado e gasto, uma janela
+com cortina, um pôster e um tapete. Você já fez para mim o personagem, o vaso, os timers, as lâmpadas e os ícones;
+mantenha a mesma paleta e o mesmo estilo.
 
 **Regras para todos os arquivos:**
-- PNG RGBA, fundo 100% transparente, pixels duros (cada pixel é uma cor sólida).
+- PNG RGBA, fundo 100% transparente, pixels duros (cada pixel é uma cor sólida, sem anti-aliasing nem borrão).
 - Tamanho exato pedido em cada item (é o tamanho final, não ampliar depois).
-- Isometria 2:1: linhas "deitadas" sobem 1 pixel a cada 2 para o lado. Vista de cima, a ~30°.
-- Luz vindo de cima (de uma lâmpada no teto): topo mais claro, base mais escura.
-- Rampas de 4–6 tons por material, sombreado com dithering leve, contorno da própria cor (mais escura), não preto.
-- Paleta coerente com a arte que já existe (vou mandar uma imagem de referência junto).
+- Isometria 2:1: linhas "deitadas" andam 2 pixels para o lado e 1 para cima. Vista de cima, a ~30°.
+- Luz vindo de cima e um pouco da janela (direita): topo mais claro, base mais escura.
+- Rampas de 4–6 tons por material, dithering leve, contorno na cor escura do próprio material (não preto).
+- Sem sombra projetada no chão (o jogo desenha).
 - Me entregue um **.zip** com a estrutura de pastas e os nomes exatos abaixo.
 
-## Tarefa 1: quadros de andar do personagem (o mais útil agora)
-Já tenho o personagem (moletom verde com capuz, barba, calça jeans, tênis) em 64×96 nas 4 direções,
-quadros 0 e 1. Faltam os quadros de **passo**. Desenhe 4 quadros de andar para cada direção:
-- `assets/png/player/s_0.png` … `s_3.png` (de frente), `n_0` … `n_3` (de costas),
-  `l_0` … `l_3` (perfil olhando para a direita). (O perfil para a esquerda o jogo espelha sozinho.)
-- 64×96 cada. Pés na última linha, personagem centralizado.
-- Ciclo: 0 = parado/contato, 1 = perna esquerda à frente, 2 = passagem (pernas juntas, corpo 1 px acima),
-  3 = perna direita à frente. Braços balançam ao contrário das pernas.
-- Mesmo personagem, mesmas cores, mesma altura dos quadros atuais.
+**Como a grade funciona:** um tile de chão é um losango de 128×64. O quarto tem 6×6 tiles. A parede da
+esquerda e a da direita são feitas de pedaços de 1 tile (64 de largura, 176 de altura, inclinados).
 
-## Tarefa 2: vaso (64×44)
-- `assets/png/world/vaso.png`. Vaso de barro terracota, visto em isometria, com terra escura por cima.
-- A boca do vaso é uma elipse; a **terra fica centralizada na linha 8 de cima para baixo** (a planta nasce ali).
+## Tarefa 7: piso de taco (128×64)
+- `assets/png/world/quarto_piso_0.png` a `quarto_piso_3.png`: losango 128×64 que encosta nas 4 bordas
+  (fora do losango é transparente). Taco de madeira marrom-mel, réguas paralelas a um dos lados do losango,
+  emendas desencontradas. As 4 variações mudam só detalhes (risco, mancha, régua mais clara).
 
-## Tarefa 3: piso (128×64)
-- `assets/png/world/piso_0.png` a `piso_3.png`: 4 variações do mesmo tile em losango isométrico 128×64
-  (o losango encosta nas 4 bordas da imagem; fora do losango é transparente).
-- Piso de cerâmica cinza-bege de sala de cultivo, com rejunte. As variações mudam só pequenos detalhes
-  (manchas, desgaste) para não parecer repetido.
+## Tarefa 8: paredes do quarto (64×208 cada pedaço)
+- `assets/png/world/quarto_parede_esq.png` (desce para a esquerda) e `quarto_parede_dir.png` (desce para a direita).
+  Mesmo formato das paredes que você já fez: 176 de altura; a imagem tem 208 porque a base sobe 32 px de um lado ao outro.
+- Papel de parede verde-acinzentado com listras finas verticais, gasto, com uma mancha de umidade aqui e ali;
+  rodapé de madeira embaixo, moldura simples em cima.
+- `assets/png/world/quarto_parede_dir_janela.png`: o mesmo pedaço da direita com uma **janela** pequena
+  (caixilho de madeira, vidro azulado, cortina vinho meio fechada dos dois lados).
+- `assets/png/world/quarto_parede_esq_poster.png`: o mesmo pedaço da esquerda com um **pôster** colado
+  (fundo roxo escuro com uma folha verde grande, cantos com fita).
 
-## Tarefa 4: paredes (64×208 cada pedaço)
-- `assets/png/world/parede_esq.png` e `parede_dir.png`: um pedaço de parede de 1 tile de largura,
-  inclinado em isometria (a esquerda desce para a esquerda, a direita desce para a direita).
-  A parede tem 176 de altura; a imagem tem 208 porque a base sobe 32 px de um lado ao outro.
-- Parede de placas cinza-azuladas, rodapé de metal, acabamento em cima.
-- Extras opcionais no mesmo tamanho: `parede_dir_exaustor.png`, `parede_esq_ventilador.png`,
-  `parede_dir_mylar.png` (painel refletivo), `parede_esq_higrometro.png`.
+## Tarefa 9: móveis do quarto
+Cada móvel fica em cima do seu losango de chão. **O losango do móvel encosta na borda de baixo e nas laterais
+da imagem**; o resto da altura é o móvel subindo.
+- `assets/png/world/quarto_cama.png` (**192×160**, ocupa 2×1 tiles: o losango de baixo tem 192×96). Cama de
+  solteiro de madeira com cabeceira na ponta de cima-esquerda, colchão, travesseiro, coberta azul amarrotada.
+- `assets/png/world/quarto_pc_on.png` e `quarto_pc_off.png` (**128×160**, 1 tile). Escrivaninha de madeira simples
+  com um **PC antigo**: monitor CRT bege grande (a tela olha para a **direita-baixo**, para dentro do quarto),
+  teclado bege, mouse, gabinete bege embaixo da mesa. `_on`: tela verde-azulada acesa com algumas linhas de texto;
+  `_off`: tela cinza-escura apagada.
+- `assets/png/world/quarto_cadeira.png` (**128×112**, 1 tile). Cadeira de escritório velha, tecido azul-escuro,
+  encosto do lado direito-baixo (quem senta olha para o PC, que fica à esquerda-cima).
+- `assets/png/world/quarto_tapete.png` (**768×384**, o piso do quarto inteiro, quase tudo transparente).
+  Um tapete retangular vinho/rosado com borda e franja, deitado no chão no meio do quarto (um pouco abaixo do
+  centro da imagem), e uma camiseta azul largada perto do canto de baixo.
 
-## Tarefa 5: móveis
-- `assets/png/world/mesa.png` (120×100): mesa de madeira em isometria com balança digital e 2 potes de vidro.
-- `assets/png/world/timer_18.png` e `timer_12.png` (40×80): timer de lâmpada num poste;
-  luz verde (18/6) e luz laranja (12/12).
-- `assets/png/world/lampada_1.png` (128×48): refletor de metal pendurado (lâmpada fraca), versões
-  `_on` e `_off`. `assets/png/world/lampada_2_on.png` / `_off.png`: painel de LED retangular.
+## Tarefa 10: personagem fumando (64×96)
+- `assets/png/player/fumar_0.png`: o personagem de frente (o mesmo de `s_0`), parado, segurando um baseado aceso
+  na mão direita (lado esquerdo da imagem), braço baixo, ponta laranja acesa.
+- `assets/png/player/fumar_1.png`: o mesmo, tragando: a mão com o baseado na boca, olhos semicerrados,
+  ponta laranja mais forte. (A fumaça o jogo desenha.)
 
-## Tarefa 6 (opcional): ícones do HUD (24×24)
-- `assets/png/hud/` : mão, regador, saco de adubo, pacote de semente verde, pacote de semente roxa,
-  moeda, gota, folha, sol, lua, coração, estrela, lâmpada acesa, lâmpada apagada, pote de vidro.
+## Tarefa 11: a tela do PC
+- `assets/png/pc/monitor.png` (**500×332**): a moldura de um monitor CRT bege dos anos 90 vista de frente,
+  ocupando a imagem toda (cantos arredondados). A **área da tela fica em x=40, y=26, com 420×252**: pinte essa
+  área de quase preto (o jogo desenha a tela por cima). Embaixo da tela: uma marca inventada ("TUBOTRON"),
+  botões e um LED verde. Plástico bege, levemente amarelado pelo tempo.
+- `assets/png/pc/app_feira.png`, `app_loja.png`, `app_desligar.png` (**24×24**): ícones de área de trabalho
+  no estilo anos 90. Feira = folha verde com cifrão; Loja = pacote de correio; Desligar = botão de energia.
+
+## Tarefa 12: ícones novos do HUD (24×24)
+- `assets/png/hud/prensado.png`: tijolinho prensado marrom-esverdeado com uma fita bege em volta.
+- `assets/png/hud/semente_prensado.png`: saquinho plástico com fecho vermelho e 4 sementes marrons dentro.
 
 ---
 
 ## Para o Ronan (não precisa mandar ao Gemini)
-- Mande junto uma imagem de referência: `screens/hd_jogo.png` e `screens/hd_quadros.png`.
-- **Tarefas 1 a 6 entregues e instaladas** (03/12/2026). Já está tudo ligado: um PNG novo com o mesmo nome e tamanho
-  substitui o atual sem mexer em código. Para refinar uma peça, peça ao Gemini a mesma tarefa de novo.
-- O que **não** passar ao Gemini: mexer no código, na simulação ou no HUD. Dois agentes mexendo nos mesmos
-  arquivos dá conflito; arte em PNG é independente e não atrapalha.
+- Imagens de referência para mandar junto: `screens/q_dia.png` (o quarto com a arte provisória feita por código),
+  `screens/fumaca_feira.png` (a tela do PC) e `screens/gem_jogo.png` (a arte que ele já fez).
+- **Tudo já está ligado no código:** cada PNG que chegar com o nome e o tamanho certos entra sozinho no lugar
+  da arte provisória. Se faltar algum, o jogo continua usando a provisória daquela peça.
+- O piso e as paredes só trocam quando chegarem os 4 pisos e as 2 paredes básicas.
+- Tarefas 1 a 6 (personagem andando, sala de cultivo, vaso, timers, lâmpadas, ícones) foram entregues e instaladas
+  em 03/12/2026. A sala de cultivo com placas de metal e a mesa ficaram guardadas em
+  `assets/alternativas/sala_cultivo/`, para quando o jogo tiver uma segunda sala.
+- O que **não** passar ao Gemini: mexer no código, na simulação ou no HUD.

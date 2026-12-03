@@ -10,8 +10,9 @@ from game import hudart, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
-TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("adubo", "Adubo"),
-         ("semente:rapida", "Semente Rápida"), ("semente:lenta", "Semente Lenta")]
+TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("adubo", "Adubo"), ("prensado", "Prensado"),
+         ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
+         ("semente:lenta", "Semente Lenta")]
 
 C = pygame.Color
 GOOD, WARN, BAD = C("#7fd06a"), C("#e8c34a"), C("#e0604a")
@@ -36,7 +37,7 @@ def ink(surf, s, pos, color=INK, scale=1, anchor="topleft"):
 
 
 _tool_icons: dict[str, pygame.Surface] = {}
-SEED_PNG = {"b": "semente_verde", "v": "semente_roxa"}   # cor do bud -> pacote de semente
+SEED_PNG = {"rapida": "semente_verde", "lenta": "semente_roxa", "prensado": "semente_prensado"}
 
 
 def tool_icon(tool: str) -> pygame.Surface:
@@ -47,9 +48,9 @@ def tool_icon(tool: str) -> pygame.Surface:
         bud = None
         png = tool
         if tool.startswith("semente:"):
-            cor = GENETICS[tool.split(":", 1)[1]]["cor_bud"]
-            bud = sprites_gen.BUD[cor]
-            png = SEED_PNG.get(cor, "")
+            gen = tool.split(":", 1)[1]
+            bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
+            png = SEED_PNG.get(gen, "")
         img = hud_png(png) if png else None
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]
@@ -89,9 +90,14 @@ def draw_top(surf, world, speed: int) -> None:
     # luz
     on = world.lamp_on
     surf.blit(frame("placa", 156, 44), (138, 6))
-    surf.blit(icon("lampada" if on else "lampada_off", 2), (147, 19))
-    text(surf, f"Luz {world.photoperiod}/{24 - world.photoperiod}", (172, 11), CREAM)
-    text(surf, "acesa" if on else "apagada", (230, 11), GOLD if on else C("#9aa3ad"))
+    per = world.light_period
+    if world.has_timer:
+        surf.blit(icon("lampada" if on else "lampada_off", 2), (147, 19))
+        text(surf, f"Luz {per}/{24 - per}", (172, 11), CREAM)
+        text(surf, "acesa" if on else "apagada", (230, 11), GOLD if on else C("#9aa3ad"))
+    else:
+        surf.blit(icon("sol" if on else "lua", 2), (147, 19))
+        text(surf, "Luz natural 12/12", (172, 11), CREAM)
     text(surf, LAMPS[world.lamp_level]["nome"], (172, 25), SOFT)
     if speed > 1:
         surf.blit(frame("placa", 54, 26), (298, 6))
@@ -128,6 +134,8 @@ def draw_hotbar(surf, selected: int, world) -> None:
         count = None
         if tid == "adubo":
             count = world.inv.fert
+        elif tid == "prensado":
+            count = world.inv.prensado
         elif tid.startswith("semente:"):
             count = world.inv.seeds.get(tid.split(":", 1)[1], 0)
         if count is not None:
@@ -155,8 +163,10 @@ def draw_plant_tooltip(surf, plant) -> None:
     x, y = INTERNAL_W - w - 6, 74
     surf.blit(frame("papel", w, h), (x, y))
     st = plant.inspect_state()
-    ink(surf, st["genetica"], (x + 10, y + 8), scale=2)
-    ink(surf, st["fase"], (x + w - 10, y + 14), INK_MUTED, anchor="topright")
+    big = pixfont.width(st["genetica"], 2) + pixfont.width(st["fase"]) + 26 <= w
+    ink(surf, st["genetica"], (x + 10, y + (8 if big else 6)), scale=2 if big else 1)
+    ink(surf, st["fase"], (x + w - 10, y + 14) if big else (x + 10, y + 18), INK_MUTED,
+        anchor="topright" if big else "topleft")
     # linha do tempo das fases
     cur = STAGE_INDEX[plant.stage]
     tx, ty = x + 14, y + 36
@@ -288,14 +298,14 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 
 
 # ---------------------------------------------------------------- ajuda
-HELP = [("WASD", "andar (ou setas)"), ("1-5", "trocar ferramenta (ou roda do mouse)"),
+HELP = [("WASD", "andar (ou setas)"), ("1-7", "trocar ferramenta (ou roda do mouse)"),
         ("E", "usar no que está destacado"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
 
 
 def draw_help(surf) -> None:
-    w, h = 320, 52 + 15 * len(HELP) + 24
+    w, h = 372, 52 + 15 * len(HELP) + 24
     r = pygame.Rect(0, 0, w, h)
     r.center = (INTERNAL_W // 2, INTERNAL_H // 2 - 6)
     surf.blit(frame("papel", w, h), r)
@@ -305,72 +315,5 @@ def draw_help(surf) -> None:
         k = keycap(key)
         surf.blit(k, (r.x + 70 - k.get_width(), y))
         ink(surf, desc, (r.x + 78, y + 1))
-    ink(surf, "Mesa = loja e venda.  Poste = timer 18/6 ou 12/12.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
-    ink(surf, "A planta só flora com 12/12.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
-
-
-# ---------------------------------------------------------------- loja
-SHOP_ICON = {"vender": ("moeda", 2), "adubo": None, "vaso": ("vaso", 2), "lampada": ("lampada", 2)}
-
-
-def _shop_icon(item_id: str) -> pygame.Surface:
-    if item_id.startswith("semente:"):
-        return tool_icon(item_id)
-    if item_id == "adubo":
-        return tool_icon("adubo")
-    name, sc = SHOP_ICON[item_id]
-    return icon(name, sc)
-
-
-def draw_shop(surf, world, items, sel: int, msg: str) -> list[pygame.Rect]:
-    row_h = 32
-    w, h = 392, 62 + row_h * len(items) + 40
-    r = pygame.Rect(0, 0, w, h)
-    r.center = (INTERNAL_W // 2, INTERNAL_H // 2 + 4)
-    surf.blit(frame("papel", w, h), r)
-    ink(surf, "Loja da mesa", (r.x + 14, r.y + 12), scale=2)
-    money = f"{world.inv.money:.0f}"
-    mx = r.right - 14 - pixfont.width(money, 2)
-    surf.blit(icon("moeda", 2), (mx - 24, r.y + 14))
-    ink(surf, money, (mx, r.y + 12), scale=2)
-    pygame.draw.line(surf, INK_MUTED, (r.x + 12, r.y + 42), (r.right - 12, r.y + 42))
-    rows = []
-    for i, it in enumerate(items):
-        row = pygame.Rect(r.x + 10, r.y + 48 + i * row_h, w - 20, row_h - 2)
-        rows.append(row)
-        if i == sel:
-            pygame.draw.rect(surf, C("#d6bd8a"), row)
-            pygame.draw.rect(surf, C("#a8885a"), row, 1)
-            ink(surf, ">", (row.x + 3, row.y + 10), INK)
-        ic = _shop_icon(it["id"])
-        if not it["ok"]:
-            ic = ic.copy()
-            ic.set_alpha(90)
-        surf.blit(ic, ic.get_rect(center=(row.x + 24, row.centery)))
-        col = INK if it["ok"] else INK_MUTED
-        ink(surf, it["rotulo"], (row.x + 42, row.y + 3), col)
-        ink(surf, it.get("desc", ""), (row.x + 42, row.y + 16), INK_MUTED)
-        preco = it["preco"]
-        if it["id"] == "vender":
-            ptxt, pcol = f"+{-preco:.0f}", GREEN_INK if it["ok"] else INK_MUTED
-        else:
-            ptxt = f"{preco:.0f}"
-            pcol = (C("#a0402a") if preco > world.inv.money else INK) if it["ok"] else INK_MUTED
-        pw = pixfont.width(ptxt)
-        ink(surf, ptxt, (row.right - 8, row.y + 9), pcol, anchor="topright")
-        surf.blit(icon("moeda"), (row.right - 8 - pw - 13, row.y + 10))
-    if msg:
-        ink(surf, msg, (r.centerx, r.bottom - 34), INK, anchor="midtop")
-    # rodapé com teclas
-    parts = [("W", None), ("S", "escolher"), ("E", "comprar"), ("Esc", "fechar")]
-    total = sum(keycap(k).get_width() + (pixfont.width(d) + 12 if d else 2) for k, d in parts)
-    x = r.centerx - total // 2
-    y = r.bottom - 20
-    for k, d in parts:
-        kc = keycap(k)
-        surf.blit(kc, (x, y))
-        x += kc.get_width() + 2
-        if d:
-            ink(surf, d, (x + 2, y + 1), INK_MUTED)
-            x += pixfont.width(d) + 10
-    return rows
+    ink(surf, "PC = vender (Feira) e comprar (Loja). Prensado (4) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
+    ink(surf, "Sem lâmpada a janela dá 12/12 fraco. Com lâmpada, flora no 12/12.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")

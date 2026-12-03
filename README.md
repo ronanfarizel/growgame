@@ -10,19 +10,24 @@ py -3.12 -m venv .venv
 ```
 
 ## Como jogar
-- **WASD / setas:** andar. **1–5 ou roda do mouse:** ferramenta (mão, regador, adubo, sementes).
-- **E ou clique:** usar a ferramenta no que está destacado (vaso, mesa ou timer).
-- **Mesa:** loja (sementes, adubo, vaso extra, LED) e venda da colheita.
-- **Poste do timer:** alterna a luz entre 18/6 (vegetativo) e 12/12 (floração).
+Você começa num quarto pequeno com $ 120, um vaso, a luz da janela e um **prensado**. Nada de lâmpada ou tenda.
+- **WASD / setas:** andar. **1–7 ou roda do mouse:** ferramenta (mão, regador, adubo, prensado, sementes).
+- **Prensado (4) + E:** o personagem dichava um pedaço e fuma; saem 1–2 sementes do prensado. São 3 pedaços.
+- **E ou clique:** usar a ferramenta no que está destacado (vaso, PC ou timer).
+- **PC de tubo (escrivaninha):** **Feira** (mercado negro: preço muda todo dia e depende das estrelas) e
+  **Loja** (sementes, adubo, vaso, lâmpada).
+- **Luz:** sem lâmpada a planta vive da janela (12/12 natural, fraca: rende pouco). A **HPS barata** ($ 90) já vem
+  com o poste do timer; o **LED** ($ 350) rende mais e dá mais estrelas.
+- **Poste do timer:** alterna a lâmpada entre 18/6 (vegetativo) e 12/12 (floração).
 - **F5/F9:** salvar/carregar. **F2:** acelerar o tempo (x1, x10, x60). **H:** ajuda.
 
-Ciclo: plantar → regar e adubar → trocar para 12/12 → colher com a mão → vender → investir.
+Ciclo: dichavar o prensado → plantar → regar e adubar → florar no 12/12 → colher com a mão → vender no PC → investir.
 Falta ou excesso de água/adubo tira saúde. Mais saúde e mais luz rendem mais gramas e mais estrelas.
 
 ## Estrutura
 - `game/plant.py`: simulação da planta (sem pygame, testável).
-- `game/world.py`, `economy.py`, `clock.py`: estado, loja e tempo.
-- `game/scenes.py`, `ui.py`: telas e interface.
+- `game/world.py`, `economy.py`, `clock.py`: estado, mercado, loja e tempo.
+- `game/scenes.py`, `ui.py`: o quarto e a interface. `game/pc.py`: a tela do PC de tubo.
 - `game/procedural.py`: cenário gerado por código. `game/sprites_gen.py`: plantas e personagem gerados por código.
 - `game/assets.py`: escolhe entre a sua arte (PNG) e a gerada.
 - `assets/png/`: arte própria (veja [ARTE.md](ARTE.md)). `tools/exportar_base.py`: exporta a arte base para redesenhar.

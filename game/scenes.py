@@ -1,5 +1,7 @@
-"""Cenas: jogo (cômodo) e loja. A tela de inspeção da etapa 2 entra aqui como outra cena."""
+"""Cenas: jogo (quarto). O PC fica em pc.py; a tela de inspeção da etapa 2 entra como outra cena."""
 from __future__ import annotations
+
+import random
 
 import pygame
 
@@ -7,9 +9,8 @@ from game import procedural, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
-                         INTERNAL_W, INTERNAL_H, WALL_H)
-from game.economy import shop_items, buy
+from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
+                         DESK_POS, CHAIR_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE)
 from game.iso import screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -37,7 +38,14 @@ class GameScene(Scene):
         self.sprites = Sprites()
         self.bg, self.bg_origin = procedural.room_background()
         self.pot_img = procedural.pot()
-        self.table_img = procedural.table()
+        self.bed_img = procedural.bed()
+        self.desk_img = procedural.desk(True)
+        self.chair_img = procedural.chair()
+        self.sun = procedural.glow(64, (8, 7, 3), 0.5)
+        self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
+        self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
+        self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
+        self._rnd = random.Random(7)
         self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 1)
         self.hl_mouse = procedural.highlight_tile((255, 255, 255, 90))
         self.shadow_player = procedural.shadow(22, 8)
@@ -89,15 +97,26 @@ class GameScene(Scene):
         near = [n for n in near if n[0] <= REACH]
         return min(near)[1] if near else None
 
+    @property
+    def tool_id(self) -> str:
+        return ui.TOOLS[self.tool][0]
+
     def act(self) -> None:
+        if self.smoke_t >= 0:
+            return
+        if self.tool_id == "prensado":
+            self.start_smoke()
+            return
         t = self.target()
         if t is None:
             self.float_at("Chegue mais perto", self.player.x, self.player.y, 52)
             return
         obj = self.world.object_at(*t)
         cx, cy = t[0] + 0.5, t[1] + 0.5
-        if obj == "mesa":
-            self.game.push(ShopScene(self.game, self))
+        if obj == "pc":
+            from game.pc import PCScene
+            self.held.clear()
+            self.game.push(PCScene(self.game, self))
         elif obj == "timer":
             self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
         elif isinstance(obj, Pot):
@@ -106,8 +125,8 @@ class GameScene(Scene):
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
         obj = self.world.object_at(*t)
-        if obj == "mesa":
-            return "Loja"
+        if obj == "pc":
+            return "Ligar o PC"
         if obj == "timer":
             nxt = 12 if self.world.photoperiod == 18 else 18
             return f"Timer → {nxt}/{24 - nxt}"
@@ -117,7 +136,7 @@ class GameScene(Scene):
         if tool.startswith("semente:"):
             return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
         if pl is None:
-            return "Vaso vazio: sementes no 4 e 5"
+            return "Vaso vazio: escolha uma semente"
         if tool == "mao":
             return "Colher" if pl.harvestable else "Limpar vaso" if not pl.alive else "Ainda crescendo"
         if not pl.alive:
@@ -129,7 +148,7 @@ class GameScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
-            elif pygame.K_1 <= ev.key <= pygame.K_5:
+            elif pygame.K_1 <= ev.key < pygame.K_1 + len(ui.TOOLS):
                 self.tool = ev.key - pygame.K_1
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()
@@ -174,7 +193,11 @@ class GameScene(Scene):
     def update(self, dt: float) -> None:
         self.t += dt
         self.world.update(dt, self.speed)
-        self.player.update(dt, self.held, self.world.blocked)
+        if self.smoke_t >= 0:
+            self.update_smoke(dt)
+        else:
+            self.player.update(dt, self.held, self.world.blocked)
+        self._update_puffs(dt)
         self.sync_world()
         self.camera.follow(self.player.x, self.player.y)
         for f in self.floaters:
@@ -185,7 +208,73 @@ class GameScene(Scene):
             if self.banner_t <= 0:
                 self.banner = ""
 
+    # ---------- fumando o prensado ----------
+    def start_smoke(self) -> None:
+        if self.world.inv.prensado <= 0:
+            self.float_at("Acabou o prensado.", self.player.x, self.player.y, 52)
+            return
+        self.smoke_t = 0.0
+        self.held.clear()
+        self.player.moving, self.player.facing = False, "s"
+        self.float_at("Dichavando o prensado...", self.player.x, self.player.y, 60)
+
+    def smoke_raised(self) -> bool:
+        t = self.smoke_t
+        return 0.7 <= t < 1.4 or 2.3 <= t < 3.0
+
+    def _sprite_px(self, px: int, py: int) -> tuple[float, float]:
+        """Pixel do desenho do personagem -> ponto na tela do mundo."""
+        x, y = self._foot(self.player.x, self.player.y)
+        img = self.sprites.smoke[0]
+        return x - img.get_width() / 2 + px, y + A - img.get_height() + py
+
+    def update_smoke(self, dt: float) -> None:
+        before = self.smoke_t
+        self.smoke_t += dt
+        base = self.sprites.player_idle["s"][0]
+        from game import animate
+        raised = self.smoke_raised()
+        if int(before / 0.22) != int(self.smoke_t / 0.22):        # fio de fumaça da ponta acesa
+            tx, ty = self._sprite_px(*animate.joint_tip(base, raised))
+            self.puffs.append([tx, ty, 0.0, 1.4, 1.5, self._rnd.uniform(-4, 4)])
+        for mark in (1.5, 3.1):                                    # solta a fumaça da tragada
+            if before < mark <= self.smoke_t:
+                mx, my = self._sprite_px(*animate.mouth(base))
+                for k in range(7):
+                    self.puffs.append([mx + k * 2, my + self._rnd.uniform(-2, 2), -k * 0.06, 1.9,
+                                       3 + k * 0.6, 10 + self._rnd.uniform(-6, 10)])
+        if self.smoke_t >= SMOKE_SECONDS:
+            self.smoke_t = -1.0
+            n, msg = self.world.crumble_prensado()
+            self.float_at(msg, self.player.x, self.player.y, 60)
+            if n:
+                self.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == "semente:prensado")
+
+    def _update_puffs(self, dt: float) -> None:
+        for p in self.puffs:
+            p[2] += dt
+            if p[2] > 0:
+                p[0] += p[5] * dt
+                p[1] -= 26 * dt
+                p[4] += 5 * dt
+        self.puffs = [p for p in self.puffs if p[2] < p[3]]
+
+    def _draw_puffs(self, surf) -> None:
+        for x, y, age, life, rad, _ in self.puffs:
+            if age < 0:
+                continue
+            a = int(150 * (1 - age / life))
+            r = max(1, int(rad))
+            puff = pygame.Surface((r * 2 + 2, r * 2 + 2), pygame.SRCALPHA)
+            pygame.draw.circle(puff, (214, 214, 206, a), (r + 1, r + 1), r)
+            pygame.draw.circle(puff, (240, 240, 232, a), (r, r), max(1, r // 2))
+            surf.blit(puff, (round(x) - r, round(y) - r))
+
     # ---------- desenho ----------
+    @property
+    def daytime(self) -> bool:
+        return 6 <= self.world.clock.hour < 18
+
     def draw(self, surf, hud) -> None:
         cam, w = self.camera, self.world
         surf.fill((20, 17, 22))
@@ -193,7 +282,7 @@ class GameScene(Scene):
         surf.blit(self.bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
         self._draw_glow(surf)
         # destaque
-        t = self.target()
+        t = self.target() if self.smoke_t < 0 and self.tool_id != "prensado" else None
         if self.mouse_tile and self.mouse_tile != t:
             surf.blit(self.hl_mouse, cam.tile_origin(*self.mouse_tile))
         if t:
@@ -204,11 +293,15 @@ class GameScene(Scene):
         items = []
         for p in w.pots:
             items.append((depth(p.col + 0.5, p.row + 0.5), "pot", p))
-        items.append((depth(TABLE_POS[0] + 0.5, TABLE_POS[1] + 0.5), "mesa", None))
-        items.append((depth(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5), "timer", None))
+        items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
+        items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
+        items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
+        if w.has_timer:
+            items.append((depth(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5), "timer", None))
         items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
+        self._draw_puffs(surf)
         self._draw_light(surf)
         # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
         for status, bx, by in self._bubbles:
@@ -219,6 +312,9 @@ class GameScene(Scene):
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4))
+        elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
+            px, py = cam.to_screen(self.player.x, self.player.y)
+            ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54)
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
         ui.draw_top(hud, w, self.speed)
         pot = w.object_at(*t) if t else None
@@ -253,11 +349,23 @@ class GameScene(Scene):
         else:
             self._anchors[(pot.col, pot.row)] = (x, r.top - 4 * A)
 
-    def _draw_mesa(self, surf, _):
-        x, y = self._foot(TABLE_POS[0] + 0.5, TABLE_POS[1] + 0.5)
-        r = self.table_img.get_rect(midbottom=(x, y + 21 * A))
-        surf.blit(self.table_img, r)
-        self._anchors[TABLE_POS] = (x, r.top)
+    def _blit_furniture(self, surf, art, c: int, r: int) -> pygame.Rect:
+        img, (ox, oy) = art
+        x, y = self._foot(c, r)
+        rect = img.get_rect(topleft=(x - ox, y - oy))
+        surf.blit(img, rect)
+        return rect
+
+    def _draw_bed(self, surf, _):
+        self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
+
+    def _draw_desk(self, surf, _):
+        rect = self._blit_furniture(surf, self.desk_img, *DESK_POS)
+        x, _y = self._foot(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5)
+        self._anchors[DESK_POS] = (x, rect.top + 4 * A)
+
+    def _draw_chair(self, surf, _):
+        self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
 
     def _draw_timer(self, surf, _):
         x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)
@@ -273,18 +381,24 @@ class GameScene(Scene):
         p = self.player
         x, y = self._foot(p.x, p.y)
         surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
-        if p.moving:
+        if self.smoke_t >= 0:
+            img = self.sprites.smoke[1 if self.smoke_raised() else 0]
+        elif p.moving:
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:
             img = self.sprites.idle(p.facing, self.t)
         surf.blit(img, img.get_rect(midbottom=(x, y + A)))
 
     def _draw_glow(self, surf) -> None:
-        """Mancha de luz quente no piso embaixo da lâmpada (soma de cor, em anéis)."""
-        if not self.world.lamp_on:
+        """Luz que soma no piso: sol da janela (de dia) e a mancha embaixo da lâmpada (acesa)."""
+        w = self.world
+        if self.daytime:
+            sx, sy = self.camera.to_screen(WINDOW_PIECE + 0.5, 1.1)
+            surf.blit(self.sun, self.sun.get_rect(center=(sx, sy)), special_flags=pygame.BLEND_RGB_ADD)
+        if not (w.has_timer and w.lamp_on):
             return
         lx, ly = self.camera.to_screen(*LAMP_CENTER)
-        lvl = self.world.lamp_level
+        lvl = w.lamp_level
         if lvl not in self.lights:
             self.lights[lvl] = procedural.light_pool(lvl)
         pool, drop = self.lights[lvl]
@@ -292,13 +406,20 @@ class GameScene(Scene):
 
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
-        lx, ly = cam.to_screen(*LAMP_CENTER)
         on = w.lamp_on
         if not on:
-            if self._dark is None:
+            alpha = 50 if self.daytime else 125
+            if self._dark is None or self._dark.get_alpha() != alpha:
                 self._dark = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-                self._dark.fill((10, 12, 40, 120))
+                self._dark.fill((10, 12, 40, alpha))
+                self._dark.set_alpha(alpha)
             surf.blit(self._dark, (0, 0))
+            gx, gy = cam.to_screen(DESK_POS[0] + 1.0, DESK_POS[1] + 0.4)   # brilho do monitor no escuro
+            surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
+                      special_flags=pygame.BLEND_RGB_ADD)
+        if not w.has_timer:
+            return
+        lx, ly = cam.to_screen(*LAMP_CENTER)
         key = (w.lamp_level, on)
         if key not in self.lamps:
             self.lamps[key] = procedural.lamp(*key)
@@ -308,53 +429,3 @@ class GameScene(Scene):
         pygame.draw.rect(surf, procedural.METAL_D, (lx - 2 * A, top, A, lamp_y + 4 * A - top))
         pygame.draw.rect(surf, procedural.METAL[3], (lx - A, top, A, lamp_y + 4 * A - top))
         surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
-
-
-class ShopScene(Scene):
-    overlay = True
-
-    def __init__(self, game, game_scene: GameScene) -> None:
-        super().__init__(game)
-        self.gs = game_scene
-        self.sel = 0
-        self.rows: list[pygame.Rect] = []
-        self.msg = ""
-
-    def items(self):
-        return shop_items(self.gs.world)
-
-    def handle(self, ev) -> None:
-        n = len(self.items())
-        if ev.type == pygame.KEYDOWN:
-            if ev.key in (pygame.K_ESCAPE, pygame.K_q):
-                self.game.pop()
-            elif ev.key in (pygame.K_w, pygame.K_UP):
-                self.sel = (self.sel - 1) % n
-            elif ev.key in (pygame.K_s, pygame.K_DOWN):
-                self.sel = (self.sel + 1) % n
-            elif ev.key in (pygame.K_RETURN, pygame.K_e, pygame.K_SPACE):
-                self.buy(self.sel)
-        elif ev.type == pygame.MOUSEMOTION:
-            p = self.game.to_hud(ev.pos)
-            for i, r in enumerate(self.rows):
-                if r.collidepoint(p):
-                    self.sel = i
-        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            p = self.game.to_hud(ev.pos)
-            for i, r in enumerate(self.rows):
-                if r.collidepoint(p):
-                    self.buy(i)
-                    return
-            self.game.pop()
-
-    def buy(self, i: int) -> None:
-        items = self.items()
-        self.sel = i
-        self.msg = buy(self.gs.world, items[i]["id"])
-        self.sel = min(self.sel, len(self.items()) - 1)
-
-    def draw(self, surf, hud) -> None:
-        dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
-        dim.fill((10, 8, 6, 110))
-        hud.blit(dim, (0, 0))
-        self.rows = ui.draw_shop(hud, self.gs.world, self.items(), self.sel, self.msg)

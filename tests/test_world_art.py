@@ -15,11 +15,13 @@ def test_cenario_sem_png_usa_codigo(tmp_path, monkeypatch):
     pygame.init()
     monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
     assert procedural.pot().get_size() == (64, 44)
-    assert procedural.table().get_size() == (120, 100)
+    for art in (procedural.bed(), procedural.desk(True), procedural.chair()):
+        img, (ox, oy) = art
+        assert 0 < ox < img.get_width() and 0 < oy < img.get_height()
     assert procedural.switch(True).get_size() == (40, 80)
     assert procedural.lamp(2, True).get_size() == (128, 48)
     bg, origin = procedural.room_background()
-    assert bg.get_width() > 1000 and origin[1] > 0
+    assert bg.get_width() > 600 and origin[1] > 0
 
 
 def test_cenario_com_png_usa_a_arte():
@@ -57,3 +59,12 @@ def test_oeste_espelha_leste_com_quatro_quadros():
     s = assets.Sprites()
     for f in range(4):
         assert _bytes(s.player[("o", f)]) == _bytes(pygame.transform.flip(s.player[("l", f)], True, False))
+
+
+def test_moveis_png_ancorados_no_losango(tmp_path, monkeypatch):
+    pygame.init()
+    for name, size in (("quarto_cama", (192, 160)), ("quarto_pc_on", (128, 160))):
+        pygame.image.save(pygame.Surface(size, pygame.SRCALPHA), str(tmp_path / f"{name}.png"))
+    monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
+    assert procedural.bed()[1] == (64, 160 - 96)
+    assert procedural.desk(True)[1] == (64, 160 - 64)

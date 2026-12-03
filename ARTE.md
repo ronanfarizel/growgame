@@ -1,24 +1,30 @@
 # Guia de arte do GrowGame
 
 ## Resolução
-- **Mundo:** 1280×720. Piso isométrico 128×64, parede 176 de altura, **sprites 64×96**.
+- **Mundo:** 1280×720. Quarto de 6×6 tiles. Piso isométrico 128×64, parede 176 de altura, **sprites 64×96**.
 - **HUD:** 640×360 ampliado ×2 (pixel grande). Fonte, molduras e ícones do HUD ficam nessa escala.
-- **Cenário:** usa a arte PNG de `assets/png/world/` (zip do Gemini). Se faltar algum arquivo, aquela peça volta
-  a ser gerada por código (1x ampliado ×2). O piso e as paredes só trocam se os 4 pisos e as 2 paredes básicas existirem.
+- **Cenário:** usa a arte PNG de `assets/png/world/`. Se faltar algum arquivo, aquela peça volta a ser gerada
+  por código (1x ampliado ×2). O piso e as paredes só trocam se os 4 pisos e as 2 paredes básicas do quarto existirem.
 
 ## O que já aceita arte própria
 | O quê | Tamanho | Arquivo |
 |---|---|---|
 | Planta (cada fase) | 64×96 | `assets/png/plants/<genetica>_<fase>.png` ou `assets/png/plants/default_<fase>.png` |
 | Personagem (cada direção/quadro) | 64×96 | `assets/png/player/<dir>_<quadro>.png` |
-| Piso (4 variações) | 128×64 | `assets/png/world/piso_0.png` … `piso_3.png` |
-| Parede (1 pedaço) | 64×208 | `assets/png/world/parede_esq.png`, `parede_dir.png` |
-| Parede com detalhe | 64×208 | `parede_dir_mylar` (pedaço 1), `parede_dir_exaustor` (5), `parede_esq_ventilador` (4), `parede_esq_higrometro` (6) |
+| Piso de taco (4 variações) | 128×64 | `assets/png/world/quarto_piso_0.png` … `quarto_piso_3.png` |
+| Parede do quarto (1 pedaço) | 64×208 | `assets/png/world/quarto_parede_esq.png`, `quarto_parede_dir.png` |
+| Parede com janela / pôster | 64×208 | `quarto_parede_dir_janela` (pedaço 4), `quarto_parede_esq_poster` (pedaço 2) |
+| Cama (2×1 tiles) | 192×160 | `assets/png/world/quarto_cama.png` |
+| Escrivaninha com PC | 128×160 | `assets/png/world/quarto_pc_on.png` (`_off` também) |
+| Cadeira | 128×112 | `assets/png/world/quarto_cadeira.png` |
+| Tapete e roupa no chão | 768×384 | `assets/png/world/quarto_tapete.png` (o piso inteiro, quase tudo transparente) |
 | Vaso (terra na linha 8) | 64×44 | `assets/png/world/vaso.png` |
-| Mesa | 120×100 | `assets/png/world/mesa.png` |
 | Timer 18/6 e 12/12 | 40×80 | `assets/png/world/timer_18.png`, `timer_12.png` |
-| Lâmpada (nível 1 e 2) | 128×48 | `assets/png/world/lampada_<1|2>_<on|off>.png` |
-| Ícone da barra/loja | 24×24 | `assets/png/hud/<nome>.png` (mao, regador, adubo, semente_verde, semente_roxa…) |
+| Lâmpada (1 = HPS, 2 = LED) | 128×48 | `assets/png/world/lampada_<1|2>_<on|off>.png` |
+| Personagem fumando | 64×96 | `assets/png/player/fumar_0.png` (baseado na mão), `fumar_1.png` (tragando) |
+| Moldura do monitor do PC | 500×332 | `assets/png/pc/monitor.png` (tela em x=40, y=26, 420×252) |
+| Ícones da área de trabalho | 24×24 | `assets/png/pc/app_feira.png`, `app_loja.png`, `app_desligar.png` |
+| Ícone da barra/loja | 24×24 | `assets/png/hud/<nome>.png` (mao, regador, adubo, prensado, semente_prensado, semente_verde, semente_roxa…) |
 | Personagem (folha única, alternativa) | 256×384 (4 quadros) ou 256×192 (2) | `assets/png/player.png` (colunas s, n, l, o) |
 
 - **Genéticas:** `rapida`, `lenta`. **Fases:** `semente`, `muda`, `vegetativo`, `floracao`, `pronta`, `morta`.
@@ -54,7 +60,9 @@ A arte parada ganha movimento sozinha:
 2. Desenhe ou peça a arte, salve em `assets/png/` com o nome certo.
 3. Rode o jogo.
 
-Instalado em `assets/png/`: plantas do primeiro zip (`growgame_all_sprites_bundle.zip`) e personagem, cenário
-e ícones do Gemini (`growgame_todas_tarefas_1_a_6.zip`).
+Instalado em `assets/png/`: plantas do primeiro zip (`growgame_all_sprites_bundle.zip`) e personagem, vaso, timers,
+lâmpadas e ícones do Gemini (`growgame_todas_tarefas_1_a_6.zip`). O quarto, os móveis, o PC e o personagem fumando
+ainda são arte provisória feita por código: o pedido ao Gemini está em `docs/BRIEFING_GEMINI.md` (tarefas 7 a 12).
+A sala de cultivo com placas de metal e a mesa (tarefas 3 a 5) estão em `assets/alternativas/sala_cultivo/`.
 Alternativas guardadas em `assets/alternativas/`: `player_casual/` e `player_zip1/` (personagem do primeiro zip,
 quadros 0–1). Para usar uma, copie os PNG dela por cima de `assets/png/player/`.

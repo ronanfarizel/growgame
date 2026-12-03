@@ -4,7 +4,9 @@ from game.world import World
 
 def test_save_load_identico(tmp_path):
     w = World()
+    w.inv.seeds["rapida"] = 1
     w.use_tool("semente:rapida", w.pots[0])
+    w.lamp_level = 1
     w.update(60, speed=10)
     w.add_pot()
     w.toggle_timer()
@@ -16,9 +18,21 @@ def test_save_load_identico(tmp_path):
 def test_loop_de_compra_e_venda():
     w = World()
     w.inv.harvest.append({"genetic": "rapida", "grams": 20.0, "stars": 2})
-    from game.economy import buy
+    from game.economy import buy, sell, market_factor
     m0 = w.inv.money
-    buy(w, "vender")
-    assert w.inv.money == m0 + 20 * 4.0
+    sell(w)
+    assert abs(w.inv.money - (m0 + 20 * 4.0 * market_factor(w.clock.day))) < 1e-9
+    assert not w.inv.harvest
     buy(w, "vaso")
     assert len(w.pots) == 2
+
+
+def test_save_antigo_vai_para_o_quarto():
+    w = World()
+    d = w.to_dict()
+    d["versao"] = 1
+    d["pots"] = [{"col": 4, "row": 4, "plant": None}, {"col": 2, "row": 4, "plant": None}]
+    del d["inv"]["prensado"]
+    w2 = World.from_dict(d)
+    assert [(p.col, p.row) for p in w2.pots] == [(2, 2), (1, 2)]
+    assert w2.inv.prensado >= 0

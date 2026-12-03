@@ -18,7 +18,7 @@ TITLE = "GrowGame"
 # Grade isométrica 2:1
 TILE_W, TILE_H = 128, 64
 WALL_H = 176
-ROOM_COLS, ROOM_ROWS = 8, 8
+ROOM_COLS, ROOM_ROWS = 6, 6        # quarto pequeno
 
 # Sprites
 SPRITE_W, SPRITE_H = 64, 96
@@ -32,29 +32,42 @@ LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoper�
 PLAYER_SPEED = 3.0            # tiles por segundo
 REACH = 1.6                   # distância máxima para interagir (em tiles)
 
-# Genéticas (protótipo: duas)
+# Genéticas. preco_semente None = não se compra (só sai do prensado).
 GENETICS = {
+    "prensado": {"nome": "Prensado", "veg_dias": 1.5, "flor_dias": 2, "rend_base": 20.0,
+                 "preco_g": 3.0, "preco_semente": None, "cor_bud": "b"},
     "rapida": {"nome": "Rápida", "veg_dias": 1, "flor_dias": 1.5, "rend_base": 28.0,
                "preco_g": 4.0, "preco_semente": 20, "cor_bud": "b"},
     "lenta": {"nome": "Lenta", "veg_dias": 2, "flor_dias": 3, "rend_base": 55.0,
               "preco_g": 5.0, "preco_semente": 45, "cor_bud": "v"},
 }
 
-# Lâmpadas: nível -> potência e preço
+# Luz: nível 0 = só a janela (luz natural 12/12, fraca); 1 = HPS barata; 2 = LED.
 LAMPS = {
-    1: {"nome": "Lâmpada fraca", "potencia": 0.6, "preco": 0},
+    0: {"nome": "Só a janela", "potencia": 0.25, "preco": 0},
+    1: {"nome": "HPS barata", "potencia": 0.55, "preco": 90},
     2: {"nome": "LED forte", "potencia": 1.0, "preco": 350},
 }
+WINDOW_PHOTOPERIOD = 12       # sem lâmpada a planta vive da luz da janela: 12 h de dia
 
 # Economia
-START_MONEY = 150
-START_SEEDS = {"rapida": 3, "lenta": 0}
-START_FERT = 2
+START_MONEY = 120
+START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
+START_FERT = 0
+START_PRENSADO = 3            # pedaços de prensado: cada um, dichavado, solta 1-2 sementes
+SMOKE_SECONDS = 4.0           # duração da animação de fumar
 FERT_PACK = 5
 FERT_PACK_PRICE = 30
-POT_PRICE = 120
-POT_SLOTS = [(2, 2), (4, 2), (2, 4), (4, 4)]   # posições possíveis dos vasos
-TABLE_POS = (6, 1)
-SWITCH_POS = (0, 6)
-LAMP_CENTER = (3.5, 3.5)
+POT_PRICE = 60
 STAR_PRICE = {1: 0.7, 2: 1.0, 3: 1.4}
+
+# Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
+POT_SLOTS = [(2, 2), (1, 2), (2, 1), (1, 1)]  # posições possíveis dos vasos (o 1º já vem)
+LAMP_CENTER = (2.0, 2.0)
+SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
+BED_TILES = [(4, 0), (5, 0)]
+DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
+CHAIR_POS = (1, 4)
+WINDOW_PIECE = 4              # pedaço da parede da direita com a janela
+POSTER_PIECE = 2              # pedaço da parede da esquerda com o pôster
+PLAYER_START = (4.3, 3.2)
