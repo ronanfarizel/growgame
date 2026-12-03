@@ -263,3 +263,15 @@ A Feira virou o **Papo**, um app de mensagens no PC de tubo (estilo 1998), onde 
 - Mesmo estilo e mesmo peso de contorno de `app_loja.png` e `app_desligar.png`, para os três ficarem juntos na área de trabalho.
 - Não use nada parecido com o logo de WhatsApp, Telegram ou outro app real (nem o telefone dentro do balão, nem o avião de papel).
 - O `app_feira.png` antigo não é mais usado: não precisa mexer nele.
+
+## Tarefa 28: retratos dos encontros (128×176 cada)
+Agora gente bate na porta do quarto e a conversa vira uma cena de diálogo: o visitante entra pela esquerda,
+o personagem do jogador pela direita, e a caixa de texto fica embaixo (cobre as ~30 linhas de baixo do retrato).
+Veja `screens/e_viz_3_escolha.png` e `screens/e_moto_2_fala.png` (os retratos de lá são provisórios, feitos por código).
+- `assets/png/retratos/<nome>.png`, **128×176**, fundo transparente, do peito para cima, de frente e olhando
+  um pouco para a direita (o jogo espelha o do jogador). Cabeça grande, olhos expressivos, contorno escuro.
+- `eu.png`: o personagem do jogo (moletom verde com capuz, barba), o mesmo do `player/s_0.png`.
+- `motoboy.png`: o Biel, motoboy do bairro, jaqueta laranja, capacete aberto com a viseira levantada.
+- `vizinha.png`: Dona Zuleide, senhora do corredor, cabelo grisalho armado, óculos, cardigã roxo com broche. Desconfiada.
+- `comprador.png`: comprador que aparece na porta, boné e camiseta azul, sorriso meio sem graça.
+- Personagens originais: nada copiado de outro jogo.

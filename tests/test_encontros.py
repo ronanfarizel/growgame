@@ -1,0 +1,90 @@
+import random
+
+from game import encounters
+from game.config import ENC_PORTA_GRAMS, ENC_PORTA_HEAT, ENC_VIZINHA_HEAT, ENC_PORTA_REP
+from game.world import World
+
+
+def _run(enc, picks):
+    """Percorre o roteiro como o jogador faria, escolhendo as opções da lista (índices) quando aparecem."""
+    steps, i, said = list(enc.steps), 0, []
+    picks = list(picks)
+    while i < len(steps):
+        st = steps[i]
+        if "choices" in st:
+            ch = st["choices"][picks.pop(0)]
+            assert ch["ok"], ch["why"]
+            steps[i + 1:i + 1] = ch["do"](None) or []
+        else:
+            said.append((st["who"], st["text"]))
+        i += 1
+    return said
+
+
+def _hours(w, n):
+    for _ in range(n):
+        w.update(60, speed=1)
+
+
+def test_motoboy_aparece_uma_vez_depois_do_primeiro_pedido():
+    w = World()
+    assert encounters.tick(w, w.abs_hour + 1) is None
+    w.market.next_id = 2                          # já chegou uma mensagem de comprador
+    assert encounters.tick(w, w.abs_hour + 1) == "motoboy"
+    assert encounters.tick(w, w.abs_hour + 2) != "motoboy"
+    said = _run(encounters.build(w, "motoboy"), [0])
+    assert any("Biel" in t for _, t in said)
+
+
+def test_vizinha_so_com_calor_e_respeita_o_intervalo():
+    w = World()
+    w.market.next_id = 1
+    w.enc["seen"].append("motoboy")
+    w.market.heat = ENC_VIZINHA_HEAT - 1
+    assert all(encounters.tick(w, 24 + h) != "vizinha" for h in range(9, 21))
+    w.market.heat = 90
+    hits = [24 + h for h in range(24 * 10) if encounters.tick(w, 24 + h) == "vizinha"]
+    assert hits and all(b - a >= 48 for a, b in zip(hits, hits[1:]))
+    assert all(9 <= h % 24 <= 21 for h in hits)
+
+
+def test_vizinha_bolo_esfria_e_custa():
+    w = World()
+    w.market.heat, w.inv.money = 50, 100
+    _run(encounters.vizinha(w, random.Random(1)), [1])
+    assert w.market.heat == 35 and w.inv.money == 85
+    w.inv.money = 5
+    enc = encounters.vizinha(w, random.Random(1))
+    assert not enc.steps[-1]["choices"][1]["ok"]
+
+
+def test_comprador_na_porta_vende_na_mao_e_esquenta():
+    w = World()
+    w.market.rep = ENC_PORTA_REP
+    w.inv.harvest = [{"genetic": "rapida", "grams": 8.0, "stars": 2}]
+    w.inv.ziplock, money, heat = 2, w.inv.money, w.market.heat
+    enc = encounters.door_buyer(w, random.Random(3))
+    _run(enc, [0])
+    total = round(ENC_PORTA_GRAMS * encounters.door_price(w), 2)
+    assert w.inv.harvest_grams() == 8 - ENC_PORTA_GRAMS and w.inv.ziplock == 1
+    assert abs(w.inv.money - money - total) < 0.01 and w.market.heat == heat + ENC_PORTA_HEAT
+
+
+def test_comprador_na_porta_vira_pedido_no_papo():
+    w = World()
+    w.market.rep = ENC_PORTA_REP
+    enc = encounters.door_buyer(w, random.Random(3))
+    assert not enc.steps[-1]["choices"][0]["ok"]          # sem produto
+    _run(enc, [1])
+    o = w.market.orders[-1]
+    assert o.buyer == enc.name and o.status == "novo" and len(o.chat) == 2
+
+
+def test_encontro_fica_pendente_no_save(tmp_path):
+    from game.save import save, load
+    w = World()
+    w.market.next_id = 2
+    _hours(w, 1)
+    assert w.pending_encounter == "motoboy"
+    w2 = load(save(w, tmp_path / "s.json"))
+    assert w2.pending_encounter == "motoboy" and "motoboy" in w2.enc["seen"]

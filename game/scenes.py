@@ -212,6 +212,14 @@ class GameScene(Scene):
         if self.world.events:
             self.banner_queue += self.world.events
             self.world.events.clear()
+        if self.world.pending_encounter and self.smoke_t < 0:      # alguém bateu na porta
+            from game import encounters
+            from game.dialogo import DialogScene
+            enc = encounters.build(self.world, self.world.pending_encounter)
+            self.world.pending_encounter = None
+            self.held.clear()
+            self.game.push(DialogScene(self.game, self, enc))
+            return
         if self.smoke_t >= 0:
             self.update_smoke(dt)
         else:

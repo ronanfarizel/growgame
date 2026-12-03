@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
                          BED_TILES, DESK_POS, CHAIR_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS)
-from game import orders
+from game import encounters, orders
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import Plant
@@ -31,6 +31,8 @@ class World:
         self.player_pos = list(PLAYER_START)
         self.market = Market()
         self.events: list[str] = []      # mensagens da Feira e do correio para o HUD (não vão para o save)
+        self.enc: dict = {"last": {}, "seen": []}   # encontros no quarto: quando cada um veio por último
+        self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
 
     @property
     def abs_hour(self) -> int:
@@ -100,6 +102,7 @@ class World:
                 if p.plant:
                     p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period)
             self.events += orders.tick(self, start_hour_abs + i)
+            self.pending_encounter = self.pending_encounter or encounters.tick(self, start_hour_abs + i)
 
     # ---------- ações ----------
     def toggle_timer(self) -> str:
@@ -170,6 +173,8 @@ class World:
                      for p in self.pots],
             "player_pos": list(self.player_pos),
             "market": self.market.to_dict(),
+            "enc": self.enc,
+            "pending_encounter": self.pending_encounter,
         }
 
     @classmethod
@@ -184,6 +189,8 @@ class World:
         w.player_pos = list(d["player_pos"])
         if "market" in d:
             w.market = Market.from_dict(d["market"])
+        w.enc = d.get("enc", {"last": {}, "seen": []})
+        w.pending_encounter = d.get("pending_encounter")
         if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
             for p, slot in zip(w.pots, POT_SLOTS):
                 p.col, p.row = slot

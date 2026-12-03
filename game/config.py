@@ -84,6 +84,14 @@ DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
 BUYERS = ["Magrão", "Tia Cida", "DJ Brisa", "Careca", "Dona Neide", "Rasta", "Professor", "Baixinho",
           "Biscoito", "Playboy da 7", "Fumaça", "Galego"]
 
+# Encontros no quarto (cena de diálogo): quem bate na porta, quando e o que muda.
+ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
+ENC_VIZINHA_HEAT = 35                     # a vizinha só sente o cheiro com o calor a partir daqui
+ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN = 0.12, 48    # chance por hora; horas até ela poder voltar
+ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação
+ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
+ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esquenta
+
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
 POT_SLOTS = [(2, 2), (1, 2), (2, 1), (1, 1)]  # posições possíveis dos vasos (o 1º já vem)
 LAMP_CENTER = (2.0, 2.0)
