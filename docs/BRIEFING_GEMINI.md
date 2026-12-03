@@ -272,6 +272,8 @@ Veja `screens/e_viz_3_escolha.png` e `screens/e_moto_2_fala.png` (os retratos de
   um pouco para a direita (o jogo espelha o do jogador). Cabeça grande, olhos expressivos, contorno escuro.
 - `eu.png`: o personagem do jogo (moletom verde com capuz, barba), o mesmo do `player/s_0.png`.
 - `motoboy.png`: o Biel, motoboy do bairro, jaqueta laranja, capacete aberto com a viseira levantada.
-- `vizinha.png`: Dona Zuleide, senhora do corredor, cabelo grisalho armado, óculos, cardigã roxo com broche. Desconfiada.
+- `vizinha.png`: **Dona Marta**, uns 70 anos, mora no fim do corredor. Fuma para aliviar a dor nas costas:
+  sabe muito bem o que é o cheiro. Cabelo grisalho preso num coque meio desfeito, óculos na ponta do nariz,
+  cardigã roxo gasto, rugas de quem ri muito, olhar esperto. Pode ter um cigarrinho apagado atrás da orelha.
 - `comprador.png`: comprador que aparece na porta, boné e camiseta azul, sorriso meio sem graça.
 - Personagens originais: nada copiado de outro jogo.

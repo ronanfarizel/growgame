@@ -48,14 +48,21 @@ def test_vizinha_so_com_calor_e_respeita_o_intervalo():
     assert all(9 <= h % 24 <= 21 for h in hits)
 
 
-def test_vizinha_bolo_esfria_e_custa():
+def test_dona_marta_dar_esfria_e_vender_paga():
+    from game.config import MARTA_GRAMS
     w = World()
-    w.market.heat, w.inv.money = 50, 100
-    _run(encounters.vizinha(w, random.Random(1)), [1])
-    assert w.market.heat == 35 and w.inv.money == 85
-    w.inv.money = 5
+    w.market.heat = 50
+    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 1}]
     enc = encounters.vizinha(w, random.Random(1))
-    assert not enc.steps[-1]["choices"][1]["ok"]
+    assert enc.name == "Dona Marta"
+    _run(enc, [0])                                # dar um pouco
+    assert w.market.heat == 30 and w.inv.harvest_grams() == 10 - MARTA_GRAMS
+    money = w.inv.money
+    _run(encounters.vizinha(w, random.Random(1)), [1])      # vender
+    assert w.inv.money > money and w.inv.harvest_grams() == 10 - 2 * MARTA_GRAMS
+    w.inv.harvest.clear()
+    enc = encounters.vizinha(w, random.Random(1))
+    assert not enc.steps[-1]["choices"][0]["ok"] and not enc.steps[-1]["choices"][1]["ok"]
 
 
 def test_comprador_na_porta_vende_na_mao_e_esquenta():
