@@ -61,6 +61,28 @@ FERT_PACK_PRICE = 30
 POT_PRICE = 60
 STAR_PRICE = {1: 0.7, 2: 1.0, 3: 1.4}
 
+# Loja: tudo chega pelo correio, no mínimo SHOP_DELIVERY_HOURS depois da compra.
+SHOP_DELIVERY_HOURS = 5
+ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 8       # saquinhos: cada pedido despachado usa 1
+TESOURA_PRICE = 25                        # sem tesoura, a colheita é na mão e perde qualidade
+HAND_HARVEST_GRAMS = 0.85                 # colher na mão: 15% menos gramas e 1 estrela a menos
+START_ZIPLOCK = 0
+
+# Feira: pedidos de compradores, entrega por motoboy, reputação e calor.
+MOTOBOY_FEE = 12                          # cada despacho paga o motoboy
+MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pagar)
+ATRAVESSADOR = 0.6                        # vender tudo de uma vez para o atravessador paga 60% do preço
+ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes do comprador desistir
+ORDER_MAX_OPEN = 3                        # pedidos novos esperando resposta, no máximo
+ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
+REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 50, 4, -12, -1, -3
+HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas/2) e cai 2 por hora
+HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz
+DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
+                  (1, 9, "amanhã de manhã"), (1, 15, "amanhã à tarde")]   # (dias depois, hora, rótulo)
+BUYERS = ["Magrão", "Tia Cida", "DJ Brisa", "Careca", "Dona Neide", "Rasta", "Professor", "Baixinho",
+          "Biscoito", "Playboy da 7", "Fumaça", "Galego"]
+
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
 POT_SLOTS = [(2, 2), (1, 2), (2, 1), (1, 1)]  # posições possíveis dos vasos (o 1º já vem)
 LAMP_CENTER = (2.0, 2.0)

@@ -1,0 +1,193 @@
+import random
+
+from game import orders
+from game.config import (MOTOBOY_FEE, SHOP_DELIVERY_HOURS, ZIPLOCK_PACK, REP_START, REP_DELIVERED, REP_FAILED,
+                         ATRAVESSADOR, HAND_HARVEST_GRAMS)
+from game.economy import buy, sell, lot_value
+from game.orders import Order, answer, slots, tick, dispatch_now, cancel
+from game.world import World
+
+
+def _world(grams=30.0, stars=2, ziplock=5, money=200.0):
+    w = World()
+    w.inv.harvest = [{"genetic": "rapida", "grams": grams, "stars": stars}] if grams else []
+    w.inv.ziplock, w.inv.money = ziplock, money
+    return w
+
+
+def _order(w, grams=10, min_stars=1, genetic=None, deliver_in=20):
+    now = w.abs_hour
+    o = Order(id=w.market.next_id, buyer="Teste", grams=grams, min_stars=min_stars, genetic=genetic, price_g=6.0,
+              created=now, answer_by=now + 4, deliver_by=now + deliver_in)
+    w.market.next_id += 1
+    w.market.orders.append(o)
+    return o
+
+
+def _pass_hours(w, n):
+    msgs = []
+    for _ in range(n):
+        w.update(60, speed=1)
+        msgs += w.events
+        w.events.clear()
+    return msgs
+
+
+def test_pronta_entrega_despacha_e_comprador_paga_depois():
+    w = _world()
+    o = _order(w)
+    msg = answer(w, o.id, "agora")
+    assert "Motoboy saiu" in msg and o.status == "a_caminho"
+    assert w.inv.harvest_grams() == 20 and w.inv.ziplock == 4 and w.inv.money == 200 - MOTOBOY_FEE
+    msgs = _pass_hours(w, 1)
+    assert o.status == "entregue" and any("pagou" in m for m in msgs)
+    assert w.inv.money == 200 - MOTOBOY_FEE + o.total
+    assert w.market.rep == REP_START + REP_DELIVERED
+
+
+def test_pronta_entrega_explica_o_que_falta():
+    w = _world(grams=5)
+    assert "falta produto" in answer(w, _order(w).id, "agora")
+    w = _world(ziplock=0)
+    assert "zip lock" in answer(w, _order(w).id, "agora")
+    w = _world(money=5)
+    assert "motoboy" in answer(w, _order(w).id, "agora")
+    w = _world(stars=1)
+    assert "falta produto" in answer(w, _order(w, min_stars=2).id, "agora")
+
+
+def test_horario_marcado_motoboy_passa_na_hora():
+    w = _world()                                  # dia 1, 08:00
+    o = _order(w)
+    opts = slots(o, w.abs_hour)
+    assert [label for label, _ in opts][:2] == ["hoje à tarde (15h)", "hoje à noite (20h)"]
+    assert "Combinado" in answer(w, o.id, opts[0][1])
+    _pass_hours(w, 6)                             # 14:00: ainda não saiu
+    assert o.status == "aceito" and w.inv.harvest_grams() == 30
+    _pass_hours(w, 1)                             # 15:00: motoboy passa
+    assert o.status == "a_caminho"
+
+
+def test_horario_fora_do_prazo_nao_aparece():
+    w = _world()
+    o = _order(w, deliver_in=10)                  # até 18h
+    assert [h % 24 for _, h in slots(o, w.abs_hour)] == [15]
+
+
+def test_furar_tira_reputacao():
+    w = _world()
+    o = _order(w)
+    answer(w, o.id, slots(o, w.abs_hour)[0][1])
+    w.inv.harvest.clear()                         # vendeu para outro antes
+    msgs = _pass_hours(w, 7)
+    assert o.status == "furou" and any("Furou" in m for m in msgs)
+    assert w.market.rep == REP_START + REP_FAILED
+
+
+def test_despachar_antes_e_cancelar():
+    w = _world()
+    o = _order(w)
+    answer(w, o.id, slots(o, w.abs_hour)[0][1])
+    assert "Motoboy saiu" in dispatch_now(w, o.id)
+    w2 = _world()
+    o2 = _order(w2)
+    answer(w2, o2.id, slots(o2, w2.abs_hour)[0][1])
+    assert "Desmarcou" in cancel(w2, o2.id) and w2.market.rep == REP_START + REP_FAILED
+
+
+def test_sem_resposta_comprador_desiste():
+    w = _world()
+    o = _order(w)
+    _pass_hours(w, 4)
+    assert o.status == "expirou"
+
+
+def test_recusar():
+    w = _world()
+    o = _order(w)
+    assert "Recusou" in answer(w, o.id, "recusar") and o.status == "recusado"
+    assert w.market.rep == REP_START
+
+
+def test_gasta_primeiro_o_lote_pior_que_serve():
+    w = _world(grams=0)
+    w.inv.harvest = [{"genetic": "rapida", "grams": 8.0, "stars": 3},
+                     {"genetic": "lenta", "grams": 8.0, "stars": 1},
+                     {"genetic": "rapida", "grams": 8.0, "stars": 2}]
+    o = _order(w, grams=10, min_stars=2)
+    answer(w, o.id, "agora")
+    left = {(h["stars"], h["grams"]) for h in w.inv.harvest}
+    assert left == {(3, 6.0), (1, 8.0)}
+
+
+def test_calor_alto_pode_rodar_na_blitz():
+    w = _world(grams=200, ziplock=50, money=1000)
+    w.market.heat = 100
+    seized = 0
+    for _ in range(20):
+        o = _order(w)
+        orders.dispatch(w, o, random.Random(len(w.market.orders)))
+        seized += o.status == "rodou"
+        w.market.heat = 100
+    assert 0 < seized < 20
+
+
+def test_pedidos_chegam_com_o_tempo():
+    w = _world()
+    msgs = _pass_hours(w, 48)
+    assert any("Pedido novo" in m for m in msgs)
+    assert all(o.status != "novo" or o.answer_by > w.abs_hour for o in w.market.orders)
+
+
+def test_loja_entrega_em_5_horas():
+    w = _world()
+    msg = buy(w, "ziplock")
+    assert "chega às 13:00" in msg and w.inv.ziplock == 5
+    _pass_hours(w, SHOP_DELIVERY_HOURS - 1)
+    assert w.inv.ziplock == 5
+    msgs = _pass_hours(w, 1)
+    assert w.inv.ziplock == 5 + ZIPLOCK_PACK and any("correio" in m for m in msgs)
+
+
+def test_lampada_e_tesoura_a_caminho_nao_compram_de_novo():
+    w = _world(money=1000)
+    buy(w, "lampada")
+    buy(w, "tesoura")
+    assert buy(w, "lampada") == "Indisponível." and buy(w, "tesoura") == "Indisponível."
+    _pass_hours(w, SHOP_DELIVERY_HOURS)
+    assert w.lamp_level == 1 and w.inv.tesoura
+
+
+def test_atravessador_paga_menos():
+    w = _world()
+    expected = lot_value(w.inv.harvest[0], w.clock.day) * ATRAVESSADOR
+    money = w.inv.money
+    assert "Atravessador" in sell(w)
+    assert abs(w.inv.money - money - expected) < 0.01
+
+
+def test_colher_na_mao_perde_qualidade():
+    from game.plant import Plant
+    w1, w2 = World(), World()
+    w2.inv.tesoura = True
+    for w in (w1, w2):
+        w.pots[0].plant = Plant("rapida")
+        w.pots[0].plant.stage = "pronta"
+        w.pots[0].plant.health_sum, w.pots[0].plant.health_n = 1.0, 1
+        w.pots[0].plant.light_sum, w.pots[0].plant.light_n = 1.0, 1
+    assert "na mão" in w1.use_tool("mao", w1.pots[0])
+    assert "tesoura" in w2.use_tool("mao", w2.pots[0])
+    a, b = w1.inv.harvest[0], w2.inv.harvest[0]
+    assert a["grams"] == round(b["grams"] * HAND_HARVEST_GRAMS, 1) and a["stars"] == max(1, b["stars"] - 1)
+
+
+def test_save_guarda_pedidos_e_entregas(tmp_path):
+    from game.save import save, load
+    w = _world()
+    o = _order(w)
+    answer(w, o.id, slots(o, w.abs_hour)[0][1])
+    buy(w, "adubo")
+    w.market.heat = 33
+    w2 = load(save(w, tmp_path / "s.json"))
+    assert w2.market.get(o.id).status == "aceito" and w2.market.deliveries == w.market.deliveries
+    assert w2.market.heat == 33 and w2.inv.ziplock == w.inv.ziplock

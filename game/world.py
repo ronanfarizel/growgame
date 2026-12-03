@@ -7,8 +7,10 @@ from dataclasses import dataclass
 
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
-                         BED_TILES, DESK_POS, CHAIR_POS, PLAYER_START, WINDOW_PHOTOPERIOD)
+                         BED_TILES, DESK_POS, CHAIR_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS)
+from game import orders
 from game.economy import Inventory
+from game.orders import Market
 from game.plant import Plant
 
 
@@ -27,6 +29,13 @@ class World:
         self.lamp_level = 0
         self.pots: list[Pot] = [Pot(*POT_SLOTS[0])]
         self.player_pos = list(PLAYER_START)
+        self.market = Market()
+        self.events: list[str] = []      # mensagens da Feira e do correio para o HUD (não vão para o save)
+
+    @property
+    def abs_hour(self) -> int:
+        """Hora absoluta (dia * 24 + hora): a régua de tempo dos pedidos e entregas."""
+        return self.clock.day * 24 + self.clock.hour
 
     # ---------- espaço ----------
     def inside(self, c: int, r: int) -> bool:
@@ -90,6 +99,7 @@ class World:
             for p in self.pots:
                 if p.plant:
                     p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period)
+            self.events += orders.tick(self, start_hour_abs + i)
 
     # ---------- ações ----------
     def toggle_timer(self) -> str:
@@ -125,9 +135,12 @@ class World:
         if tool == "mao":
             if pl.harvestable:
                 grams, stars = pl.harvest()
+                if not self.inv.tesoura:              # sem tesoura: arranca na mão e estraga parte das flores
+                    grams, stars = round(grams * HAND_HARVEST_GRAMS, 1), max(1, stars - 1)
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
                 pot.plant = None
-                return f"Colheu {grams:.0f} g " + "★" * stars
+                how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
+                return f"Colheu {grams:.0f} g " + "★" * stars + f" {how}"
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso."
@@ -148,7 +161,7 @@ class World:
     # ---------- save ----------
     def to_dict(self) -> dict:
         return {
-            "versao": 2,
+            "versao": 3,
             "clock": self.clock.to_dict(),
             "inv": self.inv.to_dict(),
             "photoperiod": self.photoperiod,
@@ -156,6 +169,7 @@ class World:
             "pots": [{"col": p.col, "row": p.row, "plant": p.plant.to_dict() if p.plant else None}
                      for p in self.pots],
             "player_pos": list(self.player_pos),
+            "market": self.market.to_dict(),
         }
 
     @classmethod
@@ -168,6 +182,8 @@ class World:
         w.pots = [Pot(p["col"], p["row"], Plant.from_dict(p["plant"]) if p["plant"] else None)
                   for p in d["pots"]]
         w.player_pos = list(d["player_pos"])
+        if "market" in d:
+            w.market = Market.from_dict(d["market"])
         if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
             for p, slot in zip(w.pots, POT_SLOTS):
                 p.col, p.row = slot

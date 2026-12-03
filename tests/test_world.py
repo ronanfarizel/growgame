@@ -69,8 +69,10 @@ def test_mercado_oscila_entre_limites():
 
 def test_hps_custa_e_traz_timer():
     w = World()
-    assert "HPS" in buy(w, "lampada")
-    assert w.has_timer and w.inv.money == 120 - 90
+    assert "chega" in buy(w, "lampada") and not w.has_timer and w.inv.money == 120 - 90
+    for _ in range(5):
+        w.update(60)
+    assert w.has_timer and w.lamp_level == 1
     assert "timer" in [w.object_at(c, r) for c, r in w.interactables()]
 
 

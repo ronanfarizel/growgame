@@ -118,6 +118,14 @@ def draw_top(surf, world, speed: int) -> None:
         surf.blit(frame("placa", w2, 24), (x2, 44))
         surf.blit(icon("pote"), (x2 + 7, 51))
         text(surf, label, (x2 + 21, 50), CREAM)
+    novos = sum(1 for o in world.market.orders if o.status == "novo")
+    if novos:                                       # pedidos esperando resposta no PC
+        label = f"{novos} pedido{'s' if novos > 1 else ''} no PC"
+        w3 = 9 + 6 + pixfont.width(label) + 18
+        x3, y3 = INTERNAL_W - 6 - w3, 44 + (26 if g else 0)
+        surf.blit(frame("placa", w3, 24), (x3, y3))
+        surf.blit(icon("folha"), (x3 + 7, y3 + 7))
+        text(surf, label, (x3 + 21, y3 + 6), GOLD)
 
 
 # ---------------------------------------------------------------- hotbar

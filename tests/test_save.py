@@ -18,12 +18,16 @@ def test_save_load_identico(tmp_path):
 def test_loop_de_compra_e_venda():
     w = World()
     w.inv.harvest.append({"genetic": "rapida", "grams": 20.0, "stars": 2})
+    from game.config import ATRAVESSADOR, SHOP_DELIVERY_HOURS
     from game.economy import buy, sell, market_factor
     m0 = w.inv.money
-    sell(w)
-    assert abs(w.inv.money - (m0 + 20 * 4.0 * market_factor(w.clock.day))) < 1e-9
+    sell(w)                                       # atravessador: 60% do preço
+    assert abs(w.inv.money - (m0 + 20 * 4.0 * market_factor(w.clock.day) * ATRAVESSADOR)) < 1e-9
     assert not w.inv.harvest
     buy(w, "vaso")
+    assert len(w.pots) == 1                       # vem pelo correio
+    for _ in range(SHOP_DELIVERY_HOURS):
+        w.update(60)
     assert len(w.pots) == 2
 
 

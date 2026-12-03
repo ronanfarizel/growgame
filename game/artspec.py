@@ -13,7 +13,8 @@ INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
 LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada"]
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
-             "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado"]
+             "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
+             "ziplock", "tesoura"]
 
 _G = "(?:" + "|".join(["default"] + GENS) + ")"
 

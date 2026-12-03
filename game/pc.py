@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import pygame
 
-from game import pixfont, ui
-from game.config import GENETICS, INTERNAL_W, INTERNAL_H, ASSETS
-from game.economy import shop_items, buy, sell, market_factor, lot_price, lot_value, stash_value
-from game.hudart import icon
+from game import orders, pixfont, ui
+from game.config import GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS
+from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name
+from game.hudart import icon, hud_png
 from game.scenes import Scene
 
 C = pygame.Color
@@ -64,6 +64,7 @@ class PCScene(Scene):
         self.app: str | None = None        # None = área de trabalho
         self.sel_icon = 0
         self.sel = 0
+        self.detail: int | None = None      # pedido aberto na Feira (id)
         self.msg = ""
         self.rows: list[pygame.Rect] = []   # em coordenadas da tela do PC
         self.icon_rects: list[pygame.Rect] = []
@@ -78,14 +79,39 @@ class PCScene(Scene):
         return self.gs.world
 
     def feira_rows(self) -> list[dict]:
-        inv, day = self.world.inv, self.world.clock.day
-        rows = [{"kind": "lote", "i": i, "lot": h} for i, h in enumerate(inv.harvest)]
-        if len(inv.harvest) > 1:
-            rows.append({"kind": "tudo"})
+        """Pedidos ativos (novos primeiro) e, no fim, o atravessador."""
+        order = {"novo": 0, "aceito": 1, "a_caminho": 2}
+        act = sorted(self.world.market.active(), key=lambda o: (order[o.status], o.slot or o.answer_by))
+        rows = [{"kind": "pedido", "o": o} for o in act]
+        if self.world.inv.harvest:
+            rows.append({"kind": "atravessador"})
         return rows
 
+    def detail_rows(self) -> list[dict]:
+        """Respostas possíveis para o pedido aberto."""
+        w = self.world
+        o = w.market.get(self.detail) if self.detail is not None else None
+        if o is None:
+            return []
+        if o.status == "novo":
+            why = orders.missing(w, o)
+            rows = [{"kind": "opt", "choice": "agora", "label": "Pronta entrega (despacha agora)",
+                     "ok": not why, "why": why}]
+            rows += [{"kind": "opt", "choice": h, "label": f"Programado: {label}", "ok": True, "why": ""}
+                     for label, h in orders.slots(o, w.abs_hour)]
+            rows.append({"kind": "opt", "choice": "recusar", "label": "Recusar", "ok": True, "why": ""})
+            return rows
+        if o.status == "aceito":
+            why = orders.missing(w, o)
+            return [{"kind": "opt", "choice": "despachar", "label": "Despachar agora", "ok": not why, "why": why},
+                    {"kind": "opt", "choice": "cancelar", "label": "Desmarcar (perde reputação)", "ok": True,
+                     "why": ""}]
+        return []
+
     def items(self) -> list[dict]:
-        return self.feira_rows() if self.app == "feira" else shop_items(self.world) if self.app == "loja" else []
+        if self.app == "feira":
+            return self.detail_rows() if self.detail is not None else self.feira_rows()
+        return shop_items(self.world) if self.app == "loja" else []
 
     # ---------- eventos ----------
     def booting(self) -> bool:
@@ -144,6 +170,8 @@ class PCScene(Scene):
     def back(self) -> None:
         if self.app is None:
             self.game.pop()
+        elif self.detail is not None:
+            self.detail, self.sel = None, 0
         else:
             self.app, self.msg = None, ""
 
@@ -159,10 +187,29 @@ class PCScene(Scene):
         if not items:
             return
         it = items[min(self.sel, len(items) - 1)]
-        if self.app == "feira":
-            self.msg = sell(self.world, it["i"] if it["kind"] == "lote" else None)
-        else:
-            self.msg = buy(self.world, it["id"])
+        w = self.world
+        if self.app == "loja":
+            self.msg = buy(w, it["id"])
+        elif it["kind"] == "pedido":
+            if it["o"].status == "a_caminho":
+                self.msg = f"Motoboy a caminho de {it['o'].buyer}: chega {orders.fmt_hour(it['o'].eta, w.abs_hour)}."
+                return
+            self.detail, self.sel, self.msg = it["o"].id, 0, ""
+            return
+        elif it["kind"] == "atravessador":
+            self.msg = sell(w, None)
+        elif it["kind"] == "opt":
+            if not it["ok"]:
+                self.msg = f"Não dá: {it['why']}."
+                return
+            c = it["choice"]
+            if c == "despachar":
+                self.msg = orders.dispatch_now(w, self.detail)
+            elif c == "cancelar":
+                self.msg = orders.cancel(w, self.detail)
+            else:
+                self.msg = orders.answer(w, self.detail, c)
+            self.detail = None
         self.sel = max(0, min(self.sel, len(self.items()) - 1))
         self.gs.say(self.msg)
 
@@ -270,7 +317,11 @@ class PCScene(Scene):
         _ink(s, self.msg or self._hint(), (status.x + 4, status.y + 2), MUTED)
 
     def _hint(self) -> str:
-        return "E: vender o lote escolhido" if self.app == "feira" else "E: comprar · entrega na hora"
+        if self.app == "loja":
+            return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
+        if self.detail is not None:
+            return "E: responder · Esc: voltar à lista"
+        return "E: abrir pedido · o tempo para enquanto o PC está ligado"
 
     def _row(self, s, body: pygame.Rect, i: int, h: int, y0: int) -> pygame.Rect:
         row = pygame.Rect(body.x + 2, y0 + i * h, body.w - 4, h - 1)
@@ -279,53 +330,101 @@ class PCScene(Scene):
         return row
 
     def _draw_feira(self, s, body) -> None:
-        day = self.world.clock.day
-        f = market_factor(day)
-        mood = "aquecido" if f >= 1.1 else "fraco" if f < 0.9 else "normal"
-        col = GREEN if f >= 1.1 else RED if f < 0.9 else INK
-        _ink(s, "Mercado hoje:", (body.x + 6, body.y + 5), MUTED)
-        _ink(s, f"x{f:.2f} ({mood})", (body.x + 82, body.y + 5), col)
-        _ink(s, f"amanhã? ninguém sabe", (body.right - 6, body.y + 5), MUTED, "topright")
-        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 18), (body.right - 5, body.y + 18))
+        w = self.world
+        m, inv = w.market, w.inv
+        f = market_factor(w.clock.day)
+        heat_col = RED if m.heat >= 60 else C("#b86a1a") if m.heat >= 30 else GREEN
+        _ink(s, f"Reputação {m.rep}", (body.x + 6, body.y + 4), GREEN if m.rep >= 50 else RED)
+        _ink(s, f"Calor {m.heat:.0f}%", (body.x + 104, body.y + 4), heat_col)
+        _ink(s, f"Mercado x{f:.2f}", (body.right - 6, body.y + 4), GREEN if f >= 1.1 else RED if f < 0.9 else INK,
+             "topright")
+        tes = "tesoura ok" if inv.tesoura else "sem tesoura"
+        _ink(s, f"Gaveta {inv.harvest_grams():.0f} g · zip lock {inv.ziplock} · {tes} · motoboy $ {MOTOBOY_FEE}",
+             (body.x + 6, body.y + 15), MUTED)
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 27), (body.right - 5, body.y + 27))
+        if self.detail is not None:
+            self._draw_detail(s, body)
+            return
         rows = self.feira_rows()
         self.rows = []
         if not rows:
-            _ink(s, "Sua gaveta está vazia.", (body.centerx, body.y + 60), MUTED, "midtop")
-            _ink(s, "Colha alguma coisa primeiro.", (body.centerx, body.y + 74), MUTED, "midtop")
+            _ink(s, "Nenhum pedido agora.", (body.centerx, body.y + 66), MUTED, "midtop")
+            _ink(s, "Eles chegam entre 9h e 23h. Fique de olho.", (body.centerx, body.y + 80), MUTED, "midtop")
             return
-        h = 16
-        for i, it in enumerate(rows[:9]):
-            row = self._row(s, body, i, h, body.y + 22)
+        h, now = 22, w.abs_hour
+        for i, it in enumerate(rows[:6]):
+            row = self._row(s, body, i, h, body.y + 30)
             self.rows.append(row)
-            fg = C("#ffffff") if i == self.sel else INK
-            if it["kind"] == "lote":
-                lot = it["lot"]
-                name = GENETICS[lot["genetic"]]["nome"]
-                _ink(s, f"{name}  {lot['grams']:.0f} g", (row.x + 4, row.y + 3), fg)
-                _ink(s, _stars(lot["stars"]), (row.x + 120, row.y + 3), C("#ffd34a") if i == self.sel else C("#b8860b"))
-                _ink(s, f"$ {lot_price(lot, day):.2f}/g", (row.x + 170, row.y + 3), fg)
-                _ink(s, f"$ {lot_value(lot, day):.0f}", (row.right - 4, row.y + 3), fg, "topright")
+            sel = i == self.sel
+            fg = C("#ffffff") if sel else INK
+            sub = C("#c8c8e8") if sel else MUTED
+            if it["kind"] == "pedido":
+                o = it["o"]
+                tag = {"novo": ("NOVO", C("#ffd34a") if sel else C("#b8860b")),
+                       "aceito": ("COMBINADO", C("#9fe39a") if sel else GREEN),
+                       "a_caminho": ("A CAMINHO", sub)}[o.status]
+                _ink(s, tag[0], (row.x + 4, row.y + 2), tag[1])
+                _ink(s, f"{o.buyer}: {o.want_text()}", (row.x + 70, row.y + 2), fg)
+                when = (f"responda até {o.answer_by % 24:02d}h · entrega até {orders.fmt_hour(o.deliver_by, now)}"
+                        if o.status == "novo" else
+                        f"motoboy passa {orders.fmt_hour(o.slot, now)}" if o.status == "aceito" else
+                        f"chega no comprador {o.eta % 24:02d}h")
+                _ink(s, when, (row.x + 70, row.y + 11), sub)
+                _ink(s, f"$ {o.total:.0f}", (row.right - 4, row.y + 6), fg, "topright")
             else:
-                _ink(s, "Vender tudo", (row.x + 4, row.y + 3), fg)
-                _ink(s, f"$ {stash_value(self.world.inv, day):.0f}", (row.right - 4, row.y + 3), fg, "topright")
+                _ink(s, "Atravessador", (row.x + 4, row.y + 2), fg)
+                _ink(s, "leva tudo agora, sem motoboy, a 60% do preço", (row.x + 70, row.y + 11), sub)
+                _ink(s, f"$ {fence_value(inv, w.clock.day):.0f}", (row.right - 4, row.y + 6), fg, "topright")
+
+    def _draw_detail(self, s, body) -> None:
+        w = self.world
+        o = w.market.get(self.detail)
+        self.rows = []
+        if o is None:
+            self.detail = None
+            return
+        now, x, y = w.abs_hour, body.x + 6, body.y + 32
+        _ink(s, f"{o.buyer} quer {o.want_text()}", (x, y), INK)
+        _ink(s, f"Paga $ {o.total:.0f}  ($ {o.price_g:.2f}/g)", (body.right - 6, y), GREEN, "topright")
+        prazo = f"Entregar até {orders.fmt_hour(o.deliver_by, now)}"
+        if o.status == "novo":
+            prazo += f" · responder até {o.answer_by % 24:02d}h"
+        _ink(s, prazo, (x, y + 12), MUTED)
+        have = orders.stock_for(w.inv, o)
+        _ink(s, f"Você tem {have:.0f} g que servem", (x, y + 24), GREEN if have >= o.grams else RED)
+        pygame.draw.line(s, WIN_LO, (body.x + 4, y + 37), (body.right - 5, y + 37))
+        for i, it in enumerate(self.detail_rows()):
+            row = self._row(s, body, i, 16, y + 41)
+            self.rows.append(row)
+            sel = i == self.sel
+            fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
+            _ink(s, it["label"], (row.x + 4, row.y + 4), fg)
+            if it["why"]:
+                _ink(s, it["why"], (row.right - 4, row.y + 4), C("#ffb0a0") if sel else RED, "topright")
 
     def _draw_loja(self, s, body) -> None:
         items = shop_items(self.world)
         self.rows = []
-        h = 26
+        h = 22
         for i, it in enumerate(items):
-            row = self._row(s, body, i, h, body.y + 3)
+            row = self._row(s, body, i, h, body.y + 2)
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            ic = ui.tool_icon(it["id"]) if it["id"].startswith(("semente:", "adubo")) else \
-                icon({"vaso": "vaso", "lampada": "lampada"}.get(it["id"], "moeda"), 2)
+            ic = ui.tool_icon(it["id"]) if it["id"].startswith(("semente:", "adubo")) else                 hud_png(it["id"]) if it["id"] in ("ziplock", "tesoura") and hud_png(it["id"]) else                 ui.tool_icon("mao") if it["id"] == "tesoura" else                 icon({"vaso": "vaso", "lampada": "lampada", "ziplock": "pote"}.get(it["id"], "moeda"), 2)
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
-            _ink(s, it["rotulo"], (row.x + 30, row.y + 3), fg)
-            _ink(s, it["desc"], (row.x + 30, row.y + 13), C("#c8c8e8") if sel else MUTED)
+            _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
+            _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)
             cara = it["preco"] > self.world.inv.money
             pc = (C("#ffb0a0") if sel else RED) if cara else fg
-            _ink(s, f"$ {it['preco']:.0f}", (row.right - 4, row.y + 8), pc, "topright")
+            _ink(s, f"$ {it['preco']:.0f}", (row.right - 4, row.y + 6), pc, "topright")
+        dels = sorted(self.world.market.deliveries, key=lambda d: d["arrive"])
+        if dels:
+            y = body.bottom - 13
+            pygame.draw.line(s, WIN_LO, (body.x + 4, y - 3), (body.right - 5, y - 3))
+            txt = " · ".join(f"{item_name(d['item'])} {d['arrive'] % 24:02d}h" for d in dels[:3])
+            more = f" +{len(dels) - 3}" if len(dels) > 3 else ""
+            _ink(s, f"A caminho: {txt}{more}", (body.x + 6, y), MUTED)
 
     # ---------- moldura e efeito de tubo ----------
     @staticmethod

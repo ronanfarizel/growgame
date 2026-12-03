@@ -10,13 +10,19 @@ Regras em [AGENTS.md](../AGENTS.md). Atualize este arquivo ao terminar ou começ
 - [ ] **[Claude]** Quando a arte da inspeção chegar: ajustar posição/escala da planta grande e da lupa se precisar.
 
 ## Depois
-- [ ] **[Claude]** Feira: pedidos de compradores com prazo, "calor" (risco de vender muito) e reputação.
-- [ ] **[Claude]** Loja com entrega no dia seguinte.
+- [ ] **[Claude]** Colheita ligada à lupa: tricomas leitosos = melhor qualidade; cedo rende menos; âmbar vira
+  produto diferente (outro tipo de comprador).
+- [ ] **[Gemini]** Tarefa 26: ícones `hud/ziplock` e `hud/tesoura`.
 - [ ] **[Gemini]** Textos da Feira: apelidos de compradores e mensagens curtas dos pedidos.
 - [ ] **[Ronan]** Decidir: tenda de cultivo como upgrade? segunda sala (a arte da sala de cultivo já existe em
   `assets/alternativas/sala_cultivo/`)?
 
 ## Feito
+- **[Claude]** Feira de verdade (`game/orders.py`): pedidos chegam no PC (9h–23h); resposta com pronta entrega,
+  horário (hoje à tarde/noite, amanhã de manhã/tarde) ou recusa; motoboy ($12, 1 h) leva e o comprador paga ao
+  receber; reputação (entregar sobe, furar/desmarcar/ignorar desce) e calor (cada despacho esquenta; acima de 60%
+  menos pedidos e risco de blitz). Atravessador compra tudo a 60%. Loja entrega pelo correio em 5 h; vende zip lock
+  (1 por pedido) e tesoura (sem ela a colheita é na mão: -15% gramas e -1 estrela).
 - Protótipo jogável, HUD, migração 64×96, arte do Gemini (tarefas 1–6), quarto com PC de tubo, prensado e
   animação de fumar, conferidor de arte (`tools/checar_arte.py`).
 - **[Claude]** Modo inspeção (`game/inspecao.py`, `diagnose.py`, `inspect_art.py`): tecla **Q** perto de uma planta;

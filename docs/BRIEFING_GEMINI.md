@@ -249,3 +249,9 @@ Hoje elas parecem agave/babosa (roseta de pontas). Quero **uma folha de cannabis
   - quando a lupa é PNG, o jogo não desenha mais o reflexo dele por cima, só o que vem desenhado na imagem.
 - O checador aceita até 4 níveis fixos de alfa por imagem (transparência de propósito); mais que isso, ele avisa.
 - Confira cada entrega com `.venv\Scripts\python tools\checar_arte.py <pasta do zip> --folha screens\folha_arte.png`.
+
+## Tarefa 26: ícones da Feira (24×24)
+A Loja agora vende saquinhos e tesoura, e as compras chegam pelo correio.
+- `assets/png/hud/ziplock.png`: saquinho zip lock vazio, de plástico transparente com o fecho vermelho em cima.
+  Use o mesmo estilo do `semente_prensado.png`, só que sem as sementes.
+- `assets/png/hud/tesoura.png`: tesoura de poda pequena, de cabo verde ou laranja, levemente aberta.

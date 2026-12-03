@@ -62,6 +62,7 @@ class GameScene(Scene):
         self.floaters: list[ui.Floater] = []
         self.banner = ""
         self.banner_t = 0.0
+        self.banner_queue: list[str] = []      # avisos da Feira e do correio, um de cada vez
         self.show_help = False
         self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
         self._bubbles: list[tuple[str, int, int]] = []
@@ -208,6 +209,9 @@ class GameScene(Scene):
     def update(self, dt: float) -> None:
         self.t += dt
         self.world.update(dt, self.speed)
+        if self.world.events:
+            self.banner_queue += self.world.events
+            self.world.events.clear()
         if self.smoke_t >= 0:
             self.update_smoke(dt)
         else:
@@ -222,6 +226,9 @@ class GameScene(Scene):
             self.banner_t -= dt
             if self.banner_t <= 0:
                 self.banner = ""
+        if self.banner_t <= 0 and self.banner_queue:
+            self.banner = self.banner_queue.pop(0)
+            self.banner_t = 3.0 if not self.banner_queue else 1.4    # com fila, passa mais rápido
 
     # ---------- fumando o prensado ----------
     def start_smoke(self) -> None:
