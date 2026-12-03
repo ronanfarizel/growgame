@@ -1,4 +1,4 @@
-"""PC de tubo do quarto: liga, mostra a área de trabalho e abre a Feira (mercado negro) e a Loja.
+"""PC de tubo do quarto: liga, mostra a área de trabalho e abre o Papo (mensagens dos compradores) e a Loja.
 
 Tudo é desenhado numa "tela" 420x252 que depois ganha linhas de varredura e entra na moldura do monitor.
 """
@@ -32,7 +32,7 @@ RED = C("#a33a2a")
 PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
-APPS = [("feira", "Feira", "folha"), ("loja", "Loja", "moeda"), ("desligar", "Desligar", "lampada_off")]
+APPS = [("papo", "Papo", "folha"), ("loja", "Loja", "moeda"), ("desligar", "Desligar", "lampada_off")]
 BOOT_LINES = ["TuboBIOS v1.3  (c) 1998", "Memória ... 640K OK", "Disquete ... nenhum",
               "Iniciando TuboOS 98", "Conectando na discada ... ok"]
 
@@ -53,6 +53,61 @@ def _stars(n: int) -> str:
     return "★" * n
 
 
+AVATAR_COLORS = ["#7a4a8c", "#2f7a6a", "#a3602a", "#3a5a9c", "#8c3a4a", "#5a7a2a", "#6a5a3a", "#2a6a8c"]
+
+
+def _avatar(s, name: str, pos, color=None) -> None:
+    """Quadradinho com a inicial do contato (cor fixa por nome)."""
+    col = color or C(AVATAR_COLORS[sum(map(ord, name)) % len(AVATAR_COLORS)])
+    r = pygame.Rect(pos, (18, 18))
+    pygame.draw.rect(s, col, r, border_radius=5)
+    ui.text(s, name[0].upper(), (r.centerx, r.y + 5), C("#ffffff"), anchor="midtop", outline=None)
+
+
+def _status_tag(o, now: int, sel: bool):
+    """Etiqueta curta da conversa: o que está pendente com esse comprador."""
+    if o.status == "novo":
+        return f"responder até {o.answer_by % 24:02d}h", C("#ffd34a") if sel else C("#b8860b")
+    if o.status == "aceito":
+        return f"motoboy {orders.fmt_hour(o.slot, now)}", C("#9fe39a") if sel else GREEN
+    if o.status == "a_caminho":
+        return f"a caminho · chega {o.eta % 24:02d}h", C("#c8c8e8") if sel else C("#3a5a9c")
+    bad = o.status in ("furou", "rodou", "expirou")
+    return orders.STATUS_TEXT[o.status], (C("#ffb0a0") if sel else RED) if bad else (C("#c8c8e8") if sel else MUTED)
+
+
+def _wrap(txt: str, maxw: int) -> list[str]:
+    lines, cur = [], ""
+    for word in txt.split():
+        test = f"{cur} {word}".strip()
+        if cur and pixfont.width(test) > maxw:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = test
+    return lines + [cur] if cur else lines or [""]
+
+
+def _fit(txt: str, maxw: int) -> str:
+    if pixfont.width(txt) <= maxw:
+        return txt
+    while txt and pixfont.width(txt + "...") > maxw:
+        txt = txt[:-1]
+    return txt.rstrip() + "..."
+
+
+def _chat_icon() -> pygame.Surface:
+    """Ícone do Papo (balão de conversa) enquanto não houver app_papo.png."""
+    s = pygame.Surface((24, 24), pygame.SRCALPHA)
+    pygame.draw.rect(s, C("#1e1c18"), (1, 3, 22, 15), border_radius=5)
+    pygame.draw.rect(s, C("#fbfaf6"), (2, 4, 20, 13), border_radius=4)
+    pygame.draw.polygon(s, C("#1e1c18"), [(5, 17), (5, 22), (11, 17)])
+    pygame.draw.polygon(s, C("#fbfaf6"), [(6, 16), (6, 20), (10, 16)])
+    for x in (7, 12, 17):
+        pygame.draw.rect(s, C("#5a8a3a"), (x - 1, 9, 3, 3))
+    return s
+
+
 class PCScene(Scene):
     """Monitor em tela cheia. Teclado: W/S escolhem, E abre/compra/vende, Esc volta (ou desliga)."""
     overlay = True
@@ -64,7 +119,7 @@ class PCScene(Scene):
         self.app: str | None = None        # None = área de trabalho
         self.sel_icon = 0
         self.sel = 0
-        self.detail: int | None = None      # pedido aberto na Feira (id)
+        self.detail: int | None = None      # conversa aberta no Papo (id do pedido)
         self.msg = ""
         self.rows: list[pygame.Rect] = []   # em coordenadas da tela do PC
         self.icon_rects: list[pygame.Rect] = []
@@ -78,39 +133,40 @@ class PCScene(Scene):
     def world(self):
         return self.gs.world
 
-    def feira_rows(self) -> list[dict]:
-        """Pedidos ativos (novos primeiro) e, no fim, o atravessador."""
+    def chat_rows(self) -> list[dict]:
+        """Conversas do Papo: as que pedem resposta primeiro, depois as em andamento e as encerradas; por último
+        o atravessador (se tiver produto na gaveta)."""
         order = {"novo": 0, "aceito": 1, "a_caminho": 2}
-        act = sorted(self.world.market.active(), key=lambda o: (order[o.status], o.slot or o.answer_by))
-        rows = [{"kind": "pedido", "o": o} for o in act]
+        convs = sorted(self.world.market.orders,
+                       key=lambda o: (order.get(o.status, 3), -(o.chat[-1][0] if o.chat else o.created)))
+        rows = [{"kind": "pedido", "o": o} for o in convs]
         if self.world.inv.harvest:
             rows.append({"kind": "atravessador"})
         return rows
 
-    def detail_rows(self) -> list[dict]:
-        """Respostas possíveis para o pedido aberto."""
+    def reply_rows(self) -> list[dict]:
+        """Respostas rápidas da conversa aberta."""
         w = self.world
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:
             return []
         if o.status == "novo":
             why = orders.missing(w, o)
-            rows = [{"kind": "opt", "choice": "agora", "label": "Pronta entrega (despacha agora)",
-                     "ok": not why, "why": why}]
-            rows += [{"kind": "opt", "choice": h, "label": f"Programado: {label}", "ok": True, "why": ""}
+            rows = [{"kind": "opt", "choice": "agora", "label": "Pronta entrega", "ok": not why, "why": why}]
+            rows += [{"kind": "opt", "choice": h, "label": label[0].upper() + label[1:], "ok": True, "why": ""}
                      for label, h in orders.slots(o, w.abs_hour)]
             rows.append({"kind": "opt", "choice": "recusar", "label": "Recusar", "ok": True, "why": ""})
             return rows
         if o.status == "aceito":
             why = orders.missing(w, o)
             return [{"kind": "opt", "choice": "despachar", "label": "Despachar agora", "ok": not why, "why": why},
-                    {"kind": "opt", "choice": "cancelar", "label": "Desmarcar (perde reputação)", "ok": True,
-                     "why": ""}]
+                    {"kind": "opt", "choice": "cancelar", "label": "Desmarcar", "ok": True,
+                     "why": "perde reputação"}]
         return []
 
     def items(self) -> list[dict]:
-        if self.app == "feira":
-            return self.detail_rows() if self.detail is not None else self.feira_rows()
+        if self.app == "papo":
+            return self.reply_rows() if self.detail is not None else self.chat_rows()
         return shop_items(self.world) if self.app == "loja" else []
 
     # ---------- eventos ----------
@@ -191,10 +247,8 @@ class PCScene(Scene):
         if self.app == "loja":
             self.msg = buy(w, it["id"])
         elif it["kind"] == "pedido":
-            if it["o"].status == "a_caminho":
-                self.msg = f"Motoboy a caminho de {it['o'].buyer}: chega {orders.fmt_hour(it['o'].eta, w.abs_hour)}."
-                return
             self.detail, self.sel, self.msg = it["o"].id, 0, ""
+            it["o"].read = len(it["o"].chat)
             return
         elif it["kind"] == "atravessador":
             self.msg = sell(w, None)
@@ -209,7 +263,10 @@ class PCScene(Scene):
                 self.msg = orders.cancel(w, self.detail)
             else:
                 self.msg = orders.answer(w, self.detail, c)
-            self.detail = None
+            o = w.market.get(self.detail)           # continua na conversa, para ver a resposta
+            if o is not None:
+                o.read = len(o.chat)
+            self.sel = 0
         self.sel = max(0, min(self.sel, len(self.items()) - 1))
         self.gs.say(self.msg)
 
@@ -284,10 +341,13 @@ class PCScene(Scene):
         path = ASSETS / "png" / "pc" / f"app_{app}.png"
         if path.exists():
             return pygame.image.load(str(path))
-        return icon(name, 2)
+        return _chat_icon() if app == "papo" else icon(name, 2)
 
     def _title(self) -> str:
-        return {"feira": "Feira Escura", "loja": "Correio Verde"}.get(self.app or "", "")
+        if self.app == "papo" and self.detail is not None:
+            o = self.world.market.get(self.detail)
+            return f"Papo · {o.buyer}" if o else "Papo"
+        return {"papo": "Papo", "loja": "Correio Verde"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
         r = pygame.Rect(66, 8, SCREEN_W - 74, SCREEN_H - 30)
@@ -308,8 +368,8 @@ class PCScene(Scene):
         body = pygame.Rect(r.x + 4, title.bottom + 3, r.w - 8, r.h - (title.h + 26))
         pygame.draw.rect(s, C("#ece8de"), body)
         _bevel(s, body, sunken=True)
-        if self.app == "feira":
-            self._draw_feira(s, body)
+        if self.app == "papo":
+            self._draw_papo(s, body)
         else:
             self._draw_loja(s, body)
         status = pygame.Rect(r.x + 4, r.bottom - 17, r.w - 8, 13)
@@ -320,8 +380,12 @@ class PCScene(Scene):
         if self.app == "loja":
             return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
         if self.detail is not None:
-            return "E: responder · Esc: voltar à lista"
-        return "E: abrir pedido · o tempo para enquanto o PC está ligado"
+            items = self.items()
+            if not items:
+                return "Esc: voltar às conversas"
+            it = items[min(self.sel, len(items) - 1)]
+            return f"Não dá: {it['why']}" if not it["ok"] else "E: responder · Esc: voltar às conversas"
+        return "E: abrir conversa · o tempo para enquanto o PC está ligado"
 
     def _row(self, s, body: pygame.Rect, i: int, h: int, y0: int) -> pygame.Rect:
         row = pygame.Rect(body.x + 2, y0 + i * h, body.w - 4, h - 1)
@@ -329,7 +393,14 @@ class PCScene(Scene):
             pygame.draw.rect(s, SEL_BG, row)
         return row
 
-    def _draw_feira(self, s, body) -> None:
+    def _draw_papo(self, s, body) -> None:
+        if self.detail is not None and self.world.market.get(self.detail) is not None:
+            self._draw_chat(s, body)
+        else:
+            self.detail = None
+            self._draw_list(s, body)
+
+    def _draw_list(self, s, body) -> None:
         w = self.world
         m, inv = w.market, w.inv
         f = market_factor(w.clock.day)
@@ -342,65 +413,122 @@ class PCScene(Scene):
         _ink(s, f"Gaveta {inv.harvest_grams():.0f} g · zip lock {inv.ziplock} · {tes} · motoboy $ {MOTOBOY_FEE}",
              (body.x + 6, body.y + 15), MUTED)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 27), (body.right - 5, body.y + 27))
-        if self.detail is not None:
-            self._draw_detail(s, body)
-            return
-        rows = self.feira_rows()
+        rows = self.chat_rows()
         self.rows = []
         if not rows:
-            _ink(s, "Nenhum pedido agora.", (body.centerx, body.y + 66), MUTED, "midtop")
-            _ink(s, "Eles chegam entre 9h e 23h. Fique de olho.", (body.centerx, body.y + 80), MUTED, "midtop")
+            _ink(s, "Nenhuma conversa ainda.", (body.centerx, body.y + 66), MUTED, "midtop")
+            _ink(s, "Quem te conhece manda mensagem entre 9h e 23h.", (body.centerx, body.y + 80), MUTED, "midtop")
             return
-        h, now = 22, w.abs_hour
-        for i, it in enumerate(rows[:6]):
-            row = self._row(s, body, i, h, body.y + 30)
+        h, now, vis = 25, w.abs_hour, 6
+        top = max(0, min(self.sel - vis + 1, len(rows) - vis))
+        for i, it in enumerate(rows[top:top + vis]):
+            idx = top + i
+            row = pygame.Rect(body.x + 2, body.y + 30 + i * h, body.w - 4, h - 1)
+            if idx == self.sel:
+                pygame.draw.rect(s, SEL_BG, row)
+            elif i:
+                pygame.draw.line(s, C("#d8d3c6"), (row.x + 26, row.y - 1), (row.right - 4, row.y - 1))
             self.rows.append(row)
-            sel = i == self.sel
+            sel = idx == self.sel
             fg = C("#ffffff") if sel else INK
             sub = C("#c8c8e8") if sel else MUTED
             if it["kind"] == "pedido":
                 o = it["o"]
-                tag = {"novo": ("NOVO", C("#ffd34a") if sel else C("#b8860b")),
-                       "aceito": ("COMBINADO", C("#9fe39a") if sel else GREEN),
-                       "a_caminho": ("A CAMINHO", sub)}[o.status]
-                _ink(s, tag[0], (row.x + 4, row.y + 2), tag[1])
-                _ink(s, f"{o.buyer}: {o.want_text()}", (row.x + 70, row.y + 2), fg)
-                when = (f"responda até {o.answer_by % 24:02d}h · entrega até {orders.fmt_hour(o.deliver_by, now)}"
-                        if o.status == "novo" else
-                        f"motoboy passa {orders.fmt_hour(o.slot, now)}" if o.status == "aceito" else
-                        f"chega no comprador {o.eta % 24:02d}h")
-                _ink(s, when, (row.x + 70, row.y + 11), sub)
-                _ink(s, f"$ {o.total:.0f}", (row.right - 4, row.y + 6), fg, "topright")
+                _avatar(s, o.buyer, (row.x + 3, row.y + 3))
+                _ink(s, o.buyer, (row.x + 26, row.y + 3), fg)
+                tag, tc = _status_tag(o, now, sel)
+                _ink(s, tag, (row.x + 30 + pixfont.width(o.buyer), row.y + 3), tc)
+                last = o.chat[-1] if o.chat else [o.created, "ele", ""]
+                who = "Você: " if last[1] == "eu" else ""
+                _ink(s, _fit(who + last[2], row.w - 70), (row.x + 26, row.y + 13), sub)
+                _ink(s, f"{last[0] % 24:02d}h", (row.right - 4, row.y + 3), sub, "topright")
+                if o.unread:
+                    dot = pygame.Rect(0, 0, 13, 10)
+                    dot.topright = (row.right - 4, row.y + 13)
+                    pygame.draw.rect(s, C("#d9a21b"), dot, border_radius=4)
+                    _ink(s, str(o.unread), (dot.centerx, dot.y + 1), C("#1e1c18"), "midtop")
             else:
-                _ink(s, "Atravessador", (row.x + 4, row.y + 2), fg)
-                _ink(s, "leva tudo agora, sem motoboy, a 60% do preço", (row.x + 70, row.y + 11), sub)
-                _ink(s, f"$ {fence_value(inv, w.clock.day):.0f}", (row.right - 4, row.y + 6), fg, "topright")
+                _avatar(s, "Atravessador", (row.x + 3, row.y + 3), C("#55504a"))
+                _ink(s, "Atravessador", (row.x + 26, row.y + 3), fg)
+                _ink(s, f"Levo tudo agora por $ {fence_value(inv, w.clock.day):.0f}. Sem motoboy, 60% do preço.",
+                     (row.x + 26, row.y + 13), sub)
+        # o self.rows precisa casar com o índice de items(): preenche os escondidos com retângulos vazios
+        self.rows = [pygame.Rect(0, 0, 0, 0)] * top + self.rows
 
-    def _draw_detail(self, s, body) -> None:
+    def _draw_chat(self, s, body) -> None:
         w = self.world
         o = w.market.get(self.detail)
-        self.rows = []
-        if o is None:
-            self.detail = None
-            return
-        now, x, y = w.abs_hour, body.x + 6, body.y + 32
-        _ink(s, f"{o.buyer} quer {o.want_text()}", (x, y), INK)
-        _ink(s, f"Paga $ {o.total:.0f}  ($ {o.price_g:.2f}/g)", (body.right - 6, y), GREEN, "topright")
-        prazo = f"Entregar até {orders.fmt_hour(o.deliver_by, now)}"
-        if o.status == "novo":
-            prazo += f" · responder até {o.answer_by % 24:02d}h"
-        _ink(s, prazo, (x, y + 12), MUTED)
+        now = w.abs_hour
+        o.read = len(o.chat)
+        # cabeçalho: quem é, o que quer, quanto paga
+        _avatar(s, o.buyer, (body.x + 4, body.y + 4))
+        _ink(s, o.buyer, (body.x + 26, body.y + 3), INK)
+        tag, tc = _status_tag(o, now, False)
+        _ink(s, tag, (body.x + 30 + pixfont.width(o.buyer), body.y + 3), tc)
+        _ink(s, f"{o.want_text()} · entrega até {orders.fmt_hour(o.deliver_by, now)}", (body.x + 26, body.y + 13),
+             MUTED)
+        _ink(s, f"$ {o.total:.0f}", (body.right - 6, body.y + 3), GREEN, "topright")
         have = orders.stock_for(w.inv, o)
-        _ink(s, f"Você tem {have:.0f} g que servem", (x, y + 24), GREEN if have >= o.grams else RED)
-        pygame.draw.line(s, WIN_LO, (body.x + 4, y + 37), (body.right - 5, y + 37))
-        for i, it in enumerate(self.detail_rows()):
-            row = self._row(s, body, i, 16, y + 41)
-            self.rows.append(row)
+        if o.status in ("novo", "aceito"):
+            _ink(s, f"você tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
+                 "topright")
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 25), (body.right - 5, body.y + 25))
+        # respostas rápidas (duas colunas) embaixo
+        opts = self.reply_rows()
+        self.rows = []
+        n_lines = (len(opts) + 1) // 2
+        opt_top = body.bottom - 3 - n_lines * 15
+        col_w = (body.w - 12) // 2
+        for i, it in enumerate(opts):
+            r = pygame.Rect(body.x + 4 + (i % 2) * (col_w + 4), opt_top + (i // 2) * 15, col_w, 13)
+            self.rows.append(r)
             sel = i == self.sel
-            fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            _ink(s, it["label"], (row.x + 4, row.y + 4), fg)
-            if it["why"]:
-                _ink(s, it["why"], (row.right - 4, row.y + 4), C("#ffb0a0") if sel else RED, "topright")
+            pygame.draw.rect(s, SEL_BG if sel else C("#ddd8cc"), r, border_radius=3)
+            if not sel:
+                pygame.draw.rect(s, WIN_LO, r, 1, border_radius=3)
+            fg = C("#ffffff") if sel else INK if it["ok"] else C("#9a958a")
+            if it["choice"] in ("recusar", "cancelar"):
+                fg = C("#ffb0a0") if sel else RED
+            _ink(s, it["label"], (r.centerx, r.y + 2), fg, "midtop")
+        if opts:
+            pygame.draw.line(s, WIN_LO, (body.x + 4, opt_top - 4), (body.right - 5, opt_top - 4))
+        # mensagens, de baixo para cima
+        area = pygame.Rect(body.x + 2, body.y + 27, body.w - 4, (opt_top - 6 if opts else body.bottom - 3)
+                           - (body.y + 27))
+        prev = s.get_clip()
+        s.set_clip(area)
+        y = area.bottom - 2
+        maxw = int(area.w * 0.62)
+        for hour, who, txt in reversed(o.chat):
+            if who == "info":
+                y -= 11
+                tw = pixfont.width(txt) + 10
+                pill = pygame.Rect(0, y, tw, 10)
+                pill.centerx = area.centerx
+                pygame.draw.rect(s, C("#d6d0c0"), pill, border_radius=4)
+                _ink(s, txt, (pill.centerx, pill.y + 1), MUTED, "midtop")
+                y -= 3
+            else:
+                lines = _wrap(txt, maxw)
+                stamp = f"{hour % 24:02d}h"
+                bw = max(pixfont.width(ln) for ln in lines) + pixfont.width(stamp) + 14
+                bh = len(lines) * 10 + 4
+                y -= bh
+                mine = who == "eu"
+                b = pygame.Rect(0, y, bw, bh)
+                if mine:
+                    b.right = area.right - 4
+                else:
+                    b.x = area.x + 4
+                pygame.draw.rect(s, C("#b9b3a5"), b.move(0, 1), border_radius=4)
+                pygame.draw.rect(s, C("#d8cff0") if mine else C("#fbfaf6"), b, border_radius=4)
+                for j, ln in enumerate(lines):
+                    _ink(s, ln, (b.x + 5, b.y + 2 + j * 10), INK)
+                _ink(s, stamp, (b.right - 4, b.bottom - 11), C("#8a857a"), "topright")
+                y -= 4
+            if y < area.y:
+                break
+        s.set_clip(prev)
 
     def _draw_loja(self, s, body) -> None:
         items = shop_items(self.world)

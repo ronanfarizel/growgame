@@ -118,9 +118,9 @@ def draw_top(surf, world, speed: int) -> None:
         surf.blit(frame("placa", w2, 24), (x2, 44))
         surf.blit(icon("pote"), (x2 + 7, 51))
         text(surf, label, (x2 + 21, 50), CREAM)
-    novos = sum(1 for o in world.market.orders if o.status == "novo")
-    if novos:                                       # pedidos esperando resposta no PC
-        label = f"{novos} pedido{'s' if novos > 1 else ''} no PC"
+    novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread)
+    if novos:                                       # conversas esperando no Papo (PC)
+        label = f"{novos} conversa{'s' if novos > 1 else ''} no Papo"
         w3 = 9 + 6 + pixfont.width(label) + 18
         x3, y3 = INTERNAL_W - 6 - w3, 44 + (26 if g else 0)
         surf.blit(frame("placa", w3, 24), (x3, y3))
@@ -331,5 +331,5 @@ def draw_help(surf) -> None:
         k = keycap(key)
         surf.blit(k, (r.x + 70 - k.get_width(), y))
         ink(surf, desc, (r.x + 78, y + 1))
-    ink(surf, "PC = vender (Feira) e comprar (Loja). Prensado (4) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
+    ink(surf, "PC = Papo (mensagens dos compradores) e Loja. Prensado (4) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
     ink(surf, "Sem lâmpada a janela dá 12/12 fraco. Com lâmpada, flora no 12/12.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")

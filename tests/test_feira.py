@@ -135,7 +135,7 @@ def test_calor_alto_pode_rodar_na_blitz():
 def test_pedidos_chegam_com_o_tempo():
     w = _world()
     msgs = _pass_hours(w, 48)
-    assert any("Pedido novo" in m for m in msgs)
+    assert any("Mensagem nova" in m for m in msgs)
     assert all(o.status != "novo" or o.answer_by > w.abs_hour for o in w.market.orders)
 
 
@@ -200,3 +200,18 @@ def test_comeco_poucos_pedidos_e_pequenos():
     assert order_chance(novato) < order_chance(famoso) / 2
     rnd = random.Random(1)
     assert all(new_order(novato, 30, rnd).grams <= 10 for _ in range(50))
+
+
+def test_conversa_no_papo():
+    w = _world()
+    o = _order(w)
+    assert [who for _, who, _ in o.chat] == ["ele", "ele"] and o.unread == 2
+    answer(w, o.id, "agora")
+    _pass_hours(w, 1)
+    whos = [who for _, who, _ in o.chat]
+    assert whos[2] == "eu" and "info" in whos and "Valeu" in o.chat[-2][2]
+    d = w.market.to_dict()
+    for od in d["orders"]:                        # save antigo, sem conversa: o comprador puxa assunto de novo
+        od.pop("chat"), od.pop("read")
+    from game.orders import Market
+    assert len(Market.from_dict(d).orders[0].chat) == 2

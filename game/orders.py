@@ -22,6 +22,8 @@ from game.config import (GENETICS, STAR_PRICE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOUR
 from game.economy import market_factor, receive
 
 OPEN = ("novo", "aceito", "a_caminho")
+GREETINGS = ["Salve! Tem {q}?", "E aí, consegue {q}?", "Opa, tô precisando de {q}.", "Fala! Tá com {q} aí?",
+             "Opa, beleza? Rola {q}?", "Mano, preciso de {q}. Tem?"]
 STATUS_TEXT = {"novo": "novo", "aceito": "combinado", "a_caminho": "a caminho", "entregue": "entregue",
                "recusado": "recusado", "expirou": "desistiu", "furou": "furou", "rodou": "rodou na blitz"}
 
@@ -41,6 +43,23 @@ class Order:
     slot: int | None = None      # horário marcado (hora absoluta)
     eta: int | None = None       # quando o comprador recebe
     closed: int | None = None    # quando saiu da lista de ativos
+    chat: list = field(default_factory=list)   # conversa no Papo: [[hora absoluta, quem, texto]]; quem = ele/eu/info
+    read: int = 0                # quantas mensagens da conversa o jogador já viu
+
+    def __post_init__(self) -> None:
+        if not self.chat:        # pedido novo (ou save antigo): o comprador puxa assunto
+            gen = "" if self.genetic is None else f" de {GENETICS[self.genetic]['nome']}"
+            stars = "" if self.min_stars <= 1 else f", coisa boa ({self.min_stars} estrelas pra cima)"
+            self.say(self.created, "ele", GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}"))
+            self.say(self.created, "ele",
+                     f"Pago $ {self.total:.0f}. Preciso até {fmt_hour(self.deliver_by, self.created)}.")
+
+    def say(self, hour: int, who: str, text: str) -> None:
+        self.chat.append([hour, who, text])
+
+    @property
+    def unread(self) -> int:
+        return max(0, len(self.chat) - self.read)
 
     @property
     def total(self) -> float:
@@ -137,15 +156,20 @@ def answer(world, order_id: int, choice) -> str:
         return "Esse pedido não está mais aberto."
     if choice == "recusar":
         o.status, o.closed = "recusado", now
+        o.say(now, "eu", "Agora não vou ter, foi mal.")
+        o.say(now, "ele", "Tranquilo, fica pra próxima.")
         return f"Recusou o pedido de {o.buyer}."
     if choice == "agora":
         why = missing(world, o)
         if why:
             return f"Não dá para pronta entrega: {why}."
+        o.say(now, "eu", "Tenho sim! Já mando o motoboy.")
         return dispatch(world, o)
     if choice not in [h for _, h in slots(o, now)]:
         return "Horário inválido."
     o.status, o.slot = "aceito", choice
+    o.say(now, "eu", f"Fechou! Motoboy passa {fmt_hour(choice, now)}.")
+    o.say(now, "ele", "Fechado, fico no aguardo.")
     return f"Combinado com {o.buyer}: motoboy passa {fmt_hour(choice, now)}."
 
 
@@ -155,7 +179,10 @@ def dispatch_now(world, order_id: int) -> str:
     if o is None or o.status != "aceito":
         return "Esse pedido não está combinado."
     why = missing(world, o)
-    return f"Não dá: {why}." if why else dispatch(world, o)
+    if why:
+        return f"Não dá: {why}."
+    o.say(world.abs_hour, "eu", "Consegui adiantar, o motoboy já saiu.")
+    return dispatch(world, o)
 
 
 def cancel(world, order_id: int) -> str:
@@ -165,6 +192,9 @@ def cancel(world, order_id: int) -> str:
         return "Esse pedido não está combinado."
     o.status, o.closed = "furou", world.abs_hour
     _rep(world.market, REP_FAILED)
+    o.say(world.abs_hour, "eu", "Vou ter que desmarcar, foi mal.")
+    o.say(world.abs_hour, "ele", "Sério? Aí complica, mano.")
+    o.say(world.abs_hour, "info", f"Reputação {REP_FAILED}")
     return f"Desmarcou com {o.buyer}. Reputação {REP_FAILED}."
 
 
@@ -180,8 +210,11 @@ def dispatch(world, o: Order, rnd: random.Random | None = None) -> str:
     if rnd.random() < risk:
         o.status, o.closed = "rodou", now
         _rep(m, REP_SEIZED)
+        o.say(now, "info", f"O motoboy rodou numa blitz com {o.grams} g")
+        o.say(now, "ele", "Mano, não chegou nada... sumiu?")
         return f"O motoboy rodou numa blitz! Perdeu {o.grams} g de {o.buyer}."
     o.status, o.eta = "a_caminho", now + MOTOBOY_HOURS
+    o.say(now, "info", f"Motoboy saiu · chega {o.eta % 24:02d}h")
     return f"Motoboy saiu com {o.grams} g para {o.buyer}."
 
 
@@ -229,12 +262,15 @@ def tick(world, now: int) -> list[str]:
         if o.status == "novo" and now >= o.answer_by:
             o.status, o.closed = "expirou", now
             _rep(m, REP_IGNORED)
+            o.say(now, "ele", "Deixa, já arrumei com outro.")
             msgs.append(f"{o.buyer} cansou de esperar e desistiu.")
         elif o.status == "aceito" and o.slot is not None and now >= o.slot:
             why = missing(world, o)
             if why:
                 o.status, o.closed = "furou", now
                 _rep(m, REP_FAILED)
+                o.say(now, "ele", "Cadê o motoboy?? Furou comigo...")
+                o.say(now, "info", f"Furou: {why} · reputação {REP_FAILED}")
                 msgs.append(f"Furou com {o.buyer}: {why}. Reputação {REP_FAILED}.")
             else:
                 msgs.append(dispatch(world, o))
@@ -242,9 +278,11 @@ def tick(world, now: int) -> list[str]:
             o.status, o.closed = "entregue", now
             world.inv.money += o.total
             _rep(m, REP_DELIVERED)
+            o.say(now, "ele", f"Chegou! Mandei os $ {o.total:.0f}. Valeu!")
+            o.say(now, "info", f"+ $ {o.total:.0f} · reputação +{REP_DELIVERED}")
             msgs.append(f"{o.buyer} recebeu e pagou $ {o.total:.0f}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
         o = new_order(m, now, rnd)
-        msgs.append(f"Pedido novo no PC: {o.buyer} quer {o.grams} g.")
+        msgs.append(f"Mensagem nova de {o.buyer} no Papo: quer {o.grams} g.")
     return msgs
