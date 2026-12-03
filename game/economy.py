@@ -28,17 +28,25 @@ class Inventory:
 def shop_items(world) -> list[dict]:
     """Itens da loja no estado atual. Cada um tem rótulo, preço e se está disponível."""
     inv = world.inv
+    n = len(inv.harvest)
     items = [{"id": "vender", "rotulo": f"Vender colheita ({inv.harvest_grams():.0f} g)",
+              "desc": f"{n} colheita(s) guardada(s)" if n else "Nada para vender ainda",
               "preco": -inv.harvest_value(), "ok": bool(inv.harvest)}]
     for gen, info in GENETICS.items():
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
+                      "desc": f"Veg {info['veg_dias']} d · Flor {info['flor_dias']} d · até ~{info['rend_base']:.0f} g",
                       "preco": info["preco_semente"], "ok": True})
-    items.append({"id": "adubo", "rotulo": f"Adubo x{FERT_PACK}", "preco": FERT_PACK_PRICE, "ok": True})
+    items.append({"id": "adubo", "rotulo": f"Adubo x{FERT_PACK}", "desc": "Cada uso: +40% de nutrientes",
+                  "preco": FERT_PACK_PRICE, "ok": True})
+    full = len(world.pots) >= len(POT_SLOTS)
     items.append({"id": "vaso", "rotulo": f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
-                  "preco": POT_PRICE, "ok": len(world.pots) < len(POT_SLOTS)})
+                  "desc": "Cômodo cheio" if full else "Cultive mais uma planta",
+                  "preco": POT_PRICE, "ok": not full})
     nxt = world.lamp_level + 1
     if nxt in LAMPS:
-        items.append({"id": "lampada", "rotulo": LAMPS[nxt]["nome"], "preco": LAMPS[nxt]["preco"], "ok": True})
+        items.append({"id": "lampada", "rotulo": LAMPS[nxt]["nome"],
+                      "desc": f"Luz {LAMPS[nxt]['potencia']:.1f} (hoje {LAMPS[world.lamp_level]['potencia']:.1f}): mais gramas",
+                      "preco": LAMPS[nxt]["preco"], "ok": True})
     return items
 
 

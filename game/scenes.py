@@ -7,7 +7,7 @@ from game import procedural, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
+from game.config import (GENETICS, REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
                          INTERNAL_W, INTERNAL_H, WALL_H)
 from game.economy import shop_items, buy
 from game.iso import screen_to_grid, depth
@@ -50,9 +50,12 @@ class GameScene(Scene):
         self.held: set[str] = set()
         self.tool = 0
         self.speed_i = 0
-        self.toast = ""
-        self.toast_t = 0.0
-        self.show_help = True
+        self.floaters: list[ui.Floater] = []
+        self.banner = ""
+        self.banner_t = 0.0
+        self.show_help = False
+        self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
+        self._bubbles: list[tuple[str, int, int]] = []
         self.mouse_tile: tuple[int, int] | None = None
 
     def set_world(self, world: World) -> None:
@@ -64,8 +67,15 @@ class GameScene(Scene):
         return SPEEDS[self.speed_i]
 
     def say(self, msg: str) -> None:
+        """Mensagem geral (salvar, carregar, velocidade) numa faixa no alto da tela."""
         if msg:
-            self.toast, self.toast_t = msg, 2.5
+            self.banner, self.banner_t = msg, 2.2
+
+    def float_at(self, msg: str, gx: float, gy: float, lift: int = 56) -> None:
+        """Texto que sobe a partir de um ponto do cômodo e some."""
+        if msg:
+            self.floaters = [f for f in self.floaters if f.age < 0.25 or (f.gx, f.gy) != (gx, gy)]
+            self.floaters.append(ui.Floater(msg, ui.floater_color(msg), gx, gy, lift))
 
     # ---------- alvo ----------
     def target(self) -> tuple[int, int] | None:
@@ -81,15 +91,37 @@ class GameScene(Scene):
     def act(self) -> None:
         t = self.target()
         if t is None:
-            self.say("Chegue mais perto de um vaso, da mesa ou do timer.")
+            self.float_at("Chegue mais perto", self.player.x, self.player.y, 52)
             return
         obj = self.world.object_at(*t)
+        cx, cy = t[0] + 0.5, t[1] + 0.5
         if obj == "mesa":
             self.game.push(ShopScene(self.game, self))
         elif obj == "timer":
-            self.say(self.world.toggle_timer())
+            self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
         elif isinstance(obj, Pot):
-            self.say(self.world.use_tool(ui.TOOLS[self.tool][0], obj))
+            self.float_at(self.world.use_tool(ui.TOOLS[self.tool][0], obj), cx, cy, 62)
+
+    def action_label(self, t: tuple[int, int]) -> str:
+        """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
+        obj = self.world.object_at(*t)
+        if obj == "mesa":
+            return "Loja"
+        if obj == "timer":
+            nxt = 12 if self.world.photoperiod == 18 else 18
+            return f"Timer → {nxt}/{24 - nxt}"
+        if not isinstance(obj, Pot):
+            return ""
+        tool, pl = ui.TOOLS[self.tool][0], obj.plant
+        if tool.startswith("semente:"):
+            return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
+        if pl is None:
+            return "Vaso vazio: sementes no 4 e 5"
+        if tool == "mao":
+            return "Colher" if pl.harvestable else "Limpar vaso" if not pl.alive else "Ainda crescendo"
+        if not pl.alive:
+            return "Planta morta: use a mão"
+        return {"regador": "Regar", "adubo": "Adubar"}.get(tool, "")
 
     # ---------- eventos ----------
     def handle(self, ev) -> None:
@@ -144,10 +176,13 @@ class GameScene(Scene):
         self.player.update(dt, self.held, self.world.blocked)
         self.sync_world()
         self.camera.follow(self.player.x, self.player.y)
-        if self.toast_t > 0:
-            self.toast_t -= dt
-            if self.toast_t <= 0:
-                self.toast = ""
+        for f in self.floaters:
+            f.age += dt
+        self.floaters = [f for f in self.floaters if f.age < f.life]
+        if self.banner_t > 0:
+            self.banner_t -= dt
+            if self.banner_t <= 0:
+                self.banner = ""
 
     # ---------- desenho ----------
     def draw(self, surf) -> None:
@@ -163,6 +198,8 @@ class GameScene(Scene):
         if t:
             surf.blit(self.hl_near, cam.tile_origin(*t))
         # objetos e jogador por profundidade
+        self._anchors.clear()
+        self._bubbles.clear()
         items = []
         for p in w.pots:
             items.append((depth(p.col + 0.5, p.row + 0.5), "pot", p))
@@ -172,13 +209,22 @@ class GameScene(Scene):
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
         self._draw_light(surf)
+        # no mundo: balões, textos flutuantes, dica de ação
+        for status, bx, by in self._bubbles:
+            ui.draw_bubble(surf, status, bx, by, self.t)
+        if t and t in self._anchors:
+            label = self.action_label(t)
+            ax, ay = self._anchors[t]
+            if label:
+                ui.draw_prompt(surf, label, ax, ay - (24 if any(b[1] == ax for b in self._bubbles) else 4))
+        ui.draw_floaters(surf, self.floaters, cam)
         # HUD
         ui.draw_top(surf, w, self.speed)
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
-            ui.draw_plant_panel(surf, pot.plant)
+            ui.draw_plant_tooltip(surf, pot.plant)
         ui.draw_hotbar(surf, self.tool, w)
-        ui.draw_toast(surf, self.toast)
+        ui.draw_banner(surf, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
             ui.draw_help(surf)
 
@@ -196,16 +242,28 @@ class GameScene(Scene):
             mood = "sede" if st["com_sede"] else "fome" if st["com_fome"] else "ok"
             frame = int(self.t * 1.6 + pot.col + pot.row * 2)
             img = self.sprites.plant(pl.genetic, pl.sprite_phase(), frame, mood)
-            surf.blit(img, img.get_rect(midbottom=(x, r.top + 6)))
+            ir = img.get_rect(midbottom=(x, r.top + 6))
+            surf.blit(img, ir)
+            top = ir.top + img.get_bounding_rect().top
+            status = ui.plant_status(pl)
+            if status:
+                self._bubbles.append((status, x, top - 2))
+            self._anchors[(pot.col, pot.row)] = (x, top - 2)
+        else:
+            self._anchors[(pot.col, pot.row)] = (x, r.top - 4)
 
     def _draw_mesa(self, surf, _):
         x, y = self._foot(TABLE_POS[0] + 0.5, TABLE_POS[1] + 0.5)
-        surf.blit(self.table_img, self.table_img.get_rect(midbottom=(x, y + 21)))
+        r = self.table_img.get_rect(midbottom=(x, y + 21))
+        surf.blit(self.table_img, r)
+        self._anchors[TABLE_POS] = (x, r.top)
 
     def _draw_timer(self, surf, _):
         x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)
         img = procedural.switch(self.world.photoperiod == 12)
-        surf.blit(img, img.get_rect(midbottom=(x, y + 1)))
+        r = img.get_rect(midbottom=(x, y + 1))
+        surf.blit(img, r)
+        self._anchors[SWITCH_POS] = (x, r.top - 2)
 
     def _draw_player(self, surf, _):
         p = self.player
@@ -253,6 +311,7 @@ class ShopScene(Scene):
         self.gs = game_scene
         self.sel = 0
         self.rows: list[pygame.Rect] = []
+        self.msg = ""
 
     def items(self):
         return shop_items(self.gs.world)
@@ -283,34 +342,12 @@ class ShopScene(Scene):
 
     def buy(self, i: int) -> None:
         items = self.items()
-        self.gs.say(buy(self.gs.world, items[i]["id"]))
+        self.sel = i
+        self.msg = buy(self.gs.world, items[i]["id"])
         self.sel = min(self.sel, len(self.items()) - 1)
 
-    def update(self, dt: float) -> None:
-        if self.gs.toast_t > 0:    # o jogo fica pausado com a loja aberta; só o aviso some
-            self.gs.toast_t -= dt
-            if self.gs.toast_t <= 0:
-                self.gs.toast = ""
-
     def draw(self, surf) -> None:
-        items = self.items()
-        r = pygame.Rect(0, 0, 330, 54 + 22 * len(items))
-        r.center = (INTERNAL_W // 2, INTERNAL_H // 2 - 8)
-        ui.panel(surf, r)
-        ui.text(surf, "Mesa: loja e venda", (r.x + 10, r.y + 8), size=22)
-        ui.text(surf, f"$ {self.gs.world.inv.money:.0f}", (r.right - 10, r.y + 8), anchor="topright", color=ui.GOOD, size=22)
-        self.rows = []
-        for i, it in enumerate(items):
-            row = pygame.Rect(r.x + 6, r.y + 30 + i * 22, r.w - 12, 20)
-            self.rows.append(row)
-            if i == self.sel:
-                pygame.draw.rect(surf, (90, 74, 50), row)
-            col = ui.WHITE if it["ok"] else pygame.Color("#7a7060")
-            ui.text(surf, it["rotulo"], (row.x + 6, row.y + 3), color=col, size=20)
-            preco = it["preco"]
-            ptxt = f"+$ {-preco:.0f}" if preco < 0 or it["id"] == "vender" else f"$ {preco:.0f}"
-            ui.text(surf, ptxt, (row.right - 6, row.y + 3), anchor="topright", size=20,
-                    color=ui.GOOD if it["id"] == "vender" else col)
-        ui.text(surf, "W/S escolher · E comprar · Esc fechar", (r.centerx, r.bottom - 6),
-                anchor="midbottom", size=17, color=pygame.Color("#bfb39a"))
-        ui.draw_toast(surf, self.gs.toast)
+        dim = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        dim.fill((10, 8, 6, 110))
+        surf.blit(dim, (0, 0))
+        self.rows = ui.draw_shop(surf, self.gs.world, self.items(), self.sel, self.msg)

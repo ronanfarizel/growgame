@@ -97,7 +97,7 @@ class World:
                 grams, stars = pl.harvest()
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
                 pot.plant = None
-                return f"Colheu {grams:.0f} g " + "*" * stars
+                return f"Colheu {grams:.0f} g " + "★" * stars
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso."
