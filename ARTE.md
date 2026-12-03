@@ -3,14 +3,22 @@
 ## Resolução
 - **Mundo:** 1280×720. Piso isométrico 128×64, parede 176 de altura, **sprites 64×96**.
 - **HUD:** 640×360 ampliado ×2 (pixel grande). Fonte, molduras e ícones do HUD ficam nessa escala.
-- **Cenário gerado por código** (piso, paredes, vaso, mesa, timer, lâmpada): desenhado em 1x e ampliado ×2.
-  Ainda parece mais "gordinho" que as plantas; a ideia é trocar peça por peça por arte 2x (veja "Próximas artes").
+- **Cenário:** usa a arte PNG de `assets/png/world/` (zip do Gemini). Se faltar algum arquivo, aquela peça volta
+  a ser gerada por código (1x ampliado ×2). O piso e as paredes só trocam se os 4 pisos e as 2 paredes básicas existirem.
 
 ## O que já aceita arte própria
 | O quê | Tamanho | Arquivo |
 |---|---|---|
 | Planta (cada fase) | 64×96 | `assets/png/plants/<genetica>_<fase>.png` ou `assets/png/plants/default_<fase>.png` |
 | Personagem (cada direção/quadro) | 64×96 | `assets/png/player/<dir>_<quadro>.png` |
+| Piso (4 variações) | 128×64 | `assets/png/world/piso_0.png` … `piso_3.png` |
+| Parede (1 pedaço) | 64×208 | `assets/png/world/parede_esq.png`, `parede_dir.png` |
+| Parede com detalhe | 64×208 | `parede_dir_mylar` (pedaço 1), `parede_dir_exaustor` (5), `parede_esq_ventilador` (4), `parede_esq_higrometro` (6) |
+| Vaso (terra na linha 8) | 64×44 | `assets/png/world/vaso.png` |
+| Mesa | 120×100 | `assets/png/world/mesa.png` |
+| Timer 18/6 e 12/12 | 40×80 | `assets/png/world/timer_18.png`, `timer_12.png` |
+| Lâmpada (nível 1 e 2) | 128×48 | `assets/png/world/lampada_<1|2>_<on|off>.png` |
+| Ícone da barra/loja | 24×24 | `assets/png/hud/<nome>.png` (mao, regador, adubo, semente_verde, semente_roxa…) |
 | Personagem (folha única, alternativa) | 256×384 (4 quadros) ou 256×192 (2) | `assets/png/player.png` (colunas s, n, l, o) |
 
 - **Genéticas:** `rapida`, `lenta`. **Fases:** `semente`, `muda`, `vegetativo`, `floracao`, `pronta`, `morta`.
@@ -32,6 +40,9 @@ A arte parada ganha movimento sozinha:
 - Para o passo sair certo, a **calça precisa ser azulada** (o jogo acha onde começam as pernas pela cor).
   Com outra cor, ele usa 62% da altura do desenho.
 - Se você desenhar os **quatro quadros** (`_0` a `_3`), o jogo usa os seus e não gera nada.
+  O perfil para a esquerda (`o`) espelha o `l` quando o `l` tem os 4 quadros e o `o` não.
+- **Ícones do HUD:** os 24×24 entram na barra de ferramentas, na loja e nos ícones grandes (moeda, lâmpada).
+  Os ícones pequenos 9×9 (balões, tooltip, relógio) continuam os de código.
 
 ## Estilo
 - Rampas de 4–6 tons por material, sombreado com dithering, contorno colorido (tom escuro da própria cor).
@@ -43,9 +54,7 @@ A arte parada ganha movimento sozinha:
 2. Desenhe ou peça a arte, salve em `assets/png/` com o nome certo.
 3. Rode o jogo.
 
-A arte do zip (`growgame_all_sprites_bundle.zip`) está instalada em `assets/png/`.
-O personagem casual alternativo está em `assets/alternativas/player_casual/`: para usar, copie a pasta
-`player/` dele por cima de `assets/png/player/`.
-
-## Próximas artes (o jogo ainda não lê; precisa ligar no código quando chegarem)
-Veja `docs/BRIEFING_GEMINI.md`: piso, paredes, vaso, mesa, timer, lâmpadas e quadros de andar em 64×96.
+Instalado em `assets/png/`: plantas do primeiro zip (`growgame_all_sprites_bundle.zip`) e personagem, cenário
+e ícones do Gemini (`growgame_todas_tarefas_1_a_6.zip`).
+Alternativas guardadas em `assets/alternativas/`: `player_casual/` e `player_zip1/` (personagem do primeiro zip,
+quadros 0–1). Para usar uma, copie os PNG dela por cima de `assets/png/player/`.

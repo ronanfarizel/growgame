@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game.config import TILE_W as _TW, TILE_H as _TH, WALL_H as _WH, ROOM_COLS, ROOM_ROWS, ART_SCALE
+from game.config import TILE_W as _TW, TILE_H as _TH, WALL_H as _WH, ROOM_COLS, ROOM_ROWS, ART_SCALE, ASSETS
 from game.pixel import ramp, pick, shade, finish, seed_of
 
 C = pygame.Color
@@ -17,6 +17,26 @@ HW, HH = TILE_W // 2, TILE_H // 2
 
 def _up(s: pygame.Surface) -> pygame.Surface:
     return pygame.transform.scale_by(s, ART_SCALE) if ART_SCALE > 1 else s
+
+
+WORLD_PNG = ASSETS / "png" / "world"
+# Peças de parede com detalhe (índice do pedaço ao longo da parede -> arquivo).
+WALL_DECALS_R = {1: "parede_dir_mylar", 5: "parede_dir_exaustor"}
+WALL_DECALS_L = {4: "parede_esq_ventilador", 6: "parede_esq_higrometro"}
+
+
+def world_png(name: str, size: tuple[int, int] | None = None) -> pygame.Surface | None:
+    """Arte própria do cenário (assets/png/world/<name>.png), já no tamanho do mundo. None se faltar."""
+    path = WORLD_PNG / f"{name}.png"
+    if not path.exists():
+        return None
+    img = pygame.image.load(str(path))
+    if size and img.get_size() != size:
+        print(f"[arte] {path.name}: {img.get_size()} (esperado {size}); encaixando embaixo e centralizado")
+        fit = pygame.Surface(size, pygame.SRCALPHA)
+        fit.blit(img, img.get_rect(midbottom=(size[0] // 2, size[1])))
+        img = fit
+    return img
 
 
 def _x2(fn):
@@ -136,8 +156,38 @@ def _decal_left(along: int, h: int, x: int, y: int):
     return None
 
 
-@_x2
 def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
+    """Piso e paredes: usa a arte PNG se estiver completa, senão gera por código."""
+    out = _room_png()
+    return out if out is not None else _room_code()
+
+
+def _room_png():
+    tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
+    hw, hh = tw // 2, th // 2
+    tiles = [world_png(f"piso_{i}", (tw, th)) for i in range(4)]
+    wsize = (hw, wh + hh)
+    wall_r, wall_l = world_png("parede_dir", wsize), world_png("parede_esq", wsize)
+    if any(t is None for t in tiles) or wall_r is None or wall_l is None:
+        return None
+    width = (ROOM_COLS + ROOM_ROWS) * hw + 8
+    height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8
+    ox, oy = ROOM_ROWS * hw + 4, wh + 4
+    s = pygame.Surface((width, height), pygame.SRCALPHA)
+    for c in range(ROOM_COLS):                   # parede de trás à direita (ao longo de r = 0)
+        img = world_png(WALL_DECALS_R[c], wsize) if c in WALL_DECALS_R else None
+        s.blit(wall_r if img is None else img, (ox + c * hw, oy + c * hh - (wh - 1)))
+    for r in range(ROOM_ROWS):                   # parede de trás à esquerda (ao longo de c = 0)
+        img = world_png(WALL_DECALS_L[r], wsize) if r in WALL_DECALS_L else None
+        s.blit(wall_l if img is None else img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
+    for r in range(ROOM_ROWS):
+        for c in range(ROOM_COLS):
+            s.blit(tiles[(c * 7 + r * 13) % 4], (ox + (c - r) * hw - hw, oy + (c + r) * hh))
+    return s, (ox, oy)
+
+
+@_x2
+def _room_code() -> tuple[pygame.Surface, tuple[int, int]]:
     """Desenha piso e paredes uma vez só. Devolve a superfície e onde fica o canto (0,0) da grade nela."""
     width = (ROOM_COLS + ROOM_ROWS) * HW + 4
     height = (ROOM_COLS + ROOM_ROWS) * HH + WALL_H + 4
@@ -170,8 +220,13 @@ def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
 
 
 # ---------------------------------------------------------------- objetos
-@_x2
 def pot() -> pygame.Surface:
+    img = world_png("vaso", (64, 44))
+    return img if img is not None else _pot()
+
+
+@_x2
+def _pot() -> pygame.Surface:
     """Vaso 32x22 com sombreado cilíndrico. A terra fica no centro da linha 4."""
     s = pygame.Surface((32, 22), pygame.SRCALPHA)
     rnd = random.Random(seed_of("vaso"))
@@ -203,8 +258,13 @@ def pot() -> pygame.Surface:
     return finish(s, rim=0)
 
 
-@_x2
 def table() -> pygame.Surface:
+    img = world_png("mesa", (120, 100))
+    return img if img is not None else _table()
+
+
+@_x2
+def _table() -> pygame.Surface:
     """Mesa de venda 60x50 com balança e potes."""
     s = pygame.Surface((60, 50), pygame.SRCALPHA)
     top = [(30, 4), (58, 18), (30, 32), (2, 18)]
@@ -235,8 +295,13 @@ def table() -> pygame.Surface:
     return finish(s, rim=0)
 
 
-@_x2
 def switch(on_12: bool) -> pygame.Surface:
+    img = world_png("timer_12" if on_12 else "timer_18", (40, 80))
+    return img if img is not None else _switch(on_12)
+
+
+@_x2
+def _switch(on_12: bool) -> pygame.Surface:
     """Timer da lâmpada num poste, 20x40. Luz verde = 18/6, laranja = 12/12."""
     s = pygame.Surface((20, 40), pygame.SRCALPHA)
     pygame.draw.rect(s, METAL[1], (9, 16, 3, 24))
@@ -254,8 +319,13 @@ def switch(on_12: bool) -> pygame.Surface:
     return finish(s, rim=0)
 
 
-@_x2
 def lamp(level: int, on: bool) -> pygame.Surface:
+    img = world_png(f"lampada_{min(level, 2)}_{'on' if on else 'off'}", (128, 48))
+    return img if img is not None else _lamp(level, on)
+
+
+@_x2
+def _lamp(level: int, on: bool) -> pygame.Surface:
     """Luminária 64x24: refletor (nível 1) ou painel de LED (nível 2)."""
     s = pygame.Surface((64, 24), pygame.SRCALPHA)
     if level >= 2:

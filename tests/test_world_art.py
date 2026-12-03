@@ -1,0 +1,59 @@
+import os
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+import pygame  # noqa: E402
+
+from game import assets, hudart, procedural  # noqa: E402
+
+
+def _bytes(s):
+    return pygame.image.tobytes(s, "RGBA")
+
+
+def test_cenario_sem_png_usa_codigo(tmp_path, monkeypatch):
+    pygame.init()
+    monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
+    assert procedural.pot().get_size() == (64, 44)
+    assert procedural.table().get_size() == (120, 100)
+    assert procedural.switch(True).get_size() == (40, 80)
+    assert procedural.lamp(2, True).get_size() == (128, 48)
+    bg, origin = procedural.room_background()
+    assert bg.get_width() > 1000 and origin[1] > 0
+
+
+def test_cenario_com_png_usa_a_arte():
+    pygame.init()
+    png = procedural.world_png("vaso")
+    assert png is not None and _bytes(procedural.pot()) == _bytes(png)
+    assert _bytes(procedural.switch(True)) == _bytes(procedural.world_png("timer_12"))
+    bg_png, o1 = procedural.room_background()
+    bg_code, o2 = procedural._room_code()
+    assert o1 == o2 and bg_png.get_size() == bg_code.get_size()
+
+
+def test_png_de_tamanho_errado_encaixa(tmp_path, monkeypatch):
+    pygame.init()
+    s = pygame.Surface((10, 10), pygame.SRCALPHA)
+    s.fill((255, 0, 0, 255))
+    pygame.image.save(s, str(tmp_path / "vaso.png"))
+    monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
+    img = procedural.pot()
+    assert img.get_size() == (64, 44) and img.get_at((32, 43)).a == 255
+
+
+def test_icones_do_hud_png_e_reserva(tmp_path, monkeypatch):
+    pygame.init()
+    hudart._icon_cache.clear()
+    assert hudart.icon("moeda", 2).get_size() >= (18, 18)
+    monkeypatch.setattr(hudart, "HUD_PNG", tmp_path)
+    hudart._icon_cache.clear()
+    assert hudart.icon("moeda", 2).get_size() == (18, 18)       # 9x9 ampliado
+    hudart._icon_cache.clear()
+
+
+def test_oeste_espelha_leste_com_quatro_quadros():
+    pygame.init()
+    s = assets.Sprites()
+    for f in range(4):
+        assert _bytes(s.player[("o", f)]) == _bytes(pygame.transform.flip(s.player[("l", f)], True, False))

@@ -36,15 +36,22 @@ def ink(surf, s, pos, color=INK, scale=1, anchor="topleft"):
 
 
 _tool_icons: dict[str, pygame.Surface] = {}
+SEED_PNG = {"b": "semente_verde", "v": "semente_roxa"}   # cor do bud -> pacote de semente
 
 
 def tool_icon(tool: str) -> pygame.Surface:
+    """Ícone 24x24 da barra: PNG de assets/png/hud se houver, senão gerado por código."""
     if tool not in _tool_icons:
         from game import procedural, sprites_gen
+        from game.hudart import hud_png
         bud = None
+        png = tool
         if tool.startswith("semente:"):
-            bud = sprites_gen.BUD[GENETICS[tool.split(":", 1)[1]]["cor_bud"]]
-        _tool_icons[tool] = procedural.tool_icon(tool, bud)
+            cor = GENETICS[tool.split(":", 1)[1]]["cor_bud"]
+            bud = sprites_gen.BUD[cor]
+            png = SEED_PNG.get(cor, "")
+        img = hud_png(png) if png else None
+        _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]
 
 

@@ -61,8 +61,7 @@ quadros 0 e 1. Faltam os quadros de **passo**. Desenhe 4 quadros de andar para c
 
 ## Para o Ronan (não precisa mandar ao Gemini)
 - Mande junto uma imagem de referência: `screens/hd_jogo.png` e `screens/hd_quadros.png`.
-- **Tarefa 1 já funciona** assim que os PNG entrarem em `assets/png/player/` (o jogo usa os 4 quadros desenhados).
-- **Tarefas 2 a 6 precisam do Claude ligar no código** (hoje esse cenário é gerado por código). Quando chegar
-  o zip, é só pedir: "instala o zip do Gemini". Os nomes e tamanhos acima já são os que vou usar.
+- **Tarefas 1 a 6 entregues e instaladas** (03/12/2026). Já está tudo ligado: um PNG novo com o mesmo nome e tamanho
+  substitui o atual sem mexer em código. Para refinar uma peça, peça ao Gemini a mesma tarefa de novo.
 - O que **não** passar ao Gemini: mexer no código, na simulação ou no HUD. Dois agentes mexendo nos mesmos
   arquivos dá conflito; arte em PNG é independente e não atrapalha.

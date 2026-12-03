@@ -133,7 +133,9 @@ class Sprites:
                     drawn[(d, f)] = img
         custom = bool(drawn)
         for d in DIRS:
-            if custom and (d, 0) not in drawn and d == "o" and ("l", 0) in drawn:
+            full = lambda k: all((k, f) in drawn for f in range(FRAMES))  # noqa: E731
+            mirror = (d, 0) not in drawn or (full("l") and not full("o"))
+            if custom and d == "o" and mirror and ("l", 0) in drawn:
                 for f in range(FRAMES):     # oeste = leste espelhado
                     if ("l", f) in drawn:
                         drawn[("o", f)] = pygame.transform.flip(drawn[("l", f)], True, False)

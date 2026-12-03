@@ -6,6 +6,7 @@ import random
 
 import pygame
 
+from game.config import ASSETS
 from game.pixel import ramp, pick, seed_of
 
 C = pygame.Color
@@ -163,10 +164,39 @@ SWAPS = {
 _icon_cache: dict[tuple, pygame.Surface] = {}
 
 
+HUD_PNG = ASSETS / "png" / "hud"
+# Ícone pequeno (9x9) -> ícone PNG 24x24 que o substitui quando pedido em tamanho grande (escala 2).
+PNG_BIG = {"moeda": "moeda", "lampada": "lampada_acesa", "lampada_off": "lampada_apagada",
+           "gota": "gota", "folha": "folha", "coracao": "coracao", "estrela": "estrela",
+           "sol": "sol", "lua": "lua", "pote": "pote"}
+
+
+def hud_png(name: str) -> pygame.Surface | None:
+    """Ícone 24x24 da arte própria (assets/png/hud/<name>.png). None se faltar."""
+    path = HUD_PNG / f"{name}.png"
+    return pygame.image.load(str(path)) if path.exists() else None
+
+
+def _big_png(name: str) -> pygame.Surface | None:
+    """PNG recortado e centralizado numa caixa de 18x18 (o espaço do ícone 9x9 ampliado x2)."""
+    img = hud_png(PNG_BIG[name]) if name in PNG_BIG else None
+    if img is None:
+        return None
+    img = img.subsurface(img.get_bounding_rect()).copy()
+    box = pygame.Surface((max(18, img.get_width()), max(18, img.get_height())), pygame.SRCALPHA)
+    box.blit(img, img.get_rect(center=box.get_rect().center))
+    return box
+
+
 def icon(name: str, scale: int = 1) -> pygame.Surface:
     key = (name, scale)
     if key in _icon_cache:
         return _icon_cache[key]
+    if scale == 2:
+        big = _big_png(name)
+        if big is not None:
+            _icon_cache[key] = big
+            return big
     swap = {}
     base = name
     if name in SWAPS:
