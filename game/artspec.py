@@ -40,7 +40,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
     (r"inspecao/lupa", (192, 192), "moldura da lupa (círculo transparente de 160 no meio)"),
-    (r"retratos/(?:eu|motoboy|vizinha|comprador)", (128, 176), "retrato do diálogo (peito para cima, de frente)"),
+    (r"retratos/(?:eu|motoboy|vizinha|comprador)(?:_(?:neutro|desconfiado|sem_graca|negociando|rindo|esperta|brava|feliz))?",
+     (160, 224), "retrato do diálogo: meio corpo com gesto, olhando para a direita"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
 ]
 

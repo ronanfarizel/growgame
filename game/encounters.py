@@ -25,8 +25,9 @@ NPCS = {
 }
 
 
-def say(who: str, text: str) -> dict:
-    return {"who": who, "text": text}
+def say(who: str, text: str, pose: str | None = None) -> dict:
+    """Uma fala. pose: muda o gesto de quem fala a partir daqui (veja retratos.POSES). *trecho* = destaque."""
+    return {"who": who, "text": text, "pose": pose}
 
 
 def choice(label: str, do, ok: bool = True, why: str = "") -> dict:
@@ -42,20 +43,22 @@ class Encounter:
 
 # ---------------------------------------------------------------- roteiros
 def motoboy(world) -> Encounter:
+    """Biel: motoboy do bairro, malandro e gente boa. Conhece todo mundo e não arrisca a moto à toa."""
     def fechou(w):
-        return [say("npc", "Tamo junto. Quando tiver encomenda, é só combinar pelo Papo que eu passo na hora."),
-                say("npc", "Só uma coisa: se o bairro tiver quente, eu não arrisco. Fica esperto com o calor.")]
+        return [say("npc", "Tamo junto. Encomenda, tu combina pelo *Papo* que eu passo na hora.", "neutro"),
+                say("npc", "Só uma coisa: bairro quente, eu não arrisco. Fica esperto com o *calor*.", "negociando")]
 
     def chorar(w):
-        return [say("npc", "Dez? Ha! Gasolina tá cara, parceiro."),
-                say("npc", "Faz as entregas certinho que um dia a gente conversa.")]
+        return [say("npc", "Dez? Hahaha! Gasolina tá cara, parceiro.", "rindo"),
+                say("npc", "Faz as entregas certinho que um dia a gente conversa.", "neutro"),
+                say("eu", "(Valeu a tentativa.)", "sem_graca")]
 
     return Encounter("motoboy", NPCS["motoboy"]["nome"], "motoboy", [
-        say("npc", "Ô de casa! Tu que é o novato que tá vendendo por aqui?"),
-        say("eu", "Depende de quem tá perguntando."),
-        say("npc", "Relaxa, sou o Biel. Faço as entregas do bairro todo."),
-        say("npc", f"É $ {MOTOBOY_FEE} por corrida, em {MOTOBOY_HOURS} hora chega no cliente. Embalado no zip lock, "
-                   "senão eu não levo."),
+        say("npc", "Ô de casa! Tu que é o novato que tá vendendo por aqui?", "neutro"),
+        say("eu", "Depende de quem tá perguntando.", "desconfiado"),
+        say("npc", "Relaxa, sou o *Biel*. Faço as entregas do bairro todo.", "rindo"),
+        say("npc", f"É *$ {MOTOBOY_FEE}* por corrida, em {MOTOBOY_HOURS} hora chega no cliente. Embalado no "
+                   "*zip lock*, senão eu não levo.", "negociando"),
         {"choices": [choice("Fechou, Biel.", fechou), choice(f"$ {MOTOBOY_FEE}? Faz por 10?", chorar)]},
     ])
 
@@ -83,29 +86,30 @@ def vizinha(world, rnd: random.Random) -> Encounter:
     def dar(w):
         _take_grams(inv, MARTA_GRAMS)
         m.heat = max(0.0, m.heat - 20)
-        return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor."),
-                say("npc", "Se alguém perguntar desse cheiro, é o meu chá de ervas. Pode deixar comigo.")]
+        return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
+                say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta")]
 
     def vender(w):
         _take_grams(inv, MARTA_GRAMS)
         inv.money += price
         m.heat = max(0.0, m.heat - 5)
-        return [say("npc", f"$ {price:.0f}? Tá salgado pra aposentada, hein..."),
-                say("npc", "Mas vale. Toma aqui, contadinho.")]
+        return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
+                say("npc", "Mas vale. Toma aqui, contadinho.", "esperta")]
 
     def negar(w):
         if rnd.random() < 0.5:
-            return [say("npc", "Hm. Tá bom, então."),
-                    say("npc", "Quando mudar de ideia, é o último apartamento do corredor.")]
+            return [say("npc", "Hm. Tá bom, então.", "neutro"),
+                    say("npc", "Quando mudar de ideia, é o último apartamento do corredor.", "esperta")]
         m.heat = min(100.0, m.heat + 10)
-        return [say("npc", "Ah, não sabe? Então vou perguntar pro síndico, quem sabe ele sabe."),
-                say("eu", "(Ela vai abrir a boca no prédio.)")]
+        return [say("npc", "Ah, não sabe? Então vou perguntar pro *síndico*, quem sabe ele sabe.", "brava"),
+                say("eu", "(Ela vai abrir a boca no prédio.)", "sem_graca")]
 
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
-        say("npc", "Boa tarde, meu filho. Sou a Marta, do fim do corredor."),
-        say("npc", "Ai, essa coluna... Setenta anos não é brincadeira."),
-        say("npc", "Não precisa fazer essa cara. Esse cheirinho no corredor eu conheço de longe."),
-        say("npc", "Só ele alivia minhas costas. O médico do posto só me dá dipirona."),
+        say("npc", "Boa tarde, meu filho. Sou a Marta, do fim do corredor.", "neutro"),
+        say("npc", "Ai, essa coluna... Setenta anos não é brincadeira.", "neutro"),
+        say("eu", "(Ela tá olhando pra dentro do quarto.)", "desconfiado"),
+        say("npc", "Não precisa fazer essa cara. Esse *cheirinho* no corredor eu conheço de longe.", "esperta"),
+        say("npc", "Só ele alivia minhas costas. O médico do posto só me dá dipirona.", "esperta"),
         {"choices": [
             choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
             choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),
@@ -134,25 +138,26 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         inv.ziplock -= 1
         inv.money += total
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
-        return [say("npc", f"Valeu! Tá aqui os $ {total:.0f}."),
-                say("eu", "(Gente batendo na porta chama atenção... o calor subiu.)")]
+        return [say("npc", f"Valeu! Tá aqui os *$ {total:.0f}*.", "feliz"),
+                say("eu", "(Gente batendo na porta chama atenção... o *calor* subiu.)", "sem_graca")]
 
     def papo(w):
         o = orders.new_order(m, world.abs_hour, rnd)
         o.buyer = buyer
         o.chat.clear()
         o.__post_init__()
-        return [say("npc", "Tá bom, tá bom... já te mandei mensagem."),
-                say("eu", "(Pedido novo no Papo.)")]
+        return [say("npc", "Tá bom, tá bom... já te mandei mensagem.", "sem_graca"),
+                say("eu", "(Pedido novo no *Papo*.)", "neutro")]
 
     def expulsar(w):
         m.heat = max(0.0, m.heat - 5)
         m.rep = max(0, m.rep - 2)
-        return [say("npc", "Nossa, que estresse. Tô indo...")]
+        return [say("npc", "Nossa, que estresse. Tô indo...", "sem_graca")]
 
     return Encounter("porta", buyer, "comprador", [
-        say("npc", f"Fala! Sou o {buyer}, amigo do pessoal do Papo."),
-        say("npc", f"Tava passando aqui... tem {grams} g aí? Pago $ {total:.0f} na mão."),
+        say("npc", f"Fala! Sou o *{buyer}*, amigo do pessoal do Papo.", "feliz"),
+        say("eu", "(Quem deu meu endereço pra esse cara?)", "desconfiado"),
+        say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *$ {total:.0f}* na mão.", "sem_graca"),
         {"choices": [
             choice(f"Tenho, toma. (+$ {total:.0f}, esquenta)", vender, not why, why),
             choice("Aqui não. Me chama no Papo.", papo),

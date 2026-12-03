@@ -95,3 +95,23 @@ def test_encontro_fica_pendente_no_save(tmp_path):
     assert w.pending_encounter == "motoboy"
     w2 = load(save(w, tmp_path / "s.json"))
     assert w2.pending_encounter == "motoboy" and "motoboy" in w2.enc["seen"]
+
+
+def test_poses_dos_roteiros_existem():
+    from game.retratos import POSES
+    w = World()
+    w.inv.harvest = [{"genetic": "rapida", "grams": 20.0, "stars": 2}]
+    w.inv.ziplock = 3
+    for kind, who in (("motoboy", "motoboy"), ("vizinha", "vizinha"), ("porta", "comprador")):
+        for picks in ([0], [1], [2]):
+            enc = encounters.build(w, kind)
+            if picks[0] >= len(enc.steps[-1]["choices"]):
+                continue
+            steps, i = list(enc.steps), 0
+            while i < len(steps):
+                st = steps[i]
+                if "choices" in st:
+                    steps[i + 1:i + 1] = st["choices"][picks[0]]["do"](w) or []
+                elif st.get("pose"):
+                    assert st["pose"] in POSES["eu" if st["who"] == "eu" else who], (kind, st)
+                i += 1

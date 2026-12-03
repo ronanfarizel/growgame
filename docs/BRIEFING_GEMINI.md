@@ -264,16 +264,27 @@ A Feira virou o **Papo**, um app de mensagens no PC de tubo (estilo 1998), onde 
 - Não use nada parecido com o logo de WhatsApp, Telegram ou outro app real (nem o telefone dentro do balão, nem o avião de papel).
 - O `app_feira.png` antigo não é mais usado: não precisa mexer nele.
 
-## Tarefa 28: retratos dos encontros (128×176 cada)
-Agora gente bate na porta do quarto e a conversa vira uma cena de diálogo: o visitante entra pela esquerda,
-o personagem do jogador pela direita, e a caixa de texto fica embaixo (cobre as ~30 linhas de baixo do retrato).
-Veja `screens/e_viz_3_escolha.png` e `screens/e_moto_2_fala.png` (os retratos de lá são provisórios, feitos por código).
-- `assets/png/retratos/<nome>.png`, **128×176**, fundo transparente, do peito para cima, de frente e olhando
-  um pouco para a direita (o jogo espelha o do jogador). Cabeça grande, olhos expressivos, contorno escuro.
-- `eu.png`: o personagem do jogo (moletom verde com capuz, barba), o mesmo do `player/s_0.png`.
-- `motoboy.png`: o Biel, motoboy do bairro, jaqueta laranja, capacete aberto com a viseira levantada.
-- `vizinha.png`: **Dona Marta**, uns 70 anos, mora no fim do corredor. Fuma para aliviar a dor nas costas:
-  sabe muito bem o que é o cheiro. Cabelo grisalho preso num coque meio desfeito, óculos na ponta do nariz,
-  cardigã roxo gasto, rugas de quem ri muito, olhar esperto. Pode ter um cigarrinho apagado atrás da orelha.
-- `comprador.png`: comprador que aparece na porta, boné e camiseta azul, sorriso meio sem graça.
+## Tarefa 28: retratos dos encontros, meio corpo com gesto (160×224 cada pose)
+A 1ª versão (bustos 128×176) foi recusada pelo Ronan: "zero carisma". Os quatro tinham o mesmo rosto de anime
+(olho grande brilhante, sorriso genérico), de frente, parados, sem mãos. O que ele quer é o oposto:
+- **Meio corpo** (da cintura para cima), ocupando a imagem toda, com **braços e mãos fazendo um gesto**:
+  é a pose que conta quem a pessoa é.
+- **Caricatura**, não anime: olhos pequenos (pontinhos ou tracinhos), nariz e queixo marcados, proporções
+  diferentes para cada um (cabeça, ombros, altura). Cada um reconhecível só pela silhueta preta.
+- Virados **três-quartos para a direita** (o jogo espelha o visitante, que fica do lado direito da tela).
+- Objeto na mão quando fizer sentido (capacete, cigarrinho, dinheiro).
+- Contorno escuro, 3–4 tons por cor, luz de cima à esquerda, sem antialias, fundo transparente.
+- O corpo é cortado na cintura pela borda de baixo da imagem; a cena põe uma plaquinha com o nome embaixo.
+
+Arquivos em `assets/png/retratos/<nome>_<pose>.png` (160×224):
+- `eu_neutro` (mãos no bolso do moletom), `eu_desconfiado` (braços cruzados, olho apertado),
+  `eu_sem_graca` (coçando a nuca). Moletom verde com capuz levantado e barba, como `player/s_0.png`.
+- `motoboy_neutro` (capacete debaixo do braço, cabelo amassado), `motoboy_negociando` (esfregando os dedos,
+  gesto de dinheiro), `motoboy_rindo` (cabeça para trás, mão na barriga). Biel: magro, jaqueta laranja com faixa
+  refletiva, malandro e gente boa.
+- `vizinha_neutro` (curvada, mão nas costas doendo), `vizinha_esperta` (piscando, segurando o cigarrinho apagado
+  na altura do rosto), `vizinha_brava` (dedo em riste). Dona Marta: ~70 anos, baixinha, coque grisalho meio
+  desfeito, óculos na ponta do nariz, cardigã roxo gasto, rugas de quem ri muito.
+- `comprador_neutro` (mãos nos bolsos, olhando de lado), `comprador_sem_graca` (coçando a cabeça por baixo do boné),
+  `comprador_feliz` (joinha com as duas mãos). Boné e camiseta azul, um pouco acima do peso.
 - Personagens originais: nada copiado de outro jogo.
