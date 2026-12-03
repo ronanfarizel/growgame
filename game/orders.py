@@ -16,7 +16,7 @@ import random
 from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, STAR_PRICE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ORDER_ANSWER_HOURS,
-                         ORDER_MAX_OPEN, ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
+                         ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
                          REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, REP_SMALL_ORDERS,
                          HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
 from game.economy import market_factor, receive
@@ -210,11 +210,6 @@ def new_order(m: Market, now: int, rnd: random.Random) -> Order:
     return o
 
 
-def max_open(m: Market) -> int:
-    """Quantos pedidos novos podem esperar resposta ao mesmo tempo (sobe com a reputação)."""
-    return next(n for below, n in ORDER_MAX_OPEN if m.rep < below)
-
-
 def order_chance(m: Market) -> float:
     """Chance por hora de chegar um pedido novo."""
     c = ORDER_CHANCE_BASE + m.rep * ORDER_CHANCE_REP
@@ -249,9 +244,7 @@ def tick(world, now: int) -> list[str]:
             _rep(m, REP_DELIVERED)
             msgs.append(f"{o.buyer} recebeu e pagou $ {o.total:.0f}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
-    open_new = sum(1 for o in m.orders if o.status == "novo")
-    if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and open_new < max_open(m) \
-            and rnd.random() < order_chance(m):
+    if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
         o = new_order(m, now, rnd)
         msgs.append(f"Pedido novo no PC: {o.buyer} quer {o.grams} g.")
     return msgs

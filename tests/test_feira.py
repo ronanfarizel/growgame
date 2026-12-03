@@ -194,9 +194,9 @@ def test_save_guarda_pedidos_e_entregas(tmp_path):
 
 
 def test_comeco_poucos_pedidos_e_pequenos():
-    from game.orders import Market, max_open, order_chance, new_order
+    from game.orders import Market, order_chance, new_order
     novato, famoso = Market(), Market(rep=90)
-    assert novato.rep == REP_START and max_open(novato) == 1 and max_open(famoso) == 3
+    assert novato.rep == REP_START
     assert order_chance(novato) < order_chance(famoso) / 2
     rnd = random.Random(1)
     assert all(new_order(novato, 30, rnd).grams <= 10 for _ in range(50))
