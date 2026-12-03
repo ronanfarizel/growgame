@@ -259,9 +259,10 @@ def floater_color(msg: str) -> pygame.Color:
     return C("#ff9a7a") if msg.startswith(bad) else CREAM
 
 
-def draw_floaters(surf, floaters: list[Floater], camera) -> None:
+def draw_floaters(surf, floaters: list[Floater], to_hud) -> None:
+    """to_hud(gx, gy) -> posição na camada do HUD."""
     for f in floaters:
-        x, y = camera.to_screen(f.gx, f.gy)
+        x, y = to_hud(f.gx, f.gy)
         p = f.age / f.life
         alpha = 255 if p < 0.65 else int(255 * (1 - (p - 0.65) / 0.35))
         rise = int(26 * (1 - (1 - p) ** 2))

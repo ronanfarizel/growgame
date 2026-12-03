@@ -6,11 +6,30 @@ import random
 
 import pygame
 
-from game.config import TILE_W, TILE_H, WALL_H, ROOM_COLS, ROOM_ROWS
+from game.config import TILE_W as _TW, TILE_H as _TH, WALL_H as _WH, ROOM_COLS, ROOM_ROWS, ART_SCALE
 from game.pixel import ramp, pick, shade, finish, seed_of
 
 C = pygame.Color
+# Desenhado em 1x (tile 64x32) e ampliado ART_SCALE vezes (pixel grande, nítido).
+TILE_W, TILE_H, WALL_H = _TW // ART_SCALE, _TH // ART_SCALE, _WH // ART_SCALE
 HW, HH = TILE_W // 2, TILE_H // 2
+
+
+def _up(s: pygame.Surface) -> pygame.Surface:
+    return pygame.transform.scale_by(s, ART_SCALE) if ART_SCALE > 1 else s
+
+
+def _x2(fn):
+    """Amplia o resultado (e números de posição que vierem junto) para o tamanho do mundo."""
+    def wrap(*a, **k):
+        out = fn(*a, **k)
+        if isinstance(out, tuple):
+            surf, extra = out
+            extra = tuple(v * ART_SCALE for v in extra) if isinstance(extra, tuple) else extra * ART_SCALE
+            return _up(surf), extra
+        return _up(out)
+    wrap.__name__, wrap.__doc__ = fn.__name__, fn.__doc__
+    return wrap
 
 FLOOR_A = ramp("#5e5a53", "#77726a", "#8f897f", "#a8a196", "#bdb6aa")
 FLOOR_B = ramp("#55514b", "#6b665f", "#827c73", "#9a9389", "#aea79c")
@@ -117,6 +136,7 @@ def _decal_left(along: int, h: int, x: int, y: int):
     return None
 
 
+@_x2
 def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
     """Desenha piso e paredes uma vez só. Devolve a superfície e onde fica o canto (0,0) da grade nela."""
     width = (ROOM_COLS + ROOM_ROWS) * HW + 4
@@ -150,6 +170,7 @@ def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
 
 
 # ---------------------------------------------------------------- objetos
+@_x2
 def pot() -> pygame.Surface:
     """Vaso 32x22 com sombreado cilíndrico. A terra fica no centro da linha 4."""
     s = pygame.Surface((32, 22), pygame.SRCALPHA)
@@ -182,6 +203,7 @@ def pot() -> pygame.Surface:
     return finish(s, rim=0)
 
 
+@_x2
 def table() -> pygame.Surface:
     """Mesa de venda 60x50 com balança e potes."""
     s = pygame.Surface((60, 50), pygame.SRCALPHA)
@@ -213,6 +235,7 @@ def table() -> pygame.Surface:
     return finish(s, rim=0)
 
 
+@_x2
 def switch(on_12: bool) -> pygame.Surface:
     """Timer da lâmpada num poste, 20x40. Luz verde = 18/6, laranja = 12/12."""
     s = pygame.Surface((20, 40), pygame.SRCALPHA)
@@ -231,6 +254,7 @@ def switch(on_12: bool) -> pygame.Surface:
     return finish(s, rim=0)
 
 
+@_x2
 def lamp(level: int, on: bool) -> pygame.Surface:
     """Luminária 64x24: refletor (nível 1) ou painel de LED (nível 2)."""
     s = pygame.Surface((64, 24), pygame.SRCALPHA)
@@ -255,6 +279,7 @@ def lamp(level: int, on: bool) -> pygame.Surface:
     return finish(s, rim=0)
 
 
+@_x2
 def light_pool(level: int) -> tuple[pygame.Surface, int]:
     """Cone e mancha de luz (para somar à tela). Devolve a superfície e a distância lâmpada->piso."""
     rad = 150 if level >= 2 else 112
@@ -282,6 +307,7 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
     return s, drop
 
 
+@_x2
 def highlight_tile(color=(255, 255, 255, 90), thick: int = 1) -> pygame.Surface:
     s = pygame.Surface((TILE_W, TILE_H), pygame.SRCALPHA)
     pts = [(HW, 0), (TILE_W - 1, HH), (HW, TILE_H - 1), (0, HH)]
@@ -289,6 +315,7 @@ def highlight_tile(color=(255, 255, 255, 90), thick: int = 1) -> pygame.Surface:
     return s
 
 
+@_x2
 def shadow(w: int, h: int, alpha: int = 80) -> pygame.Surface:
     s = pygame.Surface((w, h), pygame.SRCALPHA)
     pygame.draw.ellipse(s, (0, 0, 0, alpha), s.get_rect())

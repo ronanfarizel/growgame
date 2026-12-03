@@ -7,7 +7,7 @@ from game import procedural, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (GENETICS, REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
+from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
                          INTERNAL_W, INTERNAL_H, WALL_H)
 from game.economy import shop_items, buy
 from game.iso import screen_to_grid, depth
@@ -28,7 +28,7 @@ class Scene:
 
     def handle(self, ev: pygame.event.Event) -> None: ...
     def update(self, dt: float) -> None: ...
-    def draw(self, surf: pygame.Surface) -> None: ...
+    def draw(self, surf: pygame.Surface, hud: pygame.Surface) -> None: ...
 
 
 class GameScene(Scene):
@@ -38,13 +38,14 @@ class GameScene(Scene):
         self.bg, self.bg_origin = procedural.room_background()
         self.pot_img = procedural.pot()
         self.table_img = procedural.table()
-        self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 2)
+        self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 1)
         self.hl_mouse = procedural.highlight_tile((255, 255, 255, 90))
         self.shadow_player = procedural.shadow(22, 8)
         self.shadow_pot = procedural.shadow(34, 12, 70)
         self.lights: dict[int, tuple[pygame.Surface, int]] = {}
         self.lamps: dict[tuple[int, bool], pygame.Surface] = {}
         self.t = 0.0
+        self._dark: pygame.Surface | None = None
         self.camera = Camera()
         self.set_world(world or World())
         self.held: set[str] = set()
@@ -161,7 +162,7 @@ class GameScene(Scene):
             self.tool = (self.tool - ev.y) % len(ui.TOOLS)
 
     def tile_under(self, pos) -> tuple[int, int] | None:
-        x, y = self.game.to_internal(pos)
+        x, y = self.game.to_world(pos)
         gx, gy = screen_to_grid(x - self.camera.ox, y - self.camera.oy)
         c, r = int(gx // 1), int(gy // 1)
         return (c, r) if self.world.inside(c, r) else None
@@ -185,7 +186,7 @@ class GameScene(Scene):
                 self.banner = ""
 
     # ---------- desenho ----------
-    def draw(self, surf) -> None:
+    def draw(self, surf, hud) -> None:
         cam, w = self.camera, self.world
         surf.fill((20, 17, 22))
         x0, y0 = cam.to_screen(0, 0)
@@ -209,32 +210,32 @@ class GameScene(Scene):
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
         self._draw_light(surf)
-        # no mundo: balões, textos flutuantes, dica de ação
+        # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
         for status, bx, by in self._bubbles:
-            ui.draw_bubble(surf, status, bx, by, self.t)
+            ui.draw_bubble(hud, status, bx // A, by // A, self.t)
         if t and t in self._anchors:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
             if label:
-                ui.draw_prompt(surf, label, ax, ay - (24 if any(b[1] == ax for b in self._bubbles) else 4))
-        ui.draw_floaters(surf, self.floaters, cam)
-        # HUD
-        ui.draw_top(surf, w, self.speed)
+                bubble = any(b[1] == ax for b in self._bubbles)
+                ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4))
+        ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
+        ui.draw_top(hud, w, self.speed)
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
-            ui.draw_plant_tooltip(surf, pot.plant)
-        ui.draw_hotbar(surf, self.tool, w)
-        ui.draw_banner(surf, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
+            ui.draw_plant_tooltip(hud, pot.plant)
+        ui.draw_hotbar(hud, self.tool, w)
+        ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
-            ui.draw_help(surf)
+            ui.draw_help(hud)
 
     def _foot(self, gx, gy):
         return self.camera.to_screen(gx, gy)
 
     def _draw_pot(self, surf, pot: Pot) -> None:
         x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
-        surf.blit(self.shadow_pot, self.shadow_pot.get_rect(center=(x + 2, y + 5)))
-        r = self.pot_img.get_rect(midbottom=(x, y + 6))
+        surf.blit(self.shadow_pot, self.shadow_pot.get_rect(center=(x + 2 * A, y + 5 * A)))
+        r = self.pot_img.get_rect(midbottom=(x, y + 6 * A))
         surf.blit(self.pot_img, r)
         pl = pot.plant
         if pl:
@@ -242,36 +243,41 @@ class GameScene(Scene):
             mood = "sede" if st["com_sede"] else "fome" if st["com_fome"] else "ok"
             frame = int(self.t * 1.6 + pot.col + pot.row * 2)
             img = self.sprites.plant(pl.genetic, pl.sprite_phase(), frame, mood)
-            ir = img.get_rect(midbottom=(x, r.top + 6))
+            ir = img.get_rect(midbottom=(x, r.top + 6 * A))
             surf.blit(img, ir)
             top = ir.top + img.get_bounding_rect().top
             status = ui.plant_status(pl)
             if status:
-                self._bubbles.append((status, x, top - 2))
-            self._anchors[(pot.col, pot.row)] = (x, top - 2)
+                self._bubbles.append((status, x, top - 2 * A))
+            self._anchors[(pot.col, pot.row)] = (x, top - 2 * A)
         else:
-            self._anchors[(pot.col, pot.row)] = (x, r.top - 4)
+            self._anchors[(pot.col, pot.row)] = (x, r.top - 4 * A)
 
     def _draw_mesa(self, surf, _):
         x, y = self._foot(TABLE_POS[0] + 0.5, TABLE_POS[1] + 0.5)
-        r = self.table_img.get_rect(midbottom=(x, y + 21))
+        r = self.table_img.get_rect(midbottom=(x, y + 21 * A))
         surf.blit(self.table_img, r)
         self._anchors[TABLE_POS] = (x, r.top)
 
     def _draw_timer(self, surf, _):
         x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)
-        img = procedural.switch(self.world.photoperiod == 12)
-        r = img.get_rect(midbottom=(x, y + 1))
+        key = ("timer", self.world.photoperiod)
+        if key not in self.lamps:
+            self.lamps[key] = procedural.switch(self.world.photoperiod == 12)
+        img = self.lamps[key]
+        r = img.get_rect(midbottom=(x, y + A))
         surf.blit(img, r)
-        self._anchors[SWITCH_POS] = (x, r.top - 2)
+        self._anchors[SWITCH_POS] = (x, r.top - 2 * A)
 
     def _draw_player(self, surf, _):
         p = self.player
         x, y = self._foot(p.x, p.y)
         surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
-        img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player.get(("s", 0))
-        if img:
-            surf.blit(img, img.get_rect(midbottom=(x, y + 1)))
+        if p.moving:
+            img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
+        else:
+            img = self.sprites.idle(p.facing, self.t)
+        surf.blit(img, img.get_rect(midbottom=(x, y + A)))
 
     def _draw_glow(self, surf) -> None:
         """Mancha de luz quente no piso embaixo da lâmpada (soma de cor, em anéis)."""
@@ -289,17 +295,18 @@ class GameScene(Scene):
         lx, ly = cam.to_screen(*LAMP_CENTER)
         on = w.lamp_on
         if not on:
-            dark = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)
-            dark.fill((10, 12, 40, 120))
-            surf.blit(dark, (0, 0))
+            if self._dark is None:
+                self._dark = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+                self._dark.fill((10, 12, 40, 120))
+            surf.blit(self._dark, (0, 0))
         key = (w.lamp_level, on)
         if key not in self.lamps:
             self.lamps[key] = procedural.lamp(*key)
         lamp = self.lamps[key]
         top = cam.to_screen(0, 0)[1] - WALL_H               # altura do teto
-        lamp_y = ly - 96
-        pygame.draw.line(surf, procedural.METAL_D, (lx - 1, top), (lx - 1, lamp_y + 4))
-        pygame.draw.line(surf, procedural.METAL[3], (lx, top), (lx, lamp_y + 4))
+        lamp_y = ly - 96 * A
+        pygame.draw.rect(surf, procedural.METAL_D, (lx - 2 * A, top, A, lamp_y + 4 * A - top))
+        pygame.draw.rect(surf, procedural.METAL[3], (lx - A, top, A, lamp_y + 4 * A - top))
         surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
 
 
@@ -328,12 +335,12 @@ class ShopScene(Scene):
             elif ev.key in (pygame.K_RETURN, pygame.K_e, pygame.K_SPACE):
                 self.buy(self.sel)
         elif ev.type == pygame.MOUSEMOTION:
-            p = self.game.to_internal(ev.pos)
+            p = self.game.to_hud(ev.pos)
             for i, r in enumerate(self.rows):
                 if r.collidepoint(p):
                     self.sel = i
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            p = self.game.to_internal(ev.pos)
+            p = self.game.to_hud(ev.pos)
             for i, r in enumerate(self.rows):
                 if r.collidepoint(p):
                     self.buy(i)
@@ -346,8 +353,8 @@ class ShopScene(Scene):
         self.msg = buy(self.gs.world, items[i]["id"])
         self.sel = min(self.sel, len(self.items()) - 1)
 
-    def draw(self, surf) -> None:
-        dim = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+    def draw(self, surf, hud) -> None:
+        dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
         dim.fill((10, 8, 6, 110))
-        surf.blit(dim, (0, 0))
-        self.rows = ui.draw_shop(surf, self.gs.world, self.items(), self.sel, self.msg)
+        hud.blit(dim, (0, 0))
+        self.rows = ui.draw_shop(hud, self.gs.world, self.items(), self.sel, self.msg)

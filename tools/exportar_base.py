@@ -1,4 +1,4 @@
-r"""Exporta a arte base (gerada por código) e os sprites em texto como PNG, para redesenhar por cima.
+r"""Exporta a arte base (gerada por código em 32x48 e ampliada para 64x96) e os sprites em texto como PNG, para redesenhar por cima.
 
 Uso:
     .venv\Scripts\python tools\exportar_base.py            -> tudo em assets/png_base/
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pygame  # noqa: E402
 
 from game import sprites_gen  # noqa: E402
-from game.assets import DIRS, FRAMES, PLANT_PHASES  # noqa: E402
+from game.assets import DIRS, FRAMES, PLANT_PHASES, _up  # noqa: E402
 from game.config import ASSETS, GENETICS, SPRITE_W, SPRITE_H  # noqa: E402
 
 OUT = ASSETS / "png_base"
@@ -44,15 +44,15 @@ def main() -> None:
     n = 0
     for gen, info in GENETICS.items():
         for phase in PLANT_PHASES:
-            save(sprites_gen.plant_sprite(phase, info["cor_bud"]), f"plants/{gen}_{phase}.png", a.zoom)
+            save(_up(sprites_gen.plant_sprite(phase, info["cor_bud"])), f"plants/{gen}_{phase}.png", a.zoom)
             n += 1
     for phase in PLANT_PHASES:
-        save(sprites_gen.plant_sprite(phase, "b"), f"plants/default_{phase}.png", a.zoom)
+        save(_up(sprites_gen.plant_sprite(phase, "b")), f"plants/default_{phase}.png", a.zoom)
         n += 1
     sheet = pygame.Surface((SPRITE_W * len(DIRS), SPRITE_H * FRAMES), pygame.SRCALPHA)
     for i, d in enumerate(DIRS):
         for f in range(FRAMES):
-            img = sprites_gen.player_sprite(d, f)
+            img = _up(sprites_gen.player_sprite(d, f))
             save(img, f"player/{d}_{f}.png", a.zoom)
             sheet.blit(img, (i * SPRITE_W, f * SPRITE_H))
             n += 1

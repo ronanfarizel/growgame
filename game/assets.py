@@ -1,19 +1,20 @@
-"""Carregamento de sprites (planta e personagem), com prioridade para a arte do Ronan.
+"""Carregamento de sprites (planta e personagem), com prioridade para a arte própria (PNG).
 
 Ordem de busca:
 - Plantas: assets/png/plants/<genetica>_<fase>.png -> assets/png/plants/default_<fase>.png
-           -> assets/txt/plant_<fase>.txt -> arte gerada por código (sprites_gen.py)
+           -> assets/txt/plant_<fase>.txt -> arte gerada por código (sprites_gen.py, ampliada x2)
 - Personagem: assets/png/player/<dir>_<quadro>.png -> assets/png/player.png (folha 4 colunas)
-              -> assets/txt/player_<dir>_<quadro>.txt -> arte gerada por código
-  Se faltar um quadro de andar (2 ou 3), usa o 0 ou o 1. Se faltar o oeste, espelha o leste.
-A arte gerada por código balança e muda com sede/fome; PNG e texto são estáticos.
+              -> assets/txt/player_<dir>_<quadro>.txt -> arte gerada por código (ampliada x2)
+
+Movimento: arte parada ganha balanço, sede/fome (plantas), passos e respiração (personagem) em animate.py.
+Se o artista desenhar os quadros 2 e 3 de andar, eles são usados como estão.
 """
 from __future__ import annotations
 
 import pygame
 
-from game.config import ASSETS, SPRITE_W, SPRITE_H, GENETICS
-from game import sprites_gen
+from game import animate, sprites_gen
+from game.config import ASSETS, SPRITE_W, SPRITE_H, GENETICS, ART_SCALE
 
 TXT = ASSETS / "txt"
 PNG = ASSETS / "png"
@@ -21,6 +22,10 @@ DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
 FRAMES = 4
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 SWAYS = (0, 1, 0, -1)                # ciclo de balanço da planta
+
+
+def _up(s: pygame.Surface) -> pygame.Surface:
+    return pygame.transform.scale_by(s, ART_SCALE) if ART_SCALE > 1 else s
 
 
 def load_palette() -> dict[str, pygame.Color]:
@@ -72,6 +77,7 @@ class Sprites:
         self._plant_cache: dict[tuple, pygame.Surface] = {}
         self._plant_custom: dict[tuple[str, str], pygame.Surface | None] = {}
         self.player: dict[tuple[str, int], pygame.Surface] = {}
+        self.player_idle: dict[str, list[pygame.Surface]] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -95,41 +101,56 @@ class Sprites:
         return None
 
     def plant(self, gen: str, phase: str, frame: int = 0, mood: str = "ok") -> pygame.Surface:
-        custom = self._plant_custom.get((gen, phase))
-        if custom is not None:
-            return custom
         sway = SWAYS[frame % len(SWAYS)]
         key = (gen, phase, sway, mood)
         if key not in self._plant_cache:
-            self._plant_cache[key] = sprites_gen.plant_sprite(phase, GENETICS[gen]["cor_bud"], sway, mood)
+            custom = self._plant_custom.get((gen, phase))
+            if custom is not None:
+                img = animate.sway(animate.mood(custom, mood), sway, amp=2.0 * custom.get_height() / SPRITE_H)
+            else:
+                img = _up(sprites_gen.plant_sprite(phase, GENETICS[gen]["cor_bud"], sway, mood))
+            self._plant_cache[key] = img
         return self._plant_cache[key]
 
     # ---------- personagem ----------
     def _load_player(self) -> None:
         exp = (SPRITE_W, SPRITE_H)
         self.player.clear()
+        self.player_idle.clear()
         sheet = _load_png(PNG / "player.png")
         rows = sheet.get_height() // SPRITE_H if sheet else 0
+        drawn: dict[tuple[str, int], pygame.Surface] = {}
         for d_i, d in enumerate(DIRS):
             for f in range(FRAMES):
                 img = _load_png(PNG / "player" / f"{d}_{f}.png", exp)
-                if img is None and sheet is not None and f < rows:
+                if img is None and sheet is not None and f < rows and sheet.get_width() >= (d_i + 1) * SPRITE_W:
                     img = sheet.subsurface((d_i * SPRITE_W, f * SPRITE_H, SPRITE_W, SPRITE_H)).copy()
                 if img is None:
                     p = TXT / f"player_{d}_{f}.txt"
                     if p.exists():
                         img = txt_to_surface(p)
                 if img is not None:
-                    self.player[(d, f)] = img
-        custom = bool(self.player)
+                    drawn[(d, f)] = img
+        custom = bool(drawn)
         for d in DIRS:
-            for f in range(FRAMES):
-                if (d, f) in self.player:
-                    continue
-                if custom and (d, f % 2) in self.player:          # só desenhou 2 quadros
-                    self.player[(d, f)] = self.player[(d, f % 2)]
-                elif custom and d == "o" and ("l", f % 2) in self.player:
-                    src = self.player.get(("l", f), self.player[("l", f % 2)])
-                    self.player[(d, f)] = pygame.transform.flip(src, True, False)
+            if custom and (d, 0) not in drawn and d == "o" and ("l", 0) in drawn:
+                for f in range(FRAMES):     # oeste = leste espelhado
+                    if ("l", f) in drawn:
+                        drawn[("o", f)] = pygame.transform.flip(drawn[("l", f)], True, False)
+            if custom and (d, 0) in drawn:
+                if all((d, f) in drawn for f in range(FRAMES)):
+                    frames = [drawn[(d, f)] for f in range(FRAMES)]
                 else:
-                    self.player[(d, f)] = sprites_gen.player_sprite(d, f)
+                    frames = animate.walk_cycle(drawn[(d, 0)], drawn.get((d, 1)), d)
+                base = drawn[(d, 0)]
+            else:
+                frames = [_up(sprites_gen.player_sprite(d, f)) for f in range(FRAMES)]
+                base = frames[0]
+            for f, img in enumerate(frames):
+                self.player[(d, f)] = img
+            self.player_idle[d] = [base, animate.breathe(base)]
+
+    def idle(self, d: str, t: float) -> pygame.Surface:
+        """Parado: respira (quadro 1 por ~0,5 s a cada ~1,6 s)."""
+        frames = self.player_idle.get(d) or self.player_idle["s"]
+        return frames[1] if (t % 1.6) > 1.1 else frames[0]

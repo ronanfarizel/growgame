@@ -6,19 +6,22 @@ ASSETS = ROOT / "assets"
 SAVES = ROOT / "saves"
 SCREENS = ROOT / "screens"
 
-# Tela: tudo é desenhado em 640x360 e ampliado por um fator inteiro (pixels nítidos)
-INTERNAL_W, INTERNAL_H = 640, 360
-SCALE = 2
+# Tela: o mundo é desenhado em 1280x720 (sprites 64x96); o HUD em 640x360, ampliado x2 por cima.
+WORLD_W, WORLD_H = 1280, 720
+INTERNAL_W, INTERNAL_H = 640, 360     # camada do HUD
+HUD_SCALE = 2
+SCALE = 1                             # mundo -> janela
+ART_SCALE = 2                         # arte gerada por código é desenhada em 1x e ampliada x2
 FPS = 60
 TITLE = "GrowGame"
 
 # Grade isométrica 2:1
-TILE_W, TILE_H = 64, 32
-WALL_H = 88
+TILE_W, TILE_H = 128, 64
+WALL_H = 176
 ROOM_COLS, ROOM_ROWS = 8, 8
 
 # Sprites
-SPRITE_W, SPRITE_H = 32, 48
+SPRITE_W, SPRITE_H = 64, 96
 
 # Tempo: 1 segundo real = 1 minuto de jogo na velocidade 1 (1 dia = 24 min reais)
 GAME_MINUTES_PER_SECOND = 1.0

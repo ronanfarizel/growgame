@@ -1,61 +1,51 @@
 # Guia de arte do GrowGame
 
-O jogo aceita arte sua para **personagem** e **plantas**. Piso, paredes e móveis são
-desenhados por código (`game/procedural.py`).
+## Resolução
+- **Mundo:** 1280×720. Piso isométrico 128×64, parede 176 de altura, **sprites 64×96**.
+- **HUD:** 640×360 ampliado ×2 (pixel grande). Fonte, molduras e ícones do HUD ficam nessa escala.
+- **Cenário gerado por código** (piso, paredes, vaso, mesa, timer, lâmpada): desenhado em 1x e ampliado ×2.
+  Ainda parece mais "gordinho" que as plantas; a ideia é trocar peça por peça por arte 2x (veja "Próximas artes").
 
-Se um PNG seu não existir, o jogo usa a **arte base gerada por código** (`game/sprites_gen.py`).
-Dá para trocar um desenho por vez.
-
-## Estilo
-Pixel art "16/32 bits" rica: tela interna 640×360 (ampliada ×2), tile de piso 64×32, sprites 32×48.
-- Paleta grande, mas **rampas** de 4–6 tons por material (escuro → claro).
-- Sombreado com **dithering** (xadrez/pontilhado) entre dois tons vizinhos.
-- **Contorno colorido:** tom escuro da própria cor, não preto puro.
-- **Luz de cima** (a lâmpada): borda de cima de cada forma um pouco mais clara.
-
-## Tamanhos e nomes
+## O que já aceita arte própria
 | O quê | Tamanho | Arquivo |
 |---|---|---|
-| Planta (cada fase) | 32×48 | `assets/png/plants/<genetica>_<fase>.png` ou `assets/png/plants/default_<fase>.png` |
-| Personagem (cada direção/quadro) | 32×48 | `assets/png/player/<dir>_<quadro>.png` |
-| Personagem (folha única, alternativa) | 128×192 (ou 128×96) | `assets/png/player.png` (colunas s, n, l, o; linhas = quadros 0–3, ou só 0–1) |
+| Planta (cada fase) | 64×96 | `assets/png/plants/<genetica>_<fase>.png` ou `assets/png/plants/default_<fase>.png` |
+| Personagem (cada direção/quadro) | 64×96 | `assets/png/player/<dir>_<quadro>.png` |
+| Personagem (folha única, alternativa) | 256×384 (4 quadros) ou 256×192 (2) | `assets/png/player.png` (colunas s, n, l, o) |
 
 - **Genéticas:** `rapida`, `lenta`. **Fases:** `semente`, `muda`, `vegetativo`, `floracao`, `pronta`, `morta`.
-  A pré-floração usa o desenho do vegetativo; "passou do ponto" usa o da pronta.
-- **Direções:** `s` (de frente, virado para a câmera), `n` (de costas), `l` (perfil olhando para a
-  direita), `o` (perfil olhando para a esquerda). Se faltar `o`, o jogo espelha o `l`.
-- **Quadros de andar:** `0` parado, `1` passo A, `2` meio, `3` passo B. Se você desenhar só `0` e `1`,
-  o jogo repete (2 = 0, 3 = 1).
-- **Planta:** desenhe só a planta, sem vaso. O caule sai da terra na **penúltima linha** (y = 46),
-  perto do meio (x = 15–16). A última linha é para o contorno.
-- **Personagem:** os pés nas últimas linhas, centralizado.
-- Tamanho diferente funciona (o jogo avisa no console e encaixa embaixo/centralizado).
+  Pré-floração usa o desenho do vegetativo; "passou do ponto" usa o da pronta.
+- **Direções:** `s` (de frente), `n` (de costas), `l` (perfil olhando para a direita), `o` (perfil para a esquerda).
+  Se faltar `o`, o jogo espelha o `l`.
+- **Planta:** só a planta, sem vaso. A base do caule encosta na **última linha com pixel** e fica no meio (x ≈ 32).
+- **Personagem:** pés nas últimas linhas, centralizado.
+- Tamanho diferente funciona (o jogo avisa no console e encaixa embaixo e centralizado).
 
-**Sua arte é estática.** A arte base balança e muda com sede (folhas caídas) e fome (folhas amarelas).
-Se quiser essas variações com a sua arte, é só pedir: dá para aceitar `<nome>_sede.png`, `<nome>_fome.png` e quadros de balanço.
+## Movimento automático (animate.py)
+A arte parada ganha movimento sozinha:
+- **Planta:** balança (o topo mexe mais que a base). Com **sede**, os verdes ficam apagados e o topo cai 1–2 px.
+  Com **fome**, as folhas da metade de baixo amarelam.
+- **Personagem:** 4 quadros de andar a partir do quadro 0:
+  `0` = desenho base, `1` = passo A gerado, `2` = seu quadro 1 (se existir), `3` = passo B gerado.
+  Frente/costas: uma perna sobe 3 px. Perfil: pernas em tesoura. O tronco sobe 1 px no passo.
+  Parado, ele **respira** (tronco desce 1 px de vez em quando).
+- Para o passo sair certo, a **calça precisa ser azulada** (o jogo acha onde começam as pernas pela cor).
+  Com outra cor, ele usa 62% da altura do desenho.
+- Se você desenhar os **quatro quadros** (`_0` a `_3`), o jogo usa os seus e não gera nada.
 
-## Ferramentas
-- **Aseprite** (pago, ~US$ 20, ou grátis compilando o código): o padrão do pixel art.
-- **LibreSprite** ou **Pixelorama**: gratuitos.
-- Configure: sem suavização, grade de 1 px, exportar PNG com transparência.
+## Estilo
+- Rampas de 4–6 tons por material, sombreado com dithering, contorno colorido (tom escuro da própria cor).
+- Luz vem de cima (a lâmpada): borda de cima mais clara.
+- Isometria: linhas "deitadas" andam 2 px para o lado e 1 para cima.
 
 ## Fluxo
-1. Exporte a arte base para usar de modelo:
-   `.venv\Scripts\python tools\exportar_base.py --zoom 8`
-   Sai em `assets/png_base/` (ex.: `plants/rapida_floracao.png`, `player/s_0.png`, `player.png`).
-   As cópias `_x8.png` são só para ver ampliado.
-2. Abra no editor, redesenhe e salve no mesmo caminho dentro de `assets/png/`
-   (ex.: `assets/png/plants/rapida_floracao.png`).
-3. Rode o jogo: o desenho novo já aparece.
+1. `.venv\Scripts\python tools\exportar_base.py --zoom 4` exporta a arte base em 64×96 para `assets/png_base/`.
+2. Desenhe ou peça a arte, salve em `assets/png/` com o nome certo.
+3. Rode o jogo.
 
-## Dicas
-- Na isometria, as linhas "deitadas" andam **2 pixels para o lado, 1 para cima**.
-- Folha de cannabis: 5–7 folíolos finos em leque, o do meio maior.
-- Bud: verde-claro (ou roxo na Lenta) com pontinhos brancos (tricomas) e alguns laranja (pistilos)
-  quando está pronta para colher.
+A arte do zip (`growgame_all_sprites_bundle.zip`) está instalada em `assets/png/`.
+O personagem casual alternativo está em `assets/alternativas/player_casual/`: para usar, copie a pasta
+`player/` dele por cima de `assets/png/player/`.
 
-## Sprite em texto (opcional)
-Também dá para desenhar direto em `assets/txt/plant_<fase>.txt` ou `player_<dir>_<quadro>.txt`:
-cada caractere é um pixel, `.` é transparente e as letras são as cores de `palette.txt`.
-Linhas que começam com `#` são comentário. No sprite de planta, a letra `b` (bud) é trocada
-pela cor da genética.
+## Próximas artes (o jogo ainda não lê; precisa ligar no código quando chegarem)
+Veja `docs/BRIEFING_GEMINI.md`: piso, paredes, vaso, mesa, timer, lâmpadas e quadros de andar em 64×96.

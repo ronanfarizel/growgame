@@ -1,11 +1,11 @@
 """Câmera: segue o jogador e para nos limites do cômodo (centraliza se o cômodo couber na tela)."""
 from __future__ import annotations
 
-from game.config import INTERNAL_W, INTERNAL_H, ROOM_COLS, ROOM_ROWS, WALL_H, TILE_W, TILE_H
+from game.config import WORLD_W as INTERNAL_W, WORLD_H as INTERNAL_H, ROOM_COLS, ROOM_ROWS, WALL_H, TILE_W, TILE_H
 from game.iso import grid_to_screen
 
-TOP_MARGIN = 44      # espaço do HUD em cima
-BOTTOM_MARGIN = 56   # espaço da barra de ferramentas embaixo
+TOP_MARGIN = 88      # espaço do HUD em cima
+BOTTOM_MARGIN = 112   # espaço da barra de ferramentas embaixo
 
 
 class Camera:

@@ -1,6 +1,6 @@
 # GrowGame
 
-Protótipo de jogo de cultivo indoor em pixel art isométrica (640×360 ampliado ×2, sprites 32×48), 100% Python (pygame-ce).
+Protótipo de jogo de cultivo indoor em pixel art isométrica (mundo 1280×720 com sprites 64×96, HUD 640×360 ampliado ×2), 100% Python (pygame-ce).
 
 ## Rodar
 ```powershell

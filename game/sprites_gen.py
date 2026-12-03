@@ -9,7 +9,9 @@ import random
 
 import pygame
 
-from game.config import SPRITE_W as W, SPRITE_H as H
+from game.config import SPRITE_W, SPRITE_H, ART_SCALE
+
+W, H = SPRITE_W // ART_SCALE, SPRITE_H // ART_SCALE      # desenhado em 32x48; assets.py amplia
 from game.pixel import ramp, pick, finish, seed_of
 
 LEAF = ramp("#16300f", "#24561a", "#347a24", "#4f9e32", "#72c04a", "#9bdc6a")
