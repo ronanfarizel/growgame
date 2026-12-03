@@ -20,8 +20,8 @@ ROOM_COLS, ROOM_ROWS = 8, 8
 # Sprites
 SPRITE_W, SPRITE_H = 32, 48
 
-# Tempo: 1 dia de jogo = 120 s reais na velocidade 1
-GAME_MINUTES_PER_SECOND = 24 * 60 / 120
+# Tempo: 1 segundo real = 1 minuto de jogo na velocidade 1 (1 dia = 24 min reais)
+GAME_MINUTES_PER_SECOND = 1.0
 SPEEDS = [1, 10, 60]          # F2 alterna (debug)
 LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoperíodo" horas
 
