@@ -1,0 +1,181 @@
+"""Encontros no quarto: gente que bate na porta e puxa conversa (cena de diálogo com retratos).
+
+Python puro (sem pygame), para dar para testar. Um encontro é um roteiro: uma lista de passos.
+- fala:   {"who": "npc" | "eu", "text": "..."}
+- escolha: {"choices": [{"label", "ok", "why", "do"}]}; "do(world)" aplica o efeito e devolve os próximos passos.
+
+Encontros de agora:
+- motoboy:  na primeira mensagem de comprador, o Biel aparece e se apresenta (uma vez só).
+- vizinha:  com o calor alto, a Dona Zuleide reclama do cheiro no corredor.
+- porta:    com alguma reputação, um comprador aparece na porta sem avisar.
+"""
+from __future__ import annotations
+
+import random
+
+from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, STAR_PRICE, ENC_VIZINHA_HEAT,
+                         ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN, ENC_PORTA_REP, ENC_PORTA_CHANCE,
+                         ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS)
+from game.economy import market_factor
+
+NPCS = {
+    "motoboy": {"nome": "Biel (motoboy)", "retrato": "motoboy"},
+    "vizinha": {"nome": "Dona Zuleide", "retrato": "vizinha"},
+    "porta": {"nome": "", "retrato": "comprador"},        # nome do comprador sorteado
+}
+
+
+def say(who: str, text: str) -> dict:
+    return {"who": who, "text": text}
+
+
+def choice(label: str, do, ok: bool = True, why: str = "") -> dict:
+    return {"label": label, "do": do, "ok": ok, "why": why}
+
+
+class Encounter:
+    """Um encontro montado para o mundo de agora: quem é, o roteiro e as mensagens que sobram para o HUD."""
+
+    def __init__(self, kind: str, name: str, portrait: str, steps: list[dict]) -> None:
+        self.kind, self.name, self.portrait, self.steps = kind, name, portrait, steps
+
+
+# ---------------------------------------------------------------- roteiros
+def motoboy(world) -> Encounter:
+    def fechou(w):
+        return [say("npc", "Tamo junto. Quando tiver encomenda, é só combinar pelo Papo que eu passo na hora."),
+                say("npc", "Só uma coisa: se o bairro tiver quente, eu não arrisco. Fica esperto com o calor.")]
+
+    def chorar(w):
+        return [say("npc", "Dez? Ha! Gasolina tá cara, parceiro."),
+                say("npc", "Faz as entregas certinho que um dia a gente conversa.")]
+
+    return Encounter("motoboy", NPCS["motoboy"]["nome"], "motoboy", [
+        say("npc", "Ô de casa! Tu que é o novato que tá vendendo por aqui?"),
+        say("eu", "Depende de quem tá perguntando."),
+        say("npc", "Relaxa, sou o Biel. Faço as entregas do bairro todo."),
+        say("npc", f"É $ {MOTOBOY_FEE} por corrida, em {MOTOBOY_HOURS} hora chega no cliente. Embalado no zip lock, "
+                   "senão eu não levo."),
+        {"choices": [choice("Fechou, Biel.", fechou), choice(f"$ {MOTOBOY_FEE}? Faz por 10?", chorar)]},
+    ])
+
+
+def vizinha(world, rnd: random.Random) -> Encounter:
+    m, inv = world.market, world.inv
+
+    def incenso(w):
+        if rnd.random() < 0.5:
+            m.heat = max(0.0, m.heat - 5)
+            return [say("npc", "Ah, incenso... Cheiro forte, hein. Bom, deve ser isso."), say("eu", "(Ufa.)")]
+        m.heat = min(100.0, m.heat + 10)
+        return [say("npc", "Incenso. Sei."), say("npc", "Vou ficar de olho, viu, meu filho?")]
+
+    def bolo(w):
+        inv.money -= 15
+        m.heat = max(0.0, m.heat - 15)
+        return [say("npc", "Ai, que menino educado! Nem precisava."),
+                say("npc", "Deve ser do prédio da frente esse cheiro. Gente esquisita lá.")]
+
+    def porta(w):
+        m.heat = min(100.0, m.heat + 15)
+        return [say("npc", "Mal-educado! Vou falar com o síndico!")]
+
+    return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
+        say("npc", "Boa tarde, meu filho. Desculpa incomodar..."),
+        say("npc", "É que tem um cheiro estranho no corredor. Forte, sabe? Você sabe o que é?"),
+        {"choices": [
+            choice("É incenso, Dona Zuleide.", incenso),
+            choice("Trouxe um bolo pra senhora ($ 15)", bolo, inv.money >= 15, "falta dinheiro"),
+            choice("Fechar a porta na cara dela", porta),
+        ]},
+    ])
+
+
+def door_price(world) -> float:
+    """Preço por grama de quem aparece na porta: um pouco abaixo do pedido pelo Papo, sem motoboy."""
+    return round(4.0 * STAR_PRICE[1] * market_factor(world.clock.day) * 1.15, 2)
+
+
+def door_buyer(world, rnd: random.Random) -> Encounter:
+    from game import orders
+    m, inv = world.market, world.inv
+    buyer = rnd.choice(BUYERS)
+    grams = ENC_PORTA_GRAMS
+    price = door_price(world)
+    total = round(grams * price, 2)
+    have = sum(h["grams"] for h in inv.harvest)
+    why = "falta produto" if have < grams else "falta zip lock" if inv.ziplock <= 0 else ""
+
+    def vender(w):
+        need = float(grams)
+        for lot in sorted(inv.harvest, key=lambda h: (h["stars"], h["grams"])):
+            use = min(need, lot["grams"])
+            lot["grams"] = round(lot["grams"] - use, 1)
+            need -= use
+            if need <= 0:
+                break
+        inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
+        inv.ziplock -= 1
+        inv.money += total
+        m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
+        return [say("npc", f"Valeu! Tá aqui os $ {total:.0f}."),
+                say("eu", "(Gente batendo na porta chama atenção... o calor subiu.)")]
+
+    def papo(w):
+        o = orders.new_order(m, world.abs_hour, rnd)
+        o.buyer = buyer
+        o.chat.clear()
+        o.__post_init__()
+        return [say("npc", "Tá bom, tá bom... já te mandei mensagem."),
+                say("eu", "(Pedido novo no Papo.)")]
+
+    def expulsar(w):
+        m.heat = max(0.0, m.heat - 5)
+        m.rep = max(0, m.rep - 2)
+        return [say("npc", "Nossa, que estresse. Tô indo...")]
+
+    return Encounter("porta", buyer, "comprador", [
+        say("npc", f"Fala! Sou o {buyer}, amigo do pessoal do Papo."),
+        say("npc", f"Tava passando aqui... tem {grams} g aí? Pago $ {total:.0f} na mão."),
+        {"choices": [
+            choice(f"Tenho, toma. (+$ {total:.0f}, esquenta)", vender, not why, why),
+            choice("Aqui não. Me chama no Papo.", papo),
+            choice("Nunca mais aparece aqui.", expulsar),
+        ]},
+    ])
+
+
+# ---------------------------------------------------------------- relógio
+def tick(world, now: int) -> str | None:
+    """Uma hora de jogo passou. Devolve o tipo de encontro que começa agora (ou None)."""
+    st = world.enc
+    if world.pending_encounter:
+        return None
+    last = st.setdefault("last", {})
+    seen = st.setdefault("seen", [])
+    rnd = random.Random(world.market.seed * 7 + now * 7919)
+    if "motoboy" not in seen and world.market.next_id > 1:
+        seen.append("motoboy")
+        last["motoboy"] = now
+        return "motoboy"
+    if not (ENC_HOURS[0] <= now % 24 <= ENC_HOURS[1]):
+        return None
+    m = world.market
+    if m.heat >= ENC_VIZINHA_HEAT and now - last.get("vizinha", -999) >= ENC_VIZINHA_COOLDOWN \
+            and rnd.random() < ENC_VIZINHA_CHANCE:
+        last["vizinha"] = now
+        return "vizinha"
+    if m.rep >= ENC_PORTA_REP and now - last.get("porta", -999) >= ENC_PORTA_COOLDOWN \
+            and rnd.random() < ENC_PORTA_CHANCE:
+        last["porta"] = now
+        return "porta"
+    return None
+
+
+def build(world, kind: str) -> Encounter:
+    rnd = random.Random(world.market.seed * 13 + world.abs_hour * 31 + len(kind))
+    if kind == "motoboy":
+        return motoboy(world)
+    if kind == "vizinha":
+        return vizinha(world, rnd)
+    return door_buyer(world, rnd)

@@ -255,3 +255,15 @@ A Loja agora vende saquinhos e tesoura, e as compras chegam pelo correio.
 - `assets/png/hud/ziplock.png`: saquinho zip lock vazio, de plástico transparente com o fecho vermelho em cima.
   Use o mesmo estilo do `semente_prensado.png`, só que sem as sementes.
 - `assets/png/hud/tesoura.png`: tesoura de poda pequena, de cabo verde ou laranja, levemente aberta.
+
+## Tarefa 28: retratos dos encontros (128×176 cada)
+Agora gente bate na porta do quarto e a conversa vira uma cena de diálogo: o visitante entra pela esquerda,
+o personagem do jogador pela direita, e a caixa de texto fica embaixo (cobre as ~30 linhas de baixo do retrato).
+Veja `screens/e_viz_3_escolha.png` e `screens/e_moto_2_fala.png` (os retratos de lá são provisórios, feitos por código).
+- `assets/png/retratos/<nome>.png`, **128×176**, fundo transparente, do peito para cima, de frente e olhando
+  um pouco para a direita (o jogo espelha o do jogador). Cabeça grande, olhos expressivos, contorno escuro.
+- `eu.png`: o personagem do jogo (moletom verde com capuz, barba), o mesmo do `player/s_0.png`.
+- `motoboy.png`: o Biel, motoboy do bairro, jaqueta laranja, capacete aberto com a viseira levantada.
+- `vizinha.png`: Dona Zuleide, senhora do corredor, cabelo grisalho armado, óculos, cardigã roxo com broche. Desconfiada.
+- `comprador.png`: comprador que aparece na porta, boné e camiseta azul, sorriso meio sem graça.
+- Personagens originais: nada copiado de outro jogo.
