@@ -122,6 +122,19 @@ class GameScene(Scene):
         elif isinstance(obj, Pot):
             self.float_at(self.world.use_tool(ui.TOOLS[self.tool][0], obj), cx, cy, 62)
 
+    def inspect(self) -> None:
+        """Abre a tela de inspeção da planta destacada."""
+        if self.smoke_t >= 0:
+            return
+        t = self.target()
+        obj = self.world.object_at(*t) if t else None
+        if not isinstance(obj, Pot) or obj.plant is None:
+            self.float_at("Chegue perto de uma planta", self.player.x, self.player.y, 52)
+            return
+        from game.inspecao import InspectScene
+        self.held.clear()
+        self.game.push(InspectScene(self.game, self, obj))
+
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
         obj = self.world.object_at(*t)
@@ -152,6 +165,8 @@ class GameScene(Scene):
                 self.tool = ev.key - pygame.K_1
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()
+            elif ev.key == pygame.K_q:
+                self.inspect()
             elif ev.key == pygame.K_h:
                 self.show_help = not self.show_help
             elif ev.key == pygame.K_F2:
@@ -311,7 +326,9 @@ class GameScene(Scene):
             ax, ay = self._anchors[t]
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
-                ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4))
+                obj = w.object_at(*t)
+                extra = ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None
+                ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra)
         elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54)

@@ -239,9 +239,13 @@ def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:
 
 
 # ---------------------------------------------------------------- dica de ação [E]
-def draw_prompt(surf, label: str, x: int, y: int) -> None:
+def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None) -> None:
+    """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar)."""
     k = keycap("E")
     w = k.get_width() + pixfont.width(label) + 18
+    k2 = keycap(extra[0]) if extra else None
+    if extra:
+        w += k2.get_width() + pixfont.width(extra[1]) + 14
     h = 22
     r = pygame.Rect(0, 0, w, h)
     r.midbottom = (x, y)
@@ -249,6 +253,10 @@ def draw_prompt(surf, label: str, x: int, y: int) -> None:
     surf.blit(frame("placa", w, h), r)
     surf.blit(k, (r.x + 6, r.y + 5))
     text(surf, label, (r.x + 10 + k.get_width(), r.y + 4), CREAM)
+    if extra:
+        x2 = r.x + 10 + k.get_width() + pixfont.width(label) + 12
+        surf.blit(k2, (x2, r.y + 5))
+        text(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
 
 
 # ---------------------------------------------------------------- textos flutuantes e faixa
@@ -299,7 +307,7 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 
 # ---------------------------------------------------------------- ajuda
 HELP = [("WASD", "andar (ou setas)"), ("1-7", "trocar ferramenta (ou roda do mouse)"),
-        ("E", "usar no que está destacado"), ("Clique", "usar no que está sob o mouse"),
+        ("E", "usar no que está destacado"), ("Q", "inspecionar a planta de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
 

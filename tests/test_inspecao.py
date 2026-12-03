@@ -1,0 +1,91 @@
+import os
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame  # noqa: E402
+
+from game import diagnose, inspect_art  # noqa: E402
+from game.artspec import LEAF_STATES, BUD_STATES  # noqa: E402
+from game.plant import Plant  # noqa: E402
+
+
+def key(k):
+    return pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="")
+
+
+def test_folha_mostra_o_problema_mais_grave():
+    p = Plant("rapida", stage="vegetativo")
+    assert diagnose.leaf_state(p) == "saudavel"
+    p.water = 0.05
+    assert diagnose.leaf_state(p) == "sede" and diagnose.advice(p) == "Regue agora."
+    p.water, p.nutrients = 0.6, 0.05
+    assert diagnose.leaf_state(p) == "fome" and diagnose.advice(p) == "Adube agora."
+    p.nutrients = 1.2
+    assert diagnose.leaf_state(p) == "queimada"
+    p.water = 1.2
+    assert diagnose.leaf_state(p) == "encharcada"
+    p.stage = "morta"
+    assert diagnose.leaf_state(p) == "morta"
+
+
+def test_tricomas_seguem_a_fase():
+    p = Plant("rapida", stage="vegetativo")
+    assert diagnose.bud_state(p) is None
+    p.stage = "floracao"
+    assert diagnose.bud_state(p) == "cedo"
+    p.hours_in_stage = p.stage_hours() * 0.8
+    assert diagnose.bud_state(p) == "transparente"
+    p.stage = "pronta"
+    assert diagnose.bud_state(p) == "leitoso" and diagnose.advice(p).startswith("Colha")
+    p.stage = "passou"
+    assert diagnose.bud_state(p) == "ambar"
+
+
+def test_dica_de_trocar_o_timer():
+    p = Plant("rapida", stage="vegetativo")
+    p.hours_in_stage = p.stage_hours() + 1
+    assert "12/12" in diagnose.advice(p)
+
+
+def test_todos_os_estados_tem_texto_e_arte_provisoria():
+    pygame.init()
+    for st in LEAF_STATES:
+        assert st in diagnose.LEAF_TEXT
+        assert inspect_art.leaf(st).get_size() == (160, 160)
+    for st in BUD_STATES:
+        assert st in diagnose.BUD_TEXT
+        for gen in ("rapida", "lenta"):
+            assert inspect_art.bud(st, gen).get_size() == (160, 160)
+    assert inspect_art.lupa().get_size() == (192, 192)
+    assert inspect_art.background().get_size() == (640, 360)
+    assert inspect_art.lupa().get_at(inspect_art.LENS_CENTER).a == 0      # vidro vazado
+
+
+def test_tela_abre_com_q_troca_e_volta():
+    from main import Game
+    from game.inspecao import InspectScene
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.show_help = False
+    pot = gs.world.pots[0]
+    pot.plant = Plant("rapida", stage="pronta")
+    gs.player.x, gs.player.y = pot.col + 0.5, pot.row + 1.4
+    g.step([key(pygame.K_q)], 1 / 60)
+    sc = g.scenes[-1]
+    assert isinstance(sc, InspectScene) and sc.plant is pot.plant
+    day, minutes = gs.world.clock.day, gs.world.clock.minutes
+    for _ in range(40):
+        g.step([], 1 / 60)
+    assert (gs.world.clock.day, gs.world.clock.minutes) == (day, minutes)    # tempo parado
+    g.step([key(pygame.K_d)], 1 / 60)
+    assert sc.mode == "bud" and "bud" in sc.content
+    for _ in range(30):
+        g.step([], 1 / 60)
+    g.screenshot("fumaca_inspecao.png")
+    g.step([key(pygame.K_q)], 1 / 60)
+    assert g.scenes[-1] is gs
+    pot.plant = None
+    g.step([key(pygame.K_q)], 1 / 60)
+    assert g.scenes[-1] is gs                                                # sem planta não abre
+    pygame.quit()

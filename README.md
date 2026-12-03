@@ -14,6 +14,8 @@ Você começa num quarto pequeno com $ 120, um vaso, a luz da janela e um **pren
 - **WASD / setas:** andar. **1–7 ou roda do mouse:** ferramenta (mão, regador, adubo, prensado, sementes).
 - **Prensado (4) + E:** o personagem dichava um pedaço e fuma; saem 1–2 sementes do prensado. São 3 pedaços.
 - **E ou clique:** usar a ferramenta no que está destacado (vaso, PC ou timer).
+- **Q perto de uma planta:** inspeção de perto. A lupa mostra a folha (sede, fome, adubo demais, encharcada) e o bud
+  (os tricomas dizem a hora de colher: leitosos = ponto certo). A/D troca folha/bud, Q volta.
 - **PC de tubo (escrivaninha):** **Feira** (mercado negro: preço muda todo dia e depende das estrelas) e
   **Loja** (sementes, adubo, vaso, lâmpada).
 - **Luz:** sem lâmpada a planta vive da janela (12/12 natural, fraca: rende pouco). A **HPS barata** ($ 90) já vem
@@ -28,6 +30,8 @@ Falta ou excesso de água/adubo tira saúde. Mais saúde e mais luz rendem mais 
 - `game/plant.py`: simulação da planta (sem pygame, testável).
 - `game/world.py`, `economy.py`, `clock.py`: estado, mercado, loja e tempo.
 - `game/scenes.py`, `ui.py`: o quarto e a interface. `game/pc.py`: a tela do PC de tubo.
+- `game/inspecao.py`: tela de inspeção; `diagnose.py`: o que a planta tem e o que fazer; `inspect_art.py`: arte dela.
+- `game/artspec.py`: nomes e tamanhos de toda a arte; `tools/checar_arte.py`: confere uma entrega.
 - `game/procedural.py`: cenário gerado por código. `game/sprites_gen.py`: plantas e personagem gerados por código.
 - `game/assets.py`: escolhe entre a sua arte (PNG) e a gerada.
 - `assets/png/`: arte própria (veja [ARTE.md](ARTE.md)). `tools/exportar_base.py`: exporta a arte base para redesenhar.
