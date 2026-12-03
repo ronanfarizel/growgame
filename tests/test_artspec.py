@@ -1,0 +1,36 @@
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+import pygame  # noqa: E402
+
+from game.artspec import expected  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import checar_arte  # noqa: E402
+
+
+def test_arte_do_repositorio_esta_conforme():
+    pygame.init()
+    errors, warns, ok = checar_arte.check(checar_arte.png_root(None))
+    assert errors == [] and warns == [] and ok
+
+
+def test_conferidor_pega_tamanho_e_nome_errados(tmp_path):
+    pygame.init()
+    (tmp_path / "world").mkdir()
+    pygame.image.save(pygame.Surface((10, 10), pygame.SRCALPHA), str(tmp_path / "world" / "vaso.png"))
+    pygame.image.save(pygame.Surface((64, 44), pygame.SRCALPHA), str(tmp_path / "world" / "vasso.png"))
+    errors, warns, _ = checar_arte.check(tmp_path)
+    assert any("vaso" in e and "64x44" in e for e in errors)
+    assert any("vasso" in w for w in warns)
+
+
+def test_nomes_que_o_codigo_usa_estao_na_especificacao():
+    nomes = ["world/vaso", "world/quarto_cama", "world/quarto_pc_off", "world/lampada_1_on", "hud/prensado",
+             "pc/monitor", "pc/app_feira", "player/fumar_1", "plants/lenta_pronta", "inspecao/default_pronta",
+             "inspecao/lenta_bud_ambar", "inspecao/folha_fome", "inspecao/lupa", "inspecao/fundo"]
+    assert all(expected(n) for n in nomes)
+    assert expected("inspecao/default_semente") is None

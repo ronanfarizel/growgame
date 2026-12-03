@@ -1,0 +1,55 @@
+"""Especificação da arte: todo PNG que o jogo lê, com o tamanho exato.
+
+Fonte única para o conferidor (tools/checar_arte.py), para os testes e para os briefings.
+Arquivo fora desta lista não é lido pelo jogo (o conferidor avisa).
+"""
+from __future__ import annotations
+
+import re
+
+GENS = ["prensado", "rapida", "lenta"]
+PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
+INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
+LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada"]
+BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
+HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
+             "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado"]
+
+_G = "(?:" + "|".join(["default"] + GENS) + ")"
+
+# (expressão do caminho dentro de assets/png, tamanho, para que serve)
+SPEC: list[tuple[str, tuple[int, int], str]] = [
+    (rf"plants/{_G}_(?:{'|'.join(PLANT_PHASES)})", (64, 96), "planta no vaso, por fase"),
+    (r"player/[snlo]_[0-3]", (64, 96), "personagem andando"),
+    (r"player/fumar_[01]", (64, 96), "personagem fumando (0 na mão, 1 tragando)"),
+    (r"world/vaso", (64, 44), "vaso"),
+    (r"world/timer_(?:12|18)", (40, 80), "poste do timer"),
+    (r"world/lampada_[12]_(?:on|off)", (128, 48), "lâmpada (1 HPS, 2 LED)"),
+    (r"world/quarto_piso_[0-3]", (128, 64), "piso de taco"),
+    (r"world/quarto_parede_(?:esq|dir|dir_janela|esq_poster)", (64, 208), "pedaço de parede"),
+    (r"world/quarto_cama", (192, 160), "cama 2x1"),
+    (r"world/quarto_pc_(?:on|off)", (128, 160), "escrivaninha com PC"),
+    (r"world/quarto_cadeira", (128, 112), "cadeira"),
+    (r"world/quarto_tapete", (768, 384), "tapete e roupa no chão (piso inteiro)"),
+    (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
+    (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
+    (r"pc/app_(?:feira|loja|desligar)", (24, 24), "ícone da área de trabalho"),
+    (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),
+    (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
+    (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
+    (r"inspecao/lupa", (192, 192), "moldura da lupa (círculo transparente de 160 no meio)"),
+    (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
+]
+
+# Folha única do personagem (alternativa aos quadros soltos): 4 colunas s, n, l, o.
+SHEETS = {"player": [(256, 384), (256, 192)]}
+
+_COMPILED = [(re.compile(p + r"$"), size, why) for p, size, why in SPEC]
+
+
+def expected(rel: str) -> tuple[tuple[int, int], str] | None:
+    """Tamanho esperado de um PNG pelo caminho relativo a assets/png, sem extensão ('world/vaso')."""
+    for rx, size, why in _COMPILED:
+        if rx.match(rel):
+            return size, why
+    return None

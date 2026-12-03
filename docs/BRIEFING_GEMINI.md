@@ -1,4 +1,7 @@
-# Briefing para o Gemini: arte do GrowGame (parte 2: o quarto)
+# Briefing para o Gemini: arte do GrowGame
+
+Parte 2: o quarto (tarefas 7 a 12). Parte 3: o modo inspeção (tarefas 13 a 17).
+Nomes e tamanhos oficiais: `game/artspec.py`. Regras de trabalho: `AGENTS.md`.
 
 Copie daqui para baixo e cole no Gemini. Peça **uma tarefa por vez** e confira o resultado antes da próxima.
 Mande junto as imagens de referência (veja "Para o Ronan" no fim).
@@ -83,3 +86,52 @@ da imagem**; o resto da altura é o móvel subindo.
   em 03/12/2026. A sala de cultivo com placas de metal e a mesa ficaram guardadas em
   `assets/alternativas/sala_cultivo/`, para quando o jogo tiver uma segunda sala.
 - O que **não** passar ao Gemini: mexer no código, na simulação ou no HUD.
+
+---
+
+# Parte 3: modo inspeção (tarefas 13 a 17)
+
+Cole esta parte depois da parte 2 (as regras gerais lá de cima continuam valendo).
+
+O jogador chega perto de um vaso e abre uma **tela de inspeção**: a planta aparece **grande**, em pé, à esquerda,
+e à direita uma **lupa** mostra de perto uma folha ou um bud. É assim que ele descobre o que a planta tem
+(sede, fome, excesso de adubo, encharcada) e quando colher (pelos tricomas). Tudo em pixel art, no mesmo estilo
+do jogo, só que com mais detalhe. Pasta de tudo: `assets/png/inspecao/`.
+
+## Tarefa 13: a planta de perto (256×384)
+- `inspecao/default_muda.png`, `default_vegetativo.png`, `default_floracao.png`, `default_pronta.png`, `default_morta.png`.
+- A mesma planta das artes pequenas (64×96), agora com folhas recortadas de 5–7 folíolos, nervuras, caule com nós.
+  Nas **últimas ~60 linhas**, a boca do vaso de barro com terra (o resto do vaso fica fora da tela).
+  Base do caule no meio (x ≈ 128).
+- Floração: buds se formando com pistilos brancos. Pronta: buds grandes e cheios, pistilos alaranjados,
+  brilho de resina. Morta: seca, marrom, caída.
+- Opcional, depois: `inspecao/lenta_floracao.png` e `lenta_pronta.png` com buds **roxos** (a genética Lenta).
+
+## Tarefa 14: folhas na lupa (160×160)
+- `inspecao/folha_saudavel.png`: folha verde viva, nervuras claras, folíolos firmes.
+- `inspecao/folha_fome.png`: falta de nutriente: amarelando das bordas e de baixo, nervuras ainda verdes.
+- `inspecao/folha_sede.png`: murcha: folíolos caídos e enrolados, verde mais opaco.
+- `inspecao/folha_queimada.png`: excesso de adubo: pontas queimadas marrom-alaranjadas, verde escuro demais.
+- `inspecao/folha_encharcada.png`: água demais: folha "inchada", verde-pálido, curvada para baixo.
+- A folha preenche o quadrado (o jogo recorta num círculo de 160); fundo transparente.
+
+## Tarefa 15: bud e tricomas na lupa (160×160)
+O ponto de colheita é pela cor dos tricomas (as "gotinhas" de resina em cima do bud).
+- `inspecao/bud_cedo.png`: bud pequeno, muitos pistilos brancos, poucos tricomas.
+- `inspecao/bud_transparente.png`: tricomas cristalinos, transparentes (ainda cedo).
+- `inspecao/bud_leitoso.png`: tricomas brancos leitosos (**ponto certo**), pistilos alaranjados.
+- `inspecao/bud_ambar.png`: tricomas âmbar/dourados (passou do ponto), pistilos marrons.
+- Opcional, depois: as mesmas 4 com prefixo `lenta_` (bud roxo).
+
+## Tarefa 16: a lupa (192×192)
+- `inspecao/lupa.png`: aro de lupa de metal com cabo saindo para baixo-direita (o cabo pode passar da borda:
+  corte nela). **No meio, um círculo totalmente transparente de 160 de diâmetro**, centralizado (é por ele que
+  o jogo mostra a folha ou o bud). Um reflexo branco no vidro, de leve, perto do aro.
+
+## Tarefa 17: o fundo (640×360)
+- `inspecao/fundo.png`: o quarto visto de perto e fora de foco: parede verde listrada, luz quente vindo de cima,
+  canto escuro. Sem planta, sem personagem. Pode ser opaco (é o fundo da tela inteira). O jogo amplia ×2.
+
+## Para o Ronan
+- Ordem que mais ajuda: 13 (pelo menos `default_vegetativo` e `default_pronta`), 15, 14, 16, 17.
+- Confira cada entrega com `.venv\Scripts\python tools\checar_arte.py <pasta do zip> --folha screens\folha_arte.png`.

@@ -24,6 +24,9 @@
 | Personagem fumando | 64×96 | `assets/png/player/fumar_0.png` (baseado na mão), `fumar_1.png` (tragando) |
 | Moldura do monitor do PC | 500×332 | `assets/png/pc/monitor.png` (tela em x=40, y=26, 420×252) |
 | Ícones da área de trabalho | 24×24 | `assets/png/pc/app_feira.png`, `app_loja.png`, `app_desligar.png` |
+| Inspeção: planta de perto | 256×384 | `assets/png/inspecao/default_<fase>.png` (muda, vegetativo, floracao, pronta, morta) |
+| Inspeção: folha / bud na lupa | 160×160 | `inspecao/folha_<estado>.png`, `inspecao/bud_<estado>.png` |
+| Inspeção: lupa e fundo | 192×192 / 640×360 | `inspecao/lupa.png`, `inspecao/fundo.png` |
 | Ícone da barra/loja | 24×24 | `assets/png/hud/<nome>.png` (mao, regador, adubo, prensado, semente_prensado, semente_verde, semente_roxa…) |
 | Personagem (folha única, alternativa) | 256×384 (4 quadros) ou 256×192 (2) | `assets/png/player.png` (colunas s, n, l, o) |
 
@@ -56,6 +59,8 @@ A arte parada ganha movimento sozinha:
 - Isometria: linhas "deitadas" andam 2 px para o lado e 1 para cima.
 
 ## Fluxo
+0. Nomes e tamanhos oficiais: `game/artspec.py`. Confira qualquer entrega com
+   `.venv\Scripts\python tools\checar_arte.py <pasta> --folha screens\folha_arte.png` (0 erros = pode entrar).
 1. `.venv\Scripts\python tools\exportar_base.py --zoom 4` exporta a arte base em 64×96 para `assets/png_base/`.
 2. Desenhe ou peça a arte, salve em `assets/png/` com o nome certo.
 3. Rode o jogo.
