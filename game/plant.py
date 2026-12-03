@@ -12,12 +12,16 @@ STAGE_NAMES = {
     "passou": "Passou do ponto", "morta": "Morta",
 }
 
-# Horas mínimas em cada fase (vegetativo e floração dependem da genética)
-FIXED_HOURS = {"semente": 24, "muda": 72, "pre_floracao": 48, "pronta": 96}
+# Ritmo: tudo acontece PACE vezes mais rápido por hora de jogo que numa planta real
+# (fases mais curtas, consumo e dano proporcionais). Rápida ~4 dias de jogo, Lenta ~6,5.
+PACE = 4
 
-WATER_USE = {"semente": 0.006, "muda": 0.010, "vegetativo": 0.014, "pre_floracao": 0.016,
-             "floracao": 0.018, "pronta": 0.014, "passou": 0.012}
-NUTRIENT_USE = {"vegetativo": 0.006, "pre_floracao": 0.007, "floracao": 0.008}
+# Horas mínimas em cada fase (vegetativo e floração dependem da genética)
+FIXED_HOURS = {"semente": 6, "muda": 18, "pre_floracao": 12, "pronta": 24}
+
+WATER_USE = {k: v * PACE for k, v in {"semente": 0.006, "muda": 0.010, "vegetativo": 0.014,
+             "pre_floracao": 0.016, "floracao": 0.018, "pronta": 0.014, "passou": 0.012}.items()}
+NUTRIENT_USE = {k: v * PACE for k, v in {"vegetativo": 0.006, "pre_floracao": 0.007, "floracao": 0.008}.items()}
 
 LOW = 0.15        # abaixo disso falta água/nutriente
 SOAKED = 1.0      # acima disso está encharcado / queimando
@@ -74,21 +78,21 @@ class Plant:
         # Saúde
         dmg = 0.0
         if self.water < LOW:
-            dmg += 0.012
+            dmg += 0.012 * PACE
         elif self.water > SOAKED:
-            dmg += 0.005
+            dmg += 0.005 * PACE
         if self.stage in NUTRIENT_USE:
             if self.nutrients < LOW:
-                dmg += 0.006
+                dmg += 0.006 * PACE
             elif self.nutrients > SOAKED:
-                dmg += 0.008
+                dmg += 0.008 * PACE
         if dmg:
             self.health = max(0.0, self.health - dmg)
         elif light_on:
-            self.health = min(1.0, self.health + 0.004)
+            self.health = min(1.0, self.health + 0.004 * PACE)
         # água acima de 1 escorre aos poucos
         if self.water > SOAKED:
-            self.water = max(SOAKED, self.water - 0.02)
+            self.water = max(SOAKED, self.water - 0.02 * PACE)
 
         if self.health <= 0:
             self.stage = "morta"
@@ -143,7 +147,7 @@ class Plant:
         """Gramas e estrelas (1–3). Só vale se harvestable."""
         if not self.harvestable:
             raise ValueError("planta não está pronta")
-        veg_bonus = 1 + min(self.extra_veg_hours / 24, 7) * 0.03
+        veg_bonus = 1 + min(self.extra_veg_hours / (24 / PACE), 7) * 0.03
         grams = self.gen["rend_base"] * self.avg_health() * max(self.light_factor(), 0.2) * veg_bonus
         score = self.avg_health() * 0.5 + self.light_factor() * 0.5
         if self.stage == "passou":

@@ -31,9 +31,9 @@ REACH = 1.6                   # distância máxima para interagir (em tiles)
 
 # Genéticas (protótipo: duas)
 GENETICS = {
-    "rapida": {"nome": "Rápida", "veg_dias": 4, "flor_dias": 6, "rend_base": 28.0,
+    "rapida": {"nome": "Rápida", "veg_dias": 1, "flor_dias": 1.5, "rend_base": 28.0,
                "preco_g": 4.0, "preco_semente": 20, "cor_bud": "b"},
-    "lenta": {"nome": "Lenta", "veg_dias": 7, "flor_dias": 10, "rend_base": 55.0,
+    "lenta": {"nome": "Lenta", "veg_dias": 2, "flor_dias": 3, "rend_base": 55.0,
               "preco_g": 5.0, "preco_semente": 45, "cor_bud": "v"},
 }
 

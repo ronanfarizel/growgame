@@ -34,7 +34,7 @@ def shop_items(world) -> list[dict]:
               "preco": -inv.harvest_value(), "ok": bool(inv.harvest)}]
     for gen, info in GENETICS.items():
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
-                      "desc": f"Veg {info['veg_dias']} d · Flor {info['flor_dias']} d · até ~{info['rend_base']:.0f} g",
+                      "desc": f"Veg {info['veg_dias']:g} d · Flor {info['flor_dias']:g} d · até ~{info['rend_base']:.0f} g",
                       "preco": info["preco_semente"], "ok": True})
     items.append({"id": "adubo", "rotulo": f"Adubo x{FERT_PACK}", "desc": "Cada uso: +40% de nutrientes",
                   "preco": FERT_PACK_PRICE, "ok": True})
