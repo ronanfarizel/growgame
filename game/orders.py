@@ -17,7 +17,8 @@ from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, STAR_PRICE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ORDER_ANSWER_HOURS,
                          ORDER_MAX_OPEN, ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
-                         REP_SEIZED, HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
+                         REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, REP_SMALL_ORDERS,
+                         HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
 from game.economy import market_factor, receive
 
 OPEN = ("novo", "aceito", "a_caminho")
@@ -191,7 +192,10 @@ def _rep(m: Market, delta: int) -> None:
 # ---------------------------------------------------------------- pedidos novos
 def new_order(m: Market, now: int, rnd: random.Random) -> Order:
     rep = m.rep
-    grams = rnd.choice([5, 5, 10, 10, 15, 20] + ([25, 30] if rep >= 70 else []))
+    if rep < REP_SMALL_ORDERS:
+        grams = rnd.choice([5, 5, 5, 10])        # ninguém confia em você ainda
+    else:
+        grams = rnd.choice([5, 5, 10, 10, 15, 20] + ([25, 30] if rep >= 70 else []))
     r = rnd.random()
     min_stars = 3 if (rep >= 70 and r < 0.15) else 2 if r < 0.45 else 1
     genetic = rnd.choice([g for g in GENETICS]) if rnd.random() < 0.2 else None
@@ -206,9 +210,14 @@ def new_order(m: Market, now: int, rnd: random.Random) -> Order:
     return o
 
 
+def max_open(m: Market) -> int:
+    """Quantos pedidos novos podem esperar resposta ao mesmo tempo (sobe com a reputação)."""
+    return next(n for below, n in ORDER_MAX_OPEN if m.rep < below)
+
+
 def order_chance(m: Market) -> float:
     """Chance por hora de chegar um pedido novo."""
-    c = 0.10 + m.rep / 1000
+    c = ORDER_CHANCE_BASE + m.rep * ORDER_CHANCE_REP
     return c * (0.4 if m.heat >= HEAT_RISK_FROM else 1.0)
 
 
@@ -241,7 +250,7 @@ def tick(world, now: int) -> list[str]:
             msgs.append(f"{o.buyer} recebeu e pagou $ {o.total:.0f}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     open_new = sum(1 for o in m.orders if o.status == "novo")
-    if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and open_new < ORDER_MAX_OPEN \
+    if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and open_new < max_open(m) \
             and rnd.random() < order_chance(m):
         o = new_order(m, now, rnd)
         msgs.append(f"Pedido novo no PC: {o.buyer} quer {o.grams} g.")

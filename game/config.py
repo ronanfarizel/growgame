@@ -73,9 +73,11 @@ MOTOBOY_FEE = 12                          # cada despacho paga o motoboy
 MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pagar)
 ATRAVESSADOR = 0.6                        # vender tudo de uma vez para o atravessador paga 60% do preço
 ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes do comprador desistir
-ORDER_MAX_OPEN = 3                        # pedidos novos esperando resposta, no máximo
+ORDER_MAX_OPEN = [(40, 1), (70, 2), (101, 3)]  # pedidos novos esperando resposta: reputação abaixo de X → até N
 ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
-REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 50, 4, -12, -1, -3
+REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, -3   # começa desconhecido
+ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.02, 1 / 600   # chance por hora = base + rep * isso (rep 15: ~0,7 pedido/dia)
+REP_SMALL_ORDERS = 40                     # abaixo disso só chegam pedidos pequenos (5 ou 10 g)
 HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas/2) e cai 2 por hora
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz
 DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
