@@ -1,26 +1,26 @@
-"""Carregamento de sprites.
+"""Carregamento de sprites (planta e personagem), com prioridade para a arte do Ronan.
 
 Ordem de busca:
 - Plantas: assets/png/plants/<genetica>_<fase>.png -> assets/png/plants/default_<fase>.png
-           -> assets/txt/plant_<fase>.txt
-- Personagem: assets/png/player/<dir>_<quadro>.png -> assets/png/player.png (folha 4x2)
-              -> assets/txt/player_<dir>_<quadro>.txt (oeste espelha o leste se faltar)
-Piso, parede e móveis são desenhados por código (procedural.py).
+           -> assets/txt/plant_<fase>.txt -> arte gerada por código (sprites_gen.py)
+- Personagem: assets/png/player/<dir>_<quadro>.png -> assets/png/player.png (folha 4 colunas)
+              -> assets/txt/player_<dir>_<quadro>.txt -> arte gerada por código
+  Se faltar um quadro de andar (2 ou 3), usa o 0 ou o 1. Se faltar o oeste, espelha o leste.
+A arte gerada por código balança e muda com sede/fome; PNG e texto são estáticos.
 """
 from __future__ import annotations
 
 import pygame
 
 from game.config import ASSETS, SPRITE_W, SPRITE_H, GENETICS
+from game import sprites_gen
 
 TXT = ASSETS / "txt"
 PNG = ASSETS / "png"
 DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
+FRAMES = 4
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
-
-
-def hex_color(s: str) -> pygame.Color:
-    return pygame.Color(s)
+SWAYS = (0, 1, 0, -1)                # ciclo de balanço da planta
 
 
 def load_palette() -> dict[str, pygame.Color]:
@@ -29,17 +29,8 @@ def load_palette() -> dict[str, pygame.Color]:
     for line in (TXT / "palette.txt").read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if len(parts) >= 2 and len(parts[0]) == 1 and parts[0] != "#" and parts[1].startswith("#"):
-            pal[parts[0]] = hex_color(parts[1])
+            pal[parts[0]] = pygame.Color(parts[1])
     return pal
-
-
-PALETTE: dict[str, pygame.Color] = {}
-
-
-def palette() -> dict[str, pygame.Color]:
-    if not PALETTE:
-        PALETTE.update(load_palette())
-    return PALETTE
 
 
 def read_txt_rows(path) -> list[str]:
@@ -47,18 +38,17 @@ def read_txt_rows(path) -> list[str]:
             if ln.strip() and not ln.lstrip().startswith("#")]
 
 
-def txt_to_surface(path, w: int = SPRITE_W, h: int = SPRITE_H,
-                   swap: dict[str, str] | None = None) -> pygame.Surface:
-    """Converte um sprite em texto numa Surface w x h, encostado embaixo."""
+def txt_to_surface(path, swap: dict[str, str] | None = None) -> pygame.Surface:
+    """Sprite em texto -> Surface do tamanho do desenho (largura da maior linha)."""
     rows = read_txt_rows(path)
-    pal = palette()
-    surf = pygame.Surface((w, h), pygame.SRCALPHA)
-    top = h - len(rows)
+    pal = load_palette()
+    w = max(len(r) for r in rows)
+    surf = pygame.Surface((w, len(rows)), pygame.SRCALPHA)
     for j, row in enumerate(rows):
-        for i, ch in enumerate(row[:w]):
+        for i, ch in enumerate(row):
             ch = (swap or {}).get(ch, ch)
             if ch in pal:
-                surf.set_at((i, top + j), pal[ch])
+                surf.set_at((i, j), pal[ch])
     return surf
 
 
@@ -79,33 +69,51 @@ def _load_png(path, expect: tuple[int, int] | None = None) -> pygame.Surface | N
 
 class Sprites:
     def __init__(self) -> None:
-        self.plants: dict[tuple[str, str], pygame.Surface] = {}
+        self._plant_cache: dict[tuple, pygame.Surface] = {}
+        self._plant_custom: dict[tuple[str, str], pygame.Surface | None] = {}
         self.player: dict[tuple[str, int], pygame.Surface] = {}
         self.reload()
 
     def reload(self) -> None:
-        self.plants.clear()
-        self.player.clear()
-        for gen, info in GENETICS.items():
+        self._plant_cache.clear()
+        self._plant_custom.clear()
+        for gen in GENETICS:
             for phase in PLANT_PHASES:
-                self.plants[(gen, phase)] = self._plant(gen, phase, info["cor_bud"])
+                self._plant_custom[(gen, phase)] = self._custom_plant(gen, phase)
         self._load_player()
 
-    def _plant(self, gen: str, phase: str, bud: str) -> pygame.Surface:
+    # ---------- plantas ----------
+    def _custom_plant(self, gen: str, phase: str) -> pygame.Surface | None:
         exp = (SPRITE_W, SPRITE_H)
         for name in (f"{gen}_{phase}.png", f"default_{phase}.png"):
             img = _load_png(PNG / "plants" / name, exp)
             if img:
                 return img
-        return txt_to_surface(TXT / f"plant_{phase}.txt", swap={"b": bud})
+        txt = TXT / f"plant_{phase}.txt"
+        if txt.exists():
+            return txt_to_surface(txt, swap={"b": GENETICS[gen]["cor_bud"]})
+        return None
 
+    def plant(self, gen: str, phase: str, frame: int = 0, mood: str = "ok") -> pygame.Surface:
+        custom = self._plant_custom.get((gen, phase))
+        if custom is not None:
+            return custom
+        sway = SWAYS[frame % len(SWAYS)]
+        key = (gen, phase, sway, mood)
+        if key not in self._plant_cache:
+            self._plant_cache[key] = sprites_gen.plant_sprite(phase, GENETICS[gen]["cor_bud"], sway, mood)
+        return self._plant_cache[key]
+
+    # ---------- personagem ----------
     def _load_player(self) -> None:
         exp = (SPRITE_W, SPRITE_H)
-        sheet = _load_png(PNG / "player.png", (SPRITE_W * 4, SPRITE_H * 2))
+        self.player.clear()
+        sheet = _load_png(PNG / "player.png")
+        rows = sheet.get_height() // SPRITE_H if sheet else 0
         for d_i, d in enumerate(DIRS):
-            for f in (0, 1):
+            for f in range(FRAMES):
                 img = _load_png(PNG / "player" / f"{d}_{f}.png", exp)
-                if img is None and sheet is not None:
+                if img is None and sheet is not None and f < rows:
                     img = sheet.subsurface((d_i * SPRITE_W, f * SPRITE_H, SPRITE_W, SPRITE_H)).copy()
                 if img is None:
                     p = TXT / f"player_{d}_{f}.txt"
@@ -113,9 +121,15 @@ class Sprites:
                         img = txt_to_surface(p)
                 if img is not None:
                     self.player[(d, f)] = img
-        for f in (0, 1):    # oeste = leste espelhado, se não houver arte própria
-            if ("o", f) not in self.player and ("l", f) in self.player:
-                self.player[("o", f)] = pygame.transform.flip(self.player[("l", f)], True, False)
-
-    def plant(self, gen: str, phase: str) -> pygame.Surface:
-        return self.plants[(gen, phase)]
+        custom = bool(self.player)
+        for d in DIRS:
+            for f in range(FRAMES):
+                if (d, f) in self.player:
+                    continue
+                if custom and (d, f % 2) in self.player:          # só desenhou 2 quadros
+                    self.player[(d, f)] = self.player[(d, f % 2)]
+                elif custom and d == "o" and ("l", f % 2) in self.player:
+                    src = self.player.get(("l", f), self.player[("l", f % 2)])
+                    self.player[(d, f)] = pygame.transform.flip(src, True, False)
+                else:
+                    self.player[(d, f)] = sprites_gen.player_sprite(d, f)

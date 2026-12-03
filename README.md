@@ -1,6 +1,6 @@
 # GrowGame
 
-Protótipo de jogo de cultivo indoor em pixel art isométrica, 100% Python (pygame-ce).
+Protótipo de jogo de cultivo indoor em pixel art isométrica (640×360 ampliado ×2, sprites 32×48), 100% Python (pygame-ce).
 
 ## Rodar
 ```powershell
@@ -22,8 +22,10 @@ Falta ou excesso de água/adubo tira saúde. Mais saúde e mais luz rendem mais 
 ## Estrutura
 - `game/plant.py`: simulação da planta (sem pygame, testável).
 - `game/world.py`, `economy.py`, `clock.py`: estado, loja e tempo.
-- `game/scenes.py`, `ui.py`, `procedural.py`, `assets.py`: desenho e interface.
-- `assets/txt/`: sprites em texto. `assets/png/`: arte própria (veja [ARTE.md](ARTE.md)).
+- `game/scenes.py`, `ui.py`: telas e interface.
+- `game/procedural.py`: cenário gerado por código. `game/sprites_gen.py`: plantas e personagem gerados por código.
+- `game/assets.py`: escolhe entre a sua arte (PNG) e a gerada.
+- `assets/png/`: arte própria (veja [ARTE.md](ARTE.md)). `tools/exportar_base.py`: exporta a arte base para redesenhar.
 
 ## Testes
 ```powershell

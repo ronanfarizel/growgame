@@ -7,8 +7,8 @@ from game import procedural, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ROOM_COLS, ROOM_ROWS, REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
-                         INTERNAL_W, INTERNAL_H, TILE_W, TILE_H)
+from game.config import (REACH, SPEEDS, TABLE_POS, SWITCH_POS, LAMP_CENTER,
+                         INTERNAL_W, INTERNAL_H, WALL_H)
 from game.economy import shop_items, buy
 from game.iso import screen_to_grid, depth
 from game.player import Player
@@ -35,11 +35,16 @@ class GameScene(Scene):
     def __init__(self, game, world: World | None = None) -> None:
         super().__init__(game)
         self.sprites = Sprites()
-        self.floor = procedural.floor_tile()
+        self.bg, self.bg_origin = procedural.room_background()
         self.pot_img = procedural.pot()
         self.table_img = procedural.table()
-        self.hl_near = procedural.highlight_tile((255, 230, 120, 220))
+        self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 2)
         self.hl_mouse = procedural.highlight_tile((255, 255, 255, 90))
+        self.shadow_player = procedural.shadow(22, 8)
+        self.shadow_pot = procedural.shadow(34, 12, 70)
+        self.lights: dict[int, tuple[pygame.Surface, int]] = {}
+        self.lamps: dict[tuple[int, bool], pygame.Surface] = {}
+        self.t = 0.0
         self.camera = Camera()
         self.set_world(world or World())
         self.held: set[str] = set()
@@ -134,6 +139,7 @@ class GameScene(Scene):
 
     # ---------- atualização ----------
     def update(self, dt: float) -> None:
+        self.t += dt
         self.world.update(dt, self.speed)
         self.player.update(dt, self.held, self.world.blocked)
         self.sync_world()
@@ -146,16 +152,9 @@ class GameScene(Scene):
     # ---------- desenho ----------
     def draw(self, surf) -> None:
         cam, w = self.camera, self.world
-        surf.fill((24, 20, 26))
-        # paredes do fundo
-        for c in range(ROOM_COLS):
-            procedural.draw_wall_segment(surf, cam.to_screen(c, 0), cam.to_screen(c + 1, 0), False)
-        for r in range(ROOM_ROWS):
-            procedural.draw_wall_segment(surf, cam.to_screen(0, r + 1), cam.to_screen(0, r), True)
-        # piso
-        for r in range(ROOM_ROWS):
-            for c in range(ROOM_COLS):
-                surf.blit(self.floor, cam.tile_origin(c, r))
+        surf.fill((20, 17, 22))
+        x0, y0 = cam.to_screen(0, 0)
+        surf.blit(self.bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
         self._draw_glow(surf)
         # destaque
         t = self.target()
@@ -188,15 +187,20 @@ class GameScene(Scene):
 
     def _draw_pot(self, surf, pot: Pot) -> None:
         x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
-        r = self.pot_img.get_rect(midbottom=(x, y + 3))
+        surf.blit(self.shadow_pot, self.shadow_pot.get_rect(center=(x + 2, y + 5)))
+        r = self.pot_img.get_rect(midbottom=(x, y + 6))
         surf.blit(self.pot_img, r)
-        if pot.plant:
-            img = self.sprites.plant(pot.plant.genetic, pot.plant.sprite_phase())
-            surf.blit(img, img.get_rect(midbottom=(x, r.top + 2)))
+        pl = pot.plant
+        if pl:
+            st = pl.inspect_state()
+            mood = "sede" if st["com_sede"] else "fome" if st["com_fome"] else "ok"
+            frame = int(self.t * 1.6 + pot.col + pot.row * 2)
+            img = self.sprites.plant(pl.genetic, pl.sprite_phase(), frame, mood)
+            surf.blit(img, img.get_rect(midbottom=(x, r.top + 6)))
 
     def _draw_mesa(self, surf, _):
         x, y = self._foot(TABLE_POS[0] + 0.5, TABLE_POS[1] + 0.5)
-        surf.blit(self.table_img, self.table_img.get_rect(midbottom=(x, y + 6)))
+        surf.blit(self.table_img, self.table_img.get_rect(midbottom=(x, y + 21)))
 
     def _draw_timer(self, surf, _):
         x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)
@@ -206,9 +210,7 @@ class GameScene(Scene):
     def _draw_player(self, surf, _):
         p = self.player
         x, y = self._foot(p.x, p.y)
-        shadow = pygame.Surface((12, 4), pygame.SRCALPHA)
-        pygame.draw.ellipse(shadow, (0, 0, 0, 70), shadow.get_rect())
-        surf.blit(shadow, shadow.get_rect(center=(x, y)))
+        surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
         img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player.get(("s", 0))
         if img:
             surf.blit(img, img.get_rect(midbottom=(x, y + 1)))
@@ -218,13 +220,11 @@ class GameScene(Scene):
         if not self.world.lamp_on:
             return
         lx, ly = self.camera.to_screen(*LAMP_CENTER)
-        rad = 76 if self.world.lamp_level >= 2 else 56
-        glow = pygame.Surface((INTERNAL_W, INTERNAL_H))
-        for i in (1.0, 0.75, 0.5):
-            pygame.draw.ellipse(glow, (14, 12, 4),
-                                pygame.Rect(0, 0, rad * 2 * i, rad * i).move(lx - rad * i, ly - rad * i / 2))
-            surf.blit(glow, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-            glow.fill((0, 0, 0))
+        lvl = self.world.lamp_level
+        if lvl not in self.lights:
+            self.lights[lvl] = procedural.light_pool(lvl)
+        pool, drop = self.lights[lvl]
+        surf.blit(pool, (lx - pool.get_width() // 2, ly - drop), special_flags=pygame.BLEND_RGB_ADD)
 
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
@@ -234,10 +234,15 @@ class GameScene(Scene):
             dark = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)
             dark.fill((10, 12, 40, 120))
             surf.blit(dark, (0, 0))
-        lamp = procedural.lamp(w.lamp_level, on)
-        top = cam.to_screen(LAMP_CENTER[0] - 3.5, LAMP_CENTER[1] - 3.5)[1] - 40   # teto
-        pygame.draw.line(surf, procedural.METAL_D, (lx, top), (lx, ly - 46))
-        surf.blit(lamp, lamp.get_rect(midtop=(lx, ly - 46)))
+        key = (w.lamp_level, on)
+        if key not in self.lamps:
+            self.lamps[key] = procedural.lamp(*key)
+        lamp = self.lamps[key]
+        top = cam.to_screen(0, 0)[1] - WALL_H               # altura do teto
+        lamp_y = ly - 96
+        pygame.draw.line(surf, procedural.METAL_D, (lx - 1, top), (lx - 1, lamp_y + 4))
+        pygame.draw.line(surf, procedural.METAL[3], (lx, top), (lx, lamp_y + 4))
+        surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
 
 
 class ShopScene(Scene):
@@ -289,23 +294,23 @@ class ShopScene(Scene):
 
     def draw(self, surf) -> None:
         items = self.items()
-        r = pygame.Rect(0, 0, 250, 40 + 16 * len(items))
+        r = pygame.Rect(0, 0, 330, 54 + 22 * len(items))
         r.center = (INTERNAL_W // 2, INTERNAL_H // 2 - 8)
         ui.panel(surf, r)
-        ui.text(surf, "Mesa: loja e venda", (r.x + 8, r.y + 6))
-        ui.text(surf, f"$ {self.gs.world.inv.money:.0f}", (r.right - 8, r.y + 6), anchor="topright", color=ui.GOOD)
+        ui.text(surf, "Mesa: loja e venda", (r.x + 10, r.y + 8), size=22)
+        ui.text(surf, f"$ {self.gs.world.inv.money:.0f}", (r.right - 10, r.y + 8), anchor="topright", color=ui.GOOD, size=22)
         self.rows = []
         for i, it in enumerate(items):
-            row = pygame.Rect(r.x + 4, r.y + 22 + i * 16, r.w - 8, 15)
+            row = pygame.Rect(r.x + 6, r.y + 30 + i * 22, r.w - 12, 20)
             self.rows.append(row)
             if i == self.sel:
                 pygame.draw.rect(surf, (90, 74, 50), row)
             col = ui.WHITE if it["ok"] else pygame.Color("#7a7060")
-            ui.text(surf, it["rotulo"], (row.x + 4, row.y + 2), color=col, size=15)
+            ui.text(surf, it["rotulo"], (row.x + 6, row.y + 3), color=col, size=20)
             preco = it["preco"]
             ptxt = f"+$ {-preco:.0f}" if preco < 0 or it["id"] == "vender" else f"$ {preco:.0f}"
-            ui.text(surf, ptxt, (row.right - 4, row.y + 2), anchor="topright", size=15,
+            ui.text(surf, ptxt, (row.right - 6, row.y + 3), anchor="topright", size=20,
                     color=ui.GOOD if it["id"] == "vender" else col)
-        ui.text(surf, "W/S escolher · E comprar · Esc fechar", (r.centerx, r.bottom - 4),
-                anchor="midbottom", size=13, color=pygame.Color("#bfb39a"))
+        ui.text(surf, "W/S escolher · E comprar · Esc fechar", (r.centerx, r.bottom - 6),
+                anchor="midbottom", size=17, color=pygame.Color("#bfb39a"))
         ui.draw_toast(surf, self.gs.toast)

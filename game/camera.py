@@ -4,8 +4,8 @@ from __future__ import annotations
 from game.config import INTERNAL_W, INTERNAL_H, ROOM_COLS, ROOM_ROWS, WALL_H, TILE_W, TILE_H
 from game.iso import grid_to_screen
 
-TOP_MARGIN = 30      # espaço do HUD em cima
-BOTTOM_MARGIN = 34   # espaço da barra de ferramentas embaixo
+TOP_MARGIN = 44      # espaço do HUD em cima
+BOTTOM_MARGIN = 56   # espaço da barra de ferramentas embaixo
 
 
 class Camera:

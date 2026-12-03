@@ -16,7 +16,7 @@ class Player:
 
     @property
     def frame(self) -> int:
-        return int(self.anim_t * 6) % 2 if self.moving else 0
+        return int(self.anim_t * 8) % 4 if self.moving else 0
 
     def update(self, dt: float, held: set[str], blocked) -> None:
         dx = dy = 0.0
