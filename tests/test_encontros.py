@@ -115,3 +115,10 @@ def test_poses_dos_roteiros_existem():
                 elif st.get("pose"):
                     assert st["pose"] in POSES["eu" if st["who"] == "eu" else who], (kind, st)
                 i += 1
+
+
+def test_destaque_no_dialogo():
+    from game.dialogo import parse, plain
+    assert parse("*$ 7*? Tá salgado") == [("$", True), ("7?", True), ("Tá", False), ("salgado", False)]
+    assert parse("Sou o *Biel*. Faço") == [("Sou", False), ("o", False), ("Biel.", True), ("Faço", False)]
+    assert plain("é o meu *chá de ervas*. Pode") == "é o meu chá de ervas. Pode"

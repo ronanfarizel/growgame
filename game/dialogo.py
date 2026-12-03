@@ -45,12 +45,10 @@ def parse(text: str) -> list[tuple[str, bool]]:
     """'Pago *$ 58* agora' -> [('Pago', False), ('$', True), ('58', True), ('agora', False)]."""
     words, hl = [], False
     for raw in text.split():
-        starts, ends = raw.startswith("*"), raw.endswith("*") and len(raw) > 1
-        word = raw.strip("*")
-        if starts:
+        if raw.startswith("*"):
             hl = True
-        words.append((word, hl))
-        if ends or (starts and raw.count("*") == 2):
+        words.append((raw.replace("*", ""), hl))
+        if raw.count("*") - raw.startswith("*") > 0:     # fechou o destaque (mesmo com pontuação depois: *$ 7*?)
             hl = False
     return words
 
