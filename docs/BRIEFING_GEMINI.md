@@ -255,3 +255,11 @@ A Loja agora vende saquinhos e tesoura, e as compras chegam pelo correio.
 - `assets/png/hud/ziplock.png`: saquinho zip lock vazio, de plástico transparente com o fecho vermelho em cima.
   Use o mesmo estilo do `semente_prensado.png`, só que sem as sementes.
 - `assets/png/hud/tesoura.png`: tesoura de poda pequena, de cabo verde ou laranja, levemente aberta.
+
+## Tarefa 27: ícone do Papo (24×24)
+A Feira virou o **Papo**, um app de mensagens no PC de tubo (estilo 1998), onde os compradores mandam pedidos.
+- `assets/png/pc/app_papo.png`: balão de conversa branco com contorno escuro e o "rabinho" embaixo à esquerda,
+  com três pontinhos verdes dentro (ou uma folhinha verde pequena). Fundo transparente.
+- Mesmo estilo e mesmo peso de contorno de `app_loja.png` e `app_desligar.png`, para os três ficarem juntos na área de trabalho.
+- Não use nada parecido com o logo de WhatsApp, Telegram ou outro app real (nem o telefone dentro do balão, nem o avião de papel).
+- O `app_feira.png` antigo não é mais usado: não precisa mexer nele.
