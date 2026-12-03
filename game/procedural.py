@@ -205,16 +205,21 @@ def _room_png():
     wall_r, wall_l = world_png("quarto_parede_dir", wsize), world_png("quarto_parede_esq", wsize)
     if any(t is None for t in tiles) or wall_r is None or wall_l is None:
         return None
+    # Variações opcionais (quarto_parede_dir_1..3), para as manchas não se repetirem em todo pedaço.
+    vars_r = [wall_r] + [v for i in (1, 2, 3) if (v := world_png(f"quarto_parede_dir_{i}", wsize)) is not None]
+    vars_l = [wall_l] + [v for i in (1, 2, 3) if (v := world_png(f"quarto_parede_esq_{i}", wsize)) is not None]
     width = (ROOM_COLS + ROOM_ROWS) * hw + 8
     height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8
     ox, oy = ROOM_ROWS * hw + 4, wh + 4
     s = pygame.Surface((width, height), pygame.SRCALPHA)
     for c in range(ROOM_COLS):                   # parede de trás à direita (ao longo de r = 0)
         img = world_png(WALL_DECALS_R[c], wsize) if c in WALL_DECALS_R else None
-        s.blit(wall_r if img is None else img, (ox + c * hw, oy + c * hh - (wh - 1)))
+        base = vars_r[(c * 5 + 1) % len(vars_r)]
+        s.blit(base if img is None else img, (ox + c * hw, oy + c * hh - (wh - 1)))
     for r in range(ROOM_ROWS):                   # parede de trás à esquerda (ao longo de c = 0)
         img = world_png(WALL_DECALS_L[r], wsize) if r in WALL_DECALS_L else None
-        s.blit(wall_l if img is None else img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
+        base = vars_l[(r * 3 + 2) % len(vars_l)]
+        s.blit(base if img is None else img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
     for r in range(ROOM_ROWS):
         for c in range(ROOM_COLS):
             s.blit(tiles[(c * 7 + r * 13) % 4], (ox + (c - r) * hw - hw, oy + (c + r) * hh))

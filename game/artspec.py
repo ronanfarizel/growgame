@@ -27,6 +27,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/lampada_[12]_(?:on|off)", (128, 48), "lâmpada (1 HPS, 2 LED)"),
     (r"world/quarto_piso_[0-3]", (128, 64), "piso de taco"),
     (r"world/quarto_parede_(?:esq|dir|dir_janela|esq_poster)", (64, 208), "pedaço de parede"),
+    (r"world/quarto_parede_(?:esq|dir)_[1-3]", (64, 208), "variação do pedaço de parede (mancha em outro lugar)"),
     (r"world/quarto_cama", (192, 160), "cama 2x1"),
     (r"world/quarto_pc_(?:on|off)", (128, 160), "escrivaninha com PC"),
     (r"world/quarto_cadeira", (128, 112), "cadeira"),

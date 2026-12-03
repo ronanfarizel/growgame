@@ -60,26 +60,27 @@ class InspectScene(Scene):
         self.plant_frames = [animate.sway(big, s, amp) if p.alive else big for s in SWAYS]
         self.leaf_state = diagnose.leaf_state(p)
         self.bud_state = diagnose.bud_state(p)
-        leaf = art.leaf(self.leaf_state, gen)
-        self.content = {"folha": self._lens_content(leaf)}
+        lupa = art.lupa()
+        self.lens_c, self.lens_r = art.lens_geometry(lupa)
+        self.content = {"folha": self._lens_content(art.leaf(self.leaf_state, gen))}
         if self.bud_state:
             self.content["bud"] = self._lens_content(art.bud(self.bud_state, gen))
-        self.lupa = pygame.transform.scale_by(art.lupa(), LENS_SCALE)
-        self.glare = pygame.transform.scale_by(art.glare(), LENS_SCALE)
+        self.lupa = pygame.transform.scale_by(lupa, LENS_SCALE)
+        self.glare = None if art.lupa_has_glare() else \
+            pygame.transform.scale_by(art.glare(self.lens_c, self.lens_r), LENS_SCALE)
         self.lens_rect = self.lupa.get_rect()
 
-    @staticmethod
-    def _lens_content(img: pygame.Surface) -> pygame.Surface:
+    def _lens_content(self, img: pygame.Surface) -> pygame.Surface:
         """Conteúdo recortado no círculo do vidro, já no tamanho da lupa ampliada."""
         size = art.LUPA_SIZE
         s = pygame.Surface(size, pygame.SRCALPHA)
-        cx, cy = art.LENS_CENTER
-        for r in range(art.LENS_R, 0, -4):                                     # vidro: fundo escuro, centro mais claro
-            k = r / art.LENS_R
+        (cx, cy), lr = self.lens_c, self.lens_r + 1
+        for r in range(lr, 0, -4):                                             # vidro: fundo escuro, centro mais claro
+            k = r / lr
             pygame.draw.circle(s, (int(46 - 22 * k), int(54 - 24 * k), int(46 - 20 * k)), (cx, cy), r)
         s.blit(img, img.get_rect(center=(cx, cy)))
         mask = pygame.Surface(size, pygame.SRCALPHA)
-        pygame.draw.circle(mask, (255, 255, 255, 255), (cx, cy), art.LENS_R)
+        pygame.draw.circle(mask, (255, 255, 255, 255), (cx, cy), lr)
         s.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         return pygame.transform.scale_by(s, LENS_SCALE)
 
@@ -109,7 +110,7 @@ class InspectScene(Scene):
         if self.mode == "bud" and self.bud_state and self.t > ENTER_SECONDS:     # brilho da resina
             if self._rnd.random() < dt * (14 if self.bud_state in ("leitoso", "ambar") else 6):
                 a = self._rnd.uniform(0, math.tau)
-                d = self._rnd.uniform(0, art.LENS_R * LENS_SCALE * 0.8)
+                d = self._rnd.uniform(0, self.lens_r * LENS_SCALE * 0.8)
                 self.glints.append([math.cos(a) * d, math.sin(a) * d, 0.0])
         for g in self.glints:
             g[2] += dt
@@ -140,28 +141,29 @@ class InspectScene(Scene):
         surf.blit(img, pr)
         # lupa
         cx, cy = self.lens_center()
-        lc = (art.LENS_CENTER[0] * LENS_SCALE, art.LENS_CENTER[1] * LENS_SCALE)
+        lc = (self.lens_c[0] * LENS_SCALE, self.lens_c[1] * LENS_SCALE)
         self.lens_rect = self.lupa.get_rect(topleft=(cx - lc[0], cy - lc[1]))
         tx, ty = self.target_point(pr)
-        self._dotted(surf, (tx, ty), (cx, cy), art.LENS_R * LENS_SCALE + 4)
+        self._dotted(surf, (tx, ty), (cx, cy), self.lens_r * LENS_SCALE + 4)
         pygame.draw.circle(surf, CREAM, (tx, ty), 6, 2)
         content = self.content.get(self.mode)
         if content is not None:
             surf.blit(content, self.lens_rect)
         else:
-            pygame.draw.circle(surf, (30, 36, 32), (cx, cy), art.LENS_R * LENS_SCALE)
+            pygame.draw.circle(surf, (30, 36, 32), (cx, cy), self.lens_r * LENS_SCALE)
         for gx, gy, age in self.glints:
             a = 1 - age / 0.5
             r = 2 + int(4 * a)
             x, y = int(cx + gx), int(cy + gy)
             pygame.draw.line(surf, (255, 255, 240), (x - r, y), (x + r, y), 2)
             pygame.draw.line(surf, (255, 255, 240), (x, y - r), (x, y + r), 2)
-        surf.blit(self.glare, self.lens_rect)
+        if self.glare is not None:
+            surf.blit(self.glare, self.lens_rect)
         surf.blit(self.lupa, self.lens_rect)
         if self.swap_t < 0.18:                                     # flash ao trocar
-            flash = pygame.Surface((art.LENS_R * 2 * LENS_SCALE,) * 2, pygame.SRCALPHA)
+            flash = pygame.Surface((self.lens_r * 2 * LENS_SCALE,) * 2, pygame.SRCALPHA)
             pygame.draw.circle(flash, (255, 255, 255, int(200 * (1 - self.swap_t / 0.18))),
-                               flash.get_rect().center, art.LENS_R * LENS_SCALE)
+                               flash.get_rect().center, self.lens_r * LENS_SCALE)
             surf.blit(flash, flash.get_rect(center=(cx, cy)))
         self._draw_hud(hud)
 

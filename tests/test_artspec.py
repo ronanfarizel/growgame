@@ -28,6 +28,21 @@ def test_conferidor_pega_tamanho_e_nome_errados(tmp_path):
     assert any("vasso" in w for w in warns)
 
 
+def test_borda_borrada_avisa_mas_transparencia_fixa_nao(tmp_path):
+    pygame.init()
+    (tmp_path / "hud").mkdir()
+    fixo = pygame.Surface((24, 24), pygame.SRCALPHA)
+    fixo.fill((200, 220, 240, 150))                              # saquinho plástico: um nível só
+    borrado = pygame.Surface((24, 24), pygame.SRCALPHA)
+    for i in range(24):
+        pygame.draw.line(borrado, (90, 60, 30, 20 + i * 9), (i, 0), (i, 23))   # 24 níveis = antialias
+    pygame.image.save(fixo, str(tmp_path / "hud" / "pote.png"))
+    pygame.image.save(borrado, str(tmp_path / "hud" / "mao.png"))
+    _, warns, _ = checar_arte.check(tmp_path)
+    assert any("hud/mao" in w for w in warns)
+    assert not any("hud/pote" in w for w in warns)
+
+
 def test_nomes_que_o_codigo_usa_estao_na_especificacao():
     nomes = ["world/vaso", "world/quarto_cama", "world/quarto_pc_off", "world/lampada_1_on", "hud/prensado",
              "pc/monitor", "pc/app_feira", "player/fumar_1", "plants/lenta_pronta", "inspecao/default_pronta",

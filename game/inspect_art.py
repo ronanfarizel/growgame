@@ -199,6 +199,11 @@ def lupa() -> pygame.Surface:
     return img if img is not None else _lupa_code()
 
 
+def lupa_has_glare() -> bool:
+    """A lupa em PNG já traz o reflexo desenhado no vidro; só a de código precisa do glare() por cima."""
+    return _png("lupa", LUPA_SIZE) is not None
+
+
 def _lupa_code() -> pygame.Surface:
     s = pygame.Surface(LUPA_SIZE, pygame.SRCALPHA)
     metal = ramp("#2b3036", "#454c55", "#646d78", "#87919c", "#adb6bf", "#d4dbe1")
@@ -221,15 +226,32 @@ def _lupa_code() -> pygame.Surface:
     return finish(s, rim=0)
 
 
-def glare() -> pygame.Surface:
+def lens_geometry(img: pygame.Surface) -> tuple[tuple[int, int], int]:
+    """Centro e raio do vidro, medidos na própria imagem: a partir do meio, anda até achar o aro."""
+    w, h = img.get_size()
+    start = (w // 2, h // 2) if img.get_at((w // 2, h // 2)).a == 0 else LENS_CENTER
+
+    def reach(dx, dy):
+        x, y = start
+        while 0 <= x + dx < w and 0 <= y + dy < h and img.get_at((x + dx, y + dy)).a == 0:
+            x, y = x + dx, y + dy
+        return x, y
+    left, right = reach(-1, 0)[0], reach(1, 0)[0]
+    top, bottom = reach(0, -1)[1], reach(0, 1)[1]
+    center = ((left + right) // 2, (top + bottom) // 2)
+    radius = max(8, min(right - left, bottom - top) // 2)
+    return center, radius
+
+
+def glare(center=LENS_CENTER, radius: int = LENS_R) -> pygame.Surface:
     """Reflexo no vidro (desenhado por cima do conteúdo da lupa)."""
     s = pygame.Surface(LUPA_SIZE, pygame.SRCALPHA)
-    cx, cy = LENS_CENTER
+    cx, cy = center
     for a in range(200, 250, 2):
         r = math.radians(a)
-        for d in (LENS_R - 10, LENS_R - 11):
+        for d in (radius - 10, radius - 11):
             s.set_at((int(cx + math.cos(r) * d), int(cy + math.sin(r) * d)), (255, 255, 255, 255))
-    pygame.draw.rect(s, (255, 255, 255), (cx - 52, cy - 50, 3, 3))
+    pygame.draw.rect(s, (255, 255, 255), (cx - radius * 2 // 3, cy - radius * 5 // 8, 3, 3))
     return s
 
 

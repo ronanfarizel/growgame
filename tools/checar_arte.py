@@ -23,6 +23,8 @@ import pygame  # noqa: E402
 from game.artspec import SHEETS, expected  # noqa: E402
 from game.config import ASSETS  # noqa: E402
 
+MAX_ALPHA_LEVELS = 4    # níveis de semitransparência aceitos numa imagem (transparência de propósito)
+
 
 def png_root(arg: str | None) -> Path:
     if not arg:
@@ -63,9 +65,12 @@ def check(root: Path) -> tuple[list[str], list[str], list[tuple[str, pygame.Surf
         if img.get_bitsize() < 32 or not img.get_flags() & pygame.SRCALPHA:
             errors.append(f"{rel}: sem canal de transparência (precisa ser PNG RGBA)")
             continue
-        soft = sum(1 for y in range(h) for x in range(w) if 0 < img.get_at((x, y)).a < 255)
-        if soft > w * h * 0.02:
-            warns.append(f"{rel}: {soft} pixels semitransparentes (borda borrada? pixel art tem alfa 0 ou 255)")
+        alphas = [img.get_at((x, y)).a for y in range(h) for x in range(w)]
+        soft = [a for a in alphas if 0 < a < 255]
+        # Poucos níveis fixos (vidro, plástico, tricoma) são de propósito; muitos níveis = borda borrada/antialias.
+        if len(soft) > w * h * 0.02 and len(set(soft)) > MAX_ALPHA_LEVELS:
+            warns.append(f"{rel}: {len(soft)} pixels semitransparentes em {len(set(soft))} níveis "
+                         f"(borda borrada? pixel art usa alfa 0, 255 ou até {MAX_ALPHA_LEVELS} níveis fixos)")
         if not rel.startswith(("pc/monitor", "inspecao/fundo")) and min(corners) == 255:
             warns.append(f"{rel}: os 4 cantos são opacos (o fundo deveria ser transparente)")
         ok.append((rel, img))

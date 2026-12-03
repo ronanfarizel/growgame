@@ -1,6 +1,7 @@
 # Briefing para o Gemini: arte do GrowGame
 
 Parte 2: o quarto (tarefas 7 a 12). Parte 3: o modo inspeção (tarefas 13 a 17).
+Parte 4: refinamento do que já foi entregue (tarefas 18 a 25).
 Nomes e tamanhos oficiais: `game/artspec.py`. Regras de trabalho: `AGENTS.md`.
 
 Copie daqui para baixo e cole no Gemini. Peça **uma tarefa por vez** e confira o resultado antes da próxima.
@@ -134,4 +135,117 @@ O ponto de colheita é pela cor dos tricomas (as "gotinhas" de resina em cima do
 
 ## Para o Ronan
 - Ordem que mais ajuda: 13 (pelo menos `default_vegetativo` e `default_pronta`), 15, 14, 16, 17.
+- Confira cada entrega com `.venv\Scripts\python tools\checar_arte.py <pasta do zip> --folha screens\folha_arte.png`.
+
+---
+
+# Parte 4: refinamento (tarefas 18 a 25)
+
+Cole esta parte depois das anteriores (as regras gerais lá de cima continuam valendo). Mande junto as imagens
+da seção "Para o Ronan" no fim.
+
+As partes 2 e 3 ficaram muito boas e já estão no jogo. O quarto está ótimo. Agora quero refinar algumas peças,
+principalmente as da **lupa**, porque é por elas que o jogador diagnostica a planta e decide a hora de colher.
+Mesmos nomes e tamanhos de antes: é só substituir o arquivo.
+
+## Tarefa 18: buds na lupa, de novo (160×160) — a mais importante
+Hoje os buds parecem cachos de bolinhas (uvas). Um bud de cannabis é outra coisa:
+- **Forma:** um cone alongado e denso (mais alto que largo, ~90×130 dentro do quadro), feito de **cálices em forma
+  de gota** empilhados, com **folhinhas de açúcar** finas e serrilhadas saindo entre eles. Nada de esferas lisas.
+- **Pistilos:** fios finos e curvos (1 pixel), saindo dos cálices.
+- **Tricomas:** são a peça principal. Cada um é um "cogumelinho": talo de 1–2 pixels e uma cabeça redonda de
+  2×2 ou 3×3. Muitos, cobrindo cálices e folhinhas de açúcar, mais densos nas pontas.
+- **Os 4 estados usam o mesmo bud** (mesma silhueta, mesma posição); só mudam tricomas e pistilos. O jogador
+  precisa distinguir num relance:
+  - `bud_cedo.png`: bud menor e mais aberto, **muitos pistilos brancos** longos, quase sem tricomas.
+  - `bud_transparente.png`: tricomas **cristalinos**: cabeça clara azulada com brilho branco, parecendo vidro.
+    Pistilos ainda brancos.
+  - `bud_leitoso.png`: tricomas **branco leitoso opaco** (o ponto certo). Pistilos alaranjados.
+  - `bud_ambar.png`: tricomas **âmbar/dourados** (cabeça laranja-mel). Pistilos marrom-ferrugem, folhinhas de
+    açúcar começando a secar.
+- Cor do bud por genética (mesmos 4 estados para cada uma):
+  - `bud_<estado>.png`: verde-limão (a padrão, usada também pelo prensado).
+  - `lenta_bud_<estado>.png`: roxo (refazer no novo formato).
+  - **Novo:** `rapida_bud_<estado>.png`: rosa/magenta, que é a cor que a Rápida já tem no quarto.
+- Transparência: pode usar até 4 níveis fixos de alfa para o vidro dos tricomas; sem borrão.
+
+## Tarefa 19: folhas na lupa, de novo (160×160)
+Hoje elas parecem agave/babosa (roseta de pontas). Quero **uma folha de cannabis em leque**:
+- 7 folíolos (5 nas fases fracas) longos e serrilhados saindo **do mesmo ponto**, abertos em leque; o do meio maior.
+  Nervura central clara em cada folíolo. Talo (pecíolo) entrando por baixo, no meio.
+- **Mesma folha nos 5 estados**, só muda o sintoma:
+  - `folha_saudavel.png`: verde vivo, folíolos firmes e retos.
+  - `folha_fome.png`: amarela a partir da base e das bordas; nervuras ainda esverdeadas.
+  - `folha_sede.png`: folíolos **pendurados**, moles, caindo para baixo do ponto de união; verde opaco.
+  - `folha_queimada.png`: pontas marrom-alaranjadas, secas e **torcidas para cima**; resto verde escuro demais.
+  - `folha_encharcada.png`: verde-pálido, folíolos grossos curvados para baixo **em garra** (a ponta dobra).
+- A folha ocupa quase todo o quadrado (o jogo recorta num círculo de 160 de diâmetro).
+
+## Tarefa 20: a planta de perto, de novo (256×384)
+- Hoje é um caule reto com tufos colados. Quero estrutura de planta:
+  - caule principal com **nós alternados**; de cada nó sai um **galho lateral** em diagonal para cima;
+  - **folhas em leque grandes** (iguais à da tarefa 19, menores) penduradas nos galhos, algumas na frente
+    do caule e outras atrás (mais escuras), para dar volume.
+- Mantenha o vaso e a terra como estão nas últimas ~60 linhas, com a base do caule no meio (x ≈ 128).
+- Deixe ~8 pixels livres nas laterais e no topo: o jogo balança a planta.
+- Arquivos:
+  - refazer `default_muda`, `default_vegetativo`, `default_floracao`, `default_pronta`, `default_morta`;
+  - **novos** `rapida_floracao.png` e `rapida_pronta.png`, com buds rosa/magenta como no quarto;
+  - **novos** `lenta_muda.png` e `lenta_vegetativo.png`, com folhas verde-azuladas mais escuras como a Lenta do quarto;
+  - refazer `lenta_floracao.png` e `lenta_pronta.png` no novo formato.
+- Buds no topo de cada galho e um bud maior (a "cola") no topo do caule, no mesmo estilo da tarefa 18.
+
+## Tarefa 21: o fundo, de novo (640×360)
+- Hoje o degradê pontilhado parece cortina de teatro e tem um **corte duro** perto de x ≈ 510, onde vira um
+  bloco escuro liso.
+- Quero o canto do quarto, fora de foco e com poucos detalhes:
+  - parede verde listrada com rodapé de madeira;
+  - um pouco de taco no chão embaixo;
+  - uma faixa de luz quente da janela vindo da direita, em diagonal.
+- Pontilhado leve, nada de ruído. Sem emendas: a imagem é uma cena só, de ponta a ponta.
+- A lupa fica sobre a região de x 370–560, y 55–250. Ali o fundo pode ser um pouco mais escuro e calmo,
+  mas a transição tem que ser suave.
+
+## Tarefa 22: variações da parede (64×208 cada)
+- Hoje a mesma mancha de mofo aparece em todos os pedaços, e a repetição fica evidente.
+- Refazer `quarto_parede_dir.png` e `quarto_parede_esq.png` **limpos**, sem mancha nenhuma.
+- **Novos:**
+  - `quarto_parede_dir_1.png`, `_2.png`, `_3.png`;
+  - `quarto_parede_esq_1.png`, `_2.png`, `_3.png`.
+- Cada variação traz um desgaste diferente, em alturas diferentes: uma mancha de umidade pequena, um rasgo
+  no papel de parede descascando, uma rachadura fina.
+- Todas precisam **encaixar entre si em qualquer ordem**: listras, rodapé e sanca na mesma altura e na mesma
+  posição das bordas.
+- O jogo mistura os pedaços sozinho.
+
+## Tarefa 23: piso sem grade (128×64)
+- Refazer `quarto_piso_0.png` a `quarto_piso_3.png`: hoje cada losango tem uma borda escura, e o chão vira
+  uma grade de losangos.
+- Tire a borda: as tábuas de taco devem **continuar** de um losango para o outro, na mesma direção, para que o chão
+  pareça uma superfície só. A variação entre os 4 fica nos veios, nós e tons das tábuas.
+
+## Tarefa 24: personagem fumando, de novo (64×96)
+- Hoje `fumar_0`/`fumar_1` mostram outro rapaz, sem o capuz verde. Tem que ser **exatamente o mesmo personagem**
+  de `player/s_0.png`: capuz, roupa, cores e cabeça na mesma posição. Virado para a frente (sul).
+- `fumar_0.png`: baseado na mão, na altura do peito, com a brasa laranja visível.
+- `fumar_1.png`: mão levando o baseado **à boca**, olhos semicerrados. A diferença entre os dois quadros tem que
+  ser clara.
+- Sem fumaça: o jogo desenha.
+
+## Tarefa 25 (opcional, por último): plantas pequenas do quarto (64×96)
+- As folhas das plantas pequenas (`plants/*`) parecem folhas de bordo/carvalho.
+- Se der tempo, refaça com folhas em leque serrilhadas, iguais às da tarefa 20 em miniatura.
+- Mantenha as cores de cada genética: padrão verde, Rápida rosa e Lenta roxa.
+
+## Para o Ronan
+- Ordem que mais ajuda: 18, 19, 24, 20, 21, 22, 23 e, se der, 25.
+- Imagens para mandar junto:
+  - `screens/n_insp_bud.png` e `screens/n_insp_lenta_sede.png`: como a lupa e a planta estão hoje;
+  - `screens/n_quarto.png` e `screens/n_fumando.png`: parede, piso e personagem fumando;
+  - `assets/png/player/s_0.png`: o personagem certo para a tarefa 24.
+- O que já está pronto no código (não precisa fazer nada):
+  - as variações de parede `quarto_parede_<dir|esq>_1..3` entram sozinhas, misturadas com a parede base;
+  - os buds e plantas com prefixo `rapida_` são usados no lugar dos `default_` quando existirem;
+  - quando a lupa é PNG, o jogo não desenha mais o reflexo dele por cima, só o que vem desenhado na imagem.
+- O checador aceita até 4 níveis fixos de alfa por imagem (transparência de propósito); mais que isso, ele avisa.
 - Confira cada entrega com `.venv\Scripts\python tools\checar_arte.py <pasta do zip> --folha screens\folha_arte.png`.
