@@ -25,6 +25,7 @@ ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "c
 SMOKE_FRAMES = 4                # fumar: acende, traga, solta a fumaça, relaxa
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 SWAYS = (0, 1, 0, -1)                # ciclo de balanço da planta
+MOOD_ART = {"sede": ("vegetativo",), "fome": ("vegetativo",)}   # humor com desenho próprio, e em que fases
 
 
 def _up(s: pygame.Surface) -> pygame.Surface:
@@ -87,7 +88,7 @@ class Sprites:
         self._plant_cache.clear()
         self._plant_custom.clear()
         for gen in GENETICS:
-            for phase in PLANT_PHASES:
+            for phase in PLANT_PHASES + list(MOOD_ART):
                 self._plant_custom[(gen, phase)] = self._custom_plant(gen, phase)
         self._load_player()
 
@@ -108,7 +109,10 @@ class Sprites:
         key = (gen, phase, sway, mood)
         if key not in self._plant_cache:
             custom = self._plant_custom.get((gen, phase))
-            if custom is not None:
+            drawn = self._plant_custom.get((gen, mood)) if phase in MOOD_ART.get(mood, ()) else None
+            if drawn is not None:                       # com sede / com fome desenhadas (só na vegetativa)
+                img = animate.sway(drawn, sway, amp=2.0 * drawn.get_height() / SPRITE_H)
+            elif custom is not None:
                 img = animate.sway(animate.mood(custom, mood), sway, amp=2.0 * custom.get_height() / SPRITE_H)
             else:
                 img = _up(sprites_gen.plant_sprite(phase, GENETICS[gen]["cor_bud"], sway, mood))

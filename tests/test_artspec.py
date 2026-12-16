@@ -24,7 +24,7 @@ def test_conferidor_pega_tamanho_e_nome_errados(tmp_path):
     pygame.image.save(pygame.Surface((10, 10), pygame.SRCALPHA), str(tmp_path / "world" / "vaso.png"))
     pygame.image.save(pygame.Surface((64, 44), pygame.SRCALPHA), str(tmp_path / "world" / "vasso.png"))
     errors, warns, _ = checar_arte.check(tmp_path)
-    assert any("vaso" in e and "64x44" in e for e in errors)
+    assert any("vaso" in e and "64x52" in e for e in errors)
     assert any("vasso" in w for w in warns)
 
 

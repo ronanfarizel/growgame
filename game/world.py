@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
-                         BED_TILES, DESK_POS, CHAIR_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS)
+                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS)
 from game import encounters, orders
 from game.economy import Inventory
 from game.orders import Market
@@ -65,6 +65,8 @@ class World:
             return "cama"
         if (c, r) == CHAIR_POS:
             return "cadeira"
+        if (c, r) == FAN_POS:
+            return "ventilador"
         return None
 
     def blocked(self, c: int, r: int) -> bool:

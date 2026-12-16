@@ -41,7 +41,7 @@ def test_png_de_tamanho_errado_encaixa(tmp_path, monkeypatch):
     pygame.image.save(s, str(tmp_path / "vaso.png"))
     monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
     img = procedural.pot()
-    assert img.get_size() == (64, 44) and img.get_at((32, 43)).a == 255
+    assert img.get_size() == (64, 52) and img.get_at((32, 51)).a == 255
 
 
 def test_icones_do_hud_png_e_reserva(tmp_path, monkeypatch):

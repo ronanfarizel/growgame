@@ -10,7 +10,7 @@ from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
-                         DESK_POS, CHAIR_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE)
+                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE)
 from game.iso import screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -48,6 +48,7 @@ class GameScene(Scene):
         self.bed_img = procedural.bed()
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
+        self.fan_img = procedural.fan()
         self.sun = procedural.glow(64, (8, 7, 3), 0.5)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
@@ -375,6 +376,8 @@ class GameScene(Scene):
         items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
         items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
+        if self.fan_img is not None:
+            items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
         if w.has_timer:
             items.append((depth(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5), "timer", None))
         items.append((depth(self.player.x, self.player.y), "player", None))
@@ -450,6 +453,10 @@ class GameScene(Scene):
 
     def _draw_chair(self, surf, _):
         self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
+
+    def _draw_fan(self, surf, _):
+        x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)
+        surf.blit(self.fan_img, self.fan_img.get_rect(midbottom=(x, y + 4 * A)))
 
     def _draw_timer(self, surf, _):
         x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)

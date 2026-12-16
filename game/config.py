@@ -110,6 +110,7 @@ SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
 CHAIR_POS = (1, 4)
+FAN_POS = (0, 5)              # ventilador de chão, ao lado da escrivaninha
 WINDOW_PIECE = 4              # pedaço da parede da direita com a janela
 POSTER_PIECE = 2              # pedaço da parede da esquerda com o pôster
 PLAYER_START = (4.3, 3.2)

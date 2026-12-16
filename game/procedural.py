@@ -265,7 +265,7 @@ def _room_code() -> tuple[pygame.Surface, tuple[int, int]]:
 
 # ---------------------------------------------------------------- objetos
 def pot() -> pygame.Surface:
-    img = world_png("vaso", (64, 44))
+    img = world_png("vaso", (64, 52))
     return img if img is not None else _pot()
 
 
@@ -414,6 +414,11 @@ def _chair():
     return finish(s, rim=0), o
 
 
+def fan() -> pygame.Surface | None:
+    """Ventilador de chão (só existe como arte; sem PNG, não aparece)."""
+    return world_png("quarto_ventilador", (64, 96))
+
+
 @_x2
 def glow(radius: int, rgb: tuple[int, int, int], flat: float = 0.5) -> pygame.Surface:
     """Mancha de luz para somar à tela (anéis em elipse): sol da janela, brilho do monitor."""
@@ -455,7 +460,7 @@ def _switch(on_12: bool) -> pygame.Surface:
 
 
 def lamp(level: int, on: bool) -> pygame.Surface:
-    img = world_png(f"lampada_{min(level, 2)}_{'on' if on else 'off'}", (128, 48))
+    img = world_png(f"lampada_{min(level, 2)}_{'on' if on else 'off'}", (128, 64))
     return img if img is not None else _lamp(level, on)
 
 
