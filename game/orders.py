@@ -277,6 +277,7 @@ def tick(world, now: int) -> list[str]:
         elif o.status == "a_caminho" and o.eta is not None and now >= o.eta:
             o.status, o.closed = "entregue", now
             world.inv.money += o.total
+            world.note_sale(o.grams, o.total)
             _rep(m, REP_DELIVERED)
             o.say(now, "ele", f"Chegou! Mandei os $ {o.total:.0f}. Valeu!")
             o.say(now, "info", f"+ $ {o.total:.0f} · reputação +{REP_DELIVERED}")

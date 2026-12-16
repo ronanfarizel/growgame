@@ -19,7 +19,8 @@ class Game:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
             os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
         pygame.init()
-        pygame.display.set_caption(TITLE)
+        from game import config
+        pygame.display.set_caption(TITLE + (" (demo)" if config.DEMO else ""))
         self.window = pygame.display.set_mode((WORLD_W * SCALE, WORLD_H * SCALE))
         self.canvas = pygame.Surface((WORLD_W, WORLD_H))                       # mundo
         self.hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)   # HUD, ampliado x2

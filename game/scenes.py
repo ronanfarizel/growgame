@@ -212,6 +212,11 @@ class GameScene(Scene):
         if self.world.events:
             self.banner_queue += self.world.events
             self.world.events.clear()
+        from game import demo
+        if demo.over(self.world):                                   # acabou a demo: resumo e fim
+            self.held.clear()
+            self.game.push(demo.DemoEndScene(self.game, self))
+            return
         if self.world.pending_encounter and self.smoke_t < 0:      # alguém bateu na porta
             from game import encounters
             from game.dialogo import DialogScene
@@ -349,6 +354,9 @@ class GameScene(Scene):
             ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54)
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
         ui.draw_top(hud, w, self.speed)
+        from game import demo
+        if demo.active():
+            demo.draw_tag(hud, w)
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
             ui.draw_plant_tooltip(hud, pot.plant)

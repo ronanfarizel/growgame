@@ -21,6 +21,10 @@ class Pot:
     plant: Plant | None = None
 
 
+def new_stats() -> dict:
+    return {"colheitas": 0, "colhido_g": 0.0, "vendas": 0, "vendido_g": 0.0, "faturado": 0.0}
+
+
 class World:
     def __init__(self) -> None:
         self.clock = Clock()
@@ -33,6 +37,12 @@ class World:
         self.events: list[str] = []      # mensagens da Feira e do correio para o HUD (não vão para o save)
         self.enc: dict = {"last": {}, "seen": []}   # encontros no quarto: quando cada um veio por último
         self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
+        self.stats = new_stats()                    # para o resumo (fim da demo)
+
+    def note_sale(self, grams: float, money: float) -> None:
+        self.stats["vendas"] += 1
+        self.stats["vendido_g"] = round(self.stats["vendido_g"] + grams, 1)
+        self.stats["faturado"] = round(self.stats["faturado"] + money, 2)
 
     @property
     def abs_hour(self) -> int:
@@ -141,6 +151,8 @@ class World:
                 if not self.inv.tesoura:              # sem tesoura: arranca na mão e estraga parte das flores
                     grams, stars = round(grams * HAND_HARVEST_GRAMS, 1), max(1, stars - 1)
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
+                self.stats["colheitas"] += 1
+                self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
                 return f"Colheu {grams:.0f} g " + "★" * stars + f" {how}"
@@ -175,6 +187,7 @@ class World:
             "market": self.market.to_dict(),
             "enc": self.enc,
             "pending_encounter": self.pending_encounter,
+            "stats": self.stats,
         }
 
     @classmethod
@@ -191,6 +204,7 @@ class World:
             w.market = Market.from_dict(d["market"])
         w.enc = d.get("enc", {"last": {}, "seen": []})
         w.pending_encounter = d.get("pending_encounter")
+        w.stats = {**new_stats(), **d.get("stats", {})}
         if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
             for p, slot in zip(w.pots, POT_SLOTS):
                 p.col, p.row = slot

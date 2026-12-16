@@ -1,10 +1,20 @@
 """Constantes do jogo: tela, grade isométrica, tempo e balanço."""
 from pathlib import Path
 
+import os
+import sys
+
 ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "assets"
-SAVES = ROOT / "saves"
-SCREENS = ROOT / "screens"
+FROZEN = getattr(sys, "frozen", False)            # rodando de dentro do executável (PyInstaller)
+ASSETS = (Path(sys._MEIPASS) if FROZEN else ROOT) / "assets"
+_HOME = Path(sys.executable).resolve().parent if FROZEN else ROOT   # saves e screenshots ao lado do .exe
+SAVES = _HOME / "saves"
+SCREENS = _HOME / "screens"
+
+# Demo: versão cortada para outras pessoas jogarem. Liga com a variável GROWGAME_DEMO=1
+# (o executável da demo já vem com ela ligada: tools/gerar_exe.py --demo).
+DEMO = os.environ.get("GROWGAME_DEMO") == "1"
+DEMO_DAYS = 7                                     # a demo acaba quando começa o dia 8
 
 # Tela: o mundo é desenhado em 1280x720 (sprites 64x96); o HUD em 640x360, ampliado x2 por cima.
 WORLD_W, WORLD_H = 1280, 720

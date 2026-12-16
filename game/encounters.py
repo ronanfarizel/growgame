@@ -93,6 +93,7 @@ def vizinha(world, rnd: random.Random) -> Encounter:
     def vender(w):
         _take_grams(inv, MARTA_GRAMS)
         inv.money += price
+        world.note_sale(MARTA_GRAMS, price)
         m.heat = max(0.0, m.heat - 5)
         return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
                 say("npc", "Mas vale. Toma aqui, contadinho.", "esperta")]
@@ -138,6 +139,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         _take_grams(inv, grams)
         inv.ziplock -= 1
         inv.money += total
+        world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
         return [say("npc", f"Valeu! Tá aqui os *$ {total:.0f}*.", "feliz"),
                 say("eu", "(Gente batendo na porta chama atenção... o *calor* subiu.)", "sem_graca", act="drag")]
