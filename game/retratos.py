@@ -28,6 +28,111 @@ LOOKS = {
 }
 
 
+# ---------------------------------------------------------------- retrato animado
+# Folha 4x2 de quadros 160x224 (gerada por tools/retrato_anim.py): <nome>_anim.png + <nome>_anim.json.
+# Se existir, o diálogo usa ela no lugar das poses paradas.
+ANIM_FRAMES = ["idle_0", "idle_smoke_1", "blink", "talk", "raise_can", "drink", "drag", "exhale"]
+ANIMATIONS = {
+    "idle": {"frames": [0, 1, 0], "ms": 450, "loop": True},          # fumaça subindo
+    "talk": {"frames": [0, 3], "ms": 140, "loop": True},             # boca mexendo enquanto o texto aparece
+    "blink": {"frames": [2], "ms": 120, "loop": False},              # piscada por cima do idle/talk
+    "drink": {"frames": [4, 5, 4], "ms": [220, 650, 200], "loop": False},
+    "drag": {"frames": [6, 7], "ms": [550, 450], "loop": False},     # trago e baforada
+}
+BLINK_EVERY = (3.0, 5.5)                                             # segundos entre piscadas
+
+
+class AnimPortrait:
+    """Estado da animação de um retrato durante uma conversa. update() a cada quadro; frame() para desenhar.
+
+    Prioridade: ação pontual (drink/drag) > piscada > fala (enquanto o texto é digitado) > idle.
+    """
+
+    def __init__(self, frames: list[pygame.Surface], anims: dict, rnd=None) -> None:
+        import random
+        self.frames, self.anims = frames, anims
+        self.rnd = rnd or random.Random()
+        self.t = 0.0                 # relógio do loop (idle/talk)
+        self.talking = False
+        self.action: str | None = None
+        self.action_t = 0.0
+        self.next_blink = self.rnd.uniform(*BLINK_EVERY)
+        self.blink_t = -1.0          # >= 0: piscando há blink_t segundos
+
+    def _steps(self, name: str) -> list[tuple[int, float]]:
+        a = self.anims[name]
+        ms = a["ms"] if isinstance(a["ms"], list) else [a["ms"]] * len(a["frames"])
+        return [(f, m / 1000) for f, m in zip(a["frames"], ms)]
+
+    def play(self, name: str) -> None:
+        if name in self.anims:
+            self.action, self.action_t = name, 0.0
+
+    def update(self, dt: float, talking: bool) -> None:
+        if talking != self.talking:
+            self.talking, self.t = talking, 0.0
+        self.t += dt
+        if self.action:
+            self.action_t += dt
+            if self.action_t >= sum(d for _, d in self._steps(self.action)):
+                self.action = None
+        if self.blink_t >= 0:
+            self.blink_t += dt
+            if self.blink_t >= self._steps("blink")[0][1]:
+                self.blink_t = -1.0
+                self.next_blink = self.rnd.uniform(*BLINK_EVERY)
+        else:
+            self.next_blink -= dt
+            if self.next_blink <= 0:
+                self.blink_t = 0.0
+
+    def index(self) -> int:
+        if self.action:
+            t = self.action_t
+            for f, d in self._steps(self.action):
+                if t < d:
+                    return f
+                t -= d
+            return self._steps(self.action)[-1][0]
+        if self.blink_t >= 0:
+            return self._steps("blink")[0][0]
+        steps = self._steps("talk" if self.talking else "idle")
+        t = self.t % sum(d for _, d in steps)
+        for f, d in steps:
+            if t < d:
+                return f
+            t -= d
+        return steps[-1][0]
+
+    def frame(self) -> pygame.Surface:
+        return self.frames[self.index()]
+
+
+def animated(name: str, rnd=None) -> AnimPortrait | None:
+    """Retrato animado de <nome>, se a folha e o json existirem e tiverem o tamanho certo; senão None."""
+    import json
+    base = ASSETS / "png" / "retratos"
+    png, js = base / f"{name}_anim.png", base / f"{name}_anim.json"
+    if not (png.exists() and js.exists()):
+        return None
+    try:
+        meta = json.loads(js.read_text(encoding="utf-8"))
+        sheet = pygame.image.load(str(png))
+        frames = []
+        for fname in ANIM_FRAMES:
+            f = meta["frames"][fname]
+            if (f["w"], f["h"]) != SIZE:
+                return None
+            frames.append(sheet.subsurface((f["x"], f["y"], f["w"], f["h"])).copy())
+        custom = {k: v for k, v in meta.get("animations", {}).items()     # dá para ajustar tempos no json
+                  if k in ANIMATIONS and "ms" in v and all(0 <= f < len(frames) for f in v.get("frames", [-1]))}
+        anims = {**ANIMATIONS, **custom}
+    except (ValueError, KeyError, TypeError, pygame.error) as e:
+        print(f"[retratos] {png.name} ignorado: {e}")
+        return None
+    return AnimPortrait(frames, anims, rnd)
+
+
 def _load(stem: str) -> pygame.Surface | None:
     path = ASSETS / "png" / "retratos" / f"{stem}.png"
     if not path.exists():

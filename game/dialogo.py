@@ -17,7 +17,7 @@ import pygame
 from game import pixfont, ui
 from game.config import INTERNAL_W, INTERNAL_H
 from game.hudart import keycap, GOLD, CREAM
-from game.retratos import portrait, SIZE
+from game.retratos import portrait, animated, SIZE
 from game.scenes import Scene
 
 C = pygame.Color
@@ -85,6 +85,7 @@ class DialogScene(Scene):
         self.warn = ""
         self.choice_rects: list[pygame.Rect] = []
         self.pose = {"npc": "neutro", "eu": "neutro"}
+        self.anim = {"eu": animated("eu"), "npc": animated(enc.portrait)}   # None = poses paradas
         w = game_scene.world
         self.before = (w.market.heat, w.inv.money, w.market.rep)
         self._apply_pose()
@@ -102,6 +103,8 @@ class DialogScene(Scene):
         st = self.step
         if st and st.get("pose"):
             self.pose[st["who"]] = st["pose"]
+        if st and st.get("act") and self.anim.get(st["who"]):
+            self.anim[st["who"]].play(st["act"])
 
     def started(self) -> bool:
         return self.t >= KNOCK_SECONDS + SLIDE_SECONDS
@@ -186,6 +189,11 @@ class DialogScene(Scene):
         self.t += dt
         if self.started():
             self.step_t += dt
+        st = self.step
+        speaker = st.get("who") if st and "text" in st else None
+        for side, a in self.anim.items():
+            if a:
+                a.update(dt, talking=self.started() and speaker == side and self.typing())
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:
@@ -206,8 +214,8 @@ class DialogScene(Scene):
         y = PORTRAIT_BOTTOM - SIZE[1]
         me_x = int(-SIZE[0] + (MARGIN + SIZE[0]) * k)
         npc_x = int(INTERNAL_W - (MARGIN + SIZE[0]) * k)
-        self._portrait(hud, portrait("eu", self.pose["eu"]), me_x, y, speaker == "eu", flip=False)
-        self._portrait(hud, portrait(self.enc.portrait, self.pose["npc"]), npc_x, y, speaker == "npc", flip=True)
+        self._portrait(hud, self._img("eu"), me_x, y, speaker == "eu", flip=False)
+        self._portrait(hud, self._img("npc"), npc_x, y, speaker == "npc", flip=True)
         self._plate(hud, "Você", me_x + SIZE[0] // 2, speaker == "eu")
         self._plate(hud, self.enc.name, npc_x + SIZE[0] // 2, speaker == "npc")
         if k < 1 or st is None:
@@ -234,13 +242,20 @@ class DialogScene(Scene):
             cap = keycap("E")
             hud.blit(cap, cap.get_rect(bottomleft=(BOX.x + 20, BOX.bottom - 6)))
 
+    def _img(self, side: str) -> pygame.Surface:
+        a = self.anim.get(side)
+        if a:
+            return a.frame()
+        return portrait("eu" if side == "eu" else self.enc.portrait, self.pose[side])
+
     def _portrait(self, hud, img, x, y, active: bool, flip: bool) -> None:
         if flip:                                 # as poses olham para a direita; o visitante olha para a esquerda
             img = pygame.transform.flip(img, True, False)
         if not active:
             img = img.copy()
             img.set_alpha(GHOST)
-        bob = int(math.sin(self.t * 7) * 1.5) if active and self.typing() else 0
+        animated_ = (self.anim["eu"] if not flip else self.anim["npc"]) is not None
+        bob = int(math.sin(self.t * 7) * 1.5) if active and self.typing() and not animated_ else 0
         hud.blit(img, (x, y + (0 if active else 4) + bob))
 
     def _plate(self, hud, name: str, cx: int, active: bool) -> None:
