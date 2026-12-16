@@ -32,6 +32,7 @@ TEXT_X, TEXT_W, LINE_H = BOX.x + 22, BOX.w - 44, 13
 BOX_FILL = (20, 15, 12, 228)
 BOX_EDGE = C("#c29256")
 PLATE, PLATE_INK = C("#f1e2b0"), C("#2a1d12")
+PLAYER_NAME = "Ronne"                           # o jogador: Ronne The Dealer
 GHOST = 105                                    # alfa de quem está escutando
 MUTED = C("#b8a27c")
 
@@ -216,7 +217,7 @@ class DialogScene(Scene):
         npc_x = int(INTERNAL_W - (MARGIN + SIZE[0]) * k)
         self._portrait(hud, self._img("eu"), me_x, y, speaker == "eu", flip=False)
         self._portrait(hud, self._img("npc"), npc_x, y, speaker == "npc", flip=True)
-        self._plate(hud, "Você", me_x + SIZE[0] // 2, speaker == "eu")
+        self._plate(hud, PLAYER_NAME, me_x + SIZE[0] // 2, speaker == "eu")
         self._plate(hud, self.enc.name, npc_x + SIZE[0] // 2, speaker == "npc")
         if k < 1 or st is None:
             return
