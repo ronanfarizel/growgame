@@ -8,7 +8,7 @@ import pygame
 
 from game import ui
 from game import config
-from game.config import INTERNAL_W, DEMO_DAYS, START_MONEY
+from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
 from game.scenes import Scene
 
@@ -80,7 +80,7 @@ class DemoEndScene(Scene):
         if self.t < 0.3:
             return
         w = self.gs.world
-        pw, ph = 300, 236
+        pw, ph = 330, 216
         x0, y0 = (INTERNAL_W - pw) // 2, (INTERNAL_H - ph) // 2
         hud.blit(frame("placa", pw, ph), (x0, y0))
         ui.text(hud, "FIM DA DEMO", (INTERNAL_W // 2, y0 + 14), GOLD, 2, anchor="midtop")
