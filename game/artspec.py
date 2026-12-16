@@ -22,7 +22,10 @@ _G = "(?:" + "|".join(["default"] + GENS) + ")"
 SPEC: list[tuple[str, tuple[int, int], str]] = [
     (rf"plants/{_G}_(?:{'|'.join(PLANT_PHASES)})", (64, 96), "planta no vaso, por fase"),
     (r"player/[snlo]_[0-3]", (64, 96), "personagem andando"),
-    (r"player/fumar_[01]", (64, 96), "personagem fumando (0 na mão, 1 tragando)"),
+    (r"player/idle_(?:s_[01]|n_0|l_0)", (64, 96), "personagem parado (idle_s_1 = respirando)"),
+    (r"player/fumar_[0-3]", (96, 96), "fumando: acende, traga, solta a fumaça, relaxa"),
+    (r"player/(?:regar|adubar|plantar|colher|dichavar)_[01]", (96, 96), "ação com a ferramenta, de perfil p/ direita"),
+    (r"player/(?:comemora|ansioso)_0", (96, 96), "reação: venda boa / bairro esquentou"),
     (r"world/vaso", (64, 44), "vaso"),
     (r"world/timer_(?:12|18)", (40, 80), "poste do timer"),
     (r"world/lampada_[12]_(?:on|off)", (128, 48), "lâmpada (1 HPS, 2 LED)"),

@@ -20,6 +20,9 @@ TXT = ASSETS / "txt"
 PNG = ASSETS / "png"
 DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
 FRAMES = 4
+ACTION_SIZE = (96, 96)          # quadros de ação do Ronnie (o objeto na mão sobra para o lado)
+ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1}
+SMOKE_FRAMES = 4                # fumar: acende, traga, solta a fumaça, relaxa
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 SWAYS = (0, 1, 0, -1)                # ciclo de balanço da planta
 
@@ -153,13 +156,25 @@ class Sprites:
             for f, img in enumerate(frames):
                 self.player[(d, f)] = img
             self.player_idle[d] = [base, animate.breathe(base)]
-        # fumando (de frente): 0 = baseado na mão, 1 = tragando. PNG próprio tem prioridade.
+        # parado desenhado (idle_<dir>_<n>): respira trocando 0 e 1; sem o 1, respira por código
+        for d in ("s", "n", "l"):
+            img = _load_png(PNG / "player" / f"idle_{d}_0.png", exp)
+            if img is not None:
+                second = _load_png(PNG / "player" / f"idle_{d}_1.png", exp)
+                self.player_idle[d] = [img, second or animate.breathe(img)]
+        if (PNG / "player" / "idle_l_0.png").exists():
+            self.player_idle["o"] = [pygame.transform.flip(i, True, False) for i in self.player_idle["l"]]
+        # ações (olhando para a direita; a cena espelha quando precisa)
+        self.actions: dict[str, list[pygame.Surface]] = {}
+        for name, n in ACTIONS.items():
+            frames = [_load_png(PNG / "player" / f"{name}_{i}.png", ACTION_SIZE) for i in range(n)]
+            if all(f is not None for f in frames):
+                self.actions[name] = frames
+        # fumando: 4 quadros desenhados (96x96); sem eles, as 2 poses antigas geradas por código
         base = self.player_idle["s"][0]
-        self.smoke = []
-        for i in range(2):
-            img = _load_png(PNG / "player" / f"fumar_{i}.png", exp)
-            self.smoke.append(img if img is not None else animate.smoke_pose(base, bool(i)))
-        self.smoke_custom = all((PNG / "player" / f"fumar_{i}.png").exists() for i in range(2))
+        drawn = [_load_png(PNG / "player" / f"fumar_{i}.png", ACTION_SIZE) for i in range(SMOKE_FRAMES)]
+        self.smoke_custom = all(f is not None for f in drawn)
+        self.smoke = drawn if self.smoke_custom else [animate.smoke_pose(base, bool(i)) for i in range(2)]
 
     def idle(self, d: str, t: float) -> pygame.Surface:
         """Parado: respira (quadro 1 por ~0,5 s a cada ~1,6 s)."""

@@ -21,6 +21,13 @@ MOVE_KEYS = {
 }
 
 
+# gesto do Ronnie conforme a resposta da ferramenta (game/world.py use_tool)
+TOOL_GESTURES = [("Regou", "regar"), ("Adubou", "adubar"), ("Plantou", "plantar"), ("Colheu", "colher"),
+                 ("Tirou a planta", "plantar")]
+GESTURE_SECONDS = 0.3       # por quadro
+HEAT_WORRY = (40, 70)       # calor cruzando esses valores: o Ronnie coça a nuca
+
+
 class Scene:
     overlay = False      # se True, a cena de baixo continua sendo desenhada
 
@@ -44,6 +51,7 @@ class GameScene(Scene):
         self.sun = procedural.glow(64, (8, 7, 3), 0.5)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
+        self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
         self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
         self._rnd = random.Random(7)
         self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 1)
@@ -56,6 +64,7 @@ class GameScene(Scene):
         self._dark: pygame.Surface | None = None
         self.camera = Camera()
         self.set_world(world or World())
+        self._heat_seen = self.world.market.heat
         self.held: set[str] = set()
         self.tool = 0
         self.speed_i = 0
@@ -103,7 +112,7 @@ class GameScene(Scene):
         return ui.TOOLS[self.tool][0]
 
     def act(self) -> None:
-        if self.smoke_t >= 0:
+        if self.busy():
             return
         if self.tool_id == "prensado":
             self.start_smoke()
@@ -121,11 +130,29 @@ class GameScene(Scene):
         elif obj == "timer":
             self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
         elif isinstance(obj, Pot):
-            self.float_at(self.world.use_tool(ui.TOOLS[self.tool][0], obj), cx, cy, 62)
+            msg = self.world.use_tool(ui.TOOLS[self.tool][0], obj)
+            self.float_at(msg, cx, cy, 62)
+            gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
+            if gesture:
+                left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
+                self.play(gesture, flip=left)
+
+    def busy(self) -> bool:
+        return self.smoke_t >= 0 or self.action is not None
+
+    def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
+        """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
+        frames = self.sprites.actions.get(name)
+        if not frames:
+            return
+        if flip is None:
+            flip = self.player.facing == "o"
+        self.action = [name, 0.0, dur or GESTURE_SECONDS * len(frames), flip]
+        self.player.moving = False
 
     def inspect(self) -> None:
         """Abre a tela de inspeção da planta destacada."""
-        if self.smoke_t >= 0:
+        if self.busy():
             return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
@@ -210,14 +237,20 @@ class GameScene(Scene):
         self.t += dt
         self.world.update(dt, self.speed)
         if self.world.events:
+            if any("recebeu e pagou" in e for e in self.world.events) and not self.busy():
+                self.play("comemora", dur=1.2)
             self.banner_queue += self.world.events
             self.world.events.clear()
+        heat = self.world.market.heat
+        if any(self._heat_seen < lim <= heat for lim in HEAT_WORRY) and not self.busy():
+            self.play("ansioso", dur=1.4)                           # o bairro esquentou
+        self._heat_seen = heat
         from game import demo
         if demo.over(self.world):                                   # acabou a demo: resumo e fim
             self.held.clear()
             self.game.push(demo.DemoEndScene(self.game, self))
             return
-        if self.world.pending_encounter and self.smoke_t < 0:      # alguém bateu na porta
+        if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
             from game import encounters
             from game.dialogo import DialogScene
             enc = encounters.build(self.world, self.world.pending_encounter)
@@ -227,6 +260,10 @@ class GameScene(Scene):
             return
         if self.smoke_t >= 0:
             self.update_smoke(dt)
+        elif self.action is not None:
+            self.action[1] += dt
+            if self.action[1] >= self.action[2]:
+                self.action = None
         else:
             self.player.update(dt, self.held, self.world.blocked)
         self._update_puffs(dt)
@@ -266,6 +303,10 @@ class GameScene(Scene):
     def update_smoke(self, dt: float) -> None:
         before = self.smoke_t
         self.smoke_t += dt
+        if self.sprites.smoke_custom:                              # a fumaça já vem desenhada nos quadros
+            if self.smoke_t >= SMOKE_SECONDS:
+                self._end_smoke()
+            return
         base = self.sprites.player_idle["s"][0]
         from game import animate
         raised = self.smoke_raised()
@@ -279,11 +320,14 @@ class GameScene(Scene):
                     self.puffs.append([mx + k * 2, my + self._rnd.uniform(-2, 2), -k * 0.06, 1.9,
                                        3 + k * 0.6, 10 + self._rnd.uniform(-6, 10)])
         if self.smoke_t >= SMOKE_SECONDS:
-            self.smoke_t = -1.0
-            n, msg = self.world.crumble_prensado()
-            self.float_at(msg, self.player.x, self.player.y, 60)
-            if n:
-                self.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == "semente:prensado")
+            self._end_smoke()
+
+    def _end_smoke(self) -> None:
+        self.smoke_t = -1.0
+        n, msg = self.world.crumble_prensado()
+        self.float_at(msg, self.player.x, self.player.y, 60)
+        if n:
+            self.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == "semente:prensado")
 
     def _update_puffs(self, dt: float) -> None:
         for p in self.puffs:
@@ -422,12 +466,30 @@ class GameScene(Scene):
         x, y = self._foot(p.x, p.y)
         surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
         if self.smoke_t >= 0:
-            img = self.sprites.smoke[1 if self.smoke_raised() else 0]
+            img = self._smoke_frame()
+        elif self.action is not None:
+            name, t, dur, flip = self.action
+            frames = self.sprites.actions[name]
+            img = frames[min(len(frames) - 1, int(t / dur * len(frames)))]
+            if flip:
+                img = pygame.transform.flip(img, True, False)
         elif p.moving:
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:
             img = self.sprites.idle(p.facing, self.t)
         surf.blit(img, img.get_rect(midbottom=(x, y + A)))
+
+    def _smoke_frame(self) -> pygame.Surface:
+        """Dichava (se tiver a arte), acende, traga, solta a fumaça e relaxa."""
+        s = self.sprites
+        if not s.smoke_custom:
+            return s.smoke[1 if self.smoke_raised() else 0]
+        t = self.smoke_t / SMOKE_SECONDS
+        dich = s.actions.get("dichavar")
+        if dich and t < 0.3:
+            return dich[int(t / 0.15) % 2]
+        k = (t - 0.3) / 0.7 if dich else t
+        return s.smoke[min(len(s.smoke) - 1, int(max(0.0, k) * len(s.smoke)))]
 
     def _draw_glow(self, surf) -> None:
         """Luz que soma no piso: sol da janela (de dia) e a mancha embaixo da lâmpada (acesa)."""
