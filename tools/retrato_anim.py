@@ -1,4 +1,4 @@
-r"""Converte uma folha 4x2 gerada por IA no retrato animado do diálogo (mesmo método do pacote do Ronne).
+r"""Converte uma folha 4x2 gerada por IA no retrato animado do diálogo (mesmo método do pacote do Ronnie).
 
 Uso:
     .venv\Scripts\python tools\retrato_anim.py <folha.png> <nome> [--corte 0.82] [--tolerancia 24]

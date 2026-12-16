@@ -52,7 +52,7 @@ def verdict(world) -> str:
     if s["vendas"] == 0:
         return "Nenhuma venda ainda. O corre é mais difícil do que parece."
     if world.inv.money > START_MONEY * 2:
-        return "Tá fazendo nome no bairro. O Ronne tá crescendo."
+        return "Tá fazendo nome no bairro. O Ronnie tá crescendo."
     return "Começo de corre. Ainda tem muito chão."
 
 

@@ -32,7 +32,7 @@ TEXT_X, TEXT_W, LINE_H = BOX.x + 22, BOX.w - 44, 13
 BOX_FILL = (20, 15, 12, 228)
 BOX_EDGE = C("#c29256")
 PLATE, PLATE_INK = C("#f1e2b0"), C("#2a1d12")
-PLAYER_NAME = "Ronne"                           # o jogador: Ronne The Dealer
+PLAYER_NAME = "Ronnie"                           # o jogador: Ronnie The Dealer
 GHOST = 105                                    # alfa de quem está escutando
 MUTED = C("#b8a27c")
 
