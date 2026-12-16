@@ -45,7 +45,8 @@ Você é o artista de personagens do **GrowGame**, um jogo indie em pixel art so
 
 ## Personagens
 
-### Ronnie (o protagonista)
+### Ronnie The Dealer (o protagonista)
+- **Já existe arte dele**: vou anexar as imagens do Ronnie The Dealer nesta conversa. Ele tem que ficar **igual a elas** (rosto, cabelo, roupa, cores). Não invente outro visual.
 - Uns 28 anos, magro, cansado. Tem um emprego ruim que paga um salário mínimo e mora sozinho num apartamento pequeno.
 - **Ansioso** (ombros um pouco encolhidos, olheira leve, coça a nuca), mas **companheiro e gente boa**: sorriso fácil com os amigos.
 - Visual já usado no jogo, que **deve ser mantido**: **moletom verde-oliva com capuz**, **barba curta escura**, cabelo curto escuro, **calça jeans**. Pele morena clara.
@@ -86,8 +87,8 @@ Você é o artista de personagens do **GrowGame**, um jogo indie em pixel art so
   - 08 GRIN: sorriso largo e um pouco ameaçador.
 
 ## Fila de imagens
-1. Ronnie: ficha do personagem.
-2. Ronnie: folha de retrato 4×2.
+1. Ronnie The Dealer: ficha do personagem, refeita a partir das imagens que eu anexar (mesmo visual, só organizado como ficha).
+2. Ronnie The Dealer: folha de retrato 4×2.
 3. Dona Marta: ficha do personagem, com os gatos.
 4. Dona Marta: folha de retrato 4×2.
 5. Biel: ficha do personagem.
