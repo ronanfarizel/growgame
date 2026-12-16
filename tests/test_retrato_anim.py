@@ -104,3 +104,25 @@ def test_piscada_aparece_e_some():
         idx.append(a.index())
     assert 2 in idx and idx[-1] != 2
     assert 3.0 <= a.next_blink <= 5.5
+
+
+def test_fundo_magenta_sem_franja(tmp_path):
+    """Folha no padrão do briefing: fundo #FF00FF com ruído de compressão e franja rosada no contorno."""
+    cw, ch = 200, 250
+    s = pygame.Surface((cw * 4, ch * 2))
+    s.fill((255, 0, 255))
+    for i in range(8):
+        x, y = (i % 4) * cw, (i // 4) * ch
+        pygame.draw.rect(s, (235, 20, 240), (x + 5, y + 5, 30, 30))               # magenta "sujo"
+        pygame.draw.rect(s, (200, 120, 205), (x + 58, y + 68, 84, 140))           # franja rosada
+        pygame.draw.rect(s, (40, 70, 45), (x + 60, y + 70, 80, 135))              # corpo
+    src = tmp_path / "folha.png"
+    pygame.image.save(s, str(src))
+    png, _ = retrato_anim.build(src, "vizinha", out_dir=tmp_path)
+    out = pygame.image.load(str(png))
+    for x in range(out.get_width()):
+        for y in range(out.get_height()):
+            c = out.get_at((x, y))
+            if c.a:
+                assert not (c.r > c.g + 45 and c.b > c.g + 45), (x, y, c)
+    assert out.get_at((SIZE[0] // 2, SIZE[1] - 3)).a == 255

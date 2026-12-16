@@ -34,16 +34,21 @@ COLS, ROWS = 4, 2
 
 
 def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
-    """Apaga o fundo liso ligado às bordas (cor média de 4 pontos da borda, com tolerância)."""
+    """Apaga o fundo liso ligado às bordas (cor média de 4 pontos da borda, com tolerância).
+    Fundo magenta: aceita a faixa toda de magenta e limpa a franja rosada do contorno."""
     w, h = cell.get_size()
     buf = bytearray(pygame.image.tobytes(cell, "RGBA"))
     pts = [(1, 1), (w - 2, 1), (1, h // 2), (w - 2, h // 2)]
     bg = [sum(buf[(y * w + x) * 4 + c] for x, y in pts) // len(pts) for c in range(3)]
 
+    magenta = bg[0] > 150 and bg[2] > 150 and bg[1] < 110       # fundo chroma #FF00FF (briefing do Gemini)
+
     def is_bg(i: int) -> bool:
         o = i * 4
-        return (abs(buf[o] - bg[0]) <= tol and abs(buf[o + 1] - bg[1]) <= tol
-                and abs(buf[o + 2] - bg[2]) <= tol)
+        r, g, b = buf[o], buf[o + 1], buf[o + 2]
+        if magenta and r > 150 and b > 150 and g < 110 and abs(r - b) < 70:   # magenta com variação de compressão
+            return True
+        return abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol
 
     seen = bytearray(w * h)
     q = deque()
@@ -68,6 +73,18 @@ def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
             q.append(i - w)
         if y < h - 1:
             q.append(i + w)
+    for _ in range(2 if magenta else 0):            # tira a franja rosada do contorno (até 2 pixels)
+        alpha = bytes(buf[3::4])
+        for i in range(w * h):
+            o = i * 4
+            if not alpha[i]:
+                continue
+            x, y = i % w, i // w
+            edge = ((x > 0 and not alpha[i - 1]) or (x < w - 1 and not alpha[i + 1])
+                    or (y > 0 and not alpha[i - w]) or (y < h - 1 and not alpha[i + w]))
+            r, g, b = buf[o], buf[o + 1], buf[o + 2]
+            if edge and r > g + 45 and b > g + 45 and abs(r - b) < 65:
+                buf[o + 3] = 0
     return pygame.image.frombytes(bytes(buf), (w, h), "RGBA")
 
 
