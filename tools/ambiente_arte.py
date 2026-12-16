@@ -14,7 +14,8 @@ Mesmo método do tools/retrato_anim.py (corta o rótulo e as divisórias, tira o
   lâmpada apagada/acesa, timer 18/12) usam o mesmo enquadramento, para não "pularem" ao trocar;
 - nas lâmpadas a corrente/cabo de cima sai (o jogo desenha o fio do teto); a LED acesa é feita
   a partir da apagada (a da folha veio maior e com o brilho rosa grudado no fundo magenta);
-- plantas: uma escala por folha (a genética define a altura), com o pé do caule no centro da base.
+- plantas: uma escala por folha (a genética define a altura), com o pé do caule no centro da base,
+  reduzidas por média (shrink), que deixa as folhas legíveis.
 """
 from __future__ import annotations
 
@@ -151,6 +152,30 @@ def floor(parts: dict[str, pygame.Surface]) -> pygame.Surface:
     return s
 
 
+def shrink(sub: pygame.Surface, size: tuple[int, int]) -> pygame.Surface:
+    """Reduz fazendo média dos pixels (não vizinho mais próximo): a planta vem ~9x maior que no jogo,
+    e pegar 1 pixel a cada 9 deixa as folhas granuladas. O fundo vira verde-escuro antes da média
+    (contorno escuro, sem vazar magenta) e a transparência volta a ser tudo ou nada."""
+    src = sub.copy()
+    px = pygame.PixelArray(src)
+    for y in range(src.get_height()):
+        for x in range(src.get_width()):
+            if src.unmap_rgb(px[x, y]).a == 0:
+                px[x, y] = (28, 36, 22, 0)
+    del px
+    out = pygame.transform.smoothscale(src, size)
+    w, h = size
+    for y in range(h):
+        for x in range(w):
+            c = out.get_at((x, y))
+            if c.a >= 110:
+                k = c.a / 255
+                out.set_at((x, y), (min(255, int(c.r / k)), min(255, int(c.g / k)), min(255, int(c.b / k)), 255))
+            else:
+                out.set_at((x, y), (0, 0, 0, 0))
+    return out
+
+
 def _stem_x(cell: pygame.Surface, box: pygame.Rect) -> float:
     """x do pé do caule: mediana dos pixels opacos nas 3% linhas de baixo."""
     y0 = box.bottom - max(2, box.h // 33)
@@ -166,7 +191,7 @@ def convert_plants(src: Path, gen: str, out_dir: Path) -> None:
     for cell, box, name in zip(cs, boxes, PLANT_NAMES):
         sx = _stem_x(cell, box)
         tw, th = max(1, round(box.w * k)), max(1, round(box.h * k))
-        small = pygame.transform.scale(cell.subsurface(box), (tw, th))
+        small = shrink(cell.subsurface(box), (tw, th))
         out = pygame.Surface(PLANT_SIZE, pygame.SRCALPHA)
         x = round(w / 2 - (sx - box.x) * k)
         x = max(0, min(w - tw, x))                 # não corta: encosta na borda se precisar
