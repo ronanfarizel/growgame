@@ -59,18 +59,19 @@ Você é o artista de personagens do **GrowGame**, um jogo indie em pixel art so
   - 08 EXHALE: solta uma baforada de fumaça pela boca, relaxado.
 
 ### Dona Marta (vizinha do fim do corredor)
-- Uns 70 anos, baixinha, cabelo grisalho meio desgrenhado ou com bobes. **Sempre de camisola** (azul-clara com florzinhas) e chinelo.
+- Uns 70 anos, baixinha, **cabelo grisalho de senhora** (curtinho, armado de permanente). **Sempre de camisola** (azul-clara com florzinhas) e chinelo.
+- **Fumante de cigarro**: quase sempre com um cigarro na mão ou no canto da boca. A maconha ela usa só para a dor nas costas.
 - Tem **muitos gatos**, tantos que é engraçado: na ficha, mostre vários gatos em volta dela. Nas células da folha, **um gato no colo ou no ombro**, sempre o mesmo gato.
-- Esperta, fofoqueira, mas uma boa senhora. Sofre de dor nas costas e fuma para aliviar.
+- Esperta, fofoqueira, mas uma boa senhora. Sofre de dor nas costas.
 - Ações da folha:
   - 05 BACK PAIN: põe a mão nas costas, curvando um pouco.
   - 06 OUCH: careta de dor exagerada, ainda com a mão nas costas.
-  - 07 DRAG: traga um baseado fininho, de olhos fechados, com cara de alívio.
+  - 07 DRAG: traga o cigarro, de olhos fechados, com cara de alívio.
   - 08 EXHALE: solta fumaça com um sorrisinho esperto.
 
-### Biel (motoboy)
-- Uns 25 anos, magro e elétrico. Malandro gente boa e de confiança: sempre aparece quando o Ronnie precisa.
-- Jaqueta de motoboy laranja já gasta, **capacete aberto no braço** ou na cabeça com a viseira levantada, **bag de entrega quadrada** nas costas, celular na mão. Pele morena.
+### Antonio (motoboy)
+- Uns 25 anos, **cria de Curitiba**: magro, elétrico, malandro gente boa e de confiança. Sempre aparece quando o Ronnie precisa.
+- **Corta-vento branco**, **calça larga**, **óculos estilo "juliete"** (espelhado, armação esportiva, sem marca visível), corrente fina. **Capacete aberto no braço**, **bag de entrega quadrada** nas costas, celular na mão.
 - Faz bico levando "encomenda" junto com as entregas normais: entende tudo com um olhar.
 - Ações da folha:
   - 05 PHONE: olha o celular, rápido e de lado.
@@ -92,8 +93,8 @@ Você é o artista de personagens do **GrowGame**, um jogo indie em pixel art so
 2. Ronnie The Dealer: folha de retrato 4×2.
 3. Dona Marta: ficha do personagem, com os gatos, no estilo do Ronnie The Dealer.
 4. Dona Marta: folha de retrato 4×2.
-5. Biel: ficha do personagem, no estilo do Ronnie The Dealer.
-6. Biel: folha de retrato 4×2.
+5. Antonio: ficha do personagem, no estilo do Ronnie The Dealer.
+6. Antonio: folha de retrato 4×2.
 7. O comprador na porta: ficha do personagem, no estilo do Ronnie The Dealer.
 8. O comprador na porta: folha de retrato 4×2.
 
@@ -108,7 +109,7 @@ FIM DO PROMPT
 |---|---|---|
 | 2 | `ronnie_folha.png` | `retratos/eu_anim` |
 | 4 | `marta_folha.png` | `retratos/vizinha_anim` |
-| 6 | `biel_folha.png` | `retratos/motoboy_anim` |
+| 6 | `antonio_folha.png` | `retratos/motoboy_anim` |
 | 8 | `comprador_folha.png` | `retratos/comprador_anim` |
 
 Observação para o código: as ações 05–08 ocupam as mesmas posições que o retrato animado já usa ("drink" = 05→06→05, "drag" = 07→08).

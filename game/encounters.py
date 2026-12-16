@@ -5,7 +5,7 @@ Python puro (sem pygame), para dar para testar. Um encontro é um roteiro: uma l
 - escolha: {"choices": [{"label", "ok", "why", "do"}]}; "do(world)" aplica o efeito e devolve os próximos passos.
 
 Encontros de agora:
-- motoboy:  na primeira mensagem de comprador, o Biel aparece e se apresenta (uma vez só).
+- motoboy:  na primeira mensagem de comprador, o Antonio aparece e se apresenta (uma vez só).
 - vizinha:  com o calor alto, a Dona Marta (70 anos, fuma pra dor nas costas) sente o cheiro e bate na porta.
 - porta:    com alguma reputação, um comprador aparece na porta sem avisar.
 """
@@ -19,7 +19,7 @@ from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, STAR_PRICE, ENC_VIZ
 from game.economy import market_factor
 
 NPCS = {
-    "motoboy": {"nome": "Biel (motoboy)", "retrato": "motoboy"},
+    "motoboy": {"nome": "Antonio (motoboy)", "retrato": "motoboy"},
     "vizinha": {"nome": "Dona Marta", "retrato": "vizinha"},
     "porta": {"nome": "", "retrato": "comprador"},        # nome do comprador sorteado
 }
@@ -44,7 +44,7 @@ class Encounter:
 
 # ---------------------------------------------------------------- roteiros
 def motoboy(world) -> Encounter:
-    """Biel: motoboy do bairro, malandro e gente boa. Conhece todo mundo e não arrisca a moto à toa."""
+    """Antonio: motoboy, cria de Curitiba (corta-vento branco, óculos juliete), malandro e gente boa. Conhece todo mundo e não arrisca a moto à toa."""
     def fechou(w):
         return [say("npc", "Tamo junto. Encomenda, tu combina pelo *Papo* que eu passo na hora.", "neutro"),
                 say("npc", "Só uma coisa: bairro quente, eu não arrisco. Fica esperto com o *calor*.", "negociando")]
@@ -57,10 +57,10 @@ def motoboy(world) -> Encounter:
     return Encounter("motoboy", NPCS["motoboy"]["nome"], "motoboy", [
         say("npc", "Ô de casa! Tu que é o novato que tá vendendo por aqui?", "neutro"),
         say("eu", "Depende de quem tá perguntando.", "desconfiado"),
-        say("npc", "Relaxa, sou o *Biel*. Faço as entregas do bairro todo.", "rindo"),
+        say("npc", "Relaxa, piá, sou o *Antonio*. Faço as entregas do bairro todo.", "rindo"),
         say("npc", f"É *$ {MOTOBOY_FEE}* por corrida, em {MOTOBOY_HOURS} hora chega no cliente. Embalado no "
                    "*zip lock*, senão eu não levo.", "negociando"),
-        {"choices": [choice("Fechou, Biel.", fechou), choice(f"$ {MOTOBOY_FEE}? Faz por 10?", chorar)]},
+        {"choices": [choice("Fechou, Antonio.", fechou), choice(f"$ {MOTOBOY_FEE}? Faz por 10?", chorar)]},
     ])
 
 

@@ -33,7 +33,7 @@ def test_motoboy_aparece_uma_vez_depois_do_primeiro_pedido():
     assert encounters.tick(w, w.abs_hour + 1) == "motoboy"
     assert encounters.tick(w, w.abs_hour + 2) != "motoboy"
     said = _run(encounters.build(w, "motoboy"), [0])
-    assert any("Biel" in t for _, t in said)
+    assert any("Antonio" in t for _, t in said)
 
 
 def test_vizinha_so_com_calor_e_respeita_o_intervalo():
