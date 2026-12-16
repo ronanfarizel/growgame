@@ -40,6 +40,8 @@ def check(root: Path) -> tuple[list[str], list[str], list[tuple[str, pygame.Surf
         if f.is_dir() or f.name.startswith("."):
             continue
         rel = f.relative_to(root).with_suffix("").as_posix()
+        if f.suffix.lower() == ".json" and rel.endswith("_anim") and f.with_suffix(".png").exists():
+            continue                     # metadados do retrato animado (tools/retrato_anim.py)
         if f.suffix.lower() != ".png":
             warns.append(f"{f.relative_to(root)}: não é PNG, o jogo ignora")
             continue

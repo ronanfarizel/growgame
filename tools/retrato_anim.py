@@ -1,13 +1,14 @@
 r"""Converte uma folha 4x2 gerada por IA no retrato animado do diálogo (mesmo método do pacote do Ronnie).
 
 Uso:
-    .venv\Scripts\python tools\retrato_anim.py <folha.png> <nome> [--corte 0.82] [--tolerancia 24]
+    .venv\Scripts\python tools\retrato_anim.py <folha.png> <nome> [--corte 0.90] [--margem 8] [--tolerancia 24]
 
 <nome> é o dono do retrato no jogo: eu, motoboy, vizinha ou comprador.
 Gera assets/png/retratos/<nome>_anim.png (4x2 quadros de 160x224) e <nome>_anim.json (quadros + animações).
 
 O que faz, por quadro da grade:
-1. corta os 18% de baixo da célula (onde a IA escreve "01. IDLE" etc.);
+1. corta a faixa de baixo da célula (onde a IA escreve "01. IDLE" etc.; nas folhas do Gemini é ~8%)
+   e uma margem fina em volta (as linhas escuras que separam as células);
 2. tira o fundo liso por flood-fill a partir das bordas (não apaga olho, fumaça nem brasa por dentro);
 3. mede a caixa do personagem somando os 8 quadros, para todos usarem a mesma escala e o mesmo pé;
 4. reduz sem suavizar (pixel duro) e encaixa embaixo e no centro de 160x224.
@@ -73,6 +74,16 @@ def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
             q.append(i - w)
         if y < h - 1:
             q.append(i + w)
+    if magenta:
+        for i in range(w * h):
+            o = i * 4
+            r, g, b = buf[o], buf[o + 1], buf[o + 2]
+            if r > 200 and b > 200 and g < 80:     # magenta preso entre braço e corpo (não encosta na borda)
+                buf[o + 3] = 0
+            elif abs(r - b) < 45 and min(r, b) > g + 40:   # fumaça/vidro que puxou o magenta: vira cinza-lilás
+                m = min(r, b)
+                v = g + (m - g) * 0.3
+                buf[o], buf[o + 2] = int(min(255, v + (r - m) * 0.3 + 12)), int(min(255, v + (b - m) * 0.3 + 18))
     for _ in range(2 if magenta else 0):            # tira a franja rosada do contorno (até 2 pixels)
         alpha = bytes(buf[3::4])
         for i in range(w * h):
@@ -88,7 +99,8 @@ def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
     return pygame.image.frombytes(bytes(buf), (w, h), "RGBA")
 
 
-def build(src: Path, name: str, cut: float = 0.82, tol: int = 24, out_dir: Path | None = None) -> tuple[Path, Path]:
+def build(src: Path, name: str, cut: float = 0.90, tol: int = 24, out_dir: Path | None = None,
+          margin: int = 8) -> tuple[Path, Path]:
     sheet = pygame.image.load(str(src))
     sw, sh = sheet.get_size()
     cw, ch = sw // COLS, sh // ROWS
@@ -96,7 +108,8 @@ def build(src: Path, name: str, cut: float = 0.82, tol: int = 24, out_dir: Path 
     cells = []
     for idx in range(COLS * ROWS):
         col, row = idx % COLS, idx // COLS
-        cell = sheet.subsurface((col * cw, row * ch, cw, useful)).copy()
+        m = min(margin, cw // 10, useful // 10)
+        cell = sheet.subsurface((col * cw + m, row * ch + m, cw - 2 * m, useful - m)).copy()
         cells.append(remove_background(cell, tol))
 
     box = None                                     # caixa do personagem somando os 8 quadros
@@ -131,11 +144,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("folha", type=Path)
     ap.add_argument("nome", choices=["eu", "motoboy", "vizinha", "comprador"])
-    ap.add_argument("--corte", type=float, default=0.82, help="parte útil da célula, sem o rótulo de baixo")
+    ap.add_argument("--corte", type=float, default=0.90, help="parte útil da célula, sem o rótulo de baixo")
+    ap.add_argument("--margem", type=int, default=8, help="pixels cortados em volta de cada célula (divisórias)")
     ap.add_argument("--tolerancia", type=int, default=24, help="o quanto uma cor pode variar e ainda ser fundo")
     a = ap.parse_args()
     pygame.init()
-    png, js = build(a.folha, a.nome, a.corte, a.tolerancia)
+    png, js = build(a.folha, a.nome, a.corte, a.tolerancia, margin=a.margem)
     print(f"OK:\n - {png}\n - {js}")
 
 

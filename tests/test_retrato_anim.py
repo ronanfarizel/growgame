@@ -115,7 +115,7 @@ def test_fundo_magenta_sem_franja(tmp_path):
         x, y = (i % 4) * cw, (i // 4) * ch
         pygame.draw.rect(s, (235, 20, 240), (x + 5, y + 5, 30, 30))               # magenta "sujo"
         pygame.draw.rect(s, (200, 120, 205), (x + 58, y + 68, 84, 140))           # franja rosada
-        pygame.draw.rect(s, (40, 70, 45), (x + 60, y + 70, 80, 135))              # corpo
+        pygame.draw.rect(s, (40, 70, 45), (x + 60, y + 70, 80, 136))              # corpo
     src = tmp_path / "folha.png"
     pygame.image.save(s, str(src))
     png, _ = retrato_anim.build(src, "vizinha", out_dir=tmp_path)

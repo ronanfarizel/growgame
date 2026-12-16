@@ -50,7 +50,7 @@ Você é o artista de personagens do **GrowGame**, um jogo indie em pixel art so
 - **Já existe arte dele**: vou anexar as imagens do Ronnie The Dealer nesta conversa. Ele tem que ficar **igual a elas** (rosto, cabelo, roupa, cores). Não invente outro visual.
 - Uns 28 anos, magro, cansado. Tem um emprego ruim que paga um salário mínimo e mora sozinho num apartamento pequeno.
 - **Ansioso** (ombros um pouco encolhidos, olheira leve, coça a nuca), mas **companheiro e gente boa**: sorriso fácil com os amigos.
-- Visual já usado no jogo, que **deve ser mantido**: **moletom verde-oliva com capuz**, **barba curta escura**, cabelo curto escuro, **calça jeans**. Pele morena clara.
+- Visual aprovado (fichas/ronnie_ficha.png): **regata preta**, **barba cheia castanha**, cabelo castanho curto com degradê, **calça preta**, tênis preto. Pele clara. Quase sempre com um baseado na mão.
 - Relaxa fumando um baseado depois do serviço e bebe a lata vermelha "Cole Gas".
 - Ações da folha:
   - 05 RAISE CAN: levanta a lata vermelha "Cole Gas" até perto do peito.
