@@ -27,6 +27,8 @@ WALL_PIECES_R = ["extra_1", "mancha_c", "janela", "rachadura", "mancha_b", "lisa
 # Janela grande (2 pedaços, dia e noite) no lugar de WINDOW_PIECE e do seguinte, se a arte existir
 BIG_WINDOW = "janela_grande_{}_{}"
 WALL_PIECES_L = ["mancha_a", "extra_3", "poster", "extra_4", "lisa", "tomada"]           # r = 0..5
+DOOR_PIECE = 3                # pedaço da parede da esquerda com a porta (quadros porta_0..3), se a arte existir
+DOOR_FRAMES = 4
 FLOOR_BASE = ["taco_a", "taco_b", "taco_c"] * 3 + ["taco_d"]   # o D (tábuas escuras) mais raro
 FLOOR_SPECIAL = {(3, 1): "mancha", (5, 2): "queimado", (1, 5): "solto"}   # o sol de verdade vem da janela (código)
 
@@ -212,13 +214,39 @@ def wall_pieces_right(night: bool = False) -> list[str]:
     return names
 
 
+def has_door() -> bool:
+    return all((WORLD_PNG / f"quarto_parede_esq_porta_{k}.png").exists() for k in range(DOOR_FRAMES))
+
+
+def wall_pieces_left() -> list[str]:
+    """Nomes dos pedaços da parede da esquerda; a porta (fechada) entra no DOOR_PIECE se a arte existir."""
+    names = list(WALL_PIECES_L)
+    if has_door():
+        names[DOOR_PIECE] = "porta_0"
+    return names
+
+
+def door_frames() -> list[pygame.Surface]:
+    """Os 4 quadros da porta (fechada → aberta), no tamanho do mundo; [] sem a arte."""
+    if not has_door():
+        return []
+    size = (TILE_W * ART_SCALE // 2, WALL_H * ART_SCALE + TILE_H * ART_SCALE // 2)
+    return [world_png(f"quarto_parede_esq_porta_{k}", size) for k in range(DOOR_FRAMES)]
+
+
+def door_offset() -> tuple[int, int]:
+    """Onde o pedaço da porta fica, relativo à origem do quarto (o canto de trás no chão)."""
+    hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
+    return -(DOOR_PIECE + 1) * hw, DOOR_PIECE * hh - (wh - 1)
+
+
 def _room_png(night: bool = False):
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
     wsize = (hw, wh + hh)
     base = [world_png(f"quarto_piso_{n}", (tw, th)) for n in FLOOR_BASE]
     walls_r = [world_png(f"quarto_parede_dir_{n}", wsize) for n in wall_pieces_right(night)]
-    walls_l = [world_png(f"quarto_parede_esq_{n}", wsize) for n in WALL_PIECES_L]
+    walls_l = [world_png(f"quarto_parede_esq_{n}", wsize) for n in wall_pieces_left()]
     if None in base or None in walls_r or None in walls_l:
         return None
     width = (ROOM_COLS + ROOM_ROWS) * hw + 8

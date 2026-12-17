@@ -122,3 +122,31 @@ def test_destaque_no_dialogo():
     assert parse("*$ 7*? Tá salgado") == [("$", True), ("7?", True), ("Tá", False), ("salgado", False)]
     assert parse("Sou o *Biel*. Faço") == [("Sou", False), ("o", False), ("Biel.", True), ("Faço", False)]
     assert plain("é o meu *chá de ervas*. Pode") == "é o meu chá de ervas. Pode"
+
+
+def test_porta_abre_antes_da_conversa_e_fecha_depois():
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    from main import Game
+    from game import procedural
+    from game.dialogo import DialogScene
+    if not procedural.has_door():
+        return
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.world.clock.minutes = 12 * 60
+    gs.world.pending_encounter = "vizinha"
+    g.step([], 1 / 60)
+    assert gs.door is not None and gs.door[0] == "abrindo"
+    assert not isinstance(g.scenes[-1], DialogScene)
+    seen = set()
+    for _ in range(120):
+        g.step([], 1 / 60)
+        seen.add(gs.door_frame())
+        if isinstance(g.scenes[-1], DialogScene):
+            break
+    assert isinstance(g.scenes[-1], DialogScene) and gs.door_frame() == 3 and {1, 2, 3} <= seen
+    g.pop()                                          # a conversa acabou
+    for _ in range(60):
+        g.step([], 1 / 60)
+    assert gs.door is None and gs.door_frame() == 0

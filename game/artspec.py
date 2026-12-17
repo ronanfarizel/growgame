@@ -34,7 +34,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/lampada_[12]_(?:on|off)", (128, 64), "lâmpada (1 HPS, 2 LED)"),
     (r"world/quarto_piso_(?:taco_[a-d]|mancha|queimado|solto|claro)", (128, 64), "piso de taco (losango)"),
     (r"world/quarto_parede_(?:esq|dir)_(?:lisa|mancha_[abc]|janela|poster|rachadura|tomada|extra_[1-6])"
-     r"|world/quarto_parede_dir_janela_grande_(?:dia|noite)_[01]",
+     r"|world/quarto_parede_dir_janela_grande_(?:dia|noite)_[01]|world/quarto_parede_esq_porta_[0-3]",
      (64, 208), "pedaço de parede (esq = luz da janela, dir = sombra)"),
     (r"world/quarto_cama", (192, 160), "cama 2x1"),
     (r"world/quarto_pc_(?:on|off)", (128, 160), "escrivaninha com PC"),
@@ -43,6 +43,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
     (r"inspecao/janela_(?:noite_)?(?:0\d|1[01])", (444, 347), "janela de perto (dia e noite), 12 quadros da cortina"),
+    (r"inspecao/janela_hora_(?:madrugada|amanhecer|manha|meio_dia|tarde|por_do_sol|anoitecer|noite)(?:_cortina)?",
+     (331, 347), "janela de perto por horário (cena sem a cortina, e a cortina sozinha)"),
     (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
     (r"pc/app_(?:papo|feira|loja|desligar)", (24, 24), "ícone da área de trabalho"),
     (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),

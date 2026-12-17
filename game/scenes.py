@@ -47,6 +47,8 @@ class GameScene(Scene):
         self.sprites = Sprites()
         self.bg, self.bg_origin = procedural.room_background()
         self.bg_night = procedural.room_background(night=True)[0]      # a janela com céu de noite
+        self.door_imgs = procedural.door_frames()     # porta fechada → aberta ([] sem a arte)
+        self.door: list | None = None                 # [fase ("abrindo"|"aberta"|"fechando"), segundos, encontro]
         self.pot_img = procedural.pot()
         self.pot_empty = procedural.pot_empty(self.pot_img)
         self.bed_img = procedural.bed()
@@ -140,6 +142,42 @@ class GameScene(Scene):
             if gesture:
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
+
+    DOOR_STEP = 0.16                                  # segundos por quadro da porta
+
+    def _open_dialog(self, enc) -> None:
+        from game.dialogo import DialogScene
+        self.game.push(DialogScene(self.game, self, enc))
+
+    def _door_step(self, dt: float) -> bool:
+        """Anda a porta. True enquanto ela segura o jogo (abrindo antes da conversa)."""
+        phase, t, enc = self.door
+        last = len(self.door_imgs) - 1
+        if phase == "abrindo":
+            t += dt
+            if t >= self.DOOR_STEP * (last + 1.5):        # aberta e um respiro: começa a conversa
+                self.door = ["aberta", 0.0, None]
+                self._open_dialog(enc)
+            else:
+                self.door[1] = t
+            return True
+        if phase == "aberta":                             # a conversa acabou: fecha
+            self.door = ["fechando", 0.0, None]
+            return False
+        self.door[1] = t + dt
+        if self.door[1] >= self.DOOR_STEP * last:
+            self.door = None
+        return False
+
+    def door_frame(self) -> int:
+        if self.door is None or not self.door_imgs:
+            return 0
+        phase, t, _ = self.door
+        last = len(self.door_imgs) - 1
+        if phase == "aberta":
+            return last
+        k = min(last, int(t / self.DOOR_STEP))
+        return k if phase == "abrindo" else max(0, last - 1 - k)
 
     def busy(self) -> bool:
         return self.smoke_t >= 0 or self.action is not None
@@ -267,13 +305,17 @@ class GameScene(Scene):
             self.held.clear()
             self.game.push(demo.DemoEndScene(self.game, self))
             return
+        if self.door is not None and self._door_step(dt):          # a porta abrindo ou fechando
+            return
         if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
             from game import encounters
-            from game.dialogo import DialogScene
             enc = encounters.build(self.world, self.world.pending_encounter)
             self.world.pending_encounter = None
             self.held.clear()
-            self.game.push(DialogScene(self.game, self, enc))
+            if self.door_imgs:
+                self.door = ["abrindo", 0.0, enc]
+            else:
+                self._open_dialog(enc)
             return
         if self.smoke_t >= 0:
             self.update_smoke(dt)
@@ -377,6 +419,10 @@ class GameScene(Scene):
         x0, y0 = cam.to_screen(0, 0)
         bg = self.bg if self.daytime else self.bg_night
         surf.blit(bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
+        k = self.door_frame()
+        if k:                                                       # porta abrindo (o fundo tem ela fechada)
+            dx, dy = procedural.door_offset()
+            surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
         self._draw_glow(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.tool_id != "prensado" else None
