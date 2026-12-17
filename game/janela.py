@@ -16,10 +16,8 @@ from game.hudart import frame, keycap, CREAM
 C = pygame.Color
 FRAMES = 12
 FPS = 6                          # 12 quadros a 6 por segundo: a cortina vai e volta em 2 s
-SCREEN_H = 720                   # a arte enche a altura da tela; os lados repetem uma tábua da própria parede
-BOARD_STRIP = (26, 36)           # uma tábua inteira na arte de 520x430 (x de uma fresta, largura)
-WIN = pygame.Rect(0, 0, 680, 562)
-WIN.center = (420, 340)
+SCREEN_H = 720                   # a arte enche a altura da tela, encostada à esquerda
+WIN = pygame.Rect(180, 40, 640, 480)     # vão da janela (de onde sai o feixe de sol; e a janela provisória)
 
 
 def load_frames(night: bool = False) -> list[pygame.Surface]:
@@ -55,17 +53,25 @@ class WindowScene:
             self.bg = self._wall_from(raw[0])
 
     def _wall_from(self, art_frame: pygame.Surface) -> pygame.Surface:
-        """Fundo: a tábua da borda da arte repetida na tela toda, alinhada com as frestas da arte."""
-        k = SCREEN_H / art_frame.get_height()
-        x0, bw = BOARD_STRIP
-        strip = pygame.transform.scale_by(art_frame.subsurface((x0, 0, bw, art_frame.get_height())), k)
+        """Fundo à direita da arte: a cor da parede da borda, linha a linha, com mediana vertical larga (some
+        o varão e o peitoril que encostam na borda) e um leve escurecer para longe da janela."""
+        w, h = art_frame.get_size()
+        k = SCREEN_H / h
+        col = [art_frame.get_at((w - 3, y)) for y in range(h)]
+        half = max(8, h // 6)
+        rows = []
+        for y in range(h):
+            win = sorted(col[max(0, y - half):y + half + 1], key=lambda c: c.r + c.g + c.b)
+            rows.append(win[len(win) // 2])
         out = pygame.Surface((INTERNAL_W * 2, SCREEN_H))
-        fx = WIN.centerx - self.frames[0].get_width() // 2 + round(x0 * k)     # fresta da arte na tela
-        sw = strip.get_width()
-        x = fx - ((fx // sw) + 1) * sw
-        while x < out.get_width():
-            out.blit(strip, (x, 0))
-            x += sw
+        x0 = round(w * k) - 2
+        for y in range(SCREEN_H):
+            c = rows[min(h - 1, int(y / k))]
+            pygame.draw.line(out, c, (x0, y), (out.get_width(), y))
+        shade = pygame.Surface((out.get_width() - x0, SCREEN_H), pygame.SRCALPHA)
+        for x in range(shade.get_width()):
+            pygame.draw.line(shade, (0, 0, 0, min(70, x // 6)), (x, 0), (x, SCREEN_H))
+        out.blit(shade, (x0, 0))
         return out
 
     def handle(self, ev) -> None:
@@ -83,7 +89,7 @@ class WindowScene:
         k = sun_strength(self.gs.world.clock.minutes)
         if self.frames:
             img = self.frames[int(self.t * FPS) % FRAMES]
-            surf.blit(img, img.get_rect(midtop=(WIN.centerx, 0)))
+            surf.blit(img, (0, 0))
         else:
             self._draw_code(surf, k)
         if k > 0:                                                   # o sol entrando no quarto

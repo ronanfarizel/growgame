@@ -7,9 +7,7 @@ Uso:
   janela no meio, moldura magenta e rótulo embaixo. Saem:
   - 2 pedaços da parede da direita por quadro (10 tábuas centradas na janela, 5 por pedaço, 64x208 cisalhados):
     quarto_parede_dir_janela_grande_{dia|noite}_{0|1};
-  - a janela de perto para a tela de inspeção, 12 quadros com a cortina balançando de leve:
-    inspecao/janela_{00..11} (dia) e inspecao/janela_noite_{00..11}. Quando chegar a arte de 12 quadros
-    (BRIEFING_JANELA_INSPECAO.md), ela substitui estes.
+  - (a janela de perto vem da sua própria arte: tools/janela_inspecao.py. sway_frames fica de reserva.)
 - varal.png: ícone sobre magenta -> hud/varal.png (24x24).
 """
 from __future__ import annotations
@@ -142,11 +140,8 @@ def main() -> None:
     for name, tex in frames_of(sheet).items():
         for k, piece in enumerate(wall_pieces(tex)):
             pygame.image.save(piece, str(world / f"quarto_parede_dir_janela_grande_{name}_{k}.png"))
-        pre = "janela_" if name == "dia" else "janela_noite_"
-        for i, fr in enumerate(sway_frames(tex)):
-            pygame.image.save(fr, str(insp / f"{pre}{i:02d}.png"))
     pygame.image.save(icon24(pygame.image.load(str(args.pasta / "varal.png"))), str(hud / "varal.png"))
-    print("ok: janela grande (2 pedaços x dia/noite), janela de perto (12 x dia/noite) e ícone do varal")
+    print("ok: janela grande (2 pedaços x dia/noite) e ícone do varal")
 
 
 if __name__ == "__main__":

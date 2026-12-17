@@ -42,7 +42,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
-    (r"inspecao/janela_(?:noite_)?(?:0\d|1[01])", (520, 430), "janela de perto (dia e noite), 12 quadros da cortina"),
+    (r"inspecao/janela_(?:noite_)?(?:0\d|1[01])", (444, 347), "janela de perto (dia e noite), 12 quadros da cortina"),
     (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
     (r"pc/app_(?:papo|feira|loja|desligar)", (24, 24), "ícone da área de trabalho"),
     (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),
