@@ -68,3 +68,11 @@ def test_moveis_png_ancorados_no_losango(tmp_path, monkeypatch):
     monkeypatch.setattr(procedural, "WORLD_PNG", tmp_path)
     assert procedural.bed()[1] == (64, 160 - 96)
     assert procedural.desk(True)[1] == (64, 160 - 64)
+
+
+def test_janela_e_poster_batem_com_a_config():
+    """A luz do sol sai do WINDOW_PIECE: a arte da janela tem de estar nesse pedaço."""
+    from game.config import POSTER_PIECE, ROOM_COLS, ROOM_ROWS, WINDOW_PIECE
+    from game.procedural import WALL_PIECES_L, WALL_PIECES_R
+    assert WALL_PIECES_R[WINDOW_PIECE] == "janela" and WALL_PIECES_L[POSTER_PIECE] == "poster"
+    assert len(WALL_PIECES_R) == ROOM_COLS and len(WALL_PIECES_L) == ROOM_ROWS

@@ -21,9 +21,12 @@ def _up(s: pygame.Surface) -> pygame.Surface:
 
 
 WORLD_PNG = ASSETS / "png" / "world"
-# Peças de parede com detalhe (índice do pedaço ao longo da parede -> arquivo).
-WALL_DECALS_R = {WINDOW_PIECE: "quarto_parede_dir_janela"}
-WALL_DECALS_L = {POSTER_PIECE: "quarto_parede_esq_poster"}
+# Arte de piso e parede (tools/piso_parede.py): um pedaço por posição ao longo de cada parede,
+# do canto para fora. Mofo perto do cultivo, janela sobre a cama, tomada atrás do ventilador.
+WALL_PIECES_R = ["extra_1", "mancha_c", "mancha_b", "rachadura", "janela", "lisa"]       # c = 0..5
+WALL_PIECES_L = ["mancha_a", "extra_3", "poster", "extra_4", "lisa", "tomada"]           # r = 0..5
+FLOOR_BASE = ["taco_a", "taco_b", "taco_c"] * 3 + ["taco_d"]   # o D (tábuas escuras) mais raro
+FLOOR_SPECIAL = {(3, 1): "mancha", (5, 2): "queimado", (1, 5): "solto", (4, 1): "claro"}
 
 
 def world_png(name: str, size: tuple[int, int] | None = None) -> pygame.Surface | None:
@@ -200,29 +203,28 @@ def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
 def _room_png():
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
-    tiles = [world_png(f"quarto_piso_{i}", (tw, th)) for i in range(4)]
     wsize = (hw, wh + hh)
-    wall_r, wall_l = world_png("quarto_parede_dir", wsize), world_png("quarto_parede_esq", wsize)
-    if any(t is None for t in tiles) or wall_r is None or wall_l is None:
+    base = [world_png(f"quarto_piso_{n}", (tw, th)) for n in FLOOR_BASE]
+    walls_r = [world_png(f"quarto_parede_dir_{n}", wsize) for n in WALL_PIECES_R]
+    walls_l = [world_png(f"quarto_parede_esq_{n}", wsize) for n in WALL_PIECES_L]
+    if None in base or None in walls_r or None in walls_l:
         return None
-    # Variações opcionais (quarto_parede_dir_1..3), para as manchas não se repetirem em todo pedaço.
-    vars_r = [wall_r] + [v for i in (1, 2, 3) if (v := world_png(f"quarto_parede_dir_{i}", wsize)) is not None]
-    vars_l = [wall_l] + [v for i in (1, 2, 3) if (v := world_png(f"quarto_parede_esq_{i}", wsize)) is not None]
     width = (ROOM_COLS + ROOM_ROWS) * hw + 8
     height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8
     ox, oy = ROOM_ROWS * hw + 4, wh + 4
     s = pygame.Surface((width, height), pygame.SRCALPHA)
-    for c in range(ROOM_COLS):                   # parede de trás à direita (ao longo de r = 0)
-        img = world_png(WALL_DECALS_R[c], wsize) if c in WALL_DECALS_R else None
-        base = vars_r[(c * 5 + 1) % len(vars_r)]
-        s.blit(base if img is None else img, (ox + c * hw, oy + c * hh - (wh - 1)))
-    for r in range(ROOM_ROWS):                   # parede de trás à esquerda (ao longo de c = 0)
-        img = world_png(WALL_DECALS_L[r], wsize) if r in WALL_DECALS_L else None
-        base = vars_l[(r * 3 + 2) % len(vars_l)]
-        s.blit(base if img is None else img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
+    for c, img in enumerate(walls_r):            # parede de trás à direita (ao longo de r = 0)
+        s.blit(img, (ox + c * hw, oy + c * hh - (wh - 1)))
+    for r, img in enumerate(walls_l):            # parede de trás à esquerda (ao longo de c = 0)
+        s.blit(img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
+    for y in range(wh):                          # quina escura onde as duas paredes se encontram
+        s.fill((22, 22, 22), pygame.Rect(ox - 1, oy - y, 2, 1), special_flags=pygame.BLEND_RGB_SUB)
+    rnd = random.Random(seed_of("taco"))
     for r in range(ROOM_ROWS):
         for c in range(ROOM_COLS):
-            s.blit(tiles[(c * 7 + r * 13) % 4], (ox + (c - r) * hw - hw, oy + (c + r) * hh))
+            special = FLOOR_SPECIAL.get((c, r))
+            img = world_png(f"quarto_piso_{special}", (tw, th)) if special else None
+            s.blit(img or rnd.choice(base), (ox + (c - r) * hw - hw, oy + (c + r) * hh))
     rug = world_png("quarto_tapete")                # tapete e roupa no chão: uma imagem do tamanho do quarto
     if rug is not None:
         s.blit(rug, rug.get_rect(midtop=(ox, oy)))
