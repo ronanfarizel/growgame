@@ -6,7 +6,8 @@ from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
                          FERT_PACK, FERT_PACK_PRICE, POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
-                         ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS)
+                         ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
+                         VARAL_REP, CURE_DAYS)
 
 
 @dataclass
@@ -18,6 +19,7 @@ class Inventory:
     prensado: int = START_PRENSADO
     ziplock: int = START_ZIPLOCK
     tesoura: bool = False
+    varal: bool = False
 
     def harvest_grams(self) -> float:
         return sum(h["grams"] for h in self.harvest)
@@ -89,6 +91,13 @@ def shop_items(world) -> list[dict]:
         items.append({"id": "tesoura", "rotulo": "Tesoura de poda",
                       "desc": "A caminho" if coming else "Colhe sem perder qualidade",
                       "preco": TESOURA_PRICE, "ok": not coming})
+    if not inv.varal:
+        coming = _pending(world, "varal")
+        locked = world.market.rep < VARAL_REP
+        items.append({"id": "varal", "rotulo": "Varal de cura",
+                      "desc": f"Libera com reputação {VARAL_REP}" if locked else "A caminho" if coming else
+                      f"Cura e sobe a cor ({'/'.join(str(d) for d in CURE_DAYS.values())} dias)",
+                      "preco": VARAL_PRICE, "ok": not (locked or coming)})
     coming_pots = sum(1 for d in world.market.deliveries if d["item"] == "vaso")
     full = len(world.pots) + coming_pots >= len(POT_SLOTS)
     items.append({"id": "vaso", "rotulo": f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
@@ -109,7 +118,7 @@ def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"adubo": f"adubo x{FERT_PACK}", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura",
-            "vaso": "vaso", "lampada": "lâmpada"}.get(item_id, item_id)
+            "vaso": "vaso", "lampada": "lâmpada", "varal": "varal de cura"}.get(item_id, item_id)
 
 
 def buy(world, item_id: str) -> str:
@@ -138,6 +147,8 @@ def receive(world, item_id: str) -> str:
         inv.ziplock += ZIPLOCK_PACK
     elif item_id == "tesoura":
         inv.tesoura = True
+    elif item_id == "varal":
+        inv.varal = True
     elif item_id == "vaso":
         world.add_pot()
     elif item_id == "lampada":

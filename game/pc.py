@@ -555,7 +555,7 @@ class PCScene(Scene):
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            ic = ui.tool_icon(it["id"]) if it["id"].startswith(("semente:", "adubo")) else                 hud_png(it["id"]) if it["id"] in ("ziplock", "tesoura") and hud_png(it["id"]) else                 ui.tool_icon("mao") if it["id"] == "tesoura" else                 icon({"vaso": "vaso", "lampada": "lampada", "ziplock": "pote"}.get(it["id"], "moeda"), 2)
+            ic = ui.tool_icon(it["id"]) if it["id"].startswith(("semente:", "adubo")) else                 hud_png(it["id"]) if it["id"] in ("ziplock", "tesoura", "varal") and hud_png(it["id"]) else                 ui.tool_icon("mao") if it["id"] == "tesoura" else                 icon({"vaso": "vaso", "lampada": "lampada", "ziplock": "pote", "varal": "pote"}.get(it["id"], "moeda"), 2)
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
             _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)
