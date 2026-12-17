@@ -1,9 +1,9 @@
 """Simulação da planta. Python puro (sem pygame), para dar para testar."""
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 
-from game.config import GENETICS
+from game.config import GENETICS, LIGHT_TIER_CAP, CARE_HEALTH_MIN
 
 STAGES = ["semente", "muda", "vegetativo", "pre_floracao", "floracao", "pronta", "passou", "morta"]
 STAGE_NAMES = {
@@ -40,6 +40,7 @@ class Plant:
     light_sum: float = 0.0
     light_n: int = 0
     extra_veg_hours: float = 0.0
+    flower_light: dict = field(default_factory=dict)   # horas de luz na floração por fonte (0 janela, 1 HPS, 2 LED)
 
     # ---------- regras ----------
     @property
@@ -66,8 +67,8 @@ class Plant:
         h = self.stage_hours()
         return 1.0 if h <= 0 else min(1.0, self.hours_in_stage / h)
 
-    def tick_hour(self, light_on: bool, light_power: float, photoperiod: int) -> None:
-        """Avança uma hora de jogo."""
+    def tick_hour(self, light_on: bool, light_power: float, photoperiod: int, source: int = 0) -> None:
+        """Avança uma hora de jogo. source = de onde vem a luz (0 janela, 1 HPS, 2 LED)."""
         if not self.alive:
             return
 
@@ -103,6 +104,9 @@ class Plant:
         if light_on and self.stage != "semente":
             self.light_sum += light_power
             self.light_n += 1
+            if self.stage in ("pre_floracao", "floracao", "pronta"):
+                k = str(source)                     # str: o save em JSON guarda as chaves como texto
+                self.flower_light[k] = self.flower_light.get(k, 0) + 1
 
         # Crescimento: com sede cresce devagar
         rate = 0.3 if self.water < LOW else 1.0
@@ -143,18 +147,28 @@ class Plant:
     def avg_health(self) -> float:
         return self.health_sum / self.health_n if self.health_n else self.health
 
-    def harvest(self) -> tuple[float, int]:
-        """Gramas e estrelas (1–3). Só vale se harvestable."""
+    def main_light(self) -> int:
+        """Fonte de luz que mais iluminou a floração (empate: a mais fraca)."""
+        if not self.flower_light:
+            return 0
+        best = max(sorted(self.flower_light, key=int), key=lambda k: self.flower_light[k])  # max fica com o 1º empatado
+        return int(best)
+
+    def harvest(self, by_hand: bool = False) -> tuple[float, int]:
+        """Gramas e cor (1 vermelha, 2 verde, 3 azul). Só vale se harvestable.
+
+        A luz da floração define a melhor cor possível; saúde baixa, passar do ponto ou colher na mão
+        derrubam 1 cor (no máximo 1, e nunca abaixo da vermelha)."""
         if not self.harvestable:
             raise ValueError("planta não está pronta")
         veg_bonus = 1 + min(self.extra_veg_hours / (24 / PACE), 7) * 0.03
         grams = self.gen["rend_base"] * self.avg_health() * max(self.light_factor(), 0.2) * veg_bonus
-        score = self.avg_health() * 0.5 + self.light_factor() * 0.5
         if self.stage == "passou":
             grams *= 0.8
-            score -= 0.2
-        stars = 3 if score >= 0.8 else 2 if score >= 0.55 else 1
-        return round(grams, 1), stars
+        tier = LIGHT_TIER_CAP[self.main_light()]
+        if by_hand or self.stage == "passou" or self.avg_health() < CARE_HEALTH_MIN:
+            tier -= 1
+        return round(grams, 1), max(1, tier)
 
     # ---------- sprite e estado ----------
     def sprite_phase(self) -> str:

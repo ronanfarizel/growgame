@@ -175,10 +175,11 @@ def test_colher_na_mao_perde_qualidade():
         w.pots[0].plant.stage = "pronta"
         w.pots[0].plant.health_sum, w.pots[0].plant.health_n = 1.0, 1
         w.pots[0].plant.light_sum, w.pots[0].plant.light_n = 1.0, 1
+        w.pots[0].plant.flower_light = {"2": 10}            # floração no LED: azul com tesoura
     assert "na mão" in w1.use_tool("mao", w1.pots[0])
     assert "tesoura" in w2.use_tool("mao", w2.pots[0])
     a, b = w1.inv.harvest[0], w2.inv.harvest[0]
-    assert a["grams"] == round(b["grams"] * HAND_HARVEST_GRAMS, 1) and a["stars"] == max(1, b["stars"] - 1)
+    assert a["grams"] == round(b["grams"] * HAND_HARVEST_GRAMS, 1) and (a["stars"], b["stars"]) == (2, 3)
 
 
 def test_save_guarda_pedidos_e_entregas(tmp_path):
@@ -215,3 +216,63 @@ def test_conversa_no_papo():
         od.pop("chat"), od.pop("read")
     from game.orders import Market
     assert len(Market.from_dict(d).orders[0].chat) == 2
+
+
+def test_chance_de_aceitar_cor_abaixo():
+    w = _world(stars=2)
+    w.market.rep = 0
+    o = _order(w, min_stars=3, deliver_in=30)
+    arrive = w.abs_hour + 2
+    assert orders.accept_chance(w.market, o, 2, arrive) == 0.55
+    assert orders.accept_chance(w.market, o, 1, arrive) == 0.20
+    w.market.rep = 100
+    assert abs(orders.accept_chance(w.market, o, 2, arrive) - 0.75) < 1e-9
+    assert abs(orders.accept_chance(w.market, o, 2, o.deliver_by - 1) - 0.85) < 1e-9   # na pressa
+    o4 = _order(w, min_stars=4)
+    assert orders.accept_chance(w.market, o4, 1, arrive) == 0.25                       # 5% + 20%
+    w.market.rep = 0
+    assert orders.accept_chance(w.market, o4, 1, arrive) == 0.05
+
+
+def test_mandar_mesmo_assim_aceito_paga_pela_cor_que_veio():
+    w = _world(grams=30.0, stars=2)
+    o = _order(w, grams=10, min_stars=3)
+    assert orders.lower_offer(w, o)[0] == 2
+    assert "falta produto" in answer(w, o.id, "agora")
+    answer(w, o.id, "inferior")
+    assert o.status == "a_caminho" and o.sent_tier == 2 and w.inv.harvest_grams() == 20.0
+    o.min_stars = 3
+    import game.orders as om
+    old = om.LOWER_ACCEPT_BASE
+    om.LOWER_ACCEPT_BASE = {1: 2.0, 2: 2.0, 3: 2.0}     # força aceitar
+    try:
+        money, rep = w.inv.money, w.market.rep
+        _pass_hours(w, 4)
+    finally:
+        om.LOWER_ACCEPT_BASE = old
+    assert o.status == "entregue"
+    assert abs(w.inv.money - money - 10 * 6.0 * 1.0 / 1.5) < 0.01 and w.market.rep == rep
+
+
+def test_mandar_mesmo_assim_recusado_volta_a_mercadoria():
+    w = _world(grams=30.0, stars=1)
+    o = _order(w, grams=10, min_stars=2)
+    answer(w, o.id, "inferior")
+    import game.orders as om
+    old_base, old_min = om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN
+    om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN = {1: -5.0}, -5.0       # força recusar
+    om.LOWER_ACCEPT_REP = 0.0
+    try:
+        rep = w.market.rep
+        _pass_hours(w, 4)
+    finally:
+        om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = old_base, old_min, 0.20
+    assert o.status == "devolveu" and w.inv.harvest_grams() == 30.0
+    assert w.market.rep == max(0, rep + REP_FAILED)
+
+
+def test_sem_estoque_nenhum_nao_oferece_mandar_mesmo_assim():
+    w = _world(grams=5.0, stars=1)
+    o = _order(w, grams=10, min_stars=2)
+    assert orders.lower_offer(w, o) is None
+    assert "Não dá" in answer(w, o.id, "inferior")

@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
-                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS)
+                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS,
+                         TIER_NAMES)
 from game import encounters, orders
 from game.economy import Inventory
 from game.orders import Market
@@ -98,6 +99,11 @@ class World:
         """Tem luz agora (lâmpada acesa ou, sem lâmpada, dia na janela)."""
         return light_on(self.clock.hour, self.light_period)
 
+    @property
+    def light_source(self) -> int:
+        """De onde vem a luz das plantas: 0 janela, 1 HPS, 2 LED."""
+        return self.lamp_level if self.has_timer else 0
+
     def light_power_at(self, c: int, r: int) -> float:
         if not self.has_timer:
             return LAMPS[0]["potencia"]
@@ -112,7 +118,7 @@ class World:
             on = light_on(hour, self.light_period)
             for p in self.pots:
                 if p.plant:
-                    p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period)
+                    p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period, self.light_source)
             self.events += orders.tick(self, start_hour_abs + i)
             self.pending_encounter = self.pending_encounter or encounters.tick(self, start_hour_abs + i)
 
@@ -149,15 +155,15 @@ class World:
             return "Vaso vazio. Escolha uma semente."
         if tool == "mao":
             if pl.harvestable:
-                grams, stars = pl.harvest()
+                grams, stars = pl.harvest(by_hand=not self.inv.tesoura)
                 if not self.inv.tesoura:              # sem tesoura: arranca na mão e estraga parte das flores
-                    grams, stars = round(grams * HAND_HARVEST_GRAMS, 1), max(1, stars - 1)
+                    grams = round(grams * HAND_HARVEST_GRAMS, 1)
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
                 self.stats["colheitas"] += 1
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
-                return f"Colheu {grams:.0f} g " + "★" * stars + f" {how}"
+                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]} {how}"
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso."

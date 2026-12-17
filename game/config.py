@@ -69,13 +69,24 @@ SMOKE_SECONDS = 4.0           # duração da animação de fumar
 FERT_PACK = 5
 FERT_PACK_PRICE = 30
 POT_PRICE = 60
-STAR_PRICE = {1: 0.7, 2: 1.0, 3: 1.4}
+# Qualidade da flor em 4 cores (o campo "stars" dos lotes guarda o nível 1-4).
+TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "dourada"}
+TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#ffc832"}   # sobre fundo escuro (HUD)
+TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#a8780e"}      # sobre o fundo claro do PC
+STAR_PRICE = {1: 0.6, 2: 1.0, 3: 1.5, 4: 2.2}
+LIGHT_TIER_CAP = {0: 1, 1: 2, 2: 3}      # luz que mais iluminou a floração -> melhor cor possível (dourada só curando)
+CARE_HEALTH_MIN = 0.7                    # saúde média abaixo disso derruba 1 cor (igual a passar do ponto / colher na mão)
+# Mandar abaixo da cor pedida: chance de o comprador aceitar, pela diferença de níveis
+LOWER_ACCEPT_BASE = {1: 0.55, 2: 0.20, 3: 0.05}
+LOWER_ACCEPT_REP = 0.20                  # + até 20% com reputação 100
+LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS = 0.10, 3   # chega a 3 h ou menos do prazo final: +10%
+LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.90
 
 # Loja: tudo chega pelo correio, no mínimo SHOP_DELIVERY_HOURS depois da compra.
 SHOP_DELIVERY_HOURS = 5
 ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 8       # saquinhos: cada pedido despachado usa 1
 TESOURA_PRICE = 25                        # sem tesoura, a colheita é na mão e perde qualidade
-HAND_HARVEST_GRAMS = 0.85                 # colher na mão: 15% menos gramas e 1 estrela a menos
+HAND_HARVEST_GRAMS = 0.85                 # colher na mão: 15% menos gramas e pode cair 1 cor
 START_ZIPLOCK = 0
 
 # Feira: pedidos de compradores, entrega por motoboy, reputação e calor.

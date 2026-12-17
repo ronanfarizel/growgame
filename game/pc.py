@@ -7,7 +7,8 @@ from __future__ import annotations
 import pygame
 
 from game import orders, pixfont, ui
-from game.config import GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS
+from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
+                         TIER_INK)
 from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name
 from game.hudart import icon, hud_png
 from game.scenes import Scene
@@ -49,8 +50,8 @@ def _ink(s, txt, pos, color=INK, anchor="topleft", scale=1):
     return ui.text(s, txt, pos, color, scale, anchor, outline=None)
 
 
-def _stars(n: int) -> str:
-    return "★" * n
+def _tier_color(tier: int) -> pygame.Color:
+    return C(TIER_INK[tier])
 
 
 AVATAR_COLORS = ["#7a4a8c", "#2f7a6a", "#a3602a", "#3a5a9c", "#8c3a4a", "#5a7a2a", "#6a5a3a", "#2a6a8c"]
@@ -72,7 +73,7 @@ def _status_tag(o, now: int, sel: bool):
         return f"motoboy {orders.fmt_hour(o.slot, now)}", C("#9fe39a") if sel else GREEN
     if o.status == "a_caminho":
         return f"a caminho · chega {o.eta % 24:02d}h", C("#c8c8e8") if sel else C("#3a5a9c")
-    bad = o.status in ("furou", "rodou", "expirou")
+    bad = o.status in ("furou", "rodou", "expirou", "devolveu")
     return orders.STATUS_TEXT[o.status], (C("#ffb0a0") if sel else RED) if bad else (C("#c8c8e8") if sel else MUTED)
 
 
@@ -150,9 +151,15 @@ class PCScene(Scene):
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:
             return []
+        lower = orders.lower_offer(w, o) if o.status in ("novo", "aceito") else None
+        lower_row = ([{"kind": "opt", "choice": "inferior" if o.status == "novo" else "despachar_inferior",
+                       "label": f"Mandar {TIER_NAMES[lower[0]]} ({lower[1] * 100:.0f}%)", "ok": not orders.missing(
+                           w, o, lower=True), "why": orders.missing(w, o, lower=True), "tier": lower[0]}]
+                     if lower else [])
         if o.status == "novo":
             why = orders.missing(w, o)
             rows = [{"kind": "opt", "choice": "agora", "label": "Pronta entrega", "ok": not why, "why": why}]
+            rows += lower_row
             rows += [{"kind": "opt", "choice": h, "label": label[0].upper() + label[1:], "ok": True, "why": ""}
                      for label, h in orders.slots(o, w.abs_hour)]
             rows.append({"kind": "opt", "choice": "recusar", "label": "Recusar", "ok": True, "why": ""})
@@ -160,6 +167,7 @@ class PCScene(Scene):
         if o.status == "aceito":
             why = orders.missing(w, o)
             return [{"kind": "opt", "choice": "despachar", "label": "Despachar agora", "ok": not why, "why": why},
+                    *lower_row,
                     {"kind": "opt", "choice": "cancelar", "label": "Desmarcar", "ok": True,
                      "why": "perde reputação"}]
         return []
@@ -259,6 +267,8 @@ class PCScene(Scene):
             c = it["choice"]
             if c == "despachar":
                 self.msg = orders.dispatch_now(w, self.detail)
+            elif c == "despachar_inferior":
+                self.msg = orders.dispatch_now(w, self.detail, lower=True)
             elif c == "cancelar":
                 self.msg = orders.cancel(w, self.detail)
             else:
@@ -410,8 +420,12 @@ class PCScene(Scene):
         _ink(s, f"Mercado x{f:.2f}", (body.right - 6, body.y + 4), GREEN if f >= 1.1 else RED if f < 0.9 else INK,
              "topright")
         tes = "tesoura ok" if inv.tesoura else "sem tesoura"
-        _ink(s, f"Gaveta {inv.harvest_grams():.0f} g · zip lock {inv.ziplock} · {tes} · motoboy $ {MOTOBOY_FEE}",
-             (body.x + 6, body.y + 15), MUTED)
+        x = body.x + 6
+        x = _ink(s, f"Gaveta {inv.harvest_grams():.0f} g", (x, body.y + 15), MUTED).right + 4
+        for tier in sorted({h["stars"] for h in inv.harvest}, reverse=True):     # quanto tem de cada cor
+            g = sum(h["grams"] for h in inv.harvest if h["stars"] == tier)
+            x = _ink(s, f"★{g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
+        _ink(s, f"· zip lock {inv.ziplock} · {tes} · motoboy $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 27), (body.right - 5, body.y + 27))
         rows = self.chat_rows()
         self.rows = []
@@ -489,6 +503,8 @@ class PCScene(Scene):
             fg = C("#ffffff") if sel else INK if it["ok"] else C("#9a958a")
             if it["choice"] in ("recusar", "cancelar"):
                 fg = C("#ffb0a0") if sel else RED
+            if "tier" in it and not sel and it["ok"]:
+                fg = _tier_color(it["tier"])
             _ink(s, it["label"], (r.centerx, r.y + 2), fg, "midtop")
         if opts:
             pygame.draw.line(s, WIN_LO, (body.x + 4, opt_top - 4), (body.right - 5, opt_top - 4))

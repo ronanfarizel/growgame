@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("adubo", "Adubo"), ("prensado", "Prensado"),
@@ -111,13 +111,20 @@ def draw_top(surf, world, speed: int) -> None:
     surf.blit(icon("moeda", 2), (x + 8, 15))
     text(surf, money, (x + 32, 13), GOLD, scale=2)
     g = world.inv.harvest_grams()
-    if g:
-        label = f"{g:.0f} g"
-        w2 = 9 + 6 + pixfont.width(label) + 18
+    if g:                                           # gaveta: gramas de cada cor (vermelha, verde, azul, dourada)
+        parts = []
+        for tier in sorted({h["stars"] for h in world.inv.harvest}, reverse=True):
+            tg = sum(h["grams"] for h in world.inv.harvest if h["stars"] == tier)
+            parts.append((f"★{tg:.0f}", C(TIER_COLORS[tier])))
+        parts.append(("g", CREAM))
+        tw = sum(pixfont.width(t) for t, _ in parts) + 4 * (len(parts) - 1)
+        w2 = 9 + 6 + tw + 18
         x2 = INTERNAL_W - 6 - w2
         surf.blit(frame("placa", w2, 24), (x2, 44))
         surf.blit(icon("pote"), (x2 + 7, 51))
-        text(surf, label, (x2 + 21, 50), CREAM)
+        tx = x2 + 21
+        for t, col in parts:
+            tx = text(surf, t, (tx, 50), col).right + 4
     novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread)
     if novos:                                       # conversas esperando no Papo (PC)
         label = f"{novos} conversa{'s' if novos > 1 else ''} no Papo"
