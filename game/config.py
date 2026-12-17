@@ -9,6 +9,8 @@ FROZEN = getattr(sys, "frozen", False)            # rodando de dentro do execut�
 ASSETS = (Path(sys._MEIPASS) if FROZEN else ROOT) / "assets"
 _HOME = Path(sys.executable).resolve().parent if FROZEN else ROOT   # saves e screenshots ao lado do .exe
 SAVES = _HOME / "saves"
+MUSIC_DIR = _HOME / "musica"                    # músicas do jogador (fora do git e da demo)
+MUSIC_VOLUME = 0.45
 SCREENS = _HOME / "screens"
 
 # Demo: versão cortada para outras pessoas jogarem. Liga com a variável GROWGAME_DEMO=1

@@ -27,11 +27,20 @@ class Game:
         self.clock = pygame.time.Clock()
         self.running = True
         self.scenes: list[Scene] = []
+        from game.musica import Music
+        self.music = Music()
         self.push(GameScene(self))
+        if not headless:
+            self.music.next()
 
     # ---------- pilha de cenas ----------
     def push(self, scene: Scene) -> None:
         self.scenes.append(scene)
+
+    @property
+    def music_end(self) -> int:
+        from game.musica import END
+        return END
 
     def pop(self) -> None:
         if len(self.scenes) > 1:
@@ -50,6 +59,8 @@ class Game:
         for ev in events:
             if ev.type == pygame.QUIT:
                 self.running = False
+            elif ev.type == self.music_end:
+                self.music.handle(ev)
             else:
                 self.scenes[-1].handle(ev)
         self.scenes[-1].update(dt)

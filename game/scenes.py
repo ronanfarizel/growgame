@@ -252,6 +252,14 @@ class GameScene(Scene):
                 self.inspect()
             elif ev.key == pygame.K_h:
                 self.show_help = not self.show_help
+            elif ev.key == pygame.K_m:
+                on = self.game.music.toggle()
+                name = self.game.music.current
+                self.say(("Música: " + name.stem) if on and name else "Música ligada (pasta musica/ vazia)"
+                         if on else "Música desligada")
+            elif ev.key == pygame.K_n:
+                name = self.game.music.next()
+                self.say(f"Música: {name}" if name else "Sem música: ponha arquivos na pasta musica/")
             elif ev.key == pygame.K_F2:
                 self.speed_i = (self.speed_i + 1) % len(SPEEDS)
                 self.say(f"Velocidade do tempo x{self.speed}")

@@ -331,6 +331,7 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar ferramenta (ou roda do mouse)"),
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
+        ("M", "música liga/desliga"), ("N", "próxima música"),
         ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
 
 
