@@ -1,4 +1,4 @@
-"""PC de tubo do quarto: liga, mostra a área de trabalho e abre o Papo (mensagens dos compradores) e a Loja.
+"""PC de tubo do quarto: liga, mostra a área de trabalho e abre o DarkChat (mensagens dos compradores) e a Loja.
 
 Tudo é desenhado numa "tela" 420x252 que depois ganha linhas de varredura e entra na moldura do monitor.
 """
@@ -9,8 +9,8 @@ import pygame
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
-from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name
-from game import cure
+from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name, SHOP_CATS
+from game import antonio, cure
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -34,7 +34,7 @@ RED = C("#a33a2a")
 PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
-APPS = [("papo", "Papo", "folha"), ("loja", "Loja", "moeda"), ("desligar", "Desligar", "lampada_off")]
+APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("desligar", "Desligar", "lampada_off")]
 BOOT_LINES = ["TuboBIOS v1.3  (c) 1998", "Memória ... 640K OK", "Disquete ... nenhum",
               "Iniciando TuboOS 98", "Conectando na discada ... ok"]
 
@@ -99,7 +99,7 @@ def _fit(txt: str, maxw: int) -> str:
 
 
 def _chat_icon() -> pygame.Surface:
-    """Ícone do Papo (balão de conversa) enquanto não houver app_papo.png."""
+    """Ícone do DarkChat (balão de conversa) enquanto não houver app_papo.png."""
     s = pygame.Surface((24, 24), pygame.SRCALPHA)
     pygame.draw.rect(s, C("#1e1c18"), (1, 3, 22, 15), border_radius=5)
     pygame.draw.rect(s, C("#fbfaf6"), (2, 4, 20, 13), border_radius=4)
@@ -121,7 +121,9 @@ class PCScene(Scene):
         self.app: str | None = None        # None = área de trabalho
         self.sel_icon = 0
         self.sel = 0
-        self.detail: int | None = None      # conversa aberta no Papo (id do pedido)
+        self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou "antonio")
+        self.cat = SHOP_CATS[0][0]              # aba da Loja
+        self.tab_rects: list[pygame.Rect] = []
         self.msg = ""
         self.rows: list[pygame.Rect] = []   # em coordenadas da tela do PC
         self.icon_rects: list[pygame.Rect] = []
@@ -136,12 +138,12 @@ class PCScene(Scene):
         return self.gs.world
 
     def chat_rows(self) -> list[dict]:
-        """Conversas do Papo: as que pedem resposta primeiro, depois as em andamento e as encerradas; por último
+        """Conversas do DarkChat: as que pedem resposta primeiro, depois as em andamento e as encerradas; por último
         o atravessador (se tiver produto na gaveta)."""
         order = {"novo": 0, "aceito": 1, "a_caminho": 2}
         convs = sorted(self.world.market.orders,
                        key=lambda o: (order.get(o.status, 3), -(o.chat[-1][0] if o.chat else o.created)))
-        rows = [{"kind": "pedido", "o": o} for o in convs]
+        rows = [{"kind": "antonio"}] + [{"kind": "pedido", "o": o} for o in convs]
         if self.world.inv.harvest:
             rows.append({"kind": "atravessador"})
         return rows
@@ -149,6 +151,11 @@ class PCScene(Scene):
     def reply_rows(self) -> list[dict]:
         """Respostas rápidas da conversa aberta."""
         w = self.world
+        if self.detail == "antonio":
+            if antonio.message_label(w) is None:
+                return []
+            label = "Pedir o tijolinho" if not w.antonio["chat"] else "Chamar de novo"
+            return [{"kind": "opt", "choice": "antonio", "label": label, "ok": True, "why": ""}]
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:
             return []
@@ -176,7 +183,12 @@ class PCScene(Scene):
     def items(self) -> list[dict]:
         if self.app == "papo":
             return self.reply_rows() if self.detail is not None else self.chat_rows()
-        return shop_items(self.world) if self.app == "loja" else []
+        return shop_items(self.world, self.cat) if self.app == "loja" else []
+
+    def switch_cat(self, step: int) -> None:
+        keys = [k for k, _ in SHOP_CATS]
+        self.cat = keys[(keys.index(self.cat) + step) % len(keys)]
+        self.sel, self.msg = 0, ""
 
     # ---------- eventos ----------
     def booting(self) -> bool:
@@ -190,6 +202,8 @@ class PCScene(Scene):
             k = ev.key
             if k in (pygame.K_ESCAPE, pygame.K_q):
                 self.back()
+            elif self.app == "loja" and k in (pygame.K_a, pygame.K_LEFT, pygame.K_d, pygame.K_RIGHT):
+                self.switch_cat(-1 if k in (pygame.K_a, pygame.K_LEFT) else 1)
             elif k in (pygame.K_w, pygame.K_UP, pygame.K_a, pygame.K_LEFT):
                 self.move(-1)
             elif k in (pygame.K_s, pygame.K_DOWN, pygame.K_d, pygame.K_RIGHT):
@@ -213,6 +227,11 @@ class PCScene(Scene):
             if click and self.close_rect and self.close_rect.collidepoint(p):
                 self.back()
                 return
+            if click and self.app == "loja":
+                for (key, _), r in zip(SHOP_CATS, self.tab_rects):
+                    if r.collidepoint(p):
+                        self.cat, self.sel, self.msg = key, 0, ""
+                        return
             for i, r in enumerate(self.rows):
                 if r.collidepoint(p):
                     self.sel = i
@@ -255,6 +274,13 @@ class PCScene(Scene):
         w = self.world
         if self.app == "loja":
             self.msg = buy(w, it["id"])
+        elif it["kind"] == "antonio":
+            self.detail, self.sel, self.msg = "antonio", 0, ""
+            w.antonio["lido"] = len(w.antonio["chat"])
+            return
+        elif it["kind"] == "opt" and it["choice"] == "antonio":
+            self.msg = antonio.send(w)
+            self.sel = 0
         elif it["kind"] == "pedido":
             self.detail, self.sel, self.msg = it["o"].id, 0, ""
             it["o"].read = len(it["o"].chat)
@@ -355,10 +381,12 @@ class PCScene(Scene):
         return _chat_icon() if app == "papo" else icon(name, 2)
 
     def _title(self) -> str:
+        if self.app == "papo" and self.detail == "antonio":
+            return "DarkChat · Antonio"
         if self.app == "papo" and self.detail is not None:
             o = self.world.market.get(self.detail)
-            return f"Papo · {o.buyer}" if o else "Papo"
-        return {"papo": "Papo", "loja": "Correio Verde"}.get(self.app or "", "")
+            return f"DarkChat · {o.buyer}" if o else "DarkChat"
+        return {"papo": "DarkChat", "loja": "Correio Verde"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
         r = pygame.Rect(66, 8, SCREEN_W - 74, SCREEN_H - 30)
@@ -405,7 +433,9 @@ class PCScene(Scene):
         return row
 
     def _draw_papo(self, s, body) -> None:
-        if self.detail is not None and self.world.market.get(self.detail) is not None:
+        if self.detail == "antonio":
+            self._draw_contact(s, body)
+        elif self.detail is not None and self.world.market.get(self.detail) is not None:
             self._draw_chat(s, body)
         else:
             self.detail = None
@@ -449,7 +479,25 @@ class PCScene(Scene):
             sel = idx == self.sel
             fg = C("#ffffff") if sel else INK
             sub = C("#c8c8e8") if sel else MUTED
-            if it["kind"] == "pedido":
+            if it["kind"] == "antonio":
+                a = w.antonio
+                _avatar(s, "Antonio", (row.x + 3, row.y + 3), C("#3a6a8c"))
+                _ink(s, "Antonio", (row.x + 26, row.y + 3), fg)
+                tag = antonio.status(w)
+                if tag:
+                    _ink(s, tag, (row.x + 30 + pixfont.width("Antonio"), row.y + 3), sub)
+                last = a["chat"][-1] if a["chat"] else None
+                prev_txt = ("Você: " if last[1] == "eu" else "") + last[2] if last else "Toca na conversa pra chamar ele"
+                _ink(s, _fit(prev_txt, row.w - 70), (row.x + 26, row.y + 13), sub)
+                if last:
+                    _ink(s, f"{last[0] % 24:02d}h", (row.right - 4, row.y + 3), sub, "topright")
+                n = antonio.unread(w)
+                if n:
+                    dot = pygame.Rect(0, 0, 13, 10)
+                    dot.topright = (row.right - 4, row.y + 13)
+                    pygame.draw.rect(s, C("#d9a21b"), dot, border_radius=4)
+                    _ink(s, str(n), (dot.centerx, dot.y + 1), C("#1e1c18"), "midtop")
+            elif it["kind"] == "pedido":
                 o = it["o"]
                 _avatar(s, o.buyer, (row.x + 3, row.y + 3))
                 _ink(s, o.buyer, (row.x + 26, row.y + 3), fg)
@@ -490,6 +538,27 @@ class PCScene(Scene):
             _ink(s, f"você tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
                  "topright")
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 25), (body.right - 5, body.y + 25))
+        self._draw_thread(s, body, o.chat)
+
+    def _draw_contact(self, s, body) -> None:
+        """Conversa com o Antonio (não é pedido: só a mensagem do começo do jogo)."""
+        w = self.world
+        a = w.antonio
+        a["lido"] = len(a["chat"])
+        _avatar(s, "Antonio", (body.x + 4, body.y + 4), C("#3a6a8c"))
+        _ink(s, "Antonio", (body.x + 26, body.y + 3), INK)
+        sub = {0: "conhecido de um amigo · vende uns tijolinhos", 1: "visualizou",
+               2: f"a caminho · chega {a['chega'] % 24:02d}h" if a["chega"] is not None else "",
+               3: "parceiro · também é o motoboy do bairro"}[a["etapa"]]
+        _ink(s, sub, (body.x + 26, body.y + 13), MUTED)
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 25), (body.right - 5, body.y + 25))
+        if not a["chat"]:
+            _ink(s, "Sem prensado, sem semente. O Antonio deve ter um tijolinho.", (body.centerx, body.y + 60), MUTED,
+                 "midtop")
+        self._draw_thread(s, body, a["chat"])
+
+    def _draw_thread(self, s, body, chat) -> None:
+        """Respostas rápidas embaixo (duas colunas) e as mensagens de baixo para cima."""
         # respostas rápidas (duas colunas) embaixo
         opts = self.reply_rows()
         self.rows = []
@@ -518,7 +587,7 @@ class PCScene(Scene):
         s.set_clip(area)
         y = area.bottom - 2
         maxw = int(area.w * 0.62)
-        for hour, who, txt in reversed(o.chat):
+        for hour, who, txt in reversed(chat):
             if who == "info":
                 y -= 11
                 tw = pixfont.width(txt) + 10
@@ -549,16 +618,48 @@ class PCScene(Scene):
                 break
         s.set_clip(prev)
 
+    @staticmethod
+    def _shop_icon(item_id: str) -> pygame.Surface:
+        """Ícone 24x24 do item: hud/loja_<id>.png (briefing dos ícones da loja) ou o provisório."""
+        img = hud_png("loja_" + item_id.replace(":", "_"))
+        if img is not None:
+            return img
+        if item_id.startswith("semente:"):
+            return ui.tool_icon(item_id)
+        if item_id.startswith("adubo"):
+            return ui.tool_icon("adubo")
+        if item_id in ("terra", "super_solo"):
+            return ui.tool_icon("terra")
+        if item_id in ("ziplock", "tesoura", "varal") and hud_png(item_id):
+            return hud_png(item_id)
+        if item_id == "tesoura":
+            return ui.tool_icon("mao")
+        return icon({"vaso": "vaso", "lampada": "lampada", "lampada_led": "lampada"}.get(item_id, "pote"), 2)
+
     def _draw_loja(self, s, body) -> None:
-        items = shop_items(self.world)
+        # abas
+        self.tab_rects = []
+        x = body.x + 4
+        for key, label in SHOP_CATS:
+            r = pygame.Rect(x, body.y + 3, pixfont.width(label) + 14, 13)
+            self.tab_rects.append(r)
+            on = key == self.cat
+            pygame.draw.rect(s, SEL_BG if on else C("#ddd8cc"), r, border_radius=3)
+            if not on:
+                pygame.draw.rect(s, WIN_LO, r, 1, border_radius=3)
+            _ink(s, label, (r.centerx, r.y + 2), C("#ffffff") if on else INK, "midtop")
+            x = r.right + 4
+        _ink(s, "A/D: trocar aba", (body.right - 6, body.y + 5), MUTED, "topright")
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
+        items = self.items()
         self.rows = []
         h = 22
         for i, it in enumerate(items):
-            row = self._row(s, body, i, h, body.y + 2)
+            row = self._row(s, body, i, h, body.y + 21)
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            ic = ui.tool_icon(it["id"]) if it["id"].startswith(("semente:", "adubo")) else                 hud_png(it["id"]) if it["id"] in ("ziplock", "tesoura", "varal") and hud_png(it["id"]) else                 ui.tool_icon("mao") if it["id"] == "tesoura" else                 icon({"vaso": "vaso", "lampada": "lampada", "ziplock": "pote", "varal": "pote"}.get(it["id"], "moeda"), 2)
+            ic = self._shop_icon("lampada_led" if it["id"] == "lampada" and self.world.lamp_level >= 1 else it["id"])
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
             _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)

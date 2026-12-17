@@ -11,7 +11,8 @@ from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
-                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP)
+                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
+                         WINDOW_PIECE)
 from game.iso import screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -24,7 +25,7 @@ MOVE_KEYS = {
 
 # gesto do Ronnie conforme a resposta da ferramenta (game/world.py use_tool)
 TOOL_GESTURES = [("Regou", "regar"), ("Adubou", "adubar"), ("Plantou", "plantar"), ("Colheu", "colher"),
-                 ("Tirou a planta", "plantar")]
+                 ("Tirou a planta", "plantar"), ("Encheu", "plantar")]
 GESTURE_SECONDS = 0.3       # por quadro, contando no máximo 2 (com 4 quadros o gesto dura o mesmo, mais fluido)
 HEAT_WORRY = (40, 70)       # calor cruzando esses valores: o Ronnie coça a nuca
 
@@ -46,6 +47,7 @@ class GameScene(Scene):
         self.sprites = Sprites()
         self.bg, self.bg_origin = procedural.room_background()
         self.pot_img = procedural.pot()
+        self.pot_empty = procedural.pot_empty(self.pot_img)
         self.bed_img = procedural.bed()
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
@@ -158,11 +160,20 @@ class GameScene(Scene):
         t = self.target()
         obj = self.world.object_at(*t) if t else None
         if not isinstance(obj, Pot) or obj.plant is None:
-            self.float_at("Chegue perto de uma planta", self.player.x, self.player.y, 52)
+            if self.near_window():
+                from game.janela import WindowScene
+                self.held.clear()
+                self.game.push(WindowScene(self.game, self))
+                return
+            self.float_at("Chegue perto de uma planta ou da janela", self.player.x, self.player.y, 52)
             return
         from game.inspecao import InspectScene
         self.held.clear()
         self.game.push(InspectScene(self.game, self, obj))
+
+    def near_window(self) -> bool:
+        """Perto da parede da janela (o tile embaixo dela)."""
+        return self.player.dist_to_tile(WINDOW_PIECE, 0) <= REACH + 0.4
 
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
@@ -175,10 +186,14 @@ class GameScene(Scene):
         if not isinstance(obj, Pot):
             return ""
         tool, pl = ui.TOOLS[self.tool][0], obj.plant
+        if tool == "terra":
+            return "Vaso ocupado" if pl else "Já tem terra" if obj.soil else "Colocar terra"
+        if not obj.soil:
+            return "Vaso sem terra: use a terra (3)"
         if tool.startswith("semente:"):
             return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
         if pl is None:
-            return "Vaso vazio: escolha uma semente"
+            return "Adubar a terra" if tool == "adubo" else "Vaso vazio: escolha uma semente"
         if tool == "mao":
             return "Colher" if pl.harvestable else "Limpar vaso" if not pl.alive else "Ainda crescendo"
         if not pl.alive:
@@ -418,8 +433,9 @@ class GameScene(Scene):
     def _draw_pot(self, surf, pot: Pot) -> None:
         x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
         surf.blit(self.shadow_pot, self.shadow_pot.get_rect(center=(x + 2 * A, y + 5 * A)))
-        r = self.pot_img.get_rect(midbottom=(x, y + 6 * A))
-        surf.blit(self.pot_img, r)
+        img = self.pot_img if pot.soil else self.pot_empty
+        r = img.get_rect(midbottom=(x, y + 6 * A))
+        surf.blit(img, r)
         pl = pot.plant
         if pl:
             st = pl.inspect_state()

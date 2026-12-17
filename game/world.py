@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS,
-                         TIER_NAMES)
-from game import cure, encounters, orders
+                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES)
+from game import antonio, cure, encounters, orders
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import Plant
@@ -20,6 +20,20 @@ class Pot:
     col: int
     row: int
     plant: Plant | None = None
+    soil: str | None = None        # None = vaso vazio; "vegetal" ou "super"
+    soil_cycles: int = 0           # colheitas que a terra ainda aguenta
+    fert_cycles: int = 0           # plantas novas que já nascem com nutriente cheio (adubo na terra)
+
+    def to_dict(self) -> dict:
+        return {"col": self.col, "row": self.row, "plant": self.plant.to_dict() if self.plant else None,
+                "soil": self.soil, "soil_cycles": self.soil_cycles, "fert_cycles": self.fert_cycles}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Pot":
+        plant = Plant.from_dict(d["plant"]) if d.get("plant") else None
+        if "soil" not in d:            # save antigo: o vaso já tinha terra
+            return cls(d["col"], d["row"], plant, "vegetal", 1)
+        return cls(d["col"], d["row"], plant, d["soil"], d.get("soil_cycles", 0), d.get("fert_cycles", 0))
 
 
 def new_stats() -> dict:
@@ -40,6 +54,7 @@ class World:
         self.enc: dict = {"last": {}, "seen": []}   # encontros no quarto: quando cada um veio por último
         self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
         self.stats = new_stats()                    # para o resumo (fim da demo)
+        self.antonio = antonio.new_state()          # o começo: comprar o tijolinho no DarkChat
 
     def note_sale(self, grams: float, money: float) -> None:
         self.stats["vendas"] += 1
@@ -121,6 +136,7 @@ class World:
                 if p.plant:
                     p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period, self.light_source)
             self.events += cure.tick(self)
+            self.events += antonio.tick(self, start_hour_abs + i)
             self.events += orders.tick(self, start_hour_abs + i)
             self.pending_encounter = self.pending_encounter or encounters.tick(self, start_hour_abs + i)
 
@@ -140,21 +156,80 @@ class World:
         self.inv.seeds["prensado"] = self.inv.seeds.get("prensado", 0) + n
         return n, f"+{n} semente{'s' if n > 1 else ''} do prensado"
 
+    def _spend_soil(self, pot: Pot) -> str:
+        """A planta saiu do vaso: a terra perde uma colheita. Devolve o aviso se ela cansou."""
+        pot.soil_cycles = max(0, pot.soil_cycles - 1)
+        if pot.soil_cycles == 0:
+            pot.soil, pot.fert_cycles = None, 0
+            return " A terra cansou: troque."
+        return ""
+
+    def _fill_soil(self, pot: Pot) -> str:
+        inv = self.inv
+        if pot.plant is not None:
+            return "O vaso já está ocupado."
+        if pot.soil:
+            return f"O vaso já tem terra ({pot.soil_cycles} colheita{'s' if pot.soil_cycles > 1 else ''})."
+        if inv.super_solo > 0:
+            inv.super_solo -= 1
+            kind, name = "super", "super solo premium"
+        elif inv.terra > 0:
+            inv.terra -= 1
+            kind, name = "vegetal", "terra vegetal"
+        else:
+            return "Sem terra. Compre no PC (Grow)."
+        pot.soil, pot.soil_cycles = kind, SOIL_CYCLES[kind]
+        return f"Encheu o vaso com {name}."
+
+    def _fertilize(self, pot: Pot) -> str:
+        inv, pl = self.inv, pot.plant
+        if not pot.soil:
+            return "Vaso sem terra. Coloque terra antes."
+        if inv.fert_premium <= 0 and inv.fert <= 0:
+            return "Sem adubo. Compre no PC (Agricultura)."
+        if pl is not None and not pl.alive:
+            return "Essa planta morreu. Use a mão para tirar."
+        if pl is None and pot.fert_cycles > 0:
+            return "A terra já está adubada."
+        if pl is not None and pl.nutrients >= 0.9:
+            return "Ainda tem nutriente de sobra."
+        premium = inv.fert_premium > 0
+        if premium:
+            inv.fert_premium -= 1
+        else:
+            inv.fert -= 1
+        cycles = ADUBO_PREMIUM_CYCLES if premium else 1
+        if pl is not None:
+            pl.give_nutrients()
+            cycles -= 1                    # um ciclo vai para a planta de agora
+        pot.fert_cycles += cycles
+        return "Adubou" + (f" com o premium ({ADUBO_PREMIUM_CYCLES} ciclos)." if premium else ".")
+
     def use_tool(self, tool: str, pot: Pot) -> str:
         pl = pot.plant
+        if tool == "terra":
+            return self._fill_soil(pot)
+        if tool == "adubo":
+            return self._fertilize(pot)
         if tool.startswith("semente:"):
             gen = tool.split(":", 1)[1]
             if pl is not None:
                 return "O vaso já está ocupado."
+            if not pot.soil:
+                return "Vaso sem terra. Coloque terra antes."
             if self.inv.seeds.get(gen, 0) <= 0:
                 if GENETICS[gen]["preco_semente"] is None:
                     return "Sem sementes. Dichave o prensado."
                 return f"Sem sementes {GENETICS[gen]['nome']}. Compre no PC."
             self.inv.seeds[gen] -= 1
-            pot.plant = Plant(gen)
+            nutr = SOIL_NUTRIENTS[pot.soil]
+            if pot.fert_cycles > 0:
+                pot.fert_cycles -= 1
+                nutr = 1.0
+            pot.plant = Plant(gen, nutrients=nutr)
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
-            return "Vaso vazio. Escolha uma semente."
+            return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
         if tool == "mao":
             if pl.harvestable:
                 grams, stars = pl.harvest(by_hand=not self.inv.tesoura)
@@ -167,22 +242,15 @@ class World:
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
-                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]} {how}"
+                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]} {how}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
-                return "Tirou a planta morta do vaso."
+                return "Tirou a planta morta do vaso." + self._spend_soil(pot)
             return "Ainda não está pronta."
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
         if tool == "regador":
-            pl.give_water()
-            return "Regou." + (" Cuidado: encharcada!" if pl.water > 1.0 else "")
-        if tool == "adubo":
-            if self.inv.fert <= 0:
-                return "Sem adubo. Compre no PC."
-            self.inv.fert -= 1
-            pl.give_nutrients()
-            return "Adubou." + (" Cuidado: excesso queima!" if pl.nutrients > 1.0 else "")
+            return "Regou." if pl.give_water() else "Ainda tá úmida: só pede água na vega e na flora."
         return ""
 
     # ---------- save ----------
@@ -193,8 +261,8 @@ class World:
             "inv": self.inv.to_dict(),
             "photoperiod": self.photoperiod,
             "lamp_level": self.lamp_level,
-            "pots": [{"col": p.col, "row": p.row, "plant": p.plant.to_dict() if p.plant else None}
-                     for p in self.pots],
+            "pots": [p.to_dict() for p in self.pots],
+            "antonio": self.antonio,
             "player_pos": list(self.player_pos),
             "market": self.market.to_dict(),
             "enc": self.enc,
@@ -209,8 +277,8 @@ class World:
         w.inv = Inventory(**d["inv"])
         w.photoperiod = d["photoperiod"]
         w.lamp_level = d["lamp_level"]
-        w.pots = [Pot(p["col"], p["row"], Plant.from_dict(p["plant"]) if p["plant"] else None)
-                  for p in d["pots"]]
+        w.pots = [Pot.from_dict(p) for p in d["pots"]]
+        w.antonio = {**antonio.new_state(), **d.get("antonio", {"etapa": 3})}   # save antigo: já conhecia
         w.player_pos = list(d["player_pos"])
         if "market" in d:
             w.market = Market.from_dict(d["market"])

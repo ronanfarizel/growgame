@@ -5,7 +5,8 @@ import random
 from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
-                         FERT_PACK, FERT_PACK_PRICE, POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
+                         START_TERRA, ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES, TERRA_PRICE,
+                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
                          CURE_DAYS)
 
@@ -14,7 +15,10 @@ from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, 
 class Inventory:
     money: float = START_MONEY
     seeds: dict = field(default_factory=lambda: dict(START_SEEDS))
-    fert: int = START_FERT
+    fert: int = START_FERT                          # adubo comum
+    fert_premium: int = 0
+    terra: int = START_TERRA                        # terra vegetal
+    super_solo: int = 0
     harvest: list = field(default_factory=list)     # [{"genetic", "grams", "stars"}]
     prensado: int = START_PRENSADO
     ziplock: int = START_ZIPLOCK
@@ -72,18 +76,31 @@ def _pending(world, item_id: str) -> bool:
     return any(d["item"] == item_id for d in world.market.deliveries)
 
 
-def shop_items(world) -> list[dict]:
-    """Itens da loja no estado atual. Cada um tem rótulo, descrição, preço e se está disponível."""
+SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
+
+
+def shop_items(world, cat: str | None = None) -> list[dict]:
+    """Itens da loja no estado atual (todos, ou só os de uma categoria). Cada um tem rótulo, descrição, preço,
+    categoria e se está disponível."""
+    items = _agricultura(world) + _grow(world)
+    return items if cat is None else [i for i in items if i["cat"] == cat]
+
+
+def _agricultura(world) -> list[dict]:
     inv = world.inv
     items = []
     for gen, info in GENETICS.items():
         if info["preco_semente"] is None:
             continue
+        hours = 5 + 3 + info["veg_h"] + info["flor_h"]
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
-                      "desc": f"Veg {info['veg_dias']:g} d · Flor {info['flor_dias']:g} d · até ~{info['rend_base']:.0f} g",
+                      "desc": f"Do plantio à colheita ~{hours} h · até ~{info['rend_base']:.0f} g",
                       "preco": info["preco_semente"], "ok": True})
-    items.append({"id": "adubo", "rotulo": f"Adubo x{FERT_PACK}", "desc": "Cada uso: +40% de nutrientes",
-                  "preco": FERT_PACK_PRICE, "ok": True})
+    items.append({"id": "adubo", "rotulo": "Adubo comum", "desc": f"Enche os nutrientes do vaso: 1 ciclo (tem {inv.fert})",
+                  "preco": ADUBO_PRICE, "ok": True})
+    items.append({"id": "adubo_premium", "rotulo": "Adubo premium",
+                  "desc": f"Nutriente cheio por {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
+                  "preco": ADUBO_PREMIUM_PRICE, "ok": True})
     items.append({"id": "ziplock", "rotulo": f"Zip lock x{ZIPLOCK_PACK}",
                   "desc": f"1 saquinho por pedido (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
     if not inv.tesoura:
@@ -98,11 +115,24 @@ def shop_items(world) -> list[dict]:
                       "desc": "Libera depois de colher uma azul" if locked else "A caminho" if coming else
                       f"A gaveta cura e sobe 1 cor ({'/'.join(str(d) for d in CURE_DAYS.values())} dias)",
                       "preco": VARAL_PRICE, "ok": not (locked or coming)})
+    for it in items:
+        it["cat"] = "agricultura"
+    return items
+
+
+def _grow(world) -> list[dict]:
+    inv = world.inv
+    items = []
     coming_pots = sum(1 for d in world.market.deliveries if d["item"] == "vaso")
     full = len(world.pots) + coming_pots >= len(POT_SLOTS)
     items.append({"id": "vaso", "rotulo": f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
-                  "desc": "Canto cheio" if full else "Cultive mais uma planta",
+                  "desc": "Canto cheio" if full else "Vem vazio: precisa de terra",
                   "preco": POT_PRICE, "ok": not full})
+    items.append({"id": "terra", "rotulo": "Terra vegetal", "desc": f"Enche 1 vaso: dura 1 colheita (tem {inv.terra})",
+                  "preco": TERRA_PRICE, "ok": True})
+    items.append({"id": "super_solo", "rotulo": "Super solo premium",
+                  "desc": f"Dura {SOIL_CYCLES['super']} colheitas e é mais rica (tem {inv.super_solo})",
+                  "preco": SUPER_SOLO_PRICE, "ok": True})
     nxt = world.lamp_level + 1
     if nxt in LAMPS:
         coming = _pending(world, "lampada")
@@ -111,14 +141,17 @@ def shop_items(world) -> list[dict]:
                       "desc": "A caminho" if coming else
                       f"Luz {LAMPS[nxt]['potencia']:.2f} (hoje {LAMPS[world.lamp_level]['potencia']:.2f}){extra}",
                       "preco": LAMPS[nxt]["preco"], "ok": not coming})
+    for it in items:
+        it["cat"] = "grow"
     return items
 
 
 def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
-    return {"adubo": f"adubo x{FERT_PACK}", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura",
-            "vaso": "vaso", "lampada": "lâmpada", "varal": "varal de cura"}.get(item_id, item_id)
+    return {"adubo": "adubo comum", "adubo_premium": "adubo premium", "terra": "terra vegetal",
+            "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura",
+            "vaso": "vaso (vazio)", "lampada": "lâmpada", "varal": "varal de cura"}.get(item_id, item_id)
 
 
 def buy(world, item_id: str) -> str:
@@ -142,7 +175,13 @@ def receive(world, item_id: str) -> str:
         gen = item_id.split(":", 1)[1]
         inv.seeds[gen] = inv.seeds.get(gen, 0) + 1
     elif item_id == "adubo":
-        inv.fert += FERT_PACK
+        inv.fert += 1
+    elif item_id == "adubo_premium":
+        inv.fert_premium += 1
+    elif item_id == "terra":
+        inv.terra += 1
+    elif item_id == "super_solo":
+        inv.super_solo += 1
     elif item_id == "ziplock":
         inv.ziplock += ZIPLOCK_PACK
     elif item_id == "tesoura":

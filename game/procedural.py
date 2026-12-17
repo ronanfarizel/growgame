@@ -271,6 +271,18 @@ def pot() -> pygame.Surface:
     return img if img is not None else _pot()
 
 
+def pot_empty(img: pygame.Surface) -> pygame.Surface:
+    """O mesmo vaso sem terra: os pixels de terra (marrom escuro) viram o barro de dentro, na sombra."""
+    out = img.copy()
+    for y in range(min(out.get_height(), out.get_height() // 2)):
+        for x in range(out.get_width()):
+            c = out.get_at((x, y))
+            if c.a and c.r < 0xa0 and c.g > c.r * 0.5 and c.b <= c.g:
+                k = 0.55 + 0.45 * y / (out.get_height() / 2)        # mais fundo = mais escuro em cima
+                out.set_at((x, y), (int(min(255, c.r * 1.7 * k)), int(c.r * 0.55 * k), int(c.r * 0.4 * k), c.a))
+    return out
+
+
 @_x2
 def _pot() -> pygame.Surface:
     """Vaso 32x22 com sombreado cilíndrico. A terra fica no centro da linha 4."""
@@ -565,6 +577,13 @@ def tool_icon(tool: str, bud_ramp=None) -> pygame.Surface:
         pygame.draw.line(s, PAPER[0], (5, 7), (18, 7))
         pygame.draw.circle(s, C("#4f9e32"), (12, 14), 4)
         pygame.draw.line(s, C("#24561a"), (12, 11), (12, 17))
+    elif tool == "terra":                                   # saco de terra com a boca aberta
+        for y in range(7, 22):
+            for x in range(5, 19):
+                s.set_at((x, y), pick(PAPER, 0.75 - (x - 5) / 14 * 0.5, x, y))
+        pygame.draw.ellipse(s, C("#3a2418"), (6, 4, 12, 6))
+        pygame.draw.ellipse(s, C("#5b3825"), (8, 5, 8, 3))
+        pygame.draw.rect(s, C("#6b8a2e"), (8, 13, 8, 4))
     elif tool == "prensado":
         BRICK = ramp("#2a2410", "#433a18", "#5e5222", "#7a6c2e", "#988a40")
         for y in range(7, 19):                       # tijolinho prensado com fita

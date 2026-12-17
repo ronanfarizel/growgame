@@ -4,7 +4,7 @@ from game.plant import FIXED_HOURS, Plant
 
 def grow(p, hours, photoperiod=18, water=True, feed=True, source=2):
     for h in range(int(hours)):
-        if water and p.water < 0.4:
+        if water and p.thirsty:
             p.give_water()
         if feed and p.nutrients < 0.4:
             p.give_nutrients()
@@ -13,11 +13,11 @@ def grow(p, hours, photoperiod=18, water=True, feed=True, source=2):
 
 def ate_flor(gen):
     """Horas de semente + muda + vegetativo (com 18/6)."""
-    return FIXED_HOURS["semente"] + FIXED_HOURS["muda"] + GENETICS[gen]["veg_dias"] * 24
+    return FIXED_HOURS["semente"] + FIXED_HOURS["muda"] + GENETICS[gen]["veg_h"]
 
 
 def flor(gen):
-    return FIXED_HOURS["pre_floracao"] + GENETICS[gen]["flor_dias"] * 24 + 1
+    return FIXED_HOURS["pre_floracao"] + GENETICS[gen]["flor_h"] + 1
 
 
 def test_fases_ate_vegetativo():
@@ -28,15 +28,44 @@ def test_fases_ate_vegetativo():
     assert p.stage == "vegetativo"
 
 
-def test_ciclo_encurtado():
-    total = ate_flor("rapida") + flor("rapida")
-    assert total <= 4 * 24 + 1          # Rápida em ~4 dias de jogo
-    assert ate_flor("lenta") + flor("lenta") <= 7 * 24
+def test_ciclo_em_um_dia():
+    """Prensado e Rápida: do plantio à colheita em ~1 dia de jogo; Lenta em ~1,5."""
+    assert ate_flor("prensado") + flor("prensado") <= 25
+    assert ate_flor("rapida") + flor("rapida") <= 25
+    assert ate_flor("lenta") + flor("lenta") <= 36
+
+
+def test_so_pede_agua_ao_entrar_na_vega_e_na_flora():
+    p = Plant("rapida")
+    assert not p.thirsty and not p.give_water()             # plantar já rega
+    pedidos = []
+    for h in range(ate_flor("rapida") + flor("rapida")):
+        if p.thirsty:
+            pedidos.append(p.stage)
+            assert p.give_water()
+        p.tick_hour(True, 1.0, 12)
+    assert pedidos == ["vegetativo", "pre_floracao"] and p.harvestable
+
+
+def test_um_adubo_dura_o_ciclo_todo():
+    for gen in GENETICS:
+        p = Plant(gen, nutrients=1.0)
+        grow(p, ate_flor(gen) + flor(gen), photoperiod=12, feed=False)
+        assert p.harvestable and p.nutrients >= 0.15 and p.avg_health() > 0.95
+
+
+def test_sem_adubo_passa_fome_e_rende_menos():
+    gs = []
+    for start in (1.0, 0.25):
+        p = Plant("rapida", nutrients=start)
+        grow(p, ate_flor("rapida") + flor("rapida"), photoperiod=12, feed=False)
+        gs.append(p.harvest()[0])
+    assert gs[1] < gs[0] * 0.9
 
 
 def test_sem_12_12_nao_flora():
     p = Plant("rapida")
-    grow(p, 24 * 10, photoperiod=18)
+    grow(p, 24 * 3, photoperiod=18)
     assert p.stage == "vegetativo"
     assert p.extra_veg_hours > 0
 
@@ -50,12 +79,9 @@ def test_com_12_12_flora_e_colhe():
     assert grams > 0 and stars in (1, 2, 3)
 
 
-def test_seca_tira_saude_e_mata():
+def test_esquecer_de_regar_na_vega_mata():
     p = Plant("rapida")
-    grow(p, 24)
-    h0 = p.health
-    grow(p, 24 * 4, water=False)
-    assert p.health < h0
+    grow(p, 24 * 2, water=False)
     assert p.stage == "morta"
 
 
@@ -68,7 +94,7 @@ def test_bem_cuidada_com_led_da_azul():
 
 def test_dict_ida_e_volta():
     p = Plant("lenta")
-    grow(p, 20)
+    grow(p, 10)
     assert Plant.from_dict(p.to_dict()) == p
 
 
@@ -86,8 +112,8 @@ def test_cor_depende_da_luz_da_floracao():
 def test_conta_a_luz_que_mais_iluminou_a_floracao():
     p = Plant("rapida")
     grow(p, ate_flor("rapida"), photoperiod=18)
-    grow(p, 6, photoperiod=12, source=1)                 # 6 h de HPS, o resto no LED
-    grow(p, flor("rapida") - 6, photoperiod=12, source=2)
+    grow(p, 3, photoperiod=12, source=1)                 # 3 h de HPS, o resto no LED
+    grow(p, flor("rapida") - 3, photoperiod=12, source=2)
     assert p.main_light() == 2 and p.harvest()[1] == 3
 
 

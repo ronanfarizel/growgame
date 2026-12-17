@@ -15,6 +15,8 @@ def _game():
     g = Game(headless=True)
     gs = g.scenes[0]
     gs.show_help = False
+    gs.world.inv.prensado = 3
+    gs.world.pots[0].soil, gs.world.pots[0].soil_cycles = "vegetal", 1
     return g, gs
 
 
@@ -48,6 +50,7 @@ def test_plantar_e_regar_tocam_gesto_e_param_o_boneco():
     for _ in range(60):
         g.step([], 1 / 60)
     assert gs.action is None
+    pot.plant.water = 0.1                        # entrou na vega: pede água
     _use(gs, "regador")
     assert gs.action[0] == "regar"
 

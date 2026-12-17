@@ -48,7 +48,7 @@ class Order:
     slot: int | None = None      # horário marcado (hora absoluta)
     eta: int | None = None       # quando o comprador recebe
     closed: int | None = None    # quando saiu da lista de ativos
-    chat: list = field(default_factory=list)   # conversa no Papo: [[hora absoluta, quem, texto]]; quem = ele/eu/info
+    chat: list = field(default_factory=list)   # conversa no DarkChat: [[hora absoluta, quem, texto]]; quem = ele/eu/info
     read: int = 0                # quantas mensagens da conversa o jogador já viu
     sent_tier: int | None = None # pior cor que foi no pacote
     sent_lots: list = field(default_factory=list)   # o que foi no pacote (volta para a gaveta se ele recusar)
@@ -374,5 +374,5 @@ def tick(world, now: int) -> list[str]:
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
         o = new_order(m, now, rnd)
-        msgs.append(f"Mensagem nova de {o.buyer} no Papo: quer {o.grams} g.")
+        msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
     return msgs

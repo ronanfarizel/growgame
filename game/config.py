@@ -43,12 +43,13 @@ PLAYER_SPEED = 3.0            # tiles por segundo
 REACH = 1.6                   # distância máxima para interagir (em tiles)
 
 # Genéticas. preco_semente None = não se compra (só sai do prensado).
+# Horas de vega e flora: com as fases fixas (game/plant.py), Prensado e Rápida fecham em ~1 dia, a Lenta em ~1,5.
 GENETICS = {
-    "prensado": {"nome": "Prensado", "veg_dias": 1.5, "flor_dias": 2, "rend_base": 20.0,
+    "prensado": {"nome": "Prensado", "veg_h": 6, "flor_h": 10, "rend_base": 20.0,
                  "preco_g": 3.0, "preco_semente": None, "cor_bud": "b"},
-    "rapida": {"nome": "Rápida", "veg_dias": 1, "flor_dias": 1.5, "rend_base": 28.0,
+    "rapida": {"nome": "Rápida", "veg_h": 5, "flor_h": 8, "rend_base": 28.0,
                "preco_g": 4.0, "preco_semente": 20, "cor_bud": "b"},
-    "lenta": {"nome": "Lenta", "veg_dias": 2, "flor_dias": 3, "rend_base": 55.0,
+    "lenta": {"nome": "Lenta", "veg_h": 10, "flor_h": 16, "rend_base": 55.0,
               "preco_g": 5.0, "preco_semente": 45, "cor_bud": "v"},
 }
 
@@ -61,13 +62,19 @@ LAMPS = {
 WINDOW_PHOTOPERIOD = 12       # sem lâmpada a planta vive da luz da janela: 12 h de dia
 
 # Economia
-START_MONEY = 120
+START_MONEY = 100
 START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
 START_FERT = 0
-START_PRENSADO = 3            # pedaços de prensado: cada um, dichavado, solta 1-2 sementes
+START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 1-2 sementes
+START_TERRA = 1               # 1 saco de terra vegetal para o 1º vaso (que começa vazio)
 SMOKE_SECONDS = 4.0           # duração da animação de fumar
-FERT_PACK = 5
-FERT_PACK_PRICE = 30
+# Antonio: o tijolinho do cliente que deu pra trás (game/antonio.py)
+TIJOLO_PRICE, TIJOLO_PIECES, ANTONIO_HOURS = 70, 3, 1
+# Terra e adubo. O vaso vem vazio: a terra dura N colheitas; o adubo enche ~100% dos nutrientes (dura o ciclo).
+TERRA_PRICE, SUPER_SOLO_PRICE = 15, 45
+SOIL_CYCLES = {"vegetal": 1, "super": 3}
+SOIL_NUTRIENTS = {"vegetal": 0.25, "super": 0.45}   # nutriente que a terra sozinha dá a uma planta nova
+ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 25, 60, 3
 POT_PRICE = 60
 # Qualidade da flor em 4 cores (o campo "stars" dos lotes guarda o nível 1-4).
 TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "dourada"}

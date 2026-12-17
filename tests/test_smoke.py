@@ -16,10 +16,12 @@ def key(k, down=True):
 def test_fumaca():
     g = Game(headless=True)
     gs = g.scenes[0]
+    gs.world.inv.prensado = 3                       # como se já tivesse comprado o tijolinho do Antonio
+    gs.world.pots[0].soil, gs.world.pots[0].soil_cycles = "vegetal", 1
     script = {
         1: [key(pygame.K_h)],                       # esconde a ajuda
-        2: [key(pygame.K_4)], 3: [key(pygame.K_e)],  # prensado: dichava e fuma (4 s)
-        280: [key(pygame.K_5)],                     # semente do prensado
+        2: [key(pygame.K_5)], 3: [key(pygame.K_e)],  # prensado: dichava e fuma (4 s)
+        280: [key(pygame.K_6)],                     # semente do prensado
         282: [key(pygame.K_a)], 300: [key(pygame.K_a, False), key(pygame.K_w)],
         340: [key(pygame.K_w, False)],
         341: [key(pygame.K_e)],                     # planta se estiver perto
@@ -42,6 +44,7 @@ def test_fumaca():
     g.screenshot("fumaca_pc.png")
     g.step([key(pygame.K_e)], 1 / 60)              # abre a Feira
     g.screenshot("fumaca_feira.png")
+    g.step([key(pygame.K_s)], 1 / 60)              # desce do Antonio para o atravessador
     g.step([key(pygame.K_e)], 1 / 60)              # vende o lote
     assert not gs.world.inv.harvest
     g.step([key(pygame.K_ESCAPE)], 1 / 60)

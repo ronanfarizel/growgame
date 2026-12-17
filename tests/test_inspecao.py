@@ -87,5 +87,28 @@ def test_tela_abre_com_q_troca_e_volta():
     assert g.scenes[-1] is gs
     pot.plant = None
     g.step([key(pygame.K_q)], 1 / 60)
-    assert g.scenes[-1] is gs                                                # sem planta não abre
+    from game.inspecao import InspectScene
+    assert not isinstance(g.scenes[-1], InspectScene)                        # sem planta não abre a planta
+
+
+def test_q_perto_da_janela_abre_a_janela():
+    from game.janela import WindowScene
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.show_help = False
+    gs.player.x, gs.player.y = 2.5, 0.9                                      # embaixo da janela, vaso vazio
+    g.step([key(pygame.K_q)], 1 / 60)
+    sc = g.scenes[-1]
+    assert isinstance(sc, WindowScene)
+    minutes = gs.world.clock.minutes
+    for _ in range(40):
+        g.step([], 1 / 60)
+    assert gs.world.clock.minutes == minutes                                 # tempo parado
+    g.screenshot("janela_inspecao.png")
+    g.step([key(pygame.K_q)], 1 / 60)
+    assert g.scenes[-1] is gs
+    gs.player.x, gs.player.y = 4.3, 4.5                                      # longe de tudo
+    g.step([key(pygame.K_q)], 1 / 60)
+    assert g.scenes[-1] is gs
     pygame.quit()

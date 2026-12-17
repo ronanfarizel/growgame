@@ -12,16 +12,19 @@ STAGE_NAMES = {
     "passou": "Passou do ponto", "morta": "Morta",
 }
 
-# Ritmo: tudo acontece PACE vezes mais rápido por hora de jogo que numa planta real
-# (fases mais curtas, consumo e dano proporcionais). Rápida ~4 dias de jogo, Lenta ~6,5.
+# Ritmo: um ciclo inteiro (semente até colher) em ~1 dia de jogo. Dano e recuperação por hora.
 PACE = 4
 
 # Horas mínimas em cada fase (vegetativo e floração dependem da genética)
-FIXED_HOURS = {"semente": 6, "muda": 18, "pre_floracao": 12, "pronta": 24}
+FIXED_HOURS = {"semente": 2, "muda": 3, "pre_floracao": 3, "pronta": 12}
 
-WATER_USE = {k: v * PACE for k, v in {"semente": 0.006, "muda": 0.010, "vegetativo": 0.014,
-             "pre_floracao": 0.016, "floracao": 0.018, "pronta": 0.014, "passou": 0.012}.items()}
-NUTRIENT_USE = {k: v * PACE for k, v in {"vegetativo": 0.006, "pre_floracao": 0.007, "floracao": 0.008}.items()}
+# Água: plantar já rega; depois só pede água quando entra na vega e quando entra na flora.
+THIRSTY_AT = ("vegetativo", "pre_floracao")
+# Nutrientes: um adubo (100%) dura o ciclo todo; a planta gasta CYCLE_NUTRIENTS do começo da vega até colher.
+NUTRIENT_STAGES = ("vegetativo", "pre_floracao", "floracao")
+NUTRIENT_USE = dict.fromkeys(NUTRIENT_STAGES)       # compatibilidade: as fases que comem nutriente
+CYCLE_NUTRIENTS = 0.8
+VEG_BONUS_HOURS = 6       # cada 6 h a mais de vega (timer 18/6) = +3% de rendimento, até 7 vezes
 
 LOW = 0.15        # abaixo disso falta água/nutriente
 SOAKED = 1.0      # acima disso está encharcado / queimando
@@ -32,7 +35,7 @@ class Plant:
     genetic: str
     stage: str = "semente"
     hours_in_stage: float = 0.0
-    water: float = 0.7
+    water: float = 1.0
     nutrients: float = 0.6
     health: float = 1.0
     health_sum: float = 0.0
@@ -49,10 +52,18 @@ class Plant:
 
     def stage_hours(self) -> float:
         if self.stage == "vegetativo":
-            return self.gen["veg_dias"] * 24
+            return self.gen["veg_h"]
         if self.stage == "floracao":
-            return self.gen["flor_dias"] * 24
+            return self.gen["flor_h"]
         return FIXED_HOURS.get(self.stage, 0)
+
+    def nutrient_rate(self) -> float:
+        """Nutriente gasto por hora nas fases que comem (100% dura o ciclo todo)."""
+        return CYCLE_NUTRIENTS / (self.gen["veg_h"] + FIXED_HOURS["pre_floracao"] + self.gen["flor_h"])
+
+    @property
+    def thirsty(self) -> bool:
+        return self.water < LOW
 
     @property
     def alive(self) -> bool:
@@ -72,28 +83,20 @@ class Plant:
         if not self.alive:
             return
 
-        # Consumo
-        self.water = max(0.0, self.water - WATER_USE.get(self.stage, 0.01))
-        self.nutrients = max(0.0, self.nutrients - NUTRIENT_USE.get(self.stage, 0.0))
+        # Consumo: a água não seca sozinha (a sede vem na troca de fase); o nutriente vai do vaso aos poucos
+        if self.stage in NUTRIENT_STAGES:
+            self.nutrients = max(0.0, self.nutrients - self.nutrient_rate())
 
         # Saúde
         dmg = 0.0
         if self.water < LOW:
             dmg += 0.012 * PACE
-        elif self.water > SOAKED:
-            dmg += 0.005 * PACE
-        if self.stage in NUTRIENT_USE:
-            if self.nutrients < LOW:
-                dmg += 0.006 * PACE
-            elif self.nutrients > SOAKED:
-                dmg += 0.008 * PACE
+        if self.stage in NUTRIENT_STAGES and self.nutrients < LOW:
+            dmg += 0.012 * PACE
         if dmg:
             self.health = max(0.0, self.health - dmg)
         elif light_on:
             self.health = min(1.0, self.health + 0.004 * PACE)
-        # água acima de 1 escorre aos poucos
-        if self.water > SOAKED:
-            self.water = max(SOAKED, self.water - 0.02 * PACE)
 
         if self.health <= 0:
             self.stage = "morta"
@@ -133,13 +136,20 @@ class Plant:
     def _set(self, stage: str) -> None:
         self.stage = stage
         self.hours_in_stage = 0.0
+        if stage in THIRSTY_AT:
+            self.water = 0.1           # entrou na vega / na flora: pede uma regada
 
     # ---------- ações ----------
-    def give_water(self, amount: float = 0.5) -> None:
-        self.water = min(1.3, self.water + amount)
+    def give_water(self) -> bool:
+        """Rega só quando ela pede (troca de fase). Devolve se regou."""
+        if not self.thirsty:
+            return False
+        self.water = 1.0
+        return True
 
-    def give_nutrients(self, amount: float = 0.4) -> None:
-        self.nutrients = min(1.3, self.nutrients + amount)
+    def give_nutrients(self, amount: float = 1.0) -> None:
+        """Adubo: sobe ~100% dos nutrientes (no máximo cheio)."""
+        self.nutrients = min(1.0, self.nutrients + amount)
 
     def light_factor(self) -> float:
         return self.light_sum / self.light_n if self.light_n else 0.0
@@ -161,7 +171,7 @@ class Plant:
         derrubam 1 cor (no máximo 1, e nunca abaixo da vermelha)."""
         if not self.harvestable:
             raise ValueError("planta não está pronta")
-        veg_bonus = 1 + min(self.extra_veg_hours / (24 / PACE), 7) * 0.03
+        veg_bonus = 1 + min(self.extra_veg_hours / VEG_BONUS_HOURS, 7) * 0.03
         grams = self.gen["rend_base"] * self.avg_health() * max(self.light_factor(), 0.2) * veg_bonus
         if self.stage == "passou":
             grams *= 0.8
@@ -186,6 +196,6 @@ class Plant:
         return {
             "genetica": self.gen["nome"], "fase": STAGE_NAMES[self.stage], "progresso": self.progress(),
             "agua": self.water, "nutrientes": self.nutrients, "saude": self.health,
-            "luz": self.light_factor(), "encharcada": self.water > SOAKED,
-            "com_sede": self.water < LOW, "com_fome": self.nutrients < LOW and self.stage in NUTRIENT_USE,
+            "luz": self.light_factor(), "encharcada": False,
+            "com_sede": self.water < LOW, "com_fome": self.nutrients < LOW and self.stage in NUTRIENT_STAGES,
         }

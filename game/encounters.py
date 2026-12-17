@@ -46,7 +46,7 @@ class Encounter:
 def motoboy(world) -> Encounter:
     """Antonio: motoboy, cria de Curitiba (corta-vento branco, óculos juliete), malandro e gente boa. Conhece todo mundo e não arrisca a moto à toa."""
     def fechou(w):
-        return [say("npc", "Tamo junto. Encomenda, tu combina pelo *Papo* que eu passo na hora.", "neutro"),
+        return [say("npc", "Tamo junto. Encomenda, tu combina pelo *DarkChat* que eu passo na hora.", "neutro"),
                 say("npc", "Só uma coisa: bairro quente, eu não arrisco. Fica esperto com o *calor*.", "negociando")]
 
     def chorar(w):
@@ -121,7 +121,7 @@ def vizinha(world, rnd: random.Random) -> Encounter:
 
 
 def door_price(world) -> float:
-    """Preço por grama de quem aparece na porta: um pouco abaixo do pedido pelo Papo, sem motoboy."""
+    """Preço por grama de quem aparece na porta: um pouco abaixo do pedido pelo DarkChat, sem motoboy."""
     return round(4.0 * STAR_PRICE[1] * market_factor(world.clock.day) * 1.15, 2)
 
 
@@ -150,7 +150,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         o.chat.clear()
         o.__post_init__()
         return [say("npc", "Tá bom, tá bom... já te mandei mensagem.", "sem_graca"),
-                say("eu", "(Pedido novo no *Papo*.)", "neutro")]
+                say("eu", "(Pedido novo no *DarkChat*.)", "neutro")]
 
     def expulsar(w):
         m.heat = max(0.0, m.heat - 5)
@@ -158,12 +158,12 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         return [say("npc", "Nossa, que estresse. Tô indo...", "sem_graca")]
 
     return Encounter("porta", buyer, "comprador", [
-        say("npc", f"Fala! Sou o *{buyer}*, amigo do pessoal do Papo.", "feliz"),
+        say("npc", f"Fala! Sou o *{buyer}*, amigo do pessoal do DarkChat.", "feliz"),
         say("eu", "(Quem deu meu endereço pra esse cara?)", "desconfiado", act="drink"),
         say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *$ {total:.0f}* na mão.", "sem_graca"),
         {"choices": [
             choice(f"Tenho, toma. (+$ {total:.0f}, esquenta)", vender, not why, why),
-            choice("Aqui não. Me chama no Papo.", papo),
+            choice("Aqui não. Me chama no DarkChat.", papo),
             choice("Nunca mais aparece aqui.", expulsar),
         ]},
     ])
@@ -198,6 +198,9 @@ def tick(world, now: int) -> str | None:
 
 def build(world, kind: str) -> Encounter:
     rnd = random.Random(world.market.seed * 13 + world.abs_hour * 31 + len(kind))
+    if kind == "antonio":
+        from game import antonio
+        return antonio.encounter(world)
     if kind == "motoboy":
         return motoboy(world)
     if kind == "vizinha":

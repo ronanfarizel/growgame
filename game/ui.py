@@ -10,7 +10,7 @@ from game import hudart, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
-TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("adubo", "Adubo"), ("prensado", "Prensado"),
+TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", "Adubo"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta")]
 
@@ -125,9 +125,10 @@ def draw_top(surf, world, speed: int) -> None:
         tx = x2 + 21
         for t, col in parts:
             tx = text(surf, t, (tx, 50), col).right + 4
-    novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread)
-    if novos:                                       # conversas esperando no Papo (PC)
-        label = f"{novos} conversa{'s' if novos > 1 else ''} no Papo"
+    from game import antonio
+    novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread) + (1 if antonio.unread(world) else 0)
+    if novos:                                       # conversas esperando no DarkChat (PC)
+        label = f"{novos} conversa{'s' if novos > 1 else ''} no DarkChat"
         w3 = 9 + 6 + pixfont.width(label) + 18
         x3, y3 = INTERNAL_W - 6 - w3, 44 + (26 if g else 0)
         surf.blit(frame("placa", w3, 24), (x3, y3))
@@ -148,7 +149,9 @@ def draw_hotbar(surf, selected: int, world) -> None:
         surf.blit(ic, ic.get_rect(center=(x + sw // 2, yy + sw // 2)))
         count = None
         if tid == "adubo":
-            count = world.inv.fert
+            count = world.inv.fert + world.inv.fert_premium
+        elif tid == "terra":
+            count = world.inv.terra + world.inv.super_solo
         elif tid == "prensado":
             count = world.inv.prensado
         elif tid.startswith("semente:"):
@@ -157,6 +160,10 @@ def draw_hotbar(surf, selected: int, world) -> None:
             text(surf, str(count), (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
         text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
     name = TOOLS[selected][1]
+    if TOOLS[selected][0] == "adubo" and world.inv.fert_premium:
+        name = "Adubo premium"
+    elif TOOLS[selected][0] == "terra" and world.inv.super_solo:
+        name = "Super solo"
     cx = x0 + selected * (sw + gap) + sw // 2
     text(surf, name, (cx, y - 7), CREAM, anchor="midbottom")
     # dica de ajuda no canto
@@ -291,11 +298,11 @@ def floater_color(msg: str) -> pygame.Color:
         return GOLD
     if msg.startswith("Regou"):
         return C("#8bd0ff")
-    if msg.startswith(("Adubou", "Plantou")):
+    if msg.startswith(("Adubou", "Plantou", "Encheu")):
         return C("#a8e07a")
     if msg.startswith("Timer"):
         return C("#ffd9a0")
-    bad = ("Sem ", "Ainda", "Vaso vazio", "O vaso", "Essa", "Chegue", "Dinheiro", "Indispon")
+    bad = ("Sem ", "Ainda", "Vaso vazio", "Vaso sem", "O vaso", "A terra", "Essa", "Chegue", "Dinheiro", "Indispon")
     return C("#ff9a7a") if msg.startswith(bad) else CREAM
 
 
@@ -321,8 +328,8 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 
 
 # ---------------------------------------------------------------- ajuda
-HELP = [("WASD", "andar (ou setas)"), ("1-7", "trocar ferramenta (ou roda do mouse)"),
-        ("E", "usar no que está destacado"), ("Q", "inspecionar a planta de perto"), ("Clique", "usar no que está sob o mouse"),
+HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar ferramenta (ou roda do mouse)"),
+        ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
 
@@ -338,5 +345,5 @@ def draw_help(surf) -> None:
         k = keycap(key)
         surf.blit(k, (r.x + 70 - k.get_width(), y))
         ink(surf, desc, (r.x + 78, y + 1))
-    ink(surf, "PC = Papo (mensagens dos compradores) e Loja. Prensado (4) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
-    ink(surf, "Sem lâmpada a janela dá 12/12 fraco. Com lâmpada, flora no 12/12.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
+    ink(surf, "PC = DarkChat (Antonio e compradores) e Loja. Prensado (5) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
+    ink(surf, "Terra (3) no vaso antes de plantar. Regue na vega e na flora.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")

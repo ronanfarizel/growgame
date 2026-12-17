@@ -1,0 +1,144 @@
+"""Inspecionar a janela: a janela de perto, com a cortina balançando de leve e o sol (ou a lua) lá fora.
+
+Arte: assets/png/inspecao/janela_00..11.png (12 quadros da cortina, docs/BRIEFING_JANELA_INSPECAO.md).
+Enquanto ela não chega, a janela é desenhada por código. Q, Esc, E ou clique = voltar. O tempo fica parado.
+"""
+from __future__ import annotations
+
+import math
+
+import pygame
+
+from game import inspect_art as art, ui
+from game.config import ASSETS, INTERNAL_W, INTERNAL_H, WINDOW_PHOTOPERIOD, TIER_NAMES, LIGHT_TIER_CAP
+from game.hudart import frame, keycap, CREAM
+
+C = pygame.Color
+FRAMES = 12
+FPS = 6                          # 12 quadros a 6 por segundo: a cortina vai e volta em 2 s
+WIN = pygame.Rect(0, 0, 520, 430)
+WIN.center = (560, 340)
+
+
+def load_frames() -> list[pygame.Surface]:
+    """Quadros da arte (todos os 12 ou nenhum)."""
+    out = []
+    for i in range(FRAMES):
+        p = ASSETS / "png" / "inspecao" / f"janela_{i:02d}.png"
+        if not p.exists():
+            return []
+        out.append(pygame.image.load(str(p)))
+    return out
+
+
+def sun_strength(minutes: float) -> float:
+    t = minutes / 60
+    return math.sin(math.pi * (t - 6) / 12) if 6 <= t < 18 else 0.0
+
+
+class WindowScene:
+    overlay = False
+
+    def __init__(self, game, game_scene) -> None:
+        self.game, self.gs = game, game_scene
+        self.t = 0.0
+        self.bg = pygame.transform.scale_by(art.background(), 2)
+        self.frames = [pygame.transform.scale_by(f, min(WIN.w / f.get_width(), WIN.h / f.get_height()))
+                       for f in load_frames()]
+
+    def handle(self, ev) -> None:
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e):
+            self.game.pop()
+        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            self.game.pop()
+
+    def update(self, dt: float) -> None:
+        self.t += dt
+
+    # ---------- desenho ----------
+    def draw(self, surf, hud) -> None:
+        surf.blit(self.bg, (0, 0))
+        k = sun_strength(self.gs.world.clock.minutes)
+        if self.frames:
+            img = self.frames[int(self.t * FPS) % FRAMES]
+            surf.blit(img, img.get_rect(center=WIN.center))
+        else:
+            self._draw_code(surf, k)
+        if k > 0:                                                   # o sol entrando no quarto
+            beam = pygame.Surface(surf.get_size())
+            pygame.draw.polygon(beam, (int(40 * k), int(34 * k), int(18 * k)),
+                                [(WIN.x + 60, WIN.y + 40), (WIN.right - 120, WIN.y + 40),
+                                 (WIN.right + 160, INTERNAL_H * 2), (WIN.x + 260, INTERNAL_H * 2)])
+            surf.blit(beam, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        self._draw_hud(hud, k)
+
+    def _draw_code(self, surf, k: float) -> None:
+        """Janela provisória: céu, duas folhas de vidro, peitoril e a cortina vinho balançando."""
+        sky = WIN.inflate(-60, -60)
+        day = k > 0
+        top, bot = (C("#5aa8e8"), C("#bfe2f6")) if day else (C("#0c1430"), C("#26305a"))
+        for y in range(sky.h):
+            pygame.draw.line(surf, top.lerp(bot, y / sky.h), (sky.x, sky.y + y), (sky.right - 1, sky.y + y))
+        if day:
+            cx = sky.x + 60 + (sky.w - 120) * (self.gs.world.clock.minutes / 60 - 6) / 12
+            pygame.draw.circle(surf, C("#fff2b0"), (int(cx), sky.y + 70), 26)
+            for i, (x, y) in enumerate(((90, 150), (300, 110))):        # nuvens passando devagar
+                x = sky.x + (x + self.t * 6) % (sky.w + 80) - 40
+                for dx, r in ((0, 16), (18, 20), (38, 14)):
+                    pygame.draw.circle(surf, C("#ffffff"), (int(x + dx), sky.y + y), r)
+        else:
+            pygame.draw.circle(surf, C("#f0ecd0"), (sky.right - 90, sky.y + 70), 18)
+            pygame.draw.circle(surf, top, (sky.right - 82, sky.y + 64), 16)
+            for i in range(14):
+                x, y = sky.x + (i * 97) % sky.w, sky.y + (i * 53) % (sky.h - 60)
+                if (self.t * 2 + i) % 3 > 0.4:
+                    surf.fill(C("#ffffff"), (x, y, 3, 3))
+        wood, wood_d = C("#7a4a26"), C("#4e2c14")
+        pygame.draw.rect(surf, wood_d, WIN, 30)
+        pygame.draw.rect(surf, wood, WIN.inflate(-8, -8), 22)
+        pygame.draw.rect(surf, wood, (WIN.centerx - 9, sky.y, 18, sky.h))           # meio das duas folhas
+        pygame.draw.rect(surf, wood, (sky.x, WIN.centery - 6, sky.w, 12))
+        sill = pygame.Rect(WIN.x - 30, WIN.bottom - 10, WIN.w + 60, 26)
+        pygame.draw.rect(surf, C("#8a5a32"), sill)
+        pygame.draw.rect(surf, wood_d, sill, 3)
+        glass = pygame.Surface(sky.size, pygame.SRCALPHA)
+        pygame.draw.polygon(glass, (255, 255, 255, 34), [(30, 0), (90, 0), (10, sky.h), (-50, sky.h)])
+        surf.blit(glass, sky.topleft)
+        # cortina: presa em cima, solta embaixo; balança mais quanto mais longe do varão
+        pygame.draw.rect(surf, C("#3a3a3a"), (WIN.x - 40, WIN.y - 24, WIN.w + 80, 8))
+        x0 = WIN.right - 170
+        ph = self.t * math.tau / (FRAMES / FPS)
+        left, right = [], []
+        for i in range(0, WIN.h + 60, 10):
+            f = i / (WIN.h + 60)
+            sway = math.sin(ph - f * 2.2) * 16 * f
+            pinch = 40 * math.sin(math.pi * min(1.0, f * 1.6)) if f < 0.62 else 40 * (1 - (f - 0.62) * 1.4)
+            left.append((x0 + pinch + sway, WIN.y - 20 + i))
+            right.append((WIN.right + 50 + sway * 0.4, WIN.y - 20 + i))
+        pygame.draw.polygon(surf, C("#6e1a2c"), left + right[::-1])
+        for j in range(1, 6):                                   # dobras
+            pts = [(lx + (rx - lx) * j / 6, ly) for (lx, ly), (rx, _ry) in zip(left, right)]
+            pygame.draw.lines(surf, C("#4a0e1c") if j % 2 else C("#8a2a3e"), False, pts, 3)
+        tie_y = WIN.y + int((WIN.h + 60) * 0.62) - 20
+        pygame.draw.rect(surf, C("#c8a060"), (left[0][0] + 10, tie_y - 4, 120, 8))
+
+    def _draw_hud(self, hud, k: float) -> None:
+        w = self.gs.world
+        title = "Janela"
+        tw = ui.pixfont.width(title, 2) + 28
+        hud.blit(frame("placa", tw, 30), (10, 10))
+        ui.text(hud, title, (24, 17), CREAM, scale=2)
+        r = pygame.Rect(0, 0, 250, 66)
+        r.bottomright = (INTERNAL_W - 10, INTERNAL_H - 26)
+        hud.blit(frame("papel", r.w, r.h), r)
+        sol = "noite: sem luz" if k <= 0 else "sol fraco" if k < 0.5 else "sol forte"
+        lines = [f"Agora: {sol}",
+                 f"Luz natural {WINDOW_PHOTOPERIOD}/{24 - WINDOW_PHOTOPERIOD}, das 6h às 18h.",
+                 f"Florando só na janela: flor {TIER_NAMES[LIGHT_TIER_CAP[0]]}."]
+        if w.has_timer:
+            lines[2] = "Com lâmpada, quem manda é o timer."
+        for i, line in enumerate(lines):
+            ui.ink(hud, line, (r.x + 12, r.y + 12 + i * 14), ui.INK if i == 0 else ui.INK_MUTED)
+        k_img = keycap("Q")
+        hud.blit(k_img, (12, INTERNAL_H - 20))
+        ui.text(hud, "voltar", (12 + k_img.get_width() + 5, INTERNAL_H - 19), CREAM)
