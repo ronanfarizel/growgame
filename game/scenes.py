@@ -24,7 +24,7 @@ MOVE_KEYS = {
 # gesto do Ronnie conforme a resposta da ferramenta (game/world.py use_tool)
 TOOL_GESTURES = [("Regou", "regar"), ("Adubou", "adubar"), ("Plantou", "plantar"), ("Colheu", "colher"),
                  ("Tirou a planta", "plantar")]
-GESTURE_SECONDS = 0.3       # por quadro
+GESTURE_SECONDS = 0.3       # por quadro, contando no máximo 2 (com 4 quadros o gesto dura o mesmo, mais fluido)
 HEAT_WORRY = (40, 70)       # calor cruzando esses valores: o Ronnie coça a nuca
 
 
@@ -148,7 +148,7 @@ class GameScene(Scene):
             return
         if flip is None:
             flip = self.player.facing == "o"
-        self.action = [name, 0.0, dur or GESTURE_SECONDS * len(frames), flip]
+        self.action = [name, 0.0, dur or GESTURE_SECONDS * min(2, len(frames)), flip]
         self.player.moving = False
 
     def inspect(self) -> None:
@@ -494,7 +494,7 @@ class GameScene(Scene):
         t = self.smoke_t / SMOKE_SECONDS
         dich = s.actions.get("dichavar")
         if dich and t < 0.3:
-            return dich[int(t / 0.15) % 2]
+            return dich[min(len(dich) - 1, int(t / 0.3 * len(dich)))]
         k = (t - 0.3) / 0.7 if dich else t
         return s.smoke[min(len(s.smoke) - 1, int(max(0.0, k) * len(s.smoke)))]
 

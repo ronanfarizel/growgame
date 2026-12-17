@@ -8,6 +8,7 @@ Gera em assets/png/player/:
 - andar (64x96):   s_0..3 (frente), n_0..3 (costas), l_0..3 (lado direito; o esquerdo o jogo espelha)
 - parado (64x96):  idle_s_0, idle_s_1 (respirando), idle_n_0, idle_l_0
 - ações (96x96):   regar_0/1, adubar_0/1, plantar_0/1, colher_0/1, fumar_0..3, dichavar_0/1, comemora_0, ansioso_0
+- com ronnie_acoes4q_1..3 (opcionais): regar, adubar, plantar, colher e dichavar em 4 quadros (_0.._3)
 
 Mesmo método do tools/retrato_anim.py (corta o rótulo e as divisórias, tira o magenta), mais:
 - escala por folha: o quadro mais alto da folha fica com ALTURA px (o boneco antigo tinha 87);
@@ -43,7 +44,14 @@ SHEETS = {
     "ronnie_acoes2": [("fumar_0", ACTION), ("fumar_1", ACTION), ("fumar_2", ACTION), ("fumar_3", ACTION),
                       ("dichavar_0", ACTION), ("dichavar_1", ACTION), ("comemora_0", ACTION),
                       ("ansioso_0", ACTION)],
+    # ações com 4 quadros (docs/BRIEFING_ACOES_4Q.md); substituem os 2 quadros da ronnie_acoes1/2
+    "ronnie_acoes4q_1": [(f"regar_{i}", ACTION) for i in range(4)] + [(f"adubar_{i}", ACTION) for i in range(4)],
+    "ronnie_acoes4q_2": [(f"plantar_{i}", ACTION) for i in range(4)] + [(f"colher_{i}", ACTION) for i in range(4)],
+    "ronnie_acoes4q_3": [(f"dichavar_{i}", ACTION) for i in range(4)] + [None] * 4,
 }
+# Nestas folhas o corpo se mexe dentro da célula (agacha, inclina): o enquadramento sai do 1º quadro
+# de cada ação e os outros mantêm a posição que têm na célula, em vez de centralizar a cabeça de cada um.
+ANCORA_GRUPO = {"ronnie_acoes4q_1", "ronnie_acoes4q_2", "ronnie_acoes4q_3"}
 
 
 def _head_cx(img: pygame.Surface, box: pygame.Rect) -> float:
@@ -53,8 +61,8 @@ def _head_cx(img: pygame.Surface, box: pygame.Rect) -> float:
     return sum(xs) / len(xs) if xs else box.centerx
 
 
-def convert_sheet(src: Path, names: list[tuple[str, tuple[int, int]]], out_dir: Path,
-                  cut: float = 0.93, margin: int = 8, tol: int = 24) -> list[str]:
+def convert_sheet(src: Path, names: list, out_dir: Path,
+                  cut: float = 0.93, margin: int = 8, tol: int = 24, group: bool = False) -> list[str]:
     sheet = pygame.image.load(str(src))
     sw, sh = sheet.get_size()
     cw, ch = sw // COLS, sh // ROWS
@@ -65,15 +73,27 @@ def convert_sheet(src: Path, names: list[tuple[str, tuple[int, int]]], out_dir: 
         cell = sheet.subsurface((col * cw + margin, row * ch + margin, cw - 2 * margin, useful - margin)).copy()
         cell = remove_background(cell, tol)
         cells.append((cell, cell.get_bounding_rect(min_alpha=1)))
-    k = ALTURA / max(b.h for _, b in cells)
+    k = ALTURA / max(b.h for (_, b), n in zip(cells, names) if n)
     warns = []
+    first: dict[str, tuple[int, int]] = {}      # ação -> (x no quadro, box.x na célula) do 1º quadro
     out_dir.mkdir(parents=True, exist_ok=True)
-    for (cell, box), (name, size) in zip(cells, names):
+    for (cell, box), item in zip(cells, names):
+        if item is None:                        # célula vazia de propósito
+            continue
+        name, size = item
+        if box.w == 0:
+            warns.append(f"{name}: célula vazia")
+            continue
         hx = _head_cx(cell, box)
         tw, th = max(1, round(box.w * k)), max(1, round(box.h * k))
         small = pygame.transform.scale(cell.subsurface(box), (tw, th))
         out = pygame.Surface(size, pygame.SRCALPHA)
         x = round(size[0] / 2 - (hx - box.x) * k)
+        act = name.rsplit("_", 1)[0]
+        if group and act in first:
+            x = first[act][0] + round((box.x - first[act][1]) * k)
+        elif group:
+            first[act] = (x, box.x)
         out.blit(small, (x, size[1] - th))
         if x < 0 or x + tw > size[0]:
             warns.append(f"{name}: {max(0, -x) + max(0, x + tw - size[0])} px cortados na largura")
@@ -93,9 +113,9 @@ def main() -> None:
         if not src.exists():
             print(f"falta {src.name}, pulei")
             continue
-        for w in convert_sheet(src, names, out, a.corte):
+        for w in convert_sheet(src, names, out, a.corte, group=stem in ANCORA_GRUPO):
             print("aviso:", w)
-        print(f"OK {src.name}: {', '.join(n for n, _ in names)}")
+        print(f"OK {src.name}: {', '.join(n[0] for n in names if n)}")
 
 
 if __name__ == "__main__":

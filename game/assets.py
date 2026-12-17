@@ -21,7 +21,9 @@ PNG = ASSETS / "png"
 DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
 FRAMES = 4
 ACTION_SIZE = (96, 96)          # quadros de ação do Ronnie (o objeto na mão sobra para o lado)
+# ação -> quadros mínimos; usa até ACTION_MAX_FRAMES se houver (_0.._3, docs/BRIEFING_ACOES_4Q.md)
 ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1}
+ACTION_MAX_FRAMES = 4
 SMOKE_FRAMES = 4                # fumar: acende, traga, solta a fumaça, relaxa
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 SWAYS = (0, 1, 0, -1)                # ciclo de balanço da planta
@@ -171,8 +173,13 @@ class Sprites:
         # ações (olhando para a direita; a cena espelha quando precisa)
         self.actions: dict[str, list[pygame.Surface]] = {}
         for name, n in ACTIONS.items():
-            frames = [_load_png(PNG / "player" / f"{name}_{i}.png", ACTION_SIZE) for i in range(n)]
-            if all(f is not None for f in frames):
+            frames = []
+            for i in range(ACTION_MAX_FRAMES):
+                path = PNG / "player" / f"{name}_{i}.png"
+                if not path.exists():
+                    break
+                frames.append(_load_png(path, ACTION_SIZE))
+            if len(frames) >= n and all(f is not None for f in frames):
                 self.actions[name] = frames
         # fumando: 4 quadros desenhados (96x96); sem eles, as 2 poses antigas geradas por código
         base = self.player_idle["s"][0]
