@@ -14,7 +14,7 @@ LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada"]
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
              "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
-             "ziplock", "tesoura", "varal", "maco"]
+             "ziplock", "tesoura", "varal"]
 
 _G = "(?:" + "|".join(["default"] + GENS) + ")"
 
@@ -38,7 +38,6 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_cadeira", (128, 112), "cadeira"),
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
-    (r"world/quarto_varal_[0-3]", (128, 128), "varal de cura com 0 a 3 lotes pendurados"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
     (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
     (r"pc/app_(?:papo|feira|loja|desligar)", (24, 24), "ícone da área de trabalho"),

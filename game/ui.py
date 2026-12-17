@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("adubo", "Adubo"), ("prensado", "Prensado"),
@@ -170,25 +170,6 @@ STAGE_ICONS = [("semente", "semente"), ("muda", "broto"), ("vegetativo", "folha"
                ("floracao", "bud"), ("pronta", "estrela")]
 STAGE_INDEX = {"semente": 0, "muda": 1, "vegetativo": 2, "pre_floracao": 3, "floracao": 3,
                "pronta": 4, "passou": 4, "morta": -1}
-
-
-def draw_varal_tooltip(surf, slots: list[dict]) -> None:
-    """Painel do varal: cada lote, a cor de agora, a próxima e quanto falta."""
-    from game.cure import TOP, progress, need_hours
-    w, h = 158, 22 + 22 * len(slots)
-    x, y = INTERNAL_W - w - 6, 74
-    surf.blit(frame("papel", w, h), (x, y))
-    ink(surf, "Varal de cura", (x + 10, y + 6))
-    for i, s in enumerate(slots):
-        ry = y + 20 + i * 22
-        tier = s["stars"]
-        tx = text(surf, f"★{s['grams']:.0f} g", (x + 10, ry), C(TIER_COLORS[tier])).right
-        if tier >= TOP:
-            ink(surf, "dourada, pronta", (tx + 6, ry), INK_MUTED)
-            continue
-        left = max(0, need_hours(tier) - s["hours"])
-        ink(surf, f"→ {TIER_NAMES[tier + 1]} em {left // 24}d {left % 24}h", (tx + 6, ry), INK_MUTED)
-        bar(surf, x + 10, ry + 12, w - 20, progress(s), C(TIER_COLORS[tier + 1]))
 
 
 def draw_plant_tooltip(surf, plant) -> None:

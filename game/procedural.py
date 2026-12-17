@@ -416,45 +416,6 @@ def _chair():
     return finish(s, rim=0), o
 
 
-VARAL_SIZE = (128, 128)
-
-
-def varal(n: int) -> pygame.Surface:
-    """Varal de cura com n lotes pendurados (0-3). Usa a arte quarto_varal_<n> se existir; senão, um provisório."""
-    img = world_png(f"quarto_varal_{n}", VARAL_SIZE)
-    return img if img is not None else _varal(n)
-
-
-def _varal(n: int) -> pygame.Surface:
-    """Provisório: varal de chão dobrável paralelo à parede da janela, varetas brancas, maços pendurados."""
-    s = pygame.Surface(VARAL_SIZE, pygame.SRCALPHA)
-    white, shade, dark = C("#d8d4c8"), C("#9a968a"), C("#3a3630")
-    lx, rx, foot, top = 22, 106, 118, 52           # pés da esquerda e da direita; altura das varetas
-    def along(x):                                   # paralelo à parede da direita: desce 1 a cada 2
-        return (x - lx) // 2
-    for x0 in (lx, rx):                             # pernas em X de cada lado
-        y0 = foot + along(x0) - 22
-        pygame.draw.line(s, dark, (x0 - 8, y0 + 1), (x0 + 6, top + along(x0) - 1), 4)
-        pygame.draw.line(s, dark, (x0 + 8, y0 + 1), (x0 - 6, top + along(x0) - 1), 4)
-        pygame.draw.line(s, white, (x0 - 8, y0), (x0 + 6, top + along(x0) - 2), 2)
-        pygame.draw.line(s, shade, (x0 + 8, y0), (x0 - 6, top + along(x0) - 2), 2)
-    for i in range(3):                              # 3 varetas, da de trás para a da frente
-        dy = top + i * 7 - 6
-        pygame.draw.line(s, dark, (lx, dy + along(lx) + 1), (rx, dy + along(rx) + 1), 3)
-        pygame.draw.line(s, white, (lx, dy + along(lx)), (rx, dy + along(rx)), 2)
-    leaf, bud, stem = ramp("#24552a", "#357a35", "#4f9e3e", "#7cc85a"), C("#9ac85a"), C("#5a4a2a")
-    for i in range(n):                              # maço de cabeça para baixo em cada vareta
-        cx = lx + 18 + i * 26
-        cy = top + i * 7 - 6 + along(cx)
-        pygame.draw.line(s, stem, (cx, cy), (cx, cy + 8), 2)
-        for k, (ox, oy, r) in enumerate([(0, 14, 7), (-5, 20, 5), (5, 21, 5), (0, 27, 5), (-3, 32, 3), (3, 33, 3)]):
-            pygame.draw.circle(s, leaf[1], (cx + ox, cy + oy), r)
-            pygame.draw.circle(s, leaf[3 if k % 2 else 2], (cx + ox - 1, cy + oy - 1), max(1, r - 2))
-        pygame.draw.circle(s, bud, (cx - 1, cy + 12), 2)
-        pygame.draw.rect(s, C("#b08a5a"), (cx - 2, cy - 2, 4, 5))   # pregador
-    return s
-
-
 def fan() -> pygame.Surface | None:
     """Ventilador de chão (só existe como arte; sem PNG, não aparece)."""
     return world_png("quarto_ventilador", (64, 96))

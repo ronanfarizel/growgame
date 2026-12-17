@@ -10,9 +10,7 @@ from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
-                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE, VARAL_POS,
-                         VARAL_SLOTS, TIER_NAMES)
-from game import cure
+                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE)
 from game.iso import screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -51,7 +49,6 @@ class GameScene(Scene):
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
         self.fan_img = procedural.fan()
-        self.varal_imgs = [procedural.varal(n) for n in range(VARAL_SLOTS + 1)]
         self.sun = procedural.glow(64, (8, 7, 3), 0.5)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
@@ -133,8 +130,6 @@ class GameScene(Scene):
             self.game.push(PCScene(self.game, self))
         elif obj == "timer":
             self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
-        elif obj == "varal":
-            self.float_at(cure.hang(self.world), cx, cy, 62)
         elif isinstance(obj, Pot):
             msg = self.world.use_tool(ui.TOOLS[self.tool][0], obj)
             self.float_at(msg, cx, cy, 62)
@@ -162,9 +157,6 @@ class GameScene(Scene):
             return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
-        if obj == "varal":
-            self.float_at(cure.collect(self.world), t[0] + 0.5, t[1] + 0.5, 62)
-            return
         if not isinstance(obj, Pot) or obj.plant is None:
             self.float_at("Chegue perto de uma planta", self.player.x, self.player.y, 52)
             return
@@ -180,11 +172,6 @@ class GameScene(Scene):
         if obj == "timer":
             nxt = 12 if self.world.photoperiod == 18 else 18
             return f"Timer → {nxt}/{24 - nxt}"
-        if obj == "varal":
-            lot = cure.next_to_hang(self.world.inv)
-            if len(self.world.varal) >= VARAL_SLOTS:
-                return "Varal cheio"
-            return f"Pendurar {lot['grams']:.0f} g {TIER_NAMES[lot['stars']]}" if lot else "Varal: nada para curar"
         if not isinstance(obj, Pot):
             return ""
         tool, pl = ui.TOOLS[self.tool][0], obj.plant
@@ -389,8 +376,6 @@ class GameScene(Scene):
         items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
         items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
-        if self.world.inv.varal:
-            items.append((depth(VARAL_POS[0] + 0.5, VARAL_POS[1] + 0.5), "varal", None))
         if self.fan_img is not None:
             items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
         if w.has_timer:
@@ -409,8 +394,7 @@ class GameScene(Scene):
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
                 obj = w.object_at(*t)
-                extra = (("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else
-                         ("Q", "recolher") if obj == "varal" and w.varal else None)
+                extra = ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra)
         elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
             px, py = cam.to_screen(self.player.x, self.player.y)
@@ -423,8 +407,6 @@ class GameScene(Scene):
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
             ui.draw_plant_tooltip(hud, pot.plant)
-        elif pot == "varal" and w.varal and not self.show_help:
-            ui.draw_varal_tooltip(hud, w.varal)
         ui.draw_hotbar(hud, self.tool, w)
         ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
@@ -471,13 +453,6 @@ class GameScene(Scene):
 
     def _draw_chair(self, surf, _):
         self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
-
-    def _draw_varal(self, surf, _):
-        x, y = self._foot(VARAL_POS[0] + 0.5, VARAL_POS[1] + 0.5)
-        img = self.varal_imgs[min(len(self.world.varal), VARAL_SLOTS)]
-        r = img.get_rect(midbottom=(x, y + 8 * A))
-        surf.blit(img, r)
-        self._anchors[VARAL_POS] = (x, r.top + 10 * A)
 
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)

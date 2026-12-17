@@ -81,9 +81,9 @@ LOWER_ACCEPT_BASE = {1: 0.55, 2: 0.20, 3: 0.05}
 LOWER_ACCEPT_REP = 0.20                  # + até 20% com reputação 100
 LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS = 0.10, 3   # chega a 3 h ou menos do prazo final: +10%
 LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.90
-# Varal de cura (game/cure.py): na Loja, trancado até a reputação VARAL_REP
-VARAL_PRICE, VARAL_REP, VARAL_SLOTS = 250, 50, 3
-CURE_DAYS = {1: 2, 2: 3, 3: 5}           # dias no varal para subir de cada cor (vermelha, verde, azul)
+# Varal de cura (game/cure.py): item da Loja, trancado até a primeira colheita azul
+VARAL_PRICE = 250
+CURE_DAYS = {1: 2, 2: 3, 3: 5}           # dias para um lote subir de cada cor (vermelha, verde, azul); só 1 vez
 
 # Loja: tudo chega pelo correio, no mínimo SHOP_DELIVERY_HOURS depois da compra.
 SHOP_DELIVERY_HOURS = 5
@@ -125,7 +125,6 @@ BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
 CHAIR_POS = (1, 4)
 FAN_POS = (0, 5)              # ventilador de chão, ao lado da escrivaninha
-VARAL_POS = (5, 4)            # varal de cura (quando comprar), perto da cama
 WINDOW_PIECE = 4              # pedaço da parede da direita com a janela
 POSTER_PIECE = 2              # pedaço da parede da esquerda com o pôster
 PLAYER_START = (4.3, 3.2)

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, asdict
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
                          FERT_PACK, FERT_PACK_PRICE, POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
-                         VARAL_REP, CURE_DAYS)
+                         CURE_DAYS)
 
 
 @dataclass
@@ -93,10 +93,10 @@ def shop_items(world) -> list[dict]:
                       "preco": TESOURA_PRICE, "ok": not coming})
     if not inv.varal:
         coming = _pending(world, "varal")
-        locked = world.market.rep < VARAL_REP
+        locked = not world.stats.get("colheu_azul")
         items.append({"id": "varal", "rotulo": "Varal de cura",
-                      "desc": f"Libera com reputação {VARAL_REP}" if locked else "A caminho" if coming else
-                      f"Cura e sobe a cor ({'/'.join(str(d) for d in CURE_DAYS.values())} dias)",
+                      "desc": "Libera depois de colher uma azul" if locked else "A caminho" if coming else
+                      f"A gaveta cura e sobe 1 cor ({'/'.join(str(d) for d in CURE_DAYS.values())} dias)",
                       "preco": VARAL_PRICE, "ok": not (locked or coming)})
     coming_pots = sum(1 for d in world.market.deliveries if d["item"] == "vaso")
     full = len(world.pots) + coming_pots >= len(POT_SLOTS)

@@ -171,7 +171,7 @@ def lower_offer(world, order: Order) -> tuple[int, float] | None:
 def _take(inv, order: Order, lower: bool = False) -> float:
     """Tira do estoque as gramas do pedido e guarda no pedido o que foi (cor e lotes)."""
     pick = _pick(inv, order, lower)
-    order.sent_lots = [{"genetic": lot["genetic"], "grams": round(use, 1), "stars": lot["stars"]} for lot, use in pick]
+    order.sent_lots = [{**lot, "grams": round(use, 1)} for lot, use in pick]   # guarda a cura (se voltar)
     order.sent_tier = min((lot["stars"] for lot, _ in pick), default=None)
     for lot, use in pick:
         lot["grams"] = round(lot["grams"] - use, 1)

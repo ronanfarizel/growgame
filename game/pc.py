@@ -10,6 +10,7 @@ from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
 from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name
+from game import cure
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -425,7 +426,9 @@ class PCScene(Scene):
         for tier in sorted({h["stars"] for h in inv.harvest}, reverse=True):     # quanto tem de cada cor
             g = sum(h["grams"] for h in inv.harvest if h["stars"] == tier)
             x = _ink(s, f"★{g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
-        _ink(s, f"· zip lock {inv.ziplock} · {tes} · motoboy $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
+        cur = sum(1 for h in inv.harvest if cure.curing(h)) if inv.varal else 0
+        extra = f" · curando {cur}" if cur else ""
+        _ink(s, f"· zip lock {inv.ziplock} · {tes}{extra} · motoboy $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 27), (body.right - 5, body.y + 27))
         rows = self.chat_rows()
         self.rows = []

@@ -1,73 +1,88 @@
 from game import cure
-from game.config import CURE_DAYS, VARAL_PRICE, VARAL_REP, VARAL_POS, VARAL_SLOTS
+from game.config import CURE_DAYS, VARAL_PRICE
 from game.economy import buy, receive, shop_items
+from game.plant import Plant
 from game.world import World
 
 
-def _world(lots=((1, 18.0), (2, 10.0), (3, 4.0))):
+def _world(lots=((1, 18.0),), varal=True):
     w = World()
-    w.inv.varal = True
+    w.inv.varal = varal
     w.inv.harvest = [{"genetic": "rapida", "grams": g, "stars": t} for t, g in lots]
     return w
 
 
 def _hours(w, n):
+    msgs = []
     for _ in range(n):
         w.update(60, speed=1)
+        msgs += w.events
         w.events.clear()
+    return msgs
 
 
-def test_loja_tranca_o_varal_ate_a_reputacao():
+def test_varal_trancado_ate_colher_uma_azul():
     w = World()
-    w.inv.money = 1000
+    w.inv.money, w.inv.tesoura = 1000, True
     item = next(i for i in shop_items(w) if i["id"] == "varal")
-    assert not item["ok"] and str(VARAL_REP) in item["desc"]
+    assert not item["ok"] and "azul" in item["desc"]
     assert buy(w, "varal") == "Indisponível."
-    w.market.rep = VARAL_REP
+    w.pots[0].plant = Plant("rapida", stage="pronta")
+    w.pots[0].plant.flower_light = {"2": 10}                 # floração no LED: sai azul
+    w.pots[0].plant.health_sum, w.pots[0].plant.health_n = 1.0, 1
+    assert "azul" in w.use_tool("mao", w.pots[0])
     assert buy(w, "varal").startswith("Pedido feito") and w.inv.money == 1000 - VARAL_PRICE
     receive(w, "varal")
-    assert w.inv.varal and w.object_at(*VARAL_POS) == "varal"
-    assert not any(i["id"] == "varal" for i in shop_items(w))
+    assert w.inv.varal and not any(i["id"] == "varal" for i in shop_items(w))
 
 
-def test_sem_varal_o_quadrado_fica_livre():
-    w = World()
-    assert w.object_at(*VARAL_POS) is None and VARAL_POS not in w.interactables()
-
-
-def test_pendura_a_pior_cor_primeiro_e_cabe_3():
-    w = _world(lots=((2, 10.0), (1, 5.0), (1, 18.0), (4, 3.0)))
-    assert "18 g vermelha" in cure.hang(w)
-    assert "5 g vermelha" in cure.hang(w)
-    assert "10 g verde" in cure.hang(w)
-    assert len(w.varal) == VARAL_SLOTS and "cheio" in cure.hang(w)
-    assert [h["stars"] for h in w.inv.harvest] == [4]          # a dourada não vai para o varal
-
-
-def test_cura_sobe_uma_cor_por_vez_sem_perder_peso():
-    w = _world(lots=((1, 18.0),))
-    cure.hang(w)
-    _hours(w, CURE_DAYS[1] * 24 - 1)
-    assert w.varal[0]["stars"] == 1
-    _hours(w, 1)
-    assert w.varal[0]["stars"] == 2 and w.varal[0]["hours"] == 0
-    _hours(w, CURE_DAYS[2] * 24 + CURE_DAYS[3] * 24)
-    assert w.varal[0]["stars"] == 4 and w.varal[0]["grams"] == 18.0
-    _hours(w, 48)
-    assert w.varal[0]["stars"] == 4                            # dourada para
-
-
-def test_recolher_perde_so_a_subida_em_andamento():
-    w = _world(lots=((1, 18.0),))
-    cure.hang(w)
-    _hours(w, CURE_DAYS[1] * 24 + 10)
-    assert "18 g" in cure.collect(w)
-    assert w.varal == [] and w.inv.harvest == [{"genetic": "rapida", "grams": 18.0, "stars": 2}]
-
-
-def test_save_guarda_o_varal():
+def test_varal_nao_ocupa_o_quarto():
     w = _world()
-    cure.hang(w)
+    assert "varal" not in [w.object_at(c, r) for c in range(6) for r in range(6)]
+
+
+def test_sem_varal_nada_cura():
+    w = _world(varal=False)
+    _hours(w, CURE_DAYS[1] * 24 + 5)
+    assert w.inv.harvest[0]["stars"] == 1
+
+
+def test_cada_lote_sobe_so_uma_cor_sem_perder_peso():
+    w = _world(lots=((1, 18.0), (2, 10.0), (3, 4.0), (4, 2.0)))
+    _hours(w, CURE_DAYS[1] * 24 - 1)
+    assert [h["stars"] for h in w.inv.harvest] == [1, 2, 3, 4]
+    msgs = _hours(w, 1)
+    assert [h["stars"] for h in w.inv.harvest] == [2, 2, 3, 4] and any("virou verde" in m for m in msgs)
+    _hours(w, CURE_DAYS[3] * 24)                              # tempo de sobra para tudo
+    assert [h["stars"] for h in w.inv.harvest] == [2, 3, 4, 4]   # vermelha parou no verde
+    assert [h["grams"] for h in w.inv.harvest] == [18.0, 10.0, 4.0, 2.0]
+    assert all(not cure.curing(h) for h in w.inv.harvest)
+
+
+def test_lote_devolvido_nao_cura_de_novo():
+    from game.orders import Order, answer
+    import game.orders as om
+    w = _world(lots=((1, 30.0),))
+    _hours(w, CURE_DAYS[1] * 24)                              # vira verde, já curado
+    w.inv.ziplock, w.inv.money = 3, 100
+    now = w.abs_hour
+    o = Order(id=1, buyer="T", grams=10, min_stars=3, genetic=None, price_g=6.0, created=now,
+              answer_by=now + 4, deliver_by=now + 20)
+    w.market.orders.append(o)
+    answer(w, 1, "inferior")
+    old_base, old_min, old_rep = om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP
+    om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = {1: -5.0}, -5.0, 0.0   # força devolver
+    try:
+        _hours(w, 4)
+    finally:
+        om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = old_base, old_min, old_rep
+    assert o.status == "devolveu"
+    _hours(w, CURE_DAYS[2] * 24 + 2)
+    assert all(h["stars"] == 2 for h in w.inv.harvest)
+
+
+def test_save_guarda_a_cura_em_andamento():
+    w = _world()
     _hours(w, 5)
     w2 = World.from_dict(w.to_dict())
-    assert w2.inv.varal and w2.varal == w.varal and w2.varal[0]["hours"] == 5
+    assert w2.inv.varal and w2.inv.harvest[0]["cura_h"] == 5

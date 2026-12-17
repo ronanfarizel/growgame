@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS,
-                         TIER_NAMES, VARAL_POS)
+                         TIER_NAMES)
 from game import cure, encounters, orders
 from game.economy import Inventory
 from game.orders import Market
@@ -23,7 +23,8 @@ class Pot:
 
 
 def new_stats() -> dict:
-    return {"colheitas": 0, "colhido_g": 0.0, "vendas": 0, "vendido_g": 0.0, "faturado": 0.0}
+    return {"colheitas": 0, "colhido_g": 0.0, "vendas": 0, "vendido_g": 0.0, "faturado": 0.0,
+            "colheu_azul": False}            # libera o varal de cura na Loja
 
 
 class World:
@@ -39,7 +40,6 @@ class World:
         self.enc: dict = {"last": {}, "seen": []}   # encontros no quarto: quando cada um veio por último
         self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
         self.stats = new_stats()                    # para o resumo (fim da demo)
-        self.varal: list = []                       # lotes no varal de cura: [{"genetic", "grams", "stars", "hours"}]
 
     def note_sale(self, grams: float, money: float) -> None:
         self.stats["vendas"] += 1
@@ -69,16 +69,13 @@ class World:
             return "cadeira"
         if (c, r) == FAN_POS:
             return "ventilador"
-        if (c, r) == VARAL_POS and self.inv.varal:
-            return "varal"
         return None
 
     def blocked(self, c: int, r: int) -> bool:
         return not self.inside(c, r) or self.object_at(c, r) is not None
 
     def interactables(self) -> list[tuple[int, int]]:
-        return ([(p.col, p.row) for p in self.pots] + [DESK_POS] + ([SWITCH_POS] if self.has_timer else [])
-                + ([VARAL_POS] if self.inv.varal else []))
+        return [(p.col, p.row) for p in self.pots] + [DESK_POS] + ([SWITCH_POS] if self.has_timer else [])
 
     def add_pot(self) -> None:
         used = {(p.col, p.row) for p in self.pots}
@@ -165,6 +162,8 @@ class World:
                     grams = round(grams * HAND_HARVEST_GRAMS, 1)
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
                 self.stats["colheitas"] += 1
+                if stars >= 3:
+                    self.stats["colheu_azul"] = True
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
@@ -201,7 +200,6 @@ class World:
             "enc": self.enc,
             "pending_encounter": self.pending_encounter,
             "stats": self.stats,
-            "varal": self.varal,
         }
 
     @classmethod
@@ -219,7 +217,6 @@ class World:
         w.enc = d.get("enc", {"last": {}, "seen": []})
         w.pending_encounter = d.get("pending_encounter")
         w.stats = {**new_stats(), **d.get("stats", {})}
-        w.varal = d.get("varal", [])
         if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
             for p, slot in zip(w.pots, POT_SLOTS):
                 p.col, p.row = slot
