@@ -46,6 +46,7 @@ class GameScene(Scene):
         super().__init__(game)
         self.sprites = Sprites()
         self.bg, self.bg_origin = procedural.room_background()
+        self.bg_night = procedural.room_background(night=True)[0]      # a janela com céu de noite
         self.pot_img = procedural.pot()
         self.pot_empty = procedural.pot_empty(self.pot_img)
         self.bed_img = procedural.bed()
@@ -173,7 +174,7 @@ class GameScene(Scene):
 
     def near_window(self) -> bool:
         """Perto da parede da janela (o tile embaixo dela)."""
-        return self.player.dist_to_tile(WINDOW_PIECE, 0) <= REACH + 0.4
+        return min(self.player.dist_to_tile(WINDOW_PIECE + k, 0) for k in (0, 1)) <= REACH + 0.4
 
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
@@ -374,7 +375,8 @@ class GameScene(Scene):
         cam, w = self.camera, self.world
         surf.fill((20, 17, 22))
         x0, y0 = cam.to_screen(0, 0)
-        surf.blit(self.bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
+        bg = self.bg if self.daytime else self.bg_night
+        surf.blit(bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
         self._draw_glow(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.tool_id != "prensado" else None

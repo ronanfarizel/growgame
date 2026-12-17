@@ -16,15 +16,21 @@ from game.hudart import frame, keycap, CREAM
 C = pygame.Color
 FRAMES = 12
 FPS = 6                          # 12 quadros a 6 por segundo: a cortina vai e volta em 2 s
-WIN = pygame.Rect(0, 0, 520, 430)
-WIN.center = (560, 340)
+SCREEN_H = 720                   # a arte enche a altura da tela; os lados repetem uma tábua da própria parede
+BOARD_STRIP = (26, 36)           # uma tábua inteira na arte de 520x430 (x de uma fresta, largura)
+WIN = pygame.Rect(0, 0, 680, 562)
+WIN.center = (420, 340)
 
 
-def load_frames() -> list[pygame.Surface]:
-    """Quadros da arte (todos os 12 ou nenhum)."""
+def load_frames(night: bool = False) -> list[pygame.Surface]:
+    """Quadros da arte (todos os 12 ou nenhum). De noite usa janela_noite_* se existir."""
+    if night and (ASSETS / "png" / "inspecao" / "janela_noite_00.png").exists():
+        pre = "janela_noite_"
+    else:
+        pre = "janela_"
     out = []
     for i in range(FRAMES):
-        p = ASSETS / "png" / "inspecao" / f"janela_{i:02d}.png"
+        p = ASSETS / "png" / "inspecao" / f"{pre}{i:02d}.png"
         if not p.exists():
             return []
         out.append(pygame.image.load(str(p)))
@@ -43,8 +49,24 @@ class WindowScene:
         self.game, self.gs = game, game_scene
         self.t = 0.0
         self.bg = pygame.transform.scale_by(art.background(), 2)
-        self.frames = [pygame.transform.scale_by(f, min(WIN.w / f.get_width(), WIN.h / f.get_height()))
-                       for f in load_frames()]
+        raw = load_frames(sun_strength(game_scene.world.clock.minutes) <= 0)
+        self.frames = [pygame.transform.scale_by(f, SCREEN_H / f.get_height()) for f in raw]
+        if self.frames:
+            self.bg = self._wall_from(raw[0])
+
+    def _wall_from(self, art_frame: pygame.Surface) -> pygame.Surface:
+        """Fundo: a tábua da borda da arte repetida na tela toda, alinhada com as frestas da arte."""
+        k = SCREEN_H / art_frame.get_height()
+        x0, bw = BOARD_STRIP
+        strip = pygame.transform.scale_by(art_frame.subsurface((x0, 0, bw, art_frame.get_height())), k)
+        out = pygame.Surface((INTERNAL_W * 2, SCREEN_H))
+        fx = WIN.centerx - self.frames[0].get_width() // 2 + round(x0 * k)     # fresta da arte na tela
+        sw = strip.get_width()
+        x = fx - ((fx // sw) + 1) * sw
+        while x < out.get_width():
+            out.blit(strip, (x, 0))
+            x += sw
+        return out
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e):
@@ -61,7 +83,7 @@ class WindowScene:
         k = sun_strength(self.gs.world.clock.minutes)
         if self.frames:
             img = self.frames[int(self.t * FPS) % FRAMES]
-            surf.blit(img, img.get_rect(center=WIN.center))
+            surf.blit(img, img.get_rect(midtop=(WIN.centerx, 0)))
         else:
             self._draw_code(surf, k)
         if k > 0:                                                   # o sol entrando no quarto

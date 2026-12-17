@@ -132,9 +132,9 @@ BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
 CHAIR_POS = (1, 4)
 FAN_POS = (0, 5)              # ventilador de chão, ao lado da escrivaninha
-WINDOW_PIECE = 2              # pedaço da parede da direita com a janela (em cima do canto do cultivo)
-# Vão da janela por onde o sol entra: ao longo da parede (c) e altura em fração da parede (0 piso, 1 teto)
-WINDOW_OPENING = (2.14, 2.58, 0.40, 0.76)
+WINDOW_PIECE = 2              # 1º pedaço da parede da direita com a janela grande (ocupa este e o seguinte)
+# Vão (vidro) da janela por onde o sol entra: ao longo da parede (c) e altura em fração da parede (0 piso, 1 teto)
+WINDOW_OPENING = (2.36, 3.69, 0.35, 0.74)
 SUN_DROP = 67                 # px de altura na parede por tile que o raio avança para dentro do quarto
 POSTER_PIECE = 2              # pedaço da parede da esquerda com o pôster
 PLAYER_START = (4.3, 3.2)

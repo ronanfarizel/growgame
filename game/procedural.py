@@ -24,6 +24,8 @@ WORLD_PNG = ASSETS / "png" / "world"
 # Arte de piso e parede (tools/piso_parede.py): um pedaço por posição ao longo de cada parede,
 # do canto para fora. Mofo e janela em cima do cultivo, tomada atrás do ventilador.
 WALL_PIECES_R = ["extra_1", "mancha_c", "janela", "rachadura", "mancha_b", "lisa"]       # c = 0..5
+# Janela grande (2 pedaços, dia e noite) no lugar de WINDOW_PIECE e do seguinte, se a arte existir
+BIG_WINDOW = "janela_grande_{}_{}"
 WALL_PIECES_L = ["mancha_a", "extra_3", "poster", "extra_4", "lisa", "tomada"]           # r = 0..5
 FLOOR_BASE = ["taco_a", "taco_b", "taco_c"] * 3 + ["taco_d"]   # o D (tábuas escuras) mais raro
 FLOOR_SPECIAL = {(3, 1): "mancha", (5, 2): "queimado", (1, 5): "solto"}   # o sol de verdade vem da janela (código)
@@ -194,18 +196,28 @@ def _floor_decor(s, ox, oy) -> None:
     pygame.draw.line(s, CLOTH_B[3], (x - 3, y), (x + 3, y - 1))
 
 
-def room_background() -> tuple[pygame.Surface, tuple[int, int]]:
-    """Piso e paredes: usa a arte PNG se estiver completa, senão gera por código."""
-    out = _room_png()
+def room_background(night: bool = False) -> tuple[pygame.Surface, tuple[int, int]]:
+    """Piso e paredes: usa a arte PNG se estiver completa, senão gera por código. night: janela de noite."""
+    out = _room_png(night)
     return out if out is not None else _room_code()
 
 
-def _room_png():
+def wall_pieces_right(night: bool = False) -> list[str]:
+    """Nomes dos pedaços da parede da direita; a janela grande ocupa 2 se a arte existir."""
+    names = list(WALL_PIECES_R)
+    when = "noite" if night else "dia"
+    big = [BIG_WINDOW.format(when, k) for k in (0, 1)]
+    if all((ASSETS / "png" / "world" / f"quarto_parede_dir_{n}.png").exists() for n in big):
+        names[WINDOW_PIECE:WINDOW_PIECE + 2] = big
+    return names
+
+
+def _room_png(night: bool = False):
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
     wsize = (hw, wh + hh)
     base = [world_png(f"quarto_piso_{n}", (tw, th)) for n in FLOOR_BASE]
-    walls_r = [world_png(f"quarto_parede_dir_{n}", wsize) for n in WALL_PIECES_R]
+    walls_r = [world_png(f"quarto_parede_dir_{n}", wsize) for n in wall_pieces_right(night)]
     walls_l = [world_png(f"quarto_parede_esq_{n}", wsize) for n in WALL_PIECES_L]
     if None in base or None in walls_r or None in walls_l:
         return None
