@@ -38,5 +38,5 @@ def test_save_antigo_vai_para_o_quarto():
     d["pots"] = [{"col": 4, "row": 4, "plant": None}, {"col": 2, "row": 4, "plant": None}]
     del d["inv"]["prensado"]
     w2 = World.from_dict(d)
-    assert [(p.col, p.row) for p in w2.pots] == [(2, 2), (1, 2)]
+    assert [(p.col, p.row) for p in w2.pots] == [(2, 1), (2, 2)]
     assert w2.inv.prensado >= 0

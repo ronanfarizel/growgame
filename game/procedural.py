@@ -22,11 +22,11 @@ def _up(s: pygame.Surface) -> pygame.Surface:
 
 WORLD_PNG = ASSETS / "png" / "world"
 # Arte de piso e parede (tools/piso_parede.py): um pedaço por posição ao longo de cada parede,
-# do canto para fora. Mofo perto do cultivo, janela sobre a cama, tomada atrás do ventilador.
-WALL_PIECES_R = ["extra_1", "mancha_c", "mancha_b", "rachadura", "janela", "lisa"]       # c = 0..5
+# do canto para fora. Mofo e janela em cima do cultivo, tomada atrás do ventilador.
+WALL_PIECES_R = ["extra_1", "mancha_c", "janela", "rachadura", "mancha_b", "lisa"]       # c = 0..5
 WALL_PIECES_L = ["mancha_a", "extra_3", "poster", "extra_4", "lisa", "tomada"]           # r = 0..5
 FLOOR_BASE = ["taco_a", "taco_b", "taco_c"] * 3 + ["taco_d"]   # o D (tábuas escuras) mais raro
-FLOOR_SPECIAL = {(3, 1): "mancha", (5, 2): "queimado", (1, 5): "solto", (4, 1): "claro"}
+FLOOR_SPECIAL = {(3, 1): "mancha", (5, 2): "queimado", (1, 5): "solto"}   # o sol de verdade vem da janela (código)
 
 
 def world_png(name: str, size: tuple[int, int] | None = None) -> pygame.Surface | None:

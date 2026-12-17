@@ -1,6 +1,7 @@
 """Cenas: jogo (quarto). O PC fica em pc.py; a tela de inspeção da etapa 2 entra como outra cena."""
 from __future__ import annotations
 
+import math
 import random
 
 import pygame
@@ -10,7 +11,7 @@ from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
-                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_PIECE)
+                         DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP)
 from game.iso import screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -49,7 +50,6 @@ class GameScene(Scene):
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
         self.fan_img = procedural.fan()
-        self.sun = procedural.glow(64, (8, 7, 3), 0.5)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
@@ -498,12 +498,85 @@ class GameScene(Scene):
         k = (t - 0.3) / 0.7 if dich else t
         return s.smoke[min(len(s.smoke) - 1, int(max(0.0, k) * len(s.smoke)))]
 
+    # ---------- sol da janela ----------
+    def _sun(self):
+        """Vão da janela e mancha de sol no piso (pontos de tela) e a força do sol (0-1).
+
+        O raio entra descendo: cada SUN_DROP px de altura na parede viram 1 tile para dentro do quarto (r),
+        e escorrega ao longo de c conforme a hora (de manhã para um lado, à tarde para o outro)."""
+        t = self.world.clock.minutes / 60
+        k = math.sin(math.pi * (t - 6) / 12) if 6 <= t < 18 else 0.0
+        if k <= 0:
+            return None
+        c0, c1, h0, h1 = WINDOW_OPENING
+        slide = (12 - t) * 0.05
+        cam = self.camera
+        win, patch = [], []
+        for c, h in ((c0, h1), (c1, h1), (c1, h0), (c0, h0)):
+            hp = h * WALL_H
+            x, y = cam.to_screen(c, 0)
+            win.append((x, y - hp))
+            patch.append(cam.to_screen(c + slide * hp / SUN_DROP, hp / SUN_DROP))
+        return win, patch, min(1.0, k * 1.3)
+
+    @staticmethod
+    def _hull(pts):
+        pts = sorted(set(pts))
+        def half(seq):
+            out = []
+            for p in seq:
+                while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                         - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                    out.pop()
+                out.append(p)
+            return out
+        lo, hi = half(pts), half(reversed(pts))
+        return lo[:-1] + hi[:-1]
+
+    def _add_poly(self, surf, pts, rgb) -> None:
+        """Soma luz num polígono (fundo preto + BLEND_RGB_ADD)."""
+        r = pygame.Rect(min(p[0] for p in pts), min(p[1] for p in pts), 1, 1)
+        r.width, r.height = int(max(p[0] for p in pts) - r.x) + 2, int(max(p[1] for p in pts) - r.y) + 2
+        tmp = pygame.Surface(r.size)
+        pygame.draw.polygon(tmp, rgb, [(x - r.x, y - r.y) for x, y in pts])
+        surf.blit(tmp, r.topleft, special_flags=pygame.BLEND_RGB_ADD)
+
+    def _draw_sun_floor(self, surf) -> None:
+        sun = self._sun()
+        if sun is None:
+            return
+        _win, patch, k = sun
+        cx = sum(p[0] for p in patch) / 4
+        cy = sum(p[1] for p in patch) / 4
+        for grow, val in ((1.2, 26), (1.0, 50), (0.75, 34)):    # bordas suaves: 3 camadas
+            pts = [(cx + (x - cx) * grow, cy + (y - cy) * grow) for x, y in patch]
+            self._add_poly(surf, pts, (int(val * k), int(val * 0.85 * k), int(val * 0.5 * k)))
+
+    def _draw_sun_beam(self, surf) -> None:
+        """Feixe de luz da janela até o piso, com poeira brilhando no ar."""
+        sun = self._sun()
+        if sun is None:
+            return
+        win, patch, k = sun
+        self._add_poly(surf, self._hull(win + patch), (int(24 * k), int(20 * k), int(10 * k)))
+        inner = [((a[0] * 3 + b[0]) / 4, (a[1] * 3 + b[1]) / 4) for a, b in zip(win + patch, patch + win)]
+        self._add_poly(surf, self._hull(inner), (int(14 * k), int(12 * k), int(6 * k)))
+        rnd = random.Random(7)
+        for i in range(14):                                     # poeira: sobe e desce devagar dentro do feixe
+            u, v = rnd.random(), rnd.random()
+            top = (win[0][0] + (win[1][0] - win[0][0]) * u, win[0][1] + (win[3][1] - win[0][1]) * u)
+            bot = (patch[0][0] + (patch[1][0] - patch[0][0]) * u, patch[0][1] + (patch[2][1] - patch[0][1]) * u)
+            f = (v + math.sin(self.t * 0.3 + i) * 0.05) % 1.0
+            x = top[0] + (bot[0] - top[0]) * f + math.sin(self.t * 0.7 + i * 1.7) * 3
+            y = top[1] + (bot[1] - top[1]) * f
+            b = int(90 * k * (0.5 + 0.5 * math.sin(self.t * 2 + i)))
+            if b > 8:
+                surf.fill((b, b, int(b * 0.7)), (int(x), int(y), A, A), special_flags=pygame.BLEND_RGB_ADD)
+
     def _draw_glow(self, surf) -> None:
         """Luz que soma no piso: sol da janela (de dia) e a mancha embaixo da lâmpada (acesa)."""
         w = self.world
-        if self.daytime:
-            sx, sy = self.camera.to_screen(WINDOW_PIECE + 0.5, 1.1)
-            surf.blit(self.sun, self.sun.get_rect(center=(sx, sy)), special_flags=pygame.BLEND_RGB_ADD)
+        self._draw_sun_floor(surf)
         if not (w.has_timer and w.lamp_on):
             return
         lx, ly = self.camera.to_screen(*LAMP_CENTER)
@@ -526,6 +599,7 @@ class GameScene(Scene):
             gx, gy = cam.to_screen(DESK_POS[0] + 1.0, DESK_POS[1] + 0.4)   # brilho do monitor no escuro
             surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
                       special_flags=pygame.BLEND_RGB_ADD)
+        self._draw_sun_beam(surf)
         if not w.has_timer:
             return
         lx, ly = cam.to_screen(*LAMP_CENTER)

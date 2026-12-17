@@ -118,13 +118,16 @@ ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esquenta
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
-POT_SLOTS = [(2, 2), (1, 2), (2, 1), (1, 1)]  # posições possíveis dos vasos (o 1º já vem)
+POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # posições possíveis dos vasos (o 1º já vem, na luz da janela)
 LAMP_CENTER = (2.0, 2.0)
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
 CHAIR_POS = (1, 4)
 FAN_POS = (0, 5)              # ventilador de chão, ao lado da escrivaninha
-WINDOW_PIECE = 4              # pedaço da parede da direita com a janela
+WINDOW_PIECE = 2              # pedaço da parede da direita com a janela (em cima do canto do cultivo)
+# Vão da janela por onde o sol entra: ao longo da parede (c) e altura em fração da parede (0 piso, 1 teto)
+WINDOW_OPENING = (2.14, 2.58, 0.40, 0.76)
+SUN_DROP = 67                 # px de altura na parede por tile que o raio avança para dentro do quarto
 POSTER_PIECE = 2              # pedaço da parede da esquerda com o pôster
 PLAYER_START = (4.3, 3.2)
