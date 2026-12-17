@@ -1,0 +1,45 @@
+# Gera a demo do Windows e publica no Release do GitHub.
+# Dispara quando sobe uma tag demo-* (ex.: git tag demo-v2 && git push origin demo-v2).
+# Também dá para rodar na mão em Actions > "Demo do Windows" > Run workflow (aí o zip fica só como artefato).
+name: Demo do Windows
+
+on:
+  push:
+    tags: ["demo-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  demo:
+    runs-on: windows-latest
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências (mesmas versões do PC do Ronan)
+        run: python -m pip install pygame-ce==2.5.8 pyinstaller==6.22.3 pytest
+      - name: Testes
+        run: python -m pytest -q
+      - name: Gera a demo
+        run: python tools/gerar_exe.py --demo
+      - name: Guarda o zip (artefato)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrowGame_Demo
+          path: dist/GrowGame_Demo.zip
+      - name: Publica no Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GrowGame Demo ${{ github.ref_name }}
+          files: dist/GrowGame_Demo.zip
+          body: |
+            Baixe o GrowGame_Demo.zip, extraia e abra o GrowGame_Demo.exe (não precisa instalar nada).
+            Se o Windows avisar "O Windows protegeu o computador": "Mais informações" > "Executar assim mesmo".
+            Teclas: WASD anda · E interage · Q inspeciona a planta · 1-7 ferramentas · H ajuda · F5 salva · F9 carrega · Esc sai
