@@ -287,7 +287,7 @@ def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:
 def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None,
                 key: str = "E", roda: tuple[int, int] | None = None) -> None:
     """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar).
-    roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "roda do mouse i/n"."""
+    roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "alternar ação i/n"."""
     k = keycap(key)
     w = k.get_width() + pixfont.width(label) + 18
     k2 = keycap(extra[0]) if extra else None
@@ -305,7 +305,7 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
         surf.blit(k2, (x2, r.y + 5))
         text(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
     if roda:
-        text(surf, f"roda do mouse {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
+        text(surf, f"alternar ação {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
 
 
 # ---------------------------------------------------------------- textos flutuantes e faixa
