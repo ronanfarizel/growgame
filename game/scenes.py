@@ -266,7 +266,7 @@ class GameScene(Scene):
             elif ev.key == pygame.K_F5:
                 self.sync_world()
                 p = savefile.save(self.world)
-                self.say(f"Jogo salvo ({p.name})")
+                self.say("Jogo salvo (no navegador)" if savefile.WEB else f"Jogo salvo ({p.name})")
             elif ev.key == pygame.K_F9:
                 w = savefile.load()
                 if w:

@@ -40,3 +40,23 @@ def test_save_antigo_vai_para_o_quarto():
     w2 = World.from_dict(d)
     assert [(p.col, p.row) for p in w2.pots] == [(2, 1), (2, 2)]
     assert w2.inv.prensado >= 0
+
+
+def test_save_no_navegador_vai_para_o_localstorage(monkeypatch):
+    store = {}
+
+    class FakeStorage:
+        def setItem(self, k, v):
+            store[k] = v
+
+        def getItem(self, k):
+            return store.get(k)
+
+    monkeypatch.setattr(save, "WEB", True)
+    monkeypatch.setattr(save, "_storage", lambda: FakeStorage())
+    assert save.load() is None
+    w = World()
+    w.lamp_level = 1
+    save.save(w)
+    assert save.WEB_KEY in store
+    assert save.load().to_dict() == w.to_dict()

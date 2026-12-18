@@ -4,6 +4,7 @@ Rodar:  .venv\\Scripts\\python main.py
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 
@@ -92,7 +93,21 @@ class Game:
             self.step(pygame.event.get(), dt)
         pygame.quit()
 
+    async def run_async(self) -> None:
+        """Mesmo loop, devolvendo a vez ao navegador a cada quadro (versão web, pygbag)."""
+        while self.running:
+            dt = min(self.clock.tick(FPS) / 1000, 0.1)
+            self.step(pygame.event.get(), dt)
+            await asyncio.sleep(0)
+
+
+async def main() -> None:
+    await Game().run_async()
+
 
 if __name__ == "__main__":
-    Game().run()
-    sys.exit(0)
+    if sys.platform == "emscripten":      # navegador
+        asyncio.run(main())
+    else:
+        Game().run()
+        sys.exit(0)

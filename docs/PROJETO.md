@@ -17,8 +17,12 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m pytest -q                 # testes (precisam passar antes de todo commit)
 .venv\Scripts\python tools\checar_arte.py         # confere toda a arte (0 erros)
 .venv\Scripts\python tools\gerar_exe.py --demo    # demo do Windows -> dist\GrowGame_Demo\ + .zip
+.venv\Scripts\python -m pip install pygbag          # só para a versão de navegador (uma vez)
+.venv\Scripts\python tools\gerar_web.py --demo    # demo de navegador -> build\web_src\build\web\ (--servir abre em localhost:8000)
 ```
 Teclas de debug: **F2** acelera o tempo (x1, x10, x60), **F5/F9** salva/carrega, **H** ajuda.
+Versão de navegador (pygbag): o save fica no localStorage do site e não há música (a pasta musica/ não vai junto).
+No código, `sys.platform == "emscripten"` indica que está no navegador; o loop usa `Game.run_async()` lá.
 A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada tag `demo-*` (ex.: `demo-v2`).
 
 ## Como se joga (estado atual)
