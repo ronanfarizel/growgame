@@ -470,18 +470,22 @@ def chair_seated(back: pygame.Surface) -> tuple[pygame.Surface, tuple[int, int]]
     w, h = chair_img.get_size()
     seat = chair_img.copy()
     for x in range(w):
-        for y in range(60):
+        for y in range(66):
             c = chair_img.get_at((x, y))
             grey = c.a and (c.b - c.r) < 40
-            if ((28 <= x <= 70 and y < 47) or (36 <= x <= 62 and 41 <= y < 50)
-                    or (72 <= x <= 99 and 26 <= y <= 46) or (32 <= x <= 54 and 44 <= y <= 57 and grey)):
+            if ((28 <= x <= 70 and y < 47) or (36 <= x <= 62 and 41 <= y < 50) or (72 <= x <= 99 and 26 <= y <= 46)
+                    or (28 <= x <= 58 and 42 <= y <= 63 and grey) or (x < 47 and y < 66)):
                 seat.set_at((x, y), (0, 0, 0, 0))
     out = pygame.Surface((w, h + SEAT_TOP), pygame.SRCALPHA)
     out.blit(seat, (0, SEAT_TOP))
-    sx, sy = 64, 56 + SEAT_TOP                                   # centro do assento
+    sx, sy = 66, 58 + SEAT_TOP                                   # centro do assento
     out.blit(back.subsurface(pygame.Rect(0, 0, 64, 74)), (sx - 32, sy - 74))
-    rest = pygame.transform.flip(chair_img.subsurface(pygame.Rect(28, 0, 43, 47)), True, False)
-    out.blit(rest, (sx - 14, sy - 34))
+    rest = pygame.transform.flip(chair_img.subsurface(pygame.Rect(28, 0, 43, 47)), True, False).copy()
+    rest.fill((150, 150, 165, 255), special_flags=pygame.BLEND_RGBA_MULT)     # o verso do encosto, mais escuro
+    rx, ry = sx - 21, sy - 38
+    pygame.draw.rect(out, (46, 48, 58), (sx - 3, ry + 40, 6, 10))              # haste do encosto até o assento
+    pygame.draw.rect(out, (70, 72, 84), (sx - 2, ry + 40, 2, 10))
+    out.blit(rest, (rx, ry))
     return out, (w // 2, h - 2 * HH * ART_SCALE + SEAT_TOP)
 
 
