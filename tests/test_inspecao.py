@@ -57,7 +57,7 @@ def test_todos_os_estados_tem_texto_e_arte_provisoria():
         assert st in diagnose.BUD_TEXT
         for gen in ("rapida", "lenta"):
             assert inspect_art.bud(st, gen).get_size() == (160, 160)
-    assert inspect_art.lupa().get_size() == (192, 192)
+    assert inspect_art.lupa().get_size() == inspect_art.LUPA_SIZE
     assert inspect_art.background().get_size() == (640, 360)
     assert inspect_art.lupa().get_at(inspect_art.LENS_CENTER).a == 0      # vidro vazado
 

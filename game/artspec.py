@@ -10,7 +10,7 @@ import re
 GENS = ["prensado", "rapida", "lenta"]
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
-LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada"]
+LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "fungo", "mofo"]   # pragas: ainda sem mecânica
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
              "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
@@ -43,6 +43,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
+    (r"hud/conta_(?:banco|aluguel|luz|internet|mercado|salario|boleto_vencido|notificacao|calendario)", (24, 24),
+     "ícone das contas do mês (pronto, ainda sem uso no jogo)"),
     (r"inspecao/janela_(?:noite_)?(?:0\d|1[01])", (444, 347), "janela de perto (dia e noite), 12 quadros da cortina"),
     (r"inspecao/janela_hora_(?:madrugada|amanhecer|manha|meio_dia|tarde|por_do_sol|anoitecer|noite)(?:_cortina)?",
      (331, 347), "janela de perto por horário (cena sem a cortina, e a cortina sozinha)"),
@@ -51,12 +53,14 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),
     (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
-    (r"inspecao/lupa", (192, 192), "moldura da lupa (círculo transparente de 160 no meio)"),
+    (r"inspecao/lupa", (288, 288), "lupa com cabo (vidro transparente de raio 80, centro em 112,112)"),
     (r"retratos/(?:eu|motoboy|vizinha|comprador)(?:_(?:neutro|desconfiado|sem_graca|negociando|rindo|esperta|brava|feliz))?",
      (160, 224), "retrato do diálogo: meio corpo com gesto, olhando para a direita"),
     (r"retratos/(?:eu|motoboy|vizinha|comprador)_anim", (640, 448),
      "retrato animado: 4x2 quadros de 160x224 (tools/retrato_anim.py gera junto o .json)"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
+    (r"cenas/intro_[0-3]", (640, 360), "introdução em 4 quadros (ampliada x2; ainda sem uso no jogo)"),
+    (r"cenas/(?:elevador|fim_demo)", (1280, 720), "cena do elevador / fim da demo (ainda sem uso no jogo)"),
 ]
 
 # Folha única do personagem (alternativa aos quadros soltos): 4 colunas s, n, l, o.

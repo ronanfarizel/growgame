@@ -1,6 +1,6 @@
 """Arte da tela de inspeção: PNG do artista (assets/png/inspecao) com reserva gerada por código.
 
-Tamanhos (game/artspec.py): planta 256x384, folha e bud 160x160, lupa 192x192, fundo 640x360.
+Tamanhos (game/artspec.py): planta 256x384, folha e bud 160x160, lupa 288x288, fundo 640x360.
 """
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from game.pixel import ramp, pick, finish, seed_of
 
 C = pygame.Color
 DIR = ASSETS / "png" / "inspecao"
-PLANT_SIZE, LENS_ART, LUPA_SIZE, BG_SIZE = (256, 384), (160, 160), (192, 192), (640, 360)
-LENS_CENTER, LENS_R = (88, 88), 80          # centro e raio do vidro dentro de lupa.png
+PLANT_SIZE, LENS_ART, LUPA_SIZE, BG_SIZE = (256, 384), (160, 160), (288, 288), (640, 360)
+LENS_CENTER, LENS_R = (112, 112), 80          # centro e raio do vidro dentro de lupa.png
 
 LEAF = {
     "saudavel": ramp("#173d1b", "#21592a", "#2f7a35", "#469a3f", "#6dbb52", "#9ad46c"),
@@ -236,9 +236,11 @@ def lens_geometry(img: pygame.Surface) -> tuple[tuple[int, int], int]:
         while 0 <= x + dx < w and 0 <= y + dy < h and img.get_at((x + dx, y + dy)).a == 0:
             x, y = x + dx, y + dy
         return x, y
-    left, right = reach(-1, 0)[0], reach(1, 0)[0]
-    top, bottom = reach(0, -1)[1], reach(0, 1)[1]
-    center = ((left + right) // 2, (top + bottom) // 2)
+    for _ in range(2):                    # 2ª passada a partir do centro achado: mede o diâmetro, não uma corda
+        left, right = reach(-1, 0)[0], reach(1, 0)[0]
+        top, bottom = reach(0, -1)[1], reach(0, 1)[1]
+        start = ((left + right) // 2, (top + bottom) // 2)
+    center = start
     radius = max(8, min(right - left, bottom - top) // 2)
     return center, radius
 

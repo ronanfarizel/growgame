@@ -12,6 +12,9 @@ LEAF_TEXT = {
     "sede": "Folhas murchas e caídas: falta água.",
     "queimada": "Pontas queimadas: adubo demais.",
     "encharcada": "Folhas pálidas e pesadas: água demais.",
+    "acaro": "Pontinhos e teia fina nas folhas: ácaro.",        # pragas: arte pronta, mecânica ainda não
+    "fungo": "Pó branco por cima das folhas: fungo (oídio).",
+    "mofo": "Miolo do bud cinza e mole: mofo.",
     "morta": "Planta seca. Não tem mais o que fazer.",
 }
 
