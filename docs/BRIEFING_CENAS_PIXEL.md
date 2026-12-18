@@ -7,7 +7,7 @@
    - **`ref_ronnie_expressoes.png`**: as expressões do Ronnie (o rosto muda, o estilo não);
    - **`ref_retratos_todos.png`**: os 4 personagens lado a lado;
    - **`ref_quarto_jogo.png`**: o quarto do jogo (cenário das cenas 2, 3 e 4);
-   - **`intro_composicao.png`**: as 4 cenas atuais da história (a **composição** está aprovada, o **estilo não**);
+   - **`intro_composicao.png`**: as 4 cenas atuais da história (a **composição** está aprovada, o **estilo não**; o quadro 1, do telemarketing, muda: agora ele é estoquista);
    - **`elevador_composicao.png`** e **`fim_demo_composicao.png`**: as cenas 5 e 6 atuais (mesmo caso).
 3. Cole tudo a partir de "INÍCIO DO PROMPT".
 4. São **6 imagens, uma por vez**. Aprove cada uma antes da próxima.
@@ -17,7 +17,7 @@
 ## Para que serve
 As cenas 1 a 4 aparecem no jogo quando o Ronnie fuma o primeiro baseado e vai até a janela (`game/historia.py`),
 cada uma com uma fala dele numa faixa embaixo:
-1. "Eu era do atacadão. Hoje é telemarketing: fone na orelha o dia inteiro, por um salário mínimo."
+1. "Sou estoquista no atacadão: caixa pra lá, palete pra cá o dia inteiro, por um salário mínimo."
 2. "O salário mal fecha o mês. Aluguel, luz, internet... e quase nada sobra."
 3. "O que sobra vai no prensadinho. Pelo menos aqui na janela, de noite, dá pra respirar."
 4. "Aí, dichavando, caiu a ficha: e se eu plantar essas sementes? Uma planta só minha..."
@@ -39,7 +39,8 @@ casa. Vou te pedir **6 cenas ilustradas** para contar a história. Antes, o padr
 - **ref_retratos_todos**: os 4 personagens do jogo (Ronnie, Antonio, Dona Marta, comprador).
 - **ref_quarto_jogo**: o quarto do Ronnie dentro do jogo.
 - **intro_composicao**, **elevador_composicao**, **fim_demo_composicao**: cenas que já existem.
-  **A composição delas está aprovada** (o que aparece, onde, em que pose e com que enquadramento).
+  **A composição delas está aprovada** (o que aparece, onde, em que pose e com que enquadramento), **menos a do
+  quadro 1 da intro**, que muda (veja a cena 1 abaixo).
   **O estilo está errado**: parecem pintura digital lisa. Quero as mesmas cenas **redesenhadas em pixel art,
   igual ao ref_retrato_eu**.
 
@@ -70,16 +71,23 @@ casa. Vou te pedir **6 cenas ilustradas** para contar a história. Antes, o padr
 
 ## As 6 cenas (16:9, uma imagem por vez)
 
-### 1. intro_1 — O TRABALHO
-- **Enquadramento**: plano médio, o Ronnie do peito para cima, à esquerda do centro, virado 3/4 para a direita,
-  olhando para o monitor. Como na intro_composicao (quadro 1).
-- **Ele**: camisa social **azul-clara** de manga curta (uniforme), **crachá** pendurado num cordão azul-escuro,
-  **fone de ouvido com microfone** (headset) preto. Barba e cabelo iguais ao retrato.
+### 1. intro_1 — O TRABALHO (estoquista)
+**Atenção: esta cena muda.** O quadro 1 da intro_composicao (o escritório de telemarketing) **não vale mais**:
+o Ronnie é **estoquista num atacadão** (um depósito de loja de atacado genérico, sem nome nem marca).
+- **Enquadramento**: plano médio, o Ronnie da cintura para cima, à esquerda do centro, virado 3/4 para a direita,
+  **segurando uma caixa de papelão grande** na frente do peito, a caminho de uma prateleira.
+- **Ele**: **camiseta de uniforme cinza** de manga curta (#808890, sombra #586068), **colete refletivo laranja**
+  (#F08830, sombra #C06020) com faixas cinza-claras, **crachá** num cordão preto preso no colete, **luvas de
+  trabalho** cinza. Barba e cabelo **iguais ao retrato**. Testa suada (2 ou 3 gotinhas de pixel).
   Expressão: **cansado**, olheiras, ombros caídos, boca reta.
-- **Cenário**: baia de telemarketing com divisórias **cinza**, monitor de tubo bege com tela clara, teclado,
-  telefone preto, post-its amarelos e papéis presos na divisória, outras baias vazias ao fundo.
-  **Relógio de parede** redondo marcando **quase 18h** (ponteiros, sem números legíveis).
-- **Luz**: fria, de lâmpada fluorescente: teto claro, tons de cinza e azul (#C8D0D8, #8890A0, #505868).
+- **Cenário**: **corredor do depósito** com **porta-paletes altos** de metal (colunas azuis-escuras #305078 e
+  vigas laranja-desbotado #C87840) até o teto, **caixas de papelão** empilhadas (#C89858, sombra #987040) e
+  fardos embrulhados em plástico filme; uma **paleteira** (carrinho hidráulico) amarela no chão do lado direito;
+  piso de cimento cinza com uma faixa amarela pintada. Ao fundo, um **relógio de parede** redondo marcando
+  **quase 18h** (ponteiros, sem números legíveis).
+- **Sem texto**: as caixas e as placas não têm letra nenhuma, nem nome de loja, nem logotipo.
+- **Luz**: fria, de lâmpada industrial pendurada no teto alto: tons de cinza e azul (#C8D0D8, #8890A0, #505868),
+  com um pouco de poeira (2 ou 3 pontinhos claros soltos, em pixel).
 - **Clima**: fim de expediente que não acaba.
 
 ### 2. intro_2 — AS CONTAS

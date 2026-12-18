@@ -3,7 +3,7 @@
 Escrita pelo Ronan em 16/12/2026. É a fonte para roteiros, diálogos e briefings de arte.
 
 ## Ronnie (o jogador)
-- Tem um emprego ruim, ganha um salário mínimo (uns **1000 moedas** por mês) e mora sozinho num apartamento simples e pequeno.
+- É **estoquista num atacadão** (genérico, sem marca: escrever sempre "atacadão" em minúsculo), um emprego ruim; ganha um salário mínimo (uns **1000 moedas** por mês) e mora sozinho num apartamento simples e pequeno.
 - Sempre foi ansioso, mas é companheiro e amigo de verdade.
 - Com a frustração e o estresse do trabalho, começou a fumar maconha depois do serviço, e isso o ajudou muito a relaxar.
 - O salário vai quase todo em despesas. No fim do mês sobra pouco, só para o **prensadinho**.

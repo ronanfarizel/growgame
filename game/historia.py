@@ -13,7 +13,7 @@ from game.hudart import keycap
 from game.scenes import Scene
 
 FALAS = [
-    "Eu era do atacadão. Hoje é telemarketing: fone na orelha o dia inteiro, por um salário mínimo.",
+    "Sou estoquista no atacadão: caixa pra lá, palete pra cá o dia inteiro, por um salário mínimo.",
     "O salário mal fecha o mês. Aluguel, luz, internet... e quase nada sobra.",
     "O que sobra vai no prensadinho. Pelo menos aqui na janela, de noite, dá pra respirar.",
     "Aí, dichavando, caiu a ficha: e se eu plantar essas sementes? Uma planta só minha...",
