@@ -6,11 +6,11 @@ import random
 
 import pygame
 
-from game import guia, procedural, sons, ui
+from game import embalar, guia, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
+from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, LAMP_CENTER, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
                          WINDOW_PIECE, PLAYER_SPEED)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
@@ -118,7 +118,8 @@ class GameScene(Scene):
         smoke = self.tool_id == "prensado" and self.world.inv.prensado > 0
         near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
-        return (["fumar"] if smoke else []) + tiles
+        pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
+        return (["fumar"] if smoke else []) + pack + tiles
 
     def selected(self):
         """O alvo atual: o tile sob o mouse (se der para usar), senão o escolhido na roda, senão o primeiro."""
@@ -162,6 +163,10 @@ class GameScene(Scene):
         if self.smoke_aim():
             self.start_smoke()
             return
+        if self.selected() == "embalar":
+            self.held.clear()
+            self.game.push(embalar.EmbalarScene(self.game, self))
+            return
         t = self.target()
         if t is None:
             self.float_at("Chegue mais perto", self.player.x, self.player.y, 52)
@@ -175,8 +180,19 @@ class GameScene(Scene):
                 self.player.moving = False
             else:
                 self._open_pc()
-        elif obj == "timer":
-            self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
+        elif obj == "cama":
+            self.held.clear()
+            w = self.world
+            if roteiro.pode_inspecionar(w, "cama"):
+                falas = roteiro.inspecionar(w, "cama")
+                self.pensar(falas, img="cama_desarrumada")
+                return
+            ok, why = roteiro.pode_dormir(w)
+            if not ok:
+                self.float_at(why, cx, cy, 46)
+                return
+            from game.historia import TransicaoScene
+            self.game.push(TransicaoScene(self.game, "Zzz...", lambda: self.say(roteiro.dormir(self.world))))
         elif isinstance(obj, Pot):
             msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
@@ -266,10 +282,15 @@ class GameScene(Scene):
         """Abre a tela de inspeção da planta destacada."""
         if self.busy():
             return
+        w = self.world
         if self.near_window():                    # encostado na janela: Q é a janela (o vaso se olha de outro lado)
             from game.janela import WindowScene
             self.held.clear()
-            self.game.push(WindowScene(self.game, self))
+            falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") else None
+            self.game.push(WindowScene(self.game, self, falas))
+            return
+        if self.tool_id == "prensado" and w.inv.prensado > 0 and roteiro.pode_inspecionar(w, "prensado"):
+            self.pensar(roteiro.inspecionar(w, "prensado"))
             return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
@@ -297,9 +318,10 @@ class GameScene(Scene):
         obj = self.world.object_at(*t)
         if obj == "pc":
             return "Ligar o PC"
-        if obj == "timer":
-            nxt = 12 if self.world.photoperiod == 18 else 18
-            return f"Timer → {nxt}/{24 - nxt}"
+        if obj == "cama":
+            if roteiro.pode_inspecionar(self.world, "cama"):
+                return "Olhar a cama"
+            return "Dormir" if roteiro.pode_dormir(self.world)[0] else "Cama"
         if not isinstance(obj, Pot):
             return ""
         tool, pl = self.tool_id, obj.plant
@@ -312,8 +334,9 @@ class GameScene(Scene):
         if pl is None:
             return "Adubar a terra" if tool == "adubo" else "Vaso vazio: escolha uma semente"
         if tool == "mao":
-            return ("Colher" if pl.harvestable else "Limpar vaso" if not pl.alive
-                    else "Colher cedo (rende menos)" if pl.early_ok else "Ainda crescendo")
+            if pl.harvestable:
+                return "Colher" if self.world.inv.tesoura else "Pronta: precisa de tesoura"
+            return "Limpar vaso" if not pl.alive else "Ainda crescendo"
         if not pl.alive:
             return "Planta morta: use a mão"
         return {"regador": "Regar", "adubo": "Adubar"}.get(tool, "")
@@ -417,6 +440,8 @@ class GameScene(Scene):
             return
         if self.door is not None and self._door_step(dt):          # a porta abrindo ou fechando
             return
+        if self._roteiro_step():                                   # cena, pensamento, dica ou pulo do roteiro
+            return
         if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
             from game import encounters
             enc = encounters.build(self.world, self.world.pending_encounter)
@@ -452,6 +477,55 @@ class GameScene(Scene):
             self.banner = self.banner_queue.pop(0)
             self.banner_t = 3.0 if not self.banner_queue else 1.4    # com fila, passa mais rápido
 
+    # ---------- roteiro (game/roteiro.py) ----------
+    def pensar(self, falas: list[str], img: str = "_", titulo: str = "", on_done=None) -> None:
+        """Pensamento do Ronnie (ou dica): cartões por cima do quarto, E passa."""
+        from game.historia import HistoriaScene, load_scene
+        self.held.clear()
+        if img != "_" and not load_scene(img):
+            img = "_"
+        cards = [(img, f) for f in falas]
+        self.game.push(HistoriaScene(self.game, self, cards, on_done=on_done or (lambda: None), titulo=titulo))
+
+    def _roteiro_step(self) -> bool:
+        """Coisas do roteiro que tomam a tela: cenas (cartões), pulos de tempo, pensamentos e dicas. True se abriu."""
+        if self.busy() or self.door is not None or self.game.scenes[-1] is not self:
+            return False
+        w = self.world
+        roteiro.check(w)
+        r = w.roteiro
+        nova = roteiro.nova_missao(w)
+        if nova:
+            self.banner_queue.insert(0, f"Missão nova: {nova[0]} · {nova[1]}")
+            sons.play("meta")
+        cid = roteiro.cena_atual(w)
+        if cid:
+            from game.historia import HistoriaScene
+            self.held.clear()
+            self.game.push(HistoriaScene(self.game, self, roteiro.cartoes(w, cid),
+                                         on_done=lambda c=cid: roteiro.cena_vista(self.world, c)))
+            return True
+        if roteiro.etapa(w) == "espera_antonio" and not roteiro.has(w, "pulo_local") \
+                and w.antonio["chega"] is not None:
+            from game.historia import TransicaoScene
+            roteiro.flag(w, "pulo_local")
+            alvo = w.antonio["chega"]
+            self.game.push(TransicaoScene(self.game, "1 hora depois...",
+                                          lambda: roteiro.skip_to(self.world, alvo)))
+            return True
+        if w.pending_encounter:
+            return False
+        if r["falas"]:
+            falas, r["falas"] = list(r["falas"]), []
+            self.pensar(falas)
+            return True
+        dicas = w.stats.get("dicas")
+        if dicas:
+            titulo, texto = dicas.pop(0)
+            self.pensar([texto], titulo=titulo)
+            return True
+        return False
+
     # ---------- guia (game/guia.py) ----------
     def _guia_step(self, dt: float) -> None:
         """Metas cumpridas viram aviso com som; objetivo novo faz o cartão piscar."""
@@ -469,14 +543,17 @@ class GameScene(Scene):
         """Onde a seta do guia aponta (pixels do HUD), ou None."""
         alvo, w = obj.alvo, self.world
         pos = None
-        if alvo == "pc":
+        if alvo in ("pc", "mesa"):
             pos = self._anchors.get(DESK_POS)
-        elif alvo == "timer":
-            pos = self._anchors.get(SWITCH_POS)
+        elif alvo == "cama":
+            pos = self._anchors.get(BED_TILES[0])
+        elif alvo == "janela":
+            x, y = self.camera.to_screen(WINDOW_PIECE + 1.0, 0.0)
+            return x // A, y // A - 70
         elif isinstance(alvo, tuple) and alvo[0] == "vaso" and alvo[1] < len(w.pots):
             p = w.pots[alvo[1]]
             pos = self._anchors.get((p.col, p.row))
-        elif alvo == "eu":                                    # acima da dica "Dichavar e fumar"
+        elif alvo in ("eu", "prensado"):                      # acima da dica "Dichavar e fumar"
             x, y = self.camera.to_screen(self.player.x, self.player.y)
             return x // A, y // A - 80
         if pos is None:
@@ -545,7 +622,7 @@ class GameScene(Scene):
         self.float_at(msg, self.player.x, self.player.y, 60)
         if n:
             self.tool = "semente:prensado"
-        if not self.world.stats.get("historia"):           # o primeiro baseado: vai até a janela e lembra
+        if roteiro.etapa(self.world) == "fumar":           # o primeiro baseado: vai até a janela e relaxa
             self.walk_to, self.walk_t = self.WINDOW_SPOT, 0.0
             self.held.clear()
 
@@ -562,8 +639,9 @@ class GameScene(Scene):
         if d < 0.06 or self.walk_t > self.WALK_MAX:
             p.moving, p.facing, p.anim_t = False, "n", 0.0
             self.walk_to = None
-            from game.historia import HistoriaScene
-            self.game.push(HistoriaScene(self.game, self))
+            from game.janela import WindowScene
+            self.game.push(WindowScene(self.game, self, ["Ufa... pelo menos agora eu tenho mais um dia de descanso "
+                                                         "na semana."], on_done=self.story_done, fumaca=True))
             return
         step = min(d, self.WALK_SLOW * dt)
         mx, my = dx / d * step, dy / d * step
@@ -576,9 +654,8 @@ class GameScene(Scene):
         p.anim_t += dt * self.WALK_SLOW / PLAYER_SPEED
 
     def story_done(self) -> None:
-        from game.historia import FINAL
         self.world.stats["historia"] = True
-        self.say(FINAL)
+        roteiro.flag(self.world, "janela0")
 
     def _update_puffs(self, dt: float) -> None:
         for p in self.puffs:
@@ -633,8 +710,6 @@ class GameScene(Scene):
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
         if self.fan_img is not None:
             items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
-        if w.has_timer:
-            items.append((depth(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5), "timer", None))
         if self.sit is None:
             items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
@@ -708,7 +783,14 @@ class GameScene(Scene):
         return rect
 
     def _draw_bed(self, surf, _):
-        self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
+        rect = self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
+        x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
+        self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
+        if self.world.clock.day == 0 or roteiro.etapa(self.world) in ("intro", "marta", "pc_vitin"):
+            mx, my = rect.centerx - 6 * A, rect.top + 16 * A       # a mochila jogada na cama (dia 0)
+            pygame.draw.rect(surf, (36, 34, 40), (mx, my, 14 * A, 9 * A), border_radius=3 * A)
+            pygame.draw.rect(surf, (58, 56, 66), (mx + A, my + A, 12 * A, 3 * A), border_radius=2 * A)
+            pygame.draw.rect(surf, (20, 18, 24), (mx + 4 * A, my + 5 * A, 6 * A, 3 * A))
 
     def _draw_desk(self, surf, _):
         rect = self._blit_furniture(surf, self.desk_img, *DESK_POS)
@@ -726,16 +808,6 @@ class GameScene(Scene):
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)
         surf.blit(self.fan_img, self.fan_img.get_rect(midbottom=(x, y + 4 * A)))
-
-    def _draw_timer(self, surf, _):
-        x, y = self._foot(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5)
-        key = ("timer", self.world.photoperiod)
-        if key not in self.lamps:
-            self.lamps[key] = procedural.switch(self.world.photoperiod == 12)
-        img = self.lamps[key]
-        r = img.get_rect(midbottom=(x, y + A))
-        surf.blit(img, r)
-        self._anchors[SWITCH_POS] = (x, r.top - 2 * A)
 
     def _draw_player(self, surf, _):
         p = self.player
@@ -846,7 +918,7 @@ class GameScene(Scene):
         """Luz que soma no piso: sol da janela (de dia) e a mancha embaixo da lâmpada (acesa)."""
         w = self.world
         self._draw_sun_floor(surf)
-        if not (w.has_timer and w.lamp_on):
+        if not (w.has_lamp and w.lamp_on):
             return
         lx, ly = self.camera.to_screen(*LAMP_CENTER)
         lvl = w.lamp_level
@@ -869,7 +941,7 @@ class GameScene(Scene):
             surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
                       special_flags=pygame.BLEND_RGB_ADD)
         self._draw_sun_beam(surf)
-        if not w.has_timer:
+        if not w.has_lamp:
             return
         lx, ly = cam.to_screen(*LAMP_CENTER)
         key = (w.lamp_level, on)

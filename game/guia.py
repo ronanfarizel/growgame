@@ -27,10 +27,11 @@ RESERVA = 30           # o guia só sugere melhorias se sobrar isso (terra + mot
 class Objetivo:
     id: str
     texto: str
-    alvo: object = None            # "pc" | ("vaso", i) | "timer" | "eu" | None
+    alvo: object = None            # "pc" | ("vaso", i) | "eu" | "cama" | "mesa" | "janela" | "prensado" | None
     espera: bool = False           # nada para fazer agora: só esperar (o bot acelera o tempo)
     app: str | None = None         # no PC: "papo", "loja" ou "vitrine"
     itens: tuple = field(default_factory=tuple)   # no PC: o que destacar (ids da loja, "antonio", ("pedido", id)...)
+    titulo: str | None = None      # missão do roteiro (game/roteiro.py): o título do aviso "Missão nova"
 
 
 def _hh(abs_h: int) -> str:
@@ -64,36 +65,16 @@ def _starving(pl) -> bool:
 
 # ---------------------------------------------------------------- o objetivo de agora
 def atual(world) -> Objetivo:
-    for regra in (_comeco, _planta, _pedidos, _montar, _vender, _melhorar):
+    from game import roteiro
+    if not roteiro.livre(world):                 # dias 0-3: a missão do roteiro manda
+        obj = roteiro.missao(world)
+        if obj is not None:
+            return obj
+    for regra in (_planta, _pedidos, _divida, _embalar, _montar, _vender, _melhorar):
         obj = regra(world)
         if obj is not None:
             return obj
     return _esperar(world)
-
-
-def _comeco(world) -> Objetivo | None:
-    """Antonio e o tijolinho, depois o primeiro baseado (que conta a história na janela)."""
-    a, inv = world.antonio, world.inv
-    et = a["etapa"]
-    if et == 0 and not a["chat"]:
-        return Objetivo("antonio", "Ligue o PC e chame o Antonio no DarkChat", "pc", app="papo", itens=("antonio",))
-    if et == 0:
-        if inv.money < TIJOLO_PRICE:
-            return None                     # sem grana: o resto do guia tenta fazer dinheiro
-        return Objetivo("antonio_de_novo", "Chame o Antonio de novo no DarkChat: agora tem a grana", "pc",
-                        app="papo", itens=("antonio",))
-    if et == 1:
-        return Objetivo("esperar_antonio", "Saia do PC e espere o Antonio responder (1 h)", espera=True)
-    if et == 4:
-        return Objetivo("responder_antonio", "O Antonio respondeu: diga no DarkChat quem você é", "pc",
-                        app="papo", itens=("antonio",))
-    if et == 2:
-        quando = f"chega às {_hh(a['chega'])}" if a["chega"] is not None else "tá na porta"
-        return Objetivo("antonio_vindo", f"O Antonio {quando}. Espere ele bater", espera=True)
-    if not world.stats.get("historia") and inv.prensado > 0:
-        return Objetivo("fumar", f"Pegue o prensado (tecla {SLOT['prensado']}) e aperte E: dichava e fuma",
-                        "eu")
-    return None
 
 
 def _planta(world) -> Objetivo | None:
@@ -106,9 +87,13 @@ def _planta(world) -> Objetivo | None:
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and pl.harvestable:
-            extra = "" if inv.tesoura else " (sem tesoura perde um pouco)"
-            what = "passou do ponto, colha já" if pl.stage == "passou" else "tá pronta"
-            return Objetivo("colher", f"A planta {what}: mão (tecla {SLOT['mao']}) e E{extra}", ("vaso", i))
+            if not inv.tesoura:
+                if _pending(world, "tesoura"):
+                    continue
+                return Objetivo("tesoura", "A planta tá pronta: compre a tesoura de poda na Loja", "pc", app="loja",
+                                itens=("tesoura",))
+            what = "passou do ponto (âmbar)" if pl.stage == "passou" else "tá pronta"
+            return Objetivo("colher", f"A planta {what}: tesoura (tecla {SLOT['mao']}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and pl.alive and pl.thirsty:
@@ -122,11 +107,6 @@ def _planta(world) -> Objetivo | None:
             if not _pending(world, "adubo", "adubo_premium") and inv.money >= ADUBO_PRICE:
                 return Objetivo("comprar_adubo", "Falta nutriente: compre adubo na Loja (Agricultura)", "pc",
                                 app="loja", itens=("adubo",))
-    for i, p in enumerate(world.pots):
-        pl = p.plant
-        if (pl and pl.alive and pl.stage == "vegetativo" and pl.progress() >= 1 and world.has_timer
-                and world.photoperiod == 18):
-            return Objetivo("timer", "A planta já cresceu: troque o timer pra 12/12 pra ela florir", "timer")
     return None
 
 
@@ -142,20 +122,41 @@ def _pedidos(world) -> Objetivo | None:
         why = orders.missing(world, o)
         if not why:
             continue
-        if "zip" in why and not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
-            return Objetivo("ziplock", f"O motoboy passa {_hh(o.slot)} e falta zip lock: compre na Loja", "pc",
-                            app="loja", itens=("ziplock",))
+        if "embalado" in why:
+            emb = _embalar(world)
+            if emb is not None:
+                return emb
         if "produto" in why and not any(p.plant and p.plant.alive for p in world.pots):
             return Objetivo("desmarcar", f"Não vai ter os {o.grams} g do {o.buyer}: desmarque no DarkChat", "pc",
                             app="papo", itens=(("pedido", o.id),))
     return None
 
 
+def _embalar(world) -> Objetivo | None:
+    """Tem flor a granel: embalar (ou comprar zip lock para isso)."""
+    inv = world.inv
+    if inv.loose_grams() < 1:
+        return None
+    if inv.ziplock > 0:
+        return Objetivo("embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock", "mesa")
+    if not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
+        return Objetivo("ziplock", "Compre zip lock na Loja: o cliente só compra embalado", "pc", app="loja",
+                        itens=("ziplock",))
+    return None
+
+
+def _divida(world) -> Objetivo | None:
+    """A fatura do cartão: pagar assim que der (sobe 10% por dia)."""
+    from game import divida
+    if divida.ativa(world) and world.inv.money >= world.divida["valor"]:
+        return Objetivo("pagar", f"Pague a fatura no Banco: $ {world.divida['valor']:.0f} (amanhã "
+                                 f"$ {divida.amanha(world):.0f})", "pc", app="banco")
+    return None
+
+
 def _montar(world) -> Objetivo | None:
     """Vaso, terra e semente: deixar o canto do cultivo plantado."""
     inv, pots = world.inv, world.pots
-    if not world.stats.get("historia"):
-        return None
     if not pots:
         if _pending(world, "vaso"):
             return None                     # chega pelo correio: _esperar avisa a hora
@@ -188,20 +189,24 @@ def _montar(world) -> Objetivo | None:
 
 
 def _vender(world) -> Objetivo | None:
+    from game import atravessador
     inv = world.inv
     if not inv.harvest:
         return None
-    if orders.vitrine_open(world) and not orders.listed(world):
-        return Objetivo("vitrine", "Anuncie a colheita na Vitrine do PC: só assim chegam pedidos", "pc",
+    emb = _embalar(world)
+    if emb is not None:
+        return emb
+    ads = {tuple(a) for a in world.market.anuncios}
+    fora = [p for p in orders.products(inv)
+            if p.get("emb", 0) >= orders.ORDER_MIN_GRAMS and (p["genetic"], p["tier"]) not in ads]
+    if orders.vitrine_open(world) and fora:
+        return Objetivo("vitrine", "Anuncie o embalado na Vitrine do PC: só assim chegam pedidos", "pc",
                         app="vitrine", itens=("produtos",))
-    if inv.ziplock <= 0 and not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
-        return Objetivo("ziplock", "Compre zip lock na Loja: sem saquinho o motoboy não leva", "pc", app="loja",
-                        itens=("ziplock",))
     growing = any(p.plant and p.plant.alive for p in world.pots)
     can_plant = any(p.plant is None and p.soil for p in world.pots) and (_seed_tool(inv) or inv.prensado)
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \
-            and not any(o.status in orders.OPEN for o in world.market.orders):
-        return Objetivo("atravessador", "Sem grana pra terra: venda a gaveta pro atravessador (DarkChat, paga 60%)",
+            and not any(o.status in orders.OPEN for o in world.market.orders) and not atravessador.chamou_hoje(world):
+        return Objetivo("atravessador", "Sem grana pra terra: chame o Atravessador no DarkChat (paga metade)",
                         "pc", app="papo", itens=("atravessador",))
     return None
 
@@ -214,8 +219,8 @@ def _melhorar(world) -> Objetivo | None:
             and not _pending(world, "adubo", "adubo_premium") and money >= ADUBO_PRICE:
         return Objetivo("adubo_antes", "A terra não segura a planta até colher: compre adubo na Loja", "pc",
                         app="loja", itens=("adubo",))
-    if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE + RESERVA:
-        return Objetivo("tesoura", "Compre a tesoura: colher na mão perde gramas e cor", "pc", app="loja",
+    if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE:
+        return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
     nxt = world.lamp_level + 1
     if nxt in LAMPS and not _pending(world, "lampada") and money >= LAMPS[nxt]["preco"] + RESERVA:
@@ -242,9 +247,6 @@ def _esperar(world) -> Objetivo:
         if pl.trichomes():
             return Objetivo("tricomas", "Florindo: olhe o bud de perto (Q). Colha quando o tricoma ficar leitoso",
                             ("vaso", i), espera=True)
-        if pl.stage == "vegetativo" and not world.has_timer:
-            return Objetivo("crescendo", "Crescendo. Sem lâmpada ela flore com a luz da janela (12/12)", ("vaso", i),
-                            espera=True)
         return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}: espere crescer (Q olha de perto)",
                         ("vaso", i), espera=True)
     if inv.harvest:
@@ -264,13 +266,14 @@ def _plantados(world) -> int:
 
 
 METAS = [
-    (1, "tijolinho", "Pegar o tijolinho com o Antonio", lambda w: w.antonio["etapa"] == 3),
-    (2, "plantar", "Plantar a primeira semente", lambda w: _plantados(w) > 0 or w.stats["colheitas"] > 0),
-    (3, "colheita", "Fazer a primeira colheita", lambda w: w.stats["colheitas"] > 0),
-    (4, "venda", "Fazer a primeira venda", lambda w: w.stats["vendas"] > 0),
-    (5, "dois_vasos", "Ter 2 vasos plantados ao mesmo tempo", lambda w: _plantados(w) >= 2),
-    (6, "lampada", "Instalar uma lâmpada", lambda w: w.lamp_level >= 1),
-    (7, "faturar", "Faturar $ 150 em vendas", lambda w: w.stats["faturado"] >= 150),
+    (0, "tijolinho", "Pegar o tijolinho com o Antonio", lambda w: w.antonio["etapa"] == 3),
+    (1, "plantar", "Plantar a primeira semente", lambda w: _plantados(w) > 0 or w.stats["colheitas"] > 0),
+    (2, "embalar", "Colher e embalar", lambda w: w.stats.get("embalou_g", 0) > 0),
+    (3, "dois_vasos", "Ter 2 vasos", lambda w: len(w.pots) >= 2),
+    (4, "vendas", "Fazer 3 vendas para clientes", lambda w: w.stats["vendas"] >= 3),
+    (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
+    (6, "lampada", "Instalar a HPS", lambda w: w.lamp_level >= 1),
+    (7, "faturar", "Faturar $ 400 em vendas", lambda w: w.stats["faturado"] >= 400),
 ]
 
 

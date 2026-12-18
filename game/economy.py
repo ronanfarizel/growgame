@@ -1,14 +1,19 @@
-"""Dinheiro, inventário, preços do mercado, atravessador e loja (compras pelo PC, entregues pelo correio)."""
+"""Dinheiro, inventário, preços, atravessador e loja (compras pelo PC, entregues pelo Antonio).
+
+Preço fixo: cada grama vale TIER_PRICE[cor] vezes o mult da genética (não tem variação de mercado).
+
+Gaveta (inv.harvest): lotes {"genetic", "grams", "stars"} e, opcionais, "emb" (embalado: 1 g por zip lock,
+o único que o cliente compra), "ambar" (passou do ponto: a Dona Marta paga o dobro), "curado" (já subiu no varal).
+"""
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES, TERRA_PRICE,
-                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
+                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, TIER_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
-                         CURE_DAYS)
+                         CURE_DAYS, DELIVERY_HOURS, TIER_NAMES)
 
 
 @dataclass
@@ -19,57 +24,82 @@ class Inventory:
     fert_premium: int = 0
     terra: int = START_TERRA                        # terra vegetal
     super_solo: int = 0
-    harvest: list = field(default_factory=list)     # [{"genetic", "grams", "stars"}]
+    harvest: list = field(default_factory=list)     # lotes da gaveta (veja o topo do arquivo)
     prensado: int = START_PRENSADO
-    ziplock: int = START_ZIPLOCK
-    prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saquinho (abrir dá 1 zip lock)
+    ziplock: int = START_ZIPLOCK                    # saquinhos vazios (1 g em cada)
+    prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saco grande
     tesoura: bool = False
     varal: bool = False
 
     def harvest_grams(self) -> float:
         return sum(h["grams"] for h in self.harvest)
 
+    def packed_grams(self) -> float:
+        """Gramas embaladas (1 g por zip lock): o que o cliente compra."""
+        return sum(h["grams"] for h in self.harvest if h.get("emb"))
+
+    def loose_grams(self) -> float:
+        """Gramas a granel (ainda sem embalar)."""
+        return sum(h["grams"] for h in self.harvest if not h.get("emb"))
+
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 # ---------------------------------------------------------------- preços
-def market_factor(day: int) -> float:
-    """Humor do mercado no dia: entre 0,70 e 1,35, sorteado de forma fixa por dia (o save não muda isso)."""
-    return round(0.70 + random.Random(day * 7919 + 17).random() * 0.65, 2)
+def gram_price(genetic: str | None, tier: int) -> float:
+    """Preço por grama para o cliente (fixo)."""
+    mult = GENETICS[genetic]["mult"] if genetic else 1.0
+    return round(TIER_PRICE[tier] * mult, 2)
 
 
-def lot_price(lot: dict, day: int) -> float:
-    """Preço por grama de um lote hoje, no mercado (o que um comprador pagaria em média)."""
-    return GENETICS[lot["genetic"]]["preco_g"] * STAR_PRICE[lot["stars"]] * market_factor(day)
+def lot_price(lot: dict, day: int = 0) -> float:
+    """Preço por grama de um lote (o day fica por compatibilidade: o preço não muda com o dia)."""
+    return gram_price(lot["genetic"], lot["stars"])
 
 
-def lot_value(lot: dict, day: int) -> float:
-    return lot["grams"] * lot_price(lot, day)
+def lot_value(lot: dict, day: int = 0) -> float:
+    return lot["grams"] * lot_price(lot)
 
 
-def stash_value(inv: Inventory, day: int) -> float:
-    return sum(lot_value(h, day) for h in inv.harvest)
+def stash_value(inv: Inventory, day: int = 0) -> float:
+    return sum(lot_value(h) for h in inv.harvest)
 
 
-def fence_value(inv: Inventory, day: int) -> float:
-    """Quanto o atravessador paga por tudo de uma vez."""
-    return stash_value(inv, day) * ATRAVESSADOR
+def fence_value(inv: Inventory, day: int = 0) -> float:
+    """Quanto o Atravessador Sinistro paga por tudo (metade do preço)."""
+    return round(stash_value(inv) * ATRAVESSADOR, 2)
 
 
 def sell(world, index: int | None = None) -> str:
-    """Vende para o atravessador: um lote (pelo índice) ou tudo (index None), a 60% do preço. Sem pedido,
-    sem motoboy e sem calor, mas paga pouco."""
-    inv, day = world.inv, world.clock.day
+    """Vende para o atravessador: um lote (pelo índice) ou tudo (index None), pela metade do preço.
+    Leva a granel e embalado. Quem chama é a cena dele na porta (game/atravessador.py)."""
+    inv = world.inv
     if not inv.harvest:
         return "Nada para vender."
     lots = list(inv.harvest) if index is None else [inv.harvest[index]]
-    value = sum(lot_value(h, day) for h in lots) * ATRAVESSADOR
+    value = round(sum(lot_value(h) for h in lots) * ATRAVESSADOR, 2)
     grams = sum(h["grams"] for h in lots)
     for h in lots:
         inv.harvest.remove(h)
     inv.money += value
+    world.stats["atravessador_g"] = round(world.stats.get("atravessador_g", 0) + grams, 1)
+    world.stats["atravessador_rs"] = round(world.stats.get("atravessador_rs", 0) + value, 2)
     return f"Atravessador levou {grams:.0f} g por $ {value:.0f}"
+
+
+def merge_lot(inv: Inventory, lot: dict) -> None:
+    """Põe um lote na gaveta, juntando com um igual (mesma genética, cor, embalagem, âmbar e cura)."""
+    keys = ("genetic", "stars", "emb", "ambar", "curado")
+    for h in inv.harvest:
+        if all(h.get(k) == lot.get(k) for k in keys) and not h.get("cura_h") and not lot.get("cura_h"):
+            h["grams"] = round(h["grams"] + lot["grams"], 1)
+            return
+    inv.harvest.append(dict(lot))
+
+
+def products_text(lot: dict) -> str:
+    return f"{GENETICS[lot['genetic']]['nome']} {TIER_NAMES[lot['stars']]}"
 
 
 # ---------------------------------------------------------------- loja
@@ -82,8 +112,11 @@ SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
 
 def shop_items(world, cat: str | None = None) -> list[dict]:
     """Itens da loja no estado atual (todos, ou só os de uma categoria). Cada um tem rótulo, descrição, preço,
-    categoria e se está disponível."""
+    categoria, se está disponível e se sai no cartão (só nas compras da história)."""
+    from game import divida
     items = _agricultura(world) + _grow(world)
+    for it in items:
+        it["cartao"] = divida.on_card(world, it["id"])
     return items if cat is None else [i for i in items if i["cat"] == cat]
 
 
@@ -93,28 +126,29 @@ def _agricultura(world) -> list[dict]:
     for gen, info in GENETICS.items():
         if info["preco_semente"] is None:
             continue
-        hours = 5 + 3 + info["veg_h"] + info["flor_h"]
+        from game.plant import Plant
+        hours = Plant(gen).cycle_hours()
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
-                      "desc": f"Do plantio à colheita ~{hours} h · até ~{info['rend_base']:.0f} g",
+                      "desc": f"Pronta em ~{hours} h · {info['gramas']} g",
                       "preco": info["preco_semente"], "ok": True})
-    items.append({"id": "adubo", "rotulo": "Adubo comum", "desc": f"Enche os nutrientes do vaso: 1 ciclo (tem {inv.fert})",
-                  "preco": ADUBO_PRICE, "ok": True})
+    items.append({"id": "adubo", "rotulo": "Adubo comum",
+                  "desc": f"Cresce mais rápido: 1 ciclo (tem {inv.fert})", "preco": ADUBO_PRICE, "ok": True})
     items.append({"id": "adubo_premium", "rotulo": "Adubo premium",
-                  "desc": f"Nutriente cheio por {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
+                  "desc": f"Mais rápido por {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
                   "preco": ADUBO_PREMIUM_PRICE, "ok": True})
-    items.append({"id": "ziplock", "rotulo": f"Zip lock x{ZIPLOCK_PACK}",
-                  "desc": f"1 saquinho por pedido (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
+    items.append({"id": "ziplock", "rotulo": f"Zip lock 1x1 (x{ZIPLOCK_PACK})",
+                  "desc": f"1 g em cada saquinho (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
     if not inv.tesoura:
         coming = _pending(world, "tesoura")
         items.append({"id": "tesoura", "rotulo": "Tesoura de poda",
-                      "desc": "A caminho" if coming else "Colhe sem perder qualidade",
+                      "desc": "A caminho" if coming else "Sem ela não dá pra colher",
                       "preco": TESOURA_PRICE, "ok": not coming})
     if not inv.varal:
         coming = _pending(world, "varal")
         locked = not world.stats.get("colheu_azul")
         items.append({"id": "varal", "rotulo": "Varal de cura",
                       "desc": "Libera depois de colher uma azul" if locked else "A caminho" if coming else
-                      f"A gaveta cura e sobe 1 cor ({'/'.join(str(d) for d in CURE_DAYS.values())} dias)",
+                      "Cura a granel: sobe 1 cor (só a roxa vira dourada)",
                       "preco": VARAL_PRICE, "ok": not (locked or coming)})
     for it in items:
         it["cat"] = "agricultura"
@@ -133,15 +167,15 @@ def _grow(world) -> list[dict]:
     items.append({"id": "terra", "rotulo": "Terra vegetal", "desc": f"Enche 1 vaso: dura 1 colheita (tem {inv.terra})",
                   "preco": TERRA_PRICE, "ok": True})
     items.append({"id": "super_solo", "rotulo": "Super solo premium",
-                  "desc": f"Dura {SOIL_CYCLES['super']} colheitas e é mais rica (tem {inv.super_solo})",
+                  "desc": f"Dura {SOIL_CYCLES['super']} colheitas (tem {inv.super_solo})",
                   "preco": SUPER_SOLO_PRICE, "ok": True})
     nxt = world.lamp_level + 1
     if nxt in LAMPS:
         coming = _pending(world, "lampada")
-        extra = " · vem com timer" if world.lamp_level == 0 else ""
+        from game.config import LIGHT_TIER_CAP
         items.append({"id": "lampada", "rotulo": LAMPS[nxt]["nome"],
                       "desc": "A caminho" if coming else
-                      f"Luz {LAMPS[nxt]['potencia']:.2f} (hoje {LAMPS[world.lamp_level]['potencia']:.2f}){extra}",
+                      f"Flor {TIER_NAMES[LIGHT_TIER_CAP[nxt]]} (hoje {TIER_NAMES[LIGHT_TIER_CAP[world.lamp_level]]})",
                       "preco": LAMPS[nxt]["preco"], "ok": not coming})
     for it in items:
         it["cat"] = "grow"
@@ -152,22 +186,39 @@ def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"adubo": "adubo comum", "adubo_premium": "adubo premium", "terra": "terra vegetal",
-            "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura",
+            "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
             "vaso": "vaso (vazio)", "lampada": "lâmpada", "varal": "varal de cura"}.get(item_id, item_id)
 
 
+def delivery_hour(now: int) -> int:
+    """Quando o Antonio entrega uma compra feita agora: SHOP_DELIVERY_HOURS depois, mas só das 8h às 21h."""
+    arrive = now + SHOP_DELIVERY_HOURS
+    h = arrive % 24
+    if h < DELIVERY_HOURS[0]:
+        arrive += DELIVERY_HOURS[0] - h
+    elif h > DELIVERY_HOURS[1]:
+        arrive += 24 - h + DELIVERY_HOURS[0]
+    return arrive
+
+
 def buy(world, item_id: str) -> str:
-    """Paga agora e a entrega chega pelo correio daqui a SHOP_DELIVERY_HOURS horas."""
+    """Paga agora (ou no cartão, nas compras da história) e a entrega chega com o Antonio."""
+    from game import divida
     inv = world.inv
     item = next((i for i in shop_items(world) if i["id"] == item_id), None)
     if item is None or not item["ok"]:
         return "Indisponível."
-    if inv.money < item["preco"]:
+    if item["cartao"]:
+        divida.charge(world, item_id, item["preco"])
+    elif inv.money < item["preco"]:
         return "Dinheiro insuficiente."
-    inv.money -= item["preco"]
-    arrive = world.abs_hour + SHOP_DELIVERY_HOURS
+    else:
+        inv.money -= item["preco"]
+    arrive = delivery_hour(world.abs_hour)
     world.market.deliveries.append({"item": item_id, "arrive": arrive})
-    return f"Pedido feito: {item_name(item_id)} chega às {arrive % 24:02d}:00"
+    how = " no cartão" if item["cartao"] else ""
+    when = f"às {arrive % 24:02d}:00" if arrive // 24 == world.abs_hour // 24 else f"amanhã às {arrive % 24:02d}:00"
+    return f"Comprou{how}: {item_name(item_id)} · o Antonio entrega {when}"
 
 
 def receive(world, item_id: str) -> str:
@@ -195,4 +246,4 @@ def receive(world, item_id: str) -> str:
     elif item_id == "lampada":
         world.lamp_level = min(world.lamp_level + 1, max(LAMPS))
         return f"Chegou e instalou: {LAMPS[world.lamp_level]['nome']}"
-    return f"Chegou o correio: {item_name(item_id)}"
+    return f"Antonio entregou: {item_name(item_id)}"

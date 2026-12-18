@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
@@ -85,21 +85,21 @@ def draw_top(surf, world, speed: int) -> None:
     surf.blit(hudart.clock_face(world.clock.minutes), (13, 14))
     day = 6 * 60 <= world.clock.minutes < 18 * 60
     surf.blit(icon("sol" if day else "lua"), (34, 13))
-    text(surf, f"Dia {world.clock.day}", (46, 11), SOFT)
+    text(surf, f"Dia {world.clock.day} · {world.clock.weekday}", (46, 11), SOFT)
     m = int(world.clock.minutes)
     text(surf, f"{m // 60:02d}:{m % 60:02d}", (45, 21), CREAM, scale=2)
     # luz
     on = world.lamp_on
     surf.blit(frame("placa", 156, 44), (138, 6))
-    per = world.light_period
-    if world.has_timer:
+    tier = LIGHT_TIER_CAP[world.lamp_level]
+    if world.has_lamp:
         surf.blit(icon("lampada" if on else "lampada_off", 2), (147, 19))
-        text(surf, f"Luz {per}/{24 - per}", (172, 11), CREAM)
-        text(surf, "acesa" if on else "apagada", (230, 11), GOLD if on else C("#9aa3ad"))
+        text(surf, LAMPS[world.lamp_level]["nome"], (172, 11), CREAM)
     else:
         surf.blit(icon("sol" if on else "lua", 2), (147, 19))
-        text(surf, "Luz natural 12/12", (172, 11), CREAM)
-    text(surf, LAMPS[world.lamp_level]["nome"], (172, 25), SOFT)
+        text(surf, "Luz da janela", (172, 11), CREAM)
+    text(surf, "flor", (172, 25), SOFT)
+    text(surf, TIER_NAMES[tier], (172 + pixfont.width("flor") + 4, 25), C(TIER_COLORS[tier]))
     if speed > 1:
         surf.blit(frame("placa", 54, 26), (298, 6))
         surf.blit(icon("relampago"), (305, 15))
@@ -126,8 +126,8 @@ def draw_top(surf, world, speed: int) -> None:
         tx = x2 + 21
         for t, col in parts:
             tx = text(surf, t, (tx, 50), col).right + 4
-    from game import antonio
-    novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread) + (1 if antonio.unread(world) else 0)
+    from game import contatos
+    novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread) + contatos.total_unread(world)
     if novos:                                       # conversas esperando no DarkChat (PC)
         label = f"{novos} conversa{'s' if novos > 1 else ''} no DarkChat"
         w3 = 9 + 6 + pixfont.width(label) + 18
@@ -234,7 +234,8 @@ def draw_plant_tooltip(surf, plant) -> None:
     # barras
     rows = [("gota", "Água", st["agua"], level_color(st["agua"])),
             ("folha", "Nutrientes", st["nutrientes"], level_color(st["nutrientes"])),
-            ("sol", "Luz", st["luz"], WARN if st["luz"] < 0.7 else GOOD),
+            ("sol", f"Flor {TIER_NAMES[LIGHT_TIER_CAP[plant.main_light()]]}", 1.0,
+             C(TIER_COLORS[LIGHT_TIER_CAP[plant.main_light()]])),
             ("coracao", "Saúde", st["saude"], level_color(st["saude"]))]
     for i, (ic, label, v, col) in enumerate(rows):
         ry = y + 56 + i * 13

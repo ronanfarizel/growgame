@@ -1,0 +1,179 @@
+"""O roteiro dos dias 0 a 3 jogado pela tela (headless): cartões, porta, diálogos, PC com "digitando...",
+janela, vídeo, cama, inspeções e embalar. Desenha todo quadro: pega erro de interface que a API não pega.
+As ações do jogador (comprar, usar ferramenta) vão pela API, como o jogador faria com a tela aberta."""
+import os
+
+import pytest
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame  # noqa: E402
+
+from game import contatos, roteiro  # noqa: E402
+from game.config import BED_TILES, SMOKE_SECONDS  # noqa: E402
+from game.economy import buy  # noqa: E402
+
+pytestmark = pytest.mark.comeco_real
+E = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)
+DT = 1 / 20
+
+
+class Jogo:
+    def __init__(self):
+        from main import Game
+        self.g = Game(headless=True)
+        self.gs = self.g.scenes[0]
+        self.w = self.gs.world
+        self.f = 0
+        self.vistos = set()
+
+    def quadro(self, eventos=()):
+        self.g.step(list(eventos), DT)
+        self.g.draw()
+        self.f += 1
+        self.vistos.add(type(self.g.scenes[-1]).__name__)
+
+    def ate(self, cond, segundos=600, apertar=True):
+        """Roda quadros; com algo por cima do quarto (cartão, diálogo, janela), aperta E de tempo em tempo."""
+        for i in range(int(segundos / DT)):
+            if cond():
+                return
+            top = self.g.scenes[-1]
+            ev = [E] if apertar and top is not self.gs and i % 6 == 5 else []
+            self.quadro(ev)
+        raise AssertionError(f"travou: etapa {roteiro.etapa(self.w)}, {self.w.clock.text()}, "
+                             f"tela {type(self.g.scenes[-1]).__name__}")
+
+    def quarto(self):
+        self.ate(lambda: self.g.scenes[-1] is self.gs and not self.gs.busy())
+
+    def pc(self, app="papo", detail=None):
+        from game.pc import PCScene, BOOT_SECONDS
+        s = PCScene(self.g, self.gs)
+        s.t, s.app, s.detail = BOOT_SECONDS, app, detail
+        self.g.push(s)
+        self.quadro()
+        return s
+
+    def manda(self, s, cid, key=None):
+        s.detail = cid
+        opts = contatos.options(self.w, cid)
+        assert opts, f"nada pra mandar pro {cid} ({roteiro.etapa(self.w)})"
+        contatos.send(self.w, cid, key or opts[0]["key"])
+        self.ate(lambda: not contatos.typing(self.w, cid), 30, apertar=False)
+
+    def fecha_pc(self):
+        self.g.pop()
+        self.quadro()
+
+    def usa(self, alvo, tool=None):
+        self.quarto()                                  # espera o gesto anterior acabar
+        if tool:
+            self.gs.tool = tool
+        self.gs.target = lambda: alvo
+        self.gs.act()
+        del self.gs.target
+        self.quadro()
+
+    def cresce(self):
+        while not any(p.plant and p.plant.harvestable for p in self.w.pots):
+            for p in self.w.pots:
+                if p.plant and p.plant.thirsty:
+                    self.w.use_tool("regador", p)
+            roteiro.skip_minutes(self.w, 20)
+            self.quadro()
+            self.ate(lambda: self.g.scenes[-1] is self.gs or False, 60)
+
+
+def test_dias_0_a_3_pela_tela():
+    j = Jogo()
+    w = j.w
+    # ---- dia 0
+    j.ate(lambda: roteiro.etapa(w) == "pc_vitin")                 # cartões + Dona Marta na porta
+    assert roteiro.has(w, "marta0") and "DialogScene" in j.vistos and "HistoriaScene" in j.vistos
+    j.quarto()
+    s = j.pc("papo", "vitin")
+    j.manda(s, "vitin")
+    j.manda(s, "antonio")
+    j.manda(s, "antonio", "local")
+    j.fecha_pc()
+    j.ate(lambda: roteiro.etapa(w) == "fumar")                    # "1 hora depois..." + Antonio na porta
+    assert w.inv.prensado == 3 and w.inv.money == 0
+    j.quarto()
+    j.gs.tool = "prensado"
+    j.gs.player.x, j.gs.player.y = 4.5, 4.5
+    j.gs.act()
+    j.ate(lambda: roteiro.etapa(w) == "videos", SMOKE_SECONDS + 30)   # anda até a janela, fumaça, "Ufa..."
+    assert "WindowScene" in j.vistos
+    j.quarto()
+    s = j.pc("videos")
+    j.ate(lambda: roteiro.etapa(w) == "cartao0", 40, apertar=False)
+    s.app = "loja"
+    buy(w, "vaso")
+    buy(w, "terra")
+    j.quadro()
+    j.fecha_pc()
+    j.ate(lambda: roteiro.etapa(w) == "dormir0")
+    j.quarto()
+    j.usa(BED_TILES[0])
+    j.ate(lambda: w.clock.day == 1 and j.g.scenes[-1] is j.gs)
+    # ---- dia 1
+    j.ate(lambda: roteiro.has(w, "antonio_d1"), 300)
+    j.quarto()
+    s = j.pc("papo", "atravessador")
+    j.manda(s, "atravessador")
+    j.fecha_pc()
+    j.ate(lambda: roteiro.etapa(w) == "plantar1")
+    pot = w.pots[0]
+    j.usa((pot.col, pot.row), "terra")
+    j.usa((pot.col, pot.row), "semente:prensado")
+    j.cresce()
+    j.ate(lambda: roteiro.etapa(w) == "tesoura1")
+    buy(w, "tesoura")
+    j.ate(lambda: roteiro.etapa(w) == "dormir1")
+    j.quarto()
+    j.usa(BED_TILES[0])
+    j.ate(lambda: w.clock.day == 2 and j.g.scenes[-1] is j.gs)
+    # ---- dia 2
+    j.ate(lambda: roteiro.has(w, "antonio_d2"), 300)
+    j.quarto()
+    j.usa((pot.col, pot.row), "mao")
+    assert w.inv.harvest_grams() == 10
+    s = j.pc("papo", "atravessador")
+    j.manda(s, "atravessador")
+    j.fecha_pc()
+    j.ate(lambda: w.inv.money == 100, 300)                         # o atravessador bate e compra
+    j.quarto()
+    for item in ("terra", "semente:rapida", "ziplock"):
+        buy(w, item)
+    j.ate(lambda: roteiro.etapa(w) == "inspecionar")
+    j.quarto()
+    j.usa(BED_TILES[0])                                           # cama desarrumada
+    j.quarto()
+    for alvo in ("janela", "prensado"):
+        falas = roteiro.inspecionar(w, alvo)
+        j.gs.pensar(falas)
+        j.quarto()
+    j.ate(lambda: w.inv.seeds.get("rapida", 0) > 0, 600)
+    j.quarto()
+    j.usa((pot.col, pot.row), "terra")
+    j.usa((pot.col, pot.row), "semente:rapida")
+    j.cresce()
+    j.usa((pot.col, pot.row), "mao")
+    j.ate(lambda: roteiro.etapa(w) == "embalar2")
+    j.quarto()
+    from game.embalar import EmbalarScene
+    j.g.push(EmbalarScene(j.g, j.gs))
+    for _ in range(10):
+        j.quadro([E])
+        j.quadro()
+    j.g.pop()
+    assert w.inv.packed_grams() == 10 and w.inv.money == 5
+    j.ate(lambda: roteiro.etapa(w) == "dormir2")
+    j.quarto()
+    j.usa(BED_TILES[0])
+    # ---- dia 3: demissão
+    j.ate(lambda: roteiro.etapa(w) == "vaso2", 300)
+    assert w.clock.day == 3 and w.clock.hour >= 13
+    j.g.screenshot("roteiro_dia3.png")

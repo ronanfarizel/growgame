@@ -30,10 +30,9 @@ def test_varal_trancado_ate_colher_uma_azul():
     assert not item["ok"] and "azul" in item["desc"]
     assert buy(w, "varal") == "Indisponível."
     w.pots[0].plant = Plant("rapida", stage="pronta")
-    w.pots[0].plant.flower_light = {"2": 10}                 # floração no LED: sai azul
-    w.pots[0].plant.health_sum, w.pots[0].plant.health_n = 1.0, 1
+    w.pots[0].plant.flower_light = {"1": 10}                 # floração na HPS: sai azul
     assert "azul" in w.use_tool("mao", w.pots[0])
-    assert buy(w, "varal").startswith("Pedido feito") and w.inv.money == 1000 - VARAL_PRICE
+    assert "entrega" in buy(w, "varal") and w.inv.money == 1000 - VARAL_PRICE == 700
     receive(w, "varal")
     assert w.inv.varal and not any(i["id"] == "varal" for i in shop_items(w))
 
@@ -50,14 +49,14 @@ def test_sem_varal_nada_cura():
 
 
 def test_cada_lote_sobe_so_uma_cor_sem_perder_peso():
-    w = _world(lots=((1, 18.0), (2, 10.0), (3, 4.0), (4, 2.0)))
-    _hours(w, CURE_DAYS[1] * 24 - 1)
-    assert [h["stars"] for h in w.inv.harvest] == [1, 2, 3, 4]
+    w = _world(lots=((2, 10.0), (3, 4.0), (4, 2.0)))
+    _hours(w, CURE_DAYS[2] * 24 - 1)
+    assert [h["stars"] for h in w.inv.harvest] == [2, 3, 4]
     msgs = _hours(w, 1)
-    assert [h["stars"] for h in w.inv.harvest] == [2, 2, 3, 4] and any("virou verde" in m for m in msgs)
-    _hours(w, CURE_DAYS[3] * 24)                              # tempo de sobra para tudo
-    assert [h["stars"] for h in w.inv.harvest] == [2, 3, 4, 4]   # vermelha parou no verde
-    assert [h["grams"] for h in w.inv.harvest] == [18.0, 10.0, 4.0, 2.0]
+    assert [h["stars"] for h in w.inv.harvest] == [3, 3, 4] and any("virou azul" in m for m in msgs)
+    _hours(w, CURE_DAYS[4] * 24)                              # tempo de sobra para tudo
+    assert [h["stars"] for h in w.inv.harvest] == [3, 4, 5]   # só a roxa vira dourada
+    assert [h["grams"] for h in w.inv.harvest] == [10.0, 4.0, 2.0]
     assert all(not cure.curing(h) for h in w.inv.harvest)
 
 
@@ -66,6 +65,7 @@ def test_lote_devolvido_nao_cura_de_novo():
     import game.orders as om
     w = _world(lots=((1, 30.0),))
     _hours(w, CURE_DAYS[1] * 24)                              # vira verde, já curado
+    w.inv.harvest[0]["emb"] = True                            # embalou (o cliente só compra embalado)
     w.inv.ziplock, w.inv.money = 3, 100
     now = w.abs_hour
     o = Order(id=1, buyer="T", grams=10, min_stars=3, genetic=None, price_g=6.0, created=now,
@@ -79,6 +79,8 @@ def test_lote_devolvido_nao_cura_de_novo():
     finally:
         om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = old_base, old_min, old_rep
     assert o.status == "devolveu"
+    for h in w.inv.harvest:
+        h.pop("emb", None)                                    # mesmo a granel de novo, não cura 2 vezes
     _hours(w, CURE_DAYS[2] * 24 + 2)
     assert all(h["stars"] == 2 for h in w.inv.harvest)
 

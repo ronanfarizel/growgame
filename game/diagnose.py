@@ -57,17 +57,15 @@ def advice(p: Plant) -> str:
     if leaf == "morta":
         return "Tire a planta do vaso com a mão."
     if p.harvestable:
-        return "Colha agora (com tesoura não perde qualidade)." if p.stage == "pronta" else "Colha já, antes que perca mais."
+        return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: âmbar (efeito pesado)."
     tips = {"encharcada": "Pare de regar até secar.", "queimada": "Pare o adubo por um tempo.",
             "sede": "Regue agora.", "fome": "Adube agora."}
     if leaf in tips:
         return tips[leaf]
     if p.water < 0.4:
         return "Logo vai precisar de água."
-    if p.early_ok:
-        return "Espere ficar leitoso: colher agora rende menos."
-    if p.stage == "vegetativo" and p.progress() >= 1:
-        return "Pronta para florar: troque o timer para 12/12."
+    if p.trichomes() == "transparente":
+        return "Tricoma transparente: espere ficar leitoso."
     if p.stage in ("semente", "muda"):
         return "Mantenha a terra úmida e espere crescer."
     return "Está tudo bem. Só esperar."

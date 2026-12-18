@@ -38,79 +38,92 @@ SPRITE_W, SPRITE_H = 64, 96
 # Tempo: 1 segundo real = 3 minutos de jogo na velocidade 1 (1 dia = 8 min reais)
 GAME_MINUTES_PER_SECOND = 3.0
 SPEEDS = [1, 10, 60]          # F2 alterna (debug)
-LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoperíodo" horas
+LIGHTS_ON_HOUR = 6            # dia lá fora e lâmpada acesa a partir das 06:00 (só visual: a planta não depende disso)
+LAMP_HOURS = 18               # a lâmpada fica acesa 18 h por dia (visual)
+START_DAY, START_HOUR = 0, 19 # o jogo começa na sexta (dia 0) às 19h, o Ronnie chegando do atacadão
+WEEKDAYS = ["Sex", "Sáb", "Dom", "Seg", "Ter", "Qua", "Qui"]   # dia 0 = sexta
+SLEEP_FROM, WAKE_HOUR = 20, 7 # E na cama a partir das 20h: dorme até as 7h
+PLANT_DEATH_FROM_DAY = 8      # na demo (dias 0-7) a planta não morre; depois volta a regra de morte
 
 # Jogador
 PLAYER_SPEED = 3.0            # tiles por segundo
 REACH = 1.6                   # distância máxima para interagir (em tiles)
 
 # Genéticas. preco_semente None = não se compra (só sai do prensado).
-# Horas de vega e flora: com as fases fixas (game/plant.py), Prensado e Rápida fecham em ~1 dia, a Lenta em ~1,5.
+# Ciclo (semente 1 h + muda 2 h + vega + pré-flora 1 h + flora): Prensado 12 h, Rápida 10 h, Lenta 20 h.
+# gramas: o que a planta rende, sempre (luz, colheita e cuidado mexem só na cor; só praga sem cuidado tira grama).
+# mult: o preço por grama da genética sobre o preço da cor (TIER_PRICE).
 GENETICS = {
-    "prensado": {"nome": "Prensado", "veg_h": 6, "flor_h": 10, "rend_base": 20.0,
-                 "preco_g": 3.0, "preco_semente": None, "cor_bud": "b"},
-    "rapida": {"nome": "Rápida", "veg_h": 5, "flor_h": 8, "rend_base": 28.0,
-               "preco_g": 4.0, "preco_semente": 20, "cor_bud": "b"},
-    "lenta": {"nome": "Lenta", "veg_h": 10, "flor_h": 16, "rend_base": 55.0,
-              "preco_g": 5.0, "preco_semente": 45, "cor_bud": "v"},
+    "prensado": {"nome": "Prensado", "veg_h": 3, "flor_h": 5, "gramas": 10,
+                 "mult": 1.0, "preco_semente": None, "cor_bud": "b"},
+    "rapida": {"nome": "Rápida", "veg_h": 2, "flor_h": 4, "gramas": 10,
+               "mult": 1.0, "preco_semente": 50, "cor_bud": "b"},
+    "lenta": {"nome": "Lenta", "veg_h": 6, "flor_h": 10, "gramas": 22,
+              "mult": 1.3, "preco_semente": 90, "cor_bud": "v"},
 }
 
-# Luz: nível 0 = só a janela (luz natural 12/12, fraca); 1 = HPS barata; 2 = LED.
+# Luz: nível 0 = só a janela; 1 = HPS; 2 = LED. A luz da floração define a cor (LIGHT_TIER_CAP), não as gramas.
 LAMPS = {
     0: {"nome": "Só a janela", "potencia": 0.25, "preco": 0},
-    1: {"nome": "HPS barata", "potencia": 0.55, "preco": 90},
-    2: {"nome": "LED forte", "potencia": 1.0, "preco": 350},
+    1: {"nome": "HPS", "potencia": 0.55, "preco": 250},
+    2: {"nome": "LED forte", "potencia": 1.0, "preco": 900},
 }
-WINDOW_PHOTOPERIOD = 12       # sem lâmpada a planta vive da luz da janela: 12 h de dia
+WINDOW_PHOTOPERIOD = 12       # dia lá fora: 12 h (só visual)
 
-# Economia
-START_MONEY = 100
+# Economia (escassa, estilo tycoon). Preço fixo: não tem variação de mercado.
+START_MONEY = 70              # o que sobrou do mês: exatamente o tijolinho
 START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
 START_FERT = 0
 START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 1-2 sementes
-START_TERRA = 0               # sem terra e sem vaso: compra os dois na Loja com o que sobra do prensado
+START_TERRA = 0               # sem terra e sem vaso: o vaso e a terra vêm no cartão (história do dia 0)
 START_POTS = 0
 SMOKE_SECONDS = 4.0           # duração da animação de fumar
 # Antonio: o tijolinho do cliente que deu pra trás (game/antonio.py)
 TIJOLO_PRICE, TIJOLO_PIECES, ANTONIO_HOURS = 70, 3, 1
-# Terra e adubo. O vaso vem vazio: a terra dura N colheitas; o adubo enche ~100% dos nutrientes (dura o ciclo).
-TERRA_PRICE, SUPER_SOLO_PRICE = 15, 45
+# Terra e adubo. O vaso vem vazio: a terra dura N colheitas e já tem o nutriente de um ciclo.
+# Adubo: a planta cresce ADUBO_SPEED vezes mais rápido naquele ciclo (premium: 3 ciclos no mesmo vaso).
+TERRA_PRICE, SUPER_SOLO_PRICE = 25, 70
 SOIL_CYCLES = {"vegetal": 1, "super": 3}
-SOIL_NUTRIENTS = {"vegetal": 0.25, "super": 0.45}   # nutriente que a terra sozinha dá a uma planta nova
-ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 25, 60, 3
-POT_PRICE = 60
-FIRST_POT_PRICE = 15          # o primeiro vaso (de barro): com a terra, dá os $ 30 que sobram do tijolinho
-# Qualidade da flor em 4 cores (o campo "stars" dos lotes guarda o nível 1-4).
-TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "dourada"}
-TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#ffc832"}   # sobre fundo escuro (HUD)
-TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#a8780e"}      # sobre o fundo claro do PC
-STAR_PRICE = {1: 0.6, 2: 1.0, 3: 1.5, 4: 2.2}
-LIGHT_TIER_CAP = {0: 1, 1: 2, 2: 3}      # luz que mais iluminou a floração -> melhor cor possível (dourada só curando)
-CARE_HEALTH_MIN = 0.7                    # saúde média abaixo disso derruba 1 cor (igual a passar do ponto / colher na mão)
+SOIL_NUTRIENTS = {"vegetal": 1.0, "super": 1.0}     # nutriente que a terra sozinha dá a uma planta nova
+ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 20, 50, 3
+ADUBO_SPEED = 1.25
+POT_PRICE = 80
+FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
+# Qualidade da flor em 5 cores (o campo "stars" dos lotes guarda o nível 1-5).
+TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "roxa", 5: "dourada"}
+TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc832"}   # sobre fundo escuro (HUD)
+TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC
+TIER_PRICE = {1: 12, 2: 20, 3: 32, 4: 45, 5: 65}   # $ por grama para o cliente (vezes o mult da genética)
+TOP_TIER = 5
+LIGHT_TIER_CAP = {0: 2, 1: 3, 2: 4}      # luz que mais iluminou a floração -> cor (janela verde, HPS azul, LED roxa)
 # Mandar abaixo da cor pedida: chance de o comprador aceitar, pela diferença de níveis
 LOWER_ACCEPT_BASE = {1: 0.55, 2: 0.20, 3: 0.05}
 LOWER_ACCEPT_REP = 0.20                  # + até 20% com reputação 100
 LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS = 0.10, 3   # chega a 3 h ou menos do prazo final: +10%
 LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.90
-# Varal de cura (game/cure.py): item da Loja, trancado até a primeira colheita azul
-VARAL_PRICE = 250
-CURE_DAYS = {1: 2, 2: 3, 3: 5}           # dias para um lote subir de cada cor (vermelha, verde, azul); só 1 vez
+# Varal de cura (game/cure.py): item da Loja, trancado até a primeira colheita azul. Sobe 1 cor, uma vez;
+# dourada só sai de uma roxa.
+VARAL_PRICE = 300
+CURE_DAYS = {1: 2, 2: 2, 3: 3, 4: 4}     # dias para um lote subir de cada cor; só 1 vez
 
-# Loja: tudo chega pelo correio, no mínimo SHOP_DELIVERY_HOURS depois da compra.
-SHOP_DELIVERY_HOURS = 5
-ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 8       # saquinhos: cada pedido despachado usa 1
-TESOURA_PRICE = 25                        # sem tesoura, a colheita é na mão e perde qualidade
-HAND_HARVEST_GRAMS = 0.85                 # colher na mão: 15% menos gramas e pode cair 1 cor
+# Loja: tudo chega pelo Antonio, SHOP_DELIVERY_HOURS depois da compra (ele só entrega das 8h às 21h).
+SHOP_DELIVERY_HOURS = 4
+DELIVERY_HOURS = (8, 21)
+ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 20      # saquinhos 1x1: 1 g embalada em cada (game/embalar.py)
+TESOURA_PRICE = 35                        # só colhe com a tesoura de poda
 START_ZIPLOCK = 0
 
-# Feira: pedidos de compradores, entrega por motoboy, reputação e calor.
-MOTOBOY_FEE = 12                          # cada despacho paga o motoboy
+# Feira: pedidos de compradores, entrega pelo Antonio, reputação e calor.
+MOTOBOY_FEE = 30                          # cada corrida do Antonio: valor fixo
+MOTOBOY_PAGA = "ronnie"                   # "ronnie": sai do que o cliente paga; "cliente": o cliente paga por fora
 MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pagar)
-ATRAVESSADOR = 0.6                        # vender tudo de uma vez para o atravessador paga 60% do preço
+ATRAVESSADOR = 0.5                        # o Atravessador Sinistro paga metade do preço (game/atravessador.py)
+ATRAVESSADOR_HOURS = 1                    # chamou: ele chega em 1 h
 ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes do comprador desistir
 ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
+ORDER_MIN_GRAMS = 5                       # pedido do DarkChat: no mínimo 5 g, sempre
 REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, -3   # começa desconhecido
-ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.02, 1 / 600   # chance por hora = base + rep * isso (rep 15: ~0,7 pedido/dia)
+ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.10, 1 / 500   # chance por hora com produto anunciado e embalado
 REP_SMALL_ORDERS = 40                     # abaixo disso só chegam pedidos pequenos (5 ou 10 g)
 HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas/2) e cai 2 por hora
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz

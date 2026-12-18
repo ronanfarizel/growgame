@@ -4,10 +4,13 @@ Python puro (sem pygame), para dar para testar. O tempo é contado em "hora abso
 
 Como funciona:
 - De vez em quando chega um pedido no PC: um comprador quer N gramas, com qualidade mínima, até um prazo.
-- O jogador responde: pronta entrega (despacha agora, se tiver produto, saquinho e dinheiro do motoboy),
-  um horário (hoje à tarde, hoje à noite, amanhã de manhã...) ou recusa. Sem resposta, o comprador desiste.
-- No horário marcado o motoboy passa: se faltar produto, saquinho ou dinheiro, você "furou" e perde reputação.
-- O motoboy leva MOTOBOY_HOURS; o comprador recebe e paga. Entregar bem sobe a reputação.
+- O cliente só compra grama embalada (1 g por zip lock, game/embalar.py), no mínimo ORDER_MIN_GRAMS.
+- O jogador responde: pronta entrega (despacha agora, se tiver o embalado), um horário (hoje à tarde, hoje à
+  noite, amanhã de manhã...) ou recusa. Sem resposta, o comprador desiste.
+- No horário marcado o Antonio passa: se faltar produto embalado, você "furou" e perde reputação.
+- O Antonio leva MOTOBOY_HOURS; o comprador recebe e paga. A corrida (MOTOBOY_FEE, fixa) sai do pagamento
+  (MOTOBOY_PAGA = "ronnie") ou o cliente paga por fora ("cliente"). Entregar bem sobe a reputação.
+- Pedido só chega para o que está anunciado na Vitrine e embalado, e nunca mais do que dá para atender.
 - Sem a cor pedida, dá para "mandar mesmo assim" uma cor abaixo: ele aceita com uma chance (diferença de
   cores, reputação, pressa) e paga pela cor que recebeu; se recusar, o motoboy volta com a mercadoria e a
   reputação cai como se tivesse furado.
@@ -18,12 +21,13 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field, asdict
 
-from game.config import (GENETICS, STAR_PRICE, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_REP,
-                         LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ORDER_ANSWER_HOURS,
+from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_REP, TOP_TIER,
+                         LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS,
+                         MOTOBOY_FEE, MOTOBOY_PAGA, MOTOBOY_HOURS, ORDER_ANSWER_HOURS, ORDER_MIN_GRAMS,
                          ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
                          REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, REP_SMALL_ORDERS,
                          HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
-from game.economy import market_factor, receive
+from game.economy import gram_price, item_name, receive
 
 OPEN = ("novo", "aceito", "a_caminho")
 GREETINGS = ["Salve! Tem {q}?", "E aí, consegue {q}?", "Opa, tô precisando de {q}.", "Fala! Tá com {q} aí?",
@@ -72,9 +76,19 @@ class Order:
     def total(self) -> float:
         return round(self.grams * self.price_g, 2)
 
+    @property
+    def fee(self) -> float:
+        """O que sai do bolso do Ronnie pela corrida do Antonio."""
+        return MOTOBOY_FEE if MOTOBOY_PAGA == "ronnie" else 0
+
+    @property
+    def net(self) -> float:
+        """O que sobra para o Ronnie quando o cliente paga."""
+        return round(self.total - self.fee, 2)
+
     def want_text(self) -> str:
         gen = "" if self.genetic is None else f" · {GENETICS[self.genetic]['nome']}"
-        return f"{self.grams} g{gen} · {TIER_NAMES[self.min_stars]}" + ("" if self.min_stars >= 4 else "+")
+        return f"{self.grams} g{gen} · {TIER_NAMES[self.min_stars]}" + ("" if self.min_stars >= TOP_TIER else "+")
 
 
 @dataclass
@@ -117,7 +131,7 @@ def _gen_ok(lot: dict, order: Order) -> bool:
 
 
 def _fits(lot: dict, order: Order) -> bool:
-    return lot["stars"] >= order.min_stars and _gen_ok(lot, order)
+    return bool(lot.get("emb")) and lot["stars"] >= order.min_stars and _gen_ok(lot, order)
 
 
 def stock_for(inv, order: Order) -> float:
@@ -128,7 +142,7 @@ def _pick(inv, order: Order, lower: bool) -> list[tuple[dict, float]]:
     """Lotes e gramas que iriam no pacote: primeiro os da cor pedida (os piores que servem); com lower,
     completa com os de cor abaixo, dos melhores para os piores."""
     ok = sorted((h for h in inv.harvest if _fits(h, order)), key=lambda h: (h["stars"], h["grams"]))
-    below = sorted((h for h in inv.harvest if _gen_ok(h, order) and not _fits(h, order)),
+    below = sorted((h for h in inv.harvest if h.get("emb") and _gen_ok(h, order) and not _fits(h, order)),
                    key=lambda h: (-h["stars"], h["grams"])) if lower else []
     need, out = float(order.grams), []
     for lot in ok + below:
@@ -187,11 +201,7 @@ def missing(world, order: Order, lower: bool = False) -> str:
         if lower_tier(inv, order) is None and stock_for(inv, order) < order.grams:
             return "falta produto"
     elif stock_for(inv, order) < order.grams:
-        return f"falta produto ({stock_for(inv, order):.0f}/{order.grams} g)"
-    if inv.ziplock <= 0:
-        return "falta zip lock"
-    if inv.money < MOTOBOY_FEE:
-        return f"falta $ {MOTOBOY_FEE} do motoboy"
+        return f"falta embalado ({stock_for(inv, order):.0f}/{order.grams} g)"
     return ""
 
 
@@ -222,7 +232,7 @@ def answer(world, order_id: int, choice) -> str:
         why = missing(world, o)
         if why:
             return f"Não dá para pronta entrega: {why}."
-        o.say(now, "eu", "Tenho sim! Já mando o motoboy.")
+        o.say(now, "eu", "Tenho sim! Já mando o Antonio.")
         return dispatch(world, o)
     if choice == "inferior":
         why = missing(world, o, lower=True)
@@ -233,9 +243,9 @@ def answer(world, order_id: int, choice) -> str:
     if choice not in [h for _, h in slots(o, now)]:
         return "Horário inválido."
     o.status, o.slot = "aceito", choice
-    o.say(now, "eu", f"Fechou! Motoboy passa {fmt_hour(choice, now)}.")
+    o.say(now, "eu", f"Fechou! O Antonio passa {fmt_hour(choice, now)}.")
     o.say(now, "ele", "Fechado, fico no aguardo.")
-    return f"Combinado com {o.buyer}: motoboy passa {fmt_hour(choice, now)}."
+    return f"Combinado com {o.buyer}: o Antonio passa {fmt_hour(choice, now)}."
 
 
 def dispatch_now(world, order_id: int, lower: bool = False) -> str:
@@ -246,8 +256,8 @@ def dispatch_now(world, order_id: int, lower: bool = False) -> str:
     why = missing(world, o, lower)
     if why:
         return f"Não dá: {why}."
-    o.say(world.abs_hour, "eu", "Da que você pediu acabou, vai uma parecida. Motoboy saiu." if lower
-          and lower_tier(world.inv, o) is not None else "Consegui adiantar, o motoboy já saiu.")
+    o.say(world.abs_hour, "eu", "Da que você pediu acabou, vai uma parecida. O Antonio saiu." if lower
+          and lower_tier(world.inv, o) is not None else "Consegui adiantar, o Antonio já saiu.")
     return dispatch(world, o, lower=lower)
 
 
@@ -265,23 +275,21 @@ def cancel(world, order_id: int) -> str:
 
 
 def dispatch(world, o: Order, rnd: random.Random | None = None, lower: bool = False) -> str:
-    """Embala, paga o motoboy e manda. Pode rodar numa blitz se o calor estiver alto."""
+    """O Antonio leva o embalado. Pode rodar numa blitz se o calor estiver alto."""
     m, inv, now = world.market, world.inv, world.abs_hour
     rnd = rnd or random.Random(m.seed * 31 + o.id * 7 + now)
     _take(inv, o, lower)
-    inv.ziplock -= 1
-    inv.money -= MOTOBOY_FEE
     risk = max(0.0, (m.heat - HEAT_RISK_FROM) / 80)
     m.heat = min(100.0, m.heat + HEAT_PER_DISPATCH + o.grams / 2)
     if rnd.random() < risk:
         o.status, o.closed = "rodou", now
         _rep(m, REP_SEIZED)
-        o.say(now, "info", f"O motoboy rodou numa blitz com {o.grams} g")
+        o.say(now, "info", f"O Antonio rodou numa blitz com {o.grams} g")
         o.say(now, "ele", "Mano, não chegou nada... sumiu?")
-        return f"O motoboy rodou numa blitz! Perdeu {o.grams} g de {o.buyer}."
+        return f"O Antonio rodou numa blitz! Perdeu {o.grams} g de {o.buyer}."
     o.status, o.eta = "a_caminho", now + MOTOBOY_HOURS
-    o.say(now, "info", f"Motoboy saiu · chega {o.eta % 24:02d}h")
-    return f"Motoboy saiu com {o.grams} g para {o.buyer}."
+    o.say(now, "info", f"O Antonio saiu · chega {o.eta % 24:02d}h")
+    return f"O Antonio saiu com {o.grams} g para {o.buyer}."
 
 
 def _rep(m: Market, delta: int) -> None:
@@ -294,36 +302,54 @@ def _arrive_lower(world, o: Order, now: int) -> str:
     chance = accept_chance(m, o, o.sent_tier, o.eta)
     got = TIER_NAMES[o.sent_tier]
     if random.Random(m.seed * 17 + o.id * 13 + now).random() < chance:
-        pay = round(o.grams * o.price_g * STAR_PRICE[o.sent_tier] / STAR_PRICE[o.min_stars], 2)
+        pay = round(o.grams * gram_price(o.genetic, o.sent_tier), 2)
         o.status, o.closed = "entregue", now
-        world.inv.money += pay
+        world.inv.money += pay - o.fee
         world.note_sale(o.grams, pay)
         o.say(now, "ele", f"Pedi {TIER_NAMES[o.min_stars]} e veio {got}... Vou ficar, mas pago menos: $ {pay:.0f}.")
-        o.say(now, "info", f"+ $ {pay:.0f} (preço da {got}) · reputação +0")
+        o.say(now, "info", f"+ $ {pay - o.fee:.0f} (preço da {got}, menos $ {o.fee:.0f} do Antonio) · reputação +0")
         return f"{o.buyer} aceitou a {got} e pagou $ {pay:.0f}."
     o.status, o.closed = "devolveu", now
     world.inv.harvest += [dict(lot) for lot in o.sent_lots]
     _rep(m, REP_FAILED)
     o.say(now, "ele", "Mano, isso aqui não é o que eu pedi. Não pago não, leva de volta.")
-    o.say(now, "info", f"Devolveu ({got}) · o motoboy trouxe de volta · reputação {REP_FAILED}")
-    return f"{o.buyer} recusou a {got}: o motoboy trouxe de volta. Reputação {REP_FAILED}."
+    o.say(now, "info", f"Devolveu ({got}) · o Antonio trouxe de volta · reputação {REP_FAILED}")
+    return f"{o.buyer} recusou a {got}: o Antonio trouxe de volta. Reputação {REP_FAILED}."
 
 
 # ---------------------------------------------------------------- pedidos novos
 # ---------------------------------------------------------------- vitrine
 def products(inv) -> list[dict]:
-    """O que tem na gaveta, por genética e cor: [{"genetic", "tier", "grams"}], da melhor cor para a pior."""
-    tot: dict[tuple[str, int], float] = {}
+    """O que tem na gaveta, por genética e cor: [{"genetic", "tier", "grams", "emb"}] (emb = gramas embaladas),
+    da melhor cor para a pior."""
+    tot: dict[tuple[str, int], list[float]] = {}
     for lot in inv.harvest:
-        key = (lot["genetic"], lot["stars"])
-        tot[key] = tot.get(key, 0.0) + lot["grams"]
-    return [{"genetic": g, "tier": t, "grams": v} for (g, t), v in sorted(tot.items(), key=lambda kv: (-kv[0][1], kv[0][0]))]
+        t = tot.setdefault((lot["genetic"], lot["stars"]), [0.0, 0.0])
+        t[0] += lot["grams"]
+        if lot.get("emb"):
+            t[1] += lot["grams"]
+    return [{"genetic": g, "tier": t, "grams": v[0], "emb": v[1]}
+            for (g, t), v in sorted(tot.items(), key=lambda kv: (-kv[0][1], kv[0][0]))]
+
+
+def reserved(m: "Market", genetic: str | None, tier: int) -> float:
+    """Gramas já prometidas em pedidos abertos (novos ou combinados) daquela genética e cor."""
+    return sum(o.grams for o in m.orders if o.status in ("novo", "aceito")
+               and o.genetic in (None, genetic) and o.min_stars == tier)
 
 
 def listed(world) -> list[dict]:
-    """Os produtos anunciados que ainda têm na gaveta (só esses geram pedido)."""
+    """Os produtos anunciados com embalado livre para pelo menos um pedido mínimo (só esses geram pedido).
+    "livre" desconta o que já está prometido: a demanda nunca passa do que dá para atender."""
     ads = {tuple(a) for a in world.market.anuncios}
-    return [p for p in products(world.inv) if (p["genetic"], p["tier"]) in ads]
+    out = []
+    for p in products(world.inv):
+        if (p["genetic"], p["tier"]) not in ads:
+            continue
+        free = p["emb"] - reserved(world.market, p["genetic"], p["tier"])
+        if free >= ORDER_MIN_GRAMS:
+            out.append({**p, "livre": free})
+    return out
 
 
 def toggle_ad(world, genetic: str, tier: int) -> str:
@@ -340,24 +366,26 @@ def vitrine_open(world) -> bool:
     return world.stats.get("colheitas", 0) > 0
 
 
-def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = None) -> Order:
-    """Pedido novo. Com product (da Vitrine), o comprador pede aquela genética e cor, no máximo o que tem."""
+def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = None,
+              buyer: str | None = None, grams: int | None = None) -> Order:
+    """Pedido novo. Com product (da Vitrine), o comprador pede aquela genética e cor, no máximo o embalado livre.
+    Preço fixo: o da cor (game/economy.gram_price)."""
     rep = m.rep
-    if rep < REP_SMALL_ORDERS:
-        grams = rnd.choice([5, 5, 5, 10])        # ninguém confia em você ainda
-    else:
-        grams = rnd.choice([5, 5, 10, 10, 15, 20] + ([25, 30] if rep >= 70 else []))
+    if grams is None:
+        if rep < REP_SMALL_ORDERS:
+            grams = rnd.choice([5, 5, 5, 10])        # ninguém confia em você ainda
+        else:
+            grams = rnd.choice([5, 5, 10, 10, 15, 20] + ([25, 30] if rep >= 70 else []))
     r = rnd.random()
     min_stars = 4 if (rep >= 80 and r < 0.06) else 3 if (rep >= 55 and r < 0.2) else 2 if r < 0.5 else 1
     genetic = rnd.choice([g for g in GENETICS]) if rnd.random() < 0.2 else None
     if product is not None:
         genetic, min_stars = product["genetic"], product["tier"]
-        grams = max(5, min(grams, int(product["grams"] // 5) * 5))
-    base = GENETICS[genetic]["preco_g"] if genetic else 4.0
-    premium = 1.25 + rep / 400                       # pedido paga melhor que o atravessador; reputação aumenta
-    price = base * STAR_PRICE[min_stars] * market_factor(now // 24) * premium
-    o = Order(id=m.next_id, buyer=rnd.choice(BUYERS), grams=grams, min_stars=min_stars, genetic=genetic,
-              price_g=round(price, 2), created=now, answer_by=now + ORDER_ANSWER_HOURS,
+        free = product.get("livre", product.get("emb", product["grams"]))
+        grams = max(ORDER_MIN_GRAMS, min(grams, int(free // ORDER_MIN_GRAMS) * ORDER_MIN_GRAMS))
+    grams = max(ORDER_MIN_GRAMS, grams)
+    o = Order(id=m.next_id, buyer=buyer or rnd.choice(BUYERS), grams=grams, min_stars=min_stars, genetic=genetic,
+              price_g=gram_price(genetic, min_stars), created=now, answer_by=now + ORDER_ANSWER_HOURS,
               deliver_by=now + rnd.choice([10, 14, 20, 26]))
     m.next_id += 1
     m.orders.append(o)
@@ -379,6 +407,7 @@ def tick(world, now: int) -> list[str]:
     for d in [d for d in m.deliveries if d["arrive"] <= now]:
         m.deliveries.remove(d)
         msgs.append(receive(world, d["item"]))
+        world.entregue.append(item_name(d["item"]))        # o Antonio bate na porta (game/antonio.entrega)
     for o in list(m.orders):
         if o.status == "novo" and now >= o.answer_by:
             o.status, o.closed = "expirou", now
@@ -390,7 +419,7 @@ def tick(world, now: int) -> list[str]:
             if why:
                 o.status, o.closed = "furou", now
                 _rep(m, REP_FAILED)
-                o.say(now, "ele", "Cadê o motoboy?? Furou comigo...")
+                o.say(now, "ele", "Cadê o Antonio?? Furou comigo...")
                 o.say(now, "info", f"Furou: {why} · reputação {REP_FAILED}")
                 msgs.append(f"Furou com {o.buyer}: {why}. Reputação {REP_FAILED}.")
             else:
@@ -400,12 +429,13 @@ def tick(world, now: int) -> list[str]:
             msgs.append(_arrive_lower(world, o, now))
         elif o.status == "a_caminho" and o.eta is not None and now >= o.eta:
             o.status, o.closed = "entregue", now
-            world.inv.money += o.total
+            world.inv.money += o.net
             world.note_sale(o.grams, o.total)
             _rep(m, REP_DELIVERED)
             o.say(now, "ele", f"Chegou! Mandei os $ {o.total:.0f}. Valeu!")
-            o.say(now, "info", f"+ $ {o.total:.0f} · reputação +{REP_DELIVERED}")
-            msgs.append(f"{o.buyer} recebeu e pagou $ {o.total:.0f}.")
+            fee = f" (menos $ {o.fee:.0f} do Antonio)" if o.fee else ""
+            o.say(now, "info", f"+ $ {o.net:.0f}{fee} · reputação +{REP_DELIVERED}")
+            msgs.append(f"{o.buyer} recebeu e pagou: + $ {o.net:.0f}{fee}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     ads = listed(world)                              # só chamam pelo que está anunciado na Vitrine
     if ads and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):

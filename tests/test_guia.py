@@ -22,29 +22,41 @@ def _plantado(w: World, **plant) -> Plant:
 
 
 @pytest.mark.comeco_real
-def test_comeco_guia_ate_o_vaso():
+def test_comeco_o_guia_segue_o_roteiro():
+    from game import roteiro
     w = World()
+    assert roteiro.etapa(w) == "intro"
+    roteiro.cena_vista(w, "intro")
+    w.pending_encounter = None
+    roteiro.flag(w, "marta0")
     o = guia.atual(w)
-    assert o.id == "antonio" and o.alvo == "pc" and o.app == "papo"
-    antonio.send(w)
-    assert guia.atual(w).espera
-    w.antonio["etapa"], w.inv.prensado = 3, 3
-    assert guia.atual(w).id == "fumar"
-    w.stats["historia"] = True
-    w.inv.money = 30
-    o = guia.atual(w)
-    assert o.id == "vaso" and set(o.itens) == {"vaso", "terra"}
+    assert o.id == "pc_vitin" and o.alvo == "pc" and o.app == "papo" and "vitin" in o.itens and o.titulo
 
 
-def test_planta_com_sede_e_timer():
+def test_planta_com_sede_e_tesoura():
     w = World()
     pl = _plantado(w, stage="vegetativo", water=0.05)
     assert guia.atual(w).id == "regar" and guia.atual(w).alvo == ("vaso", 0)
     pl.water = 1.0
-    w.lamp_level, w.photoperiod = 1, 18
-    pl.hours_in_stage = pl.stage_hours()
-    w.inv.money = 0
-    assert guia.atual(w).id == "timer"
+    pl.stage = "pronta"
+    w.inv.tesoura = False
+    o = guia.atual(w)
+    assert o.id == "tesoura" and o.app == "loja"
+    w.inv.tesoura = True
+    assert guia.atual(w).id == "colher"
+
+
+def test_flor_a_granel_pede_embalar():
+    w = World()
+    _plantado(w, stage="vegetativo")                   # a planta está crescendo: nada pra fazer nela
+    w.stats["colheitas"] = 1
+    w.inv.harvest = [{"genetic": "prensado", "grams": 10.0, "stars": 2}]
+    w.inv.ziplock = 10
+    o = guia.atual(w)
+    assert o.id == "embalar" and o.alvo == "mesa"
+    from game import embalar
+    embalar.pack_all(w)
+    assert guia.atual(w).id != "embalar"
 
 
 def test_metas():
@@ -53,7 +65,8 @@ def test_metas():
     w.antonio["etapa"] = 3
     assert guia.check_metas(w) == ["Pegar o tijolinho com o Antonio"]
     assert guia.check_metas(w) == []                 # não comemora duas vezes
-    assert guia.meta_atual(w)[0] == 2
+    assert guia.meta_atual(w)[0] == 1
+    assert [d for d, *_ in guia.METAS] == list(range(8))
 
 
 def test_antonio_bate_na_porta_uma_vez():
@@ -64,33 +77,19 @@ def test_antonio_bate_na_porta_uma_vez():
     assert antonio.tick(w, 11) == []
 
 
-def test_colher_cedo_pede_confirmacao_e_ambar():
+def test_colher_transparente_espera_e_ambar_marca():
     w = World()
     w.inv.tesoura = True
-    pl = _plantado(w, stage="floracao", hours_in_stage=9)
-    assert pl.early_ok
+    pl = _plantado(w)
+    while pl.trichomes() != "transparente":
+        pl.tick_hour(0)
     msg = w.use_tool("mao", w.pots[0])
-    assert msg.startswith("Tricoma transparente") and w.pots[0].plant is pl
-    msg = w.use_tool("mao", w.pots[0])
-    assert msg.startswith("Colheu") and "cedo" in msg
+    assert msg.startswith("Tricoma ainda transparente") and w.pots[0].plant is pl
     w2 = World()
     w2.inv.tesoura = True
     _plantado(w2, stage="passou")
-    w2.use_tool("mao", w2.pots[0])
-    assert w2.inv.harvest[0].get("ambar")
-
-
-def test_marta_paga_o_dobro_no_ambar():
-    import random
-    w = World()
-    w.inv.harvest = [{"genetic": "prensado", "grams": 5.0, "stars": 1}]
-    normal = vizinha(w, random.Random(1))
-    w.inv.harvest = [{"genetic": "prensado", "grams": 5.0, "stars": 1, "ambar": True}]
-    pesada = vizinha(w, random.Random(1))
-    label = lambda enc: [c["label"] for c in enc.steps[-1]["choices"]][1]   # noqa: E731
-    p1 = float(label(normal).split("$ ")[1].rstrip(")"))
-    p2 = float(label(pesada).split("$ ")[1].rstrip(")"))
-    assert p2 == round(p1 * 2) or abs(p2 - 2 * p1) <= 1
+    assert "âmbar" in w2.use_tool("mao", w2.pots[0])
+    assert w2.inv.harvest[0].get("ambar") and w2.inv.harvest[0]["grams"] == 10
 
 
 def test_sons_tem_amostras():

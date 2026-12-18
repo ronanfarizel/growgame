@@ -25,5 +25,8 @@ def _terra_de_partida(request, monkeypatch):
     def init(self, *a, **k):
         original(self, *a, **k)
         self.inv.terra = 1
+        self.inv.tesoura = True               # os testes antigos colhem; só se colhe com a tesoura
+        from game import roteiro
+        self.roteiro = roteiro.done_state()   # sem o roteiro dos dias 0-3 (tem testes próprios)
 
     monkeypatch.setattr(world_mod.World, "__init__", init)

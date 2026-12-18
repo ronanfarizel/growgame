@@ -1,4 +1,4 @@
-"""O primeiro baseado: o Ronnie anda sozinho até a janela e a história aparece (game/historia.py)."""
+"""O primeiro baseado (missão "Enfim sexta"): o Ronnie anda sozinho até a janela e relaxa vendo a rua."""
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -7,7 +7,9 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 
 from game.config import SMOKE_SECONDS
-from game.historia import FALAS, HistoriaScene
+from game import roteiro
+from game.historia import HistoriaScene
+from game.janela import WindowScene
 from main import Game
 
 
@@ -20,31 +22,30 @@ def _fuma(g, gs):
         g.step([], 1 / 60)
 
 
-def test_primeiro_baseado_anda_ate_a_janela_e_conta_a_historia():
+def test_primeiro_baseado_anda_ate_a_janela_e_relaxa():
     g = Game(headless=True)
     gs = g.scenes[0]
+    gs.world.roteiro["etapa"] = "fumar"
     _fuma(g, gs)
     assert gs.walk_to is not None and gs.busy()
     start = (gs.player.x, gs.player.y)
     gs.held.add("s")                                    # durante a caminhada as teclas não mexem nele
     for _ in range(int(gs.WALK_MAX * 60) + 10):
         g.step([], 1 / 60)
-        if isinstance(g.scenes[-1], HistoriaScene):
+        if isinstance(g.scenes[-1], WindowScene):
             break
-    assert isinstance(g.scenes[-1], HistoriaScene)
+    top = g.scenes[-1]
+    assert isinstance(top, WindowScene) and top.fumaca and "descanso" in top.falas[0]
     assert gs.near_window() and (gs.player.x, gs.player.y) != start
-    e = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)
-    for _ in range(len(FALAS)):
-        g.step([], 1.0)                                 # deixa o quadro entrar
-        g.step([e], 1 / 60)
-    assert g.scenes[-1] is gs and gs.world.stats["historia"] and "Loja" in gs.banner + "".join(gs.banner_queue)
+    g.step([], 1.0)
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)], 1 / 60)
+    assert roteiro.has(gs.world, "janela0") and roteiro.etapa(gs.world) == "videos"
 
 
 def test_segundo_baseado_nao_repete_a_historia():
     g = Game(headless=True)
     gs = g.scenes[0]
-    gs.world.stats["historia"] = True
-    _fuma(g, gs)
+    _fuma(g, gs)                                        # fora da missão "fumar": só fuma
     assert gs.walk_to is None and g.scenes[-1] is gs
 
 
@@ -63,3 +64,22 @@ def test_cena_animada_usa_os_quadros(tmp_path, monkeypatch):
     assert len(historia.load_scene(0)) == 3            # animada: 3 quadros
     assert len(historia.load_scene(1)) == 1            # parada: a imagem única
     assert historia.load_scene(2) == []                # sem arte
+
+
+def test_cartoes_do_roteiro_e_pensamento():
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro["cenas"].append("demissao")
+    w.clock.day, w.clock.minutes = 3, 7 * 60
+    g.step([], 1 / 60)
+    top = g.scenes[-1]
+    assert isinstance(top, HistoriaScene) and "gerente" in top.falas[0] and not top.overlay
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)], 1 / 60)
+    assert w.clock.hour == 13 and roteiro.has(w, "demissao")
+    for _ in range(5):                                  # o pensamento depois da demissão (por cima do quarto)
+        g.step([], 1 / 60)
+        if isinstance(g.scenes[-1], HistoriaScene):
+            break
+    assert isinstance(g.scenes[-1], HistoriaScene) and g.scenes[-1].overlay
+    g.draw()

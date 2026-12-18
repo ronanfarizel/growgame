@@ -14,7 +14,7 @@ import math
 import pygame
 
 from game import inspect_art as art, ui
-from game.config import ASSETS, INTERNAL_W, INTERNAL_H, WINDOW_PHOTOPERIOD, TIER_NAMES, LIGHT_TIER_CAP
+from game.config import ASSETS, INTERNAL_W, INTERNAL_H, WINDOW_PHOTOPERIOD, TIER_NAMES, LIGHT_TIER_CAP, LAMPS
 from game.hudart import frame, keycap, CREAM
 
 C = pygame.Color
@@ -110,9 +110,11 @@ def sun_strength(minutes: float) -> float:
 class WindowScene:
     overlay = False
 
-    def __init__(self, game, game_scene) -> None:
+    def __init__(self, game, game_scene, falas: list[str] | None = None, on_done=None, fumaca: bool = False) -> None:
         self.game, self.gs = game, game_scene
         self.t = 0.0
+        self.falas, self.fala_i, self.on_done, self.fumaca = list(falas or []), 0, on_done, fumaca
+        self.puffs: list[list[float]] = []
         self.bg = pygame.transform.scale_by(art.background(), 2)
         self.scene_img: pygame.Surface | None = None
         self.curtain: list[pygame.Surface] = []
@@ -159,16 +161,43 @@ class WindowScene:
         return out
 
     def handle(self, ev) -> None:
-        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e):
-            self.game.pop()
-        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            self.game.pop()
+        if (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE)) \
+                or (ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1):
+            if self.falas and self.fala_i < len(self.falas) - 1 and getattr(ev, "key", None) != pygame.K_ESCAPE:
+                self.fala_i += 1
+                return
+            self.close()
+
+    def close(self) -> None:
+        self.game.pop()
+        if self.on_done:
+            self.on_done()
 
     def update(self, dt: float) -> None:
         self.t += dt
+        if self.fumaca:                                  # fumaça saindo pela janela (o baseado na mão)
+            import random
+            if random.random() < dt * 5:
+                self.puffs.append([INTERNAL_W * 2 * 0.62 + random.uniform(-20, 20), INTERNAL_H * 2 * 0.86,
+                                   0.0, random.uniform(2.5, 4.0), random.uniform(6, 12)])
+            for p in self.puffs:
+                p[2] += dt
+                p[1] -= 40 * dt
+                p[0] += math.sin(p[2] * 2 + p[4]) * 12 * dt
+            self.puffs = [p for p in self.puffs if p[2] < p[3]]
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:
+        self._draw_scene(surf, hud)
+        for x, y, age, life, r in self.puffs:            # fumaça em blocos (pixel), clareando até sumir
+            a = int(170 * (1 - age / life))
+            rr = int(r + age * 6) // 4 * 4
+            puff = pygame.Surface((rr * 2, rr * 2), pygame.SRCALPHA)
+            pygame.draw.rect(puff, (220, 220, 212, a), (0, rr // 2, rr * 2, rr))
+            pygame.draw.rect(puff, (220, 220, 212, a), (rr // 2, 0, rr, rr * 2))
+            surf.blit(puff, (int(x) - rr, int(y) - rr))
+
+    def _draw_scene(self, surf, hud) -> None:
         surf.blit(self.bg, (0, 0))
         k = sun_strength(self.gs.world.clock.minutes)
         if self.scene_img is not None:                              # a arte já tem a luz da hora
@@ -254,8 +283,15 @@ class WindowScene:
         lines = [f"Agora: {sol}",
                  f"Luz natural {WINDOW_PHOTOPERIOD}/{24 - WINDOW_PHOTOPERIOD}, das 6h às 18h.",
                  f"Florando só na janela: flor {TIER_NAMES[LIGHT_TIER_CAP[0]]}."]
-        if w.has_timer:
-            lines[2] = "Com lâmpada, quem manda é o timer."
+        if w.has_lamp:
+            lines[2] = f"Com {LAMPS[w.lamp_level]['nome']}: flor {TIER_NAMES[LIGHT_TIER_CAP[w.lamp_level]]}."
+        if self.falas:                                          # pensamento do Ronnie na janela
+            fala = self.falas[min(self.fala_i, len(self.falas) - 1)]
+            fr = pygame.Rect(24, INTERNAL_H - 78, INTERNAL_W - 300, 44)
+            hud.blit(frame("placa", fr.w, fr.h), fr)
+            ui.text(hud, fala, (fr.x + 12, fr.y + 10), CREAM)
+            kk = keycap("E")
+            hud.blit(kk, (fr.right - kk.get_width() - 8, fr.bottom - kk.get_height() - 5))
         for i, line in enumerate(lines):
             ui.ink(hud, line, (r.x + 12, r.y + 12 + i * 14), ui.INK if i == 0 else ui.INK_MUTED)
         k_img = keycap("Q")

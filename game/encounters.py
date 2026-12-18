@@ -5,19 +5,20 @@ Python puro (sem pygame), para dar para testar. Um encontro é um roteiro: uma l
 - escolha: {"choices": [{"label", "ok", "why", "do"}]}; "do(world)" aplica o efeito e devolve os próximos passos.
 
 Encontros de agora:
-- motoboy:  na primeira mensagem de comprador, o Antonio aparece e se apresenta (uma vez só).
-- vizinha:  com o calor alto, a Dona Marta (70 anos, fuma pra dor nas costas) sente o cheiro e bate na porta.
-- porta:    com alguma reputação, um comprador aparece na porta sem avisar.
+- marta0:   dia 0, a Dona Marta (70 anos, dor nas costas) bate na porta: sente o cheiro e pede (game/roteiro.py).
+- vizinha:  do dia 3 em diante a Dona Marta volta a cada 2 dias como cliente (paga o dobro pelo âmbar).
+- antonio / entrega: o Antonio com o tijolinho e com as compras da Loja (game/antonio.py).
+- atravessador: o Atravessador Sinistro (game/atravessador.py).
+- porta:    com alguma reputação (e no dia 7), um comprador aparece na porta sem avisar.
 """
 from __future__ import annotations
 
 import random
 
-from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, STAR_PRICE, ENC_VIZINHA_HEAT,
-                         ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN, ENC_PORTA_REP, ENC_PORTA_CHANCE,
+from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS,
                          MARTA_AMBAR)
-from game.economy import market_factor
+from game.economy import gram_price
 
 NPCS = {
     "motoboy": {"nome": "Antonio (motoboy)", "retrato": "motoboy"},
@@ -77,18 +78,48 @@ def _take_grams(inv, grams: float, ambar_first: bool = False) -> None:
     inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
 
 
+def marta0(world) -> Encounter:
+    """Dia 0: a Dona Marta bate na porta. Sente o cheirinho toda noite e quer óleo pra dor nas costas."""
+    from game import roteiro
+
+    def resto(w):
+        roteiro.flag(w, "marta0")
+        return [say("npc", "Ronnie, não me leve a mal... sou velha, mas não sou burra.", "esperta"),
+                say("npc", "Ouvi dizer que *óleo de cannabis* é bom pra dor nas costas. Você não teria um "
+                           "pouquinho?", "neutro"),
+                say("eu", "Tá bom, Dona Marta, eu fumo sim... mas tô sem nada. Época de vacas magras.", "sem_graca"),
+                say("npc", "Ai, que pena. Se um dia tiver, lembra de mim, viu? Eu pago direitinho.", "esperta")]
+
+    def desconversar(w):
+        return [say("eu", "Eu? Imagina, Dona Marta... deve ser do vizinho de baixo.", "sem_graca"), *resto(w)]
+
+    def desentendido(w):
+        return [say("eu", "Cheirinho? Que cheirinho?", "desconfiado"), *resto(w)]
+
+    return Encounter("marta0", NPCS["vizinha"]["nome"], "vizinha", [
+        say("npc", "Oi, Ronnie, tudo bem? Sou a Marta, do fim do corredor.", "neutro"),
+        say("npc", "Você fuma, né? Sinto um *cheirinho herbal* entrando pela minha janela todo começo de noite, "
+                   "no mesmo horário.", "esperta"),
+        {"choices": [choice("Desconversar", desconversar), choice("Me fazer de desentendido", desentendido)]},
+    ])
+
+
+def _cheapest(inv):
+    return min(inv.harvest, key=lambda h: (h["stars"], h["grams"])) if inv.harvest else None
+
+
 def vizinha(world, rnd: random.Random) -> Encounter:
-    """Dona Marta, uns 70 anos, mora no fim do corredor. Sente o cheiro de longe e sabe muito bem o que é:
-    fuma para aliviar a dor nas costas. Pode virar aliada (e cobrir o cheiro) ou a fofoqueira do prédio."""
+    """Dona Marta, cliente: leva MARTA_GRAMS para a dor nas costas, paga o preço da cor (o dobro pelo âmbar)."""
     m, inv = world.market, world.inv
-    have = sum(h["grams"] for h in inv.harvest)
+    have = inv.harvest_grams()
     pesada = sum(h["grams"] for h in inv.harvest if h.get("ambar")) >= MARTA_GRAMS   # tem flor âmbar
-    price = round(MARTA_GRAMS * door_price(world) * (MARTA_AMBAR if pesada else 1), 2)
+    lot = _cheapest(inv)
+    price = round(MARTA_GRAMS * (gram_price(lot["genetic"], lot["stars"]) if lot else 0)
+                  * (MARTA_AMBAR if pesada else 1), 2)
     why = "falta produto" if have < MARTA_GRAMS else ""
 
     def dar(w):
         _take_grams(inv, MARTA_GRAMS, pesada)
-        m.heat = max(0.0, m.heat - 20)
         return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
                 say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta")]
 
@@ -96,37 +127,30 @@ def vizinha(world, rnd: random.Random) -> Encounter:
         _take_grams(inv, MARTA_GRAMS, pesada)
         inv.money += price
         world.note_sale(MARTA_GRAMS, price)
-        m.heat = max(0.0, m.heat - 5)
         return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
-                say("npc", "Mas vale. Toma aqui, contadinho.", "esperta")]
+                say("npc", "Mas vale. Toma aqui, contadinho. Daqui a dois dias eu volto.", "esperta")]
 
     def negar(w):
-        if rnd.random() < 0.5:
-            return [say("npc", "Hm. Tá bom, então.", "neutro"),
-                    say("npc", "Quando mudar de ideia, é o último apartamento do corredor.", "esperta")]
-        m.heat = min(100.0, m.heat + 10)
-        return [say("npc", "Ah, não sabe? Então vou perguntar pro *síndico*, quem sabe ele sabe.", "brava"),
-                say("eu", "(Ela vai abrir a boca no prédio.)", "sem_graca")]
+        return [say("npc", "Hm. Tá bom, então. Volto outro dia.", "neutro")]
 
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
-        say("npc", "Boa tarde, meu filho. Sou a Marta, do fim do corredor.", "neutro"),
-        say("npc", "Ai, essa coluna... Setenta anos não é brincadeira.", "neutro"),
+        say("npc", "Oi, Ronnie! Sou eu de novo. Ai, essa coluna...", "neutro"),
         say("eu", "(Ela tá olhando pra dentro do quarto.)", "desconfiado", act="drag"),
-        say("npc", "Não precisa fazer essa cara. Esse *cheirinho* no corredor eu conheço de longe.", "esperta"),
-        say("npc", "Só ele alivia minhas costas. O médico do posto só me dá dipirona.", "esperta"),
+        say("npc", f"Agora você tem, né? Esse cheirinho não engana. Me vê {MARTA_GRAMS} g?", "esperta"),
         *([say("npc", "E esse aí é do *âmbar*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.", "esperta")]
           if pesada else []),
         {"choices": [
-            choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
             choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),
-            choice("Não sei do que a senhora tá falando", negar),
+            choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
+            choice("Hoje não tenho, Dona Marta", negar),
         ]},
     ])
 
 
 def door_price(world) -> float:
-    """Preço por grama de quem aparece na porta: um pouco abaixo do pedido pelo DarkChat, sem motoboy."""
-    return round(4.0 * STAR_PRICE[1] * market_factor(world.clock.day) * 1.15, 2)
+    """Preço por grama de quem aparece na porta: o da cor mais barata da gaveta, sem o Antonio."""
+    lot = _cheapest(world.inv)
+    return gram_price(lot["genetic"], lot["stars"]) if lot else gram_price(None, 2)
 
 
 def door_buyer(world, rnd: random.Random) -> Encounter:
@@ -136,12 +160,11 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
     grams = ENC_PORTA_GRAMS
     price = door_price(world)
     total = round(grams * price, 2)
-    have = sum(h["grams"] for h in inv.harvest)
-    why = "falta produto" if have < grams else "falta zip lock" if inv.ziplock <= 0 else ""
+    have = inv.harvest_grams()
+    why = "falta produto" if have < grams else ""
 
     def vender(w):
         _take_grams(inv, grams)
-        inv.ziplock -= 1
         inv.money += total
         world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
@@ -175,24 +198,19 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
 
 # ---------------------------------------------------------------- relógio
 def tick(world, now: int) -> str | None:
-    """Uma hora de jogo passou. Devolve o tipo de encontro que começa agora (ou None)."""
+    """Uma hora de jogo passou. Devolve o tipo de encontro que começa agora (ou None).
+    A Dona Marta e o comprador do dia 7 têm hora marcada (game/roteiro.py); aqui fica o comprador que aparece
+    sozinho com a reputação alta e o Antonio com as compras que chegaram."""
     st = world.enc
     if world.pending_encounter:
         return None
+    if world.entregue:
+        return "entrega"
     last = st.setdefault("last", {})
-    seen = st.setdefault("seen", [])
     rnd = random.Random(world.market.seed * 7 + now * 7919)
-    if "motoboy" not in seen and world.market.next_id > 1:
-        seen.append("motoboy")
-        last["motoboy"] = now
-        return "motoboy"
     if not (ENC_HOURS[0] <= now % 24 <= ENC_HOURS[1]):
         return None
     m = world.market
-    if m.heat >= ENC_VIZINHA_HEAT and now - last.get("vizinha", -999) >= ENC_VIZINHA_COOLDOWN \
-            and rnd.random() < ENC_VIZINHA_CHANCE:
-        last["vizinha"] = now
-        return "vizinha"
     if m.rep >= ENC_PORTA_REP and now - last.get("porta", -999) >= ENC_PORTA_COOLDOWN \
             and rnd.random() < ENC_PORTA_CHANCE:
         last["porta"] = now
@@ -205,6 +223,14 @@ def build(world, kind: str) -> Encounter:
     if kind == "antonio":
         from game import antonio
         return antonio.encounter(world)
+    if kind == "entrega":
+        from game import antonio
+        return antonio.entrega(world)
+    if kind == "atravessador":
+        from game import atravessador
+        return atravessador.encounter(world)
+    if kind == "marta0":
+        return marta0(world)
     if kind == "motoboy":
         return motoboy(world)
     if kind == "vizinha":

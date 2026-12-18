@@ -11,7 +11,8 @@ def test_save_load_identico(tmp_path):
     w.lamp_level = 1
     w.update(HORA, speed=10)
     w.add_pot()
-    w.toggle_timer()
+    from game import divida
+    divida.open_card(w, "vaso")
     path = save.save(w, tmp_path / "s.json")
     w2 = save.load(path)
     assert w2.to_dict() == w.to_dict()
@@ -21,10 +22,11 @@ def test_loop_de_compra_e_venda():
     w = World()
     w.inv.harvest.append({"genetic": "rapida", "grams": 20.0, "stars": 2})
     from game.config import ATRAVESSADOR, SHOP_DELIVERY_HOURS
-    from game.economy import buy, sell, market_factor
+    from game.economy import buy, sell, gram_price
     m0 = w.inv.money
-    sell(w)                                       # atravessador: 60% do preço
-    assert abs(w.inv.money - (m0 + 20 * 4.0 * market_factor(w.clock.day) * ATRAVESSADOR)) < 1e-9
+    sell(w)                                       # atravessador: metade do preço
+    assert abs(w.inv.money - (m0 + 20 * gram_price("rapida", 2) * ATRAVESSADOR)) < 1e-9
+    w.clock.minutes = 10 * 60
     assert not w.inv.harvest
     buy(w, "vaso")
     assert len(w.pots) == 1                       # vem pelo correio

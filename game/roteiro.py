@@ -1,0 +1,453 @@
+"""Roteiro dos primeiros dias (dia 0 sexta até a demissão no dia 3): uma etapa por vez, cada uma com a sua missão.
+
+Python puro (sem pygame). Estado em world.roteiro:
+- etapa: a etapa de agora (ETAPAS, em ordem; "livre" = acabou o roteiro, o guia de regras assume);
+- flags: o que já aconteceu (conversas, cenas vistas, inspeções...);
+- cenas: cenas que a tela de jogo tem que mostrar (cartões da história, carta do banco...). A cena mostra e chama
+  cena_vista(), que também faz o pulo de tempo da cena;
+- falas: pensamentos do Ronnie para mostrar (balão), na ordem;
+- nova: a missão nova que ainda não apareceu no aviso "Missão nova".
+
+check(world) avança as etapas: a tela de jogo chama a cada quadro e o mundo a cada hora. O bot (tools/bot_7dias.py)
+joga isso pelas mesmas funções.
+"""
+from __future__ import annotations
+
+from game import contatos, divida
+from game.config import TIJOLO_PRICE, MOTOBOY_FEE
+
+# Cartões e cenas (a tela de jogo desenha; aqui só os textos)
+CENAS = {
+    "intro": [
+        ("intro_0", "Sexta-feira, 18h. Fim de expediente no atacadão."),
+        (None, "3 horas de ônibus vermelhão todo dia não é fácil..."),
+        (None, "...nessas horas eu sinto saudade do metrô da minha antiga cidade."),
+        ("elevador", "Enfim, em casa."),
+    ],
+    "demissao": [
+        ("intro_0", "Segunda-feira, 7h. Mal bati o ponto e o gerente me chamou na salinha."),
+        (None, "\"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista.\""),
+        (None, "Demitido. Sem aviso, sem nada."),
+        ("elevador", "Voltei pra casa no meio da tarde. Sem salário, agora é o grow que paga as contas."),
+    ],
+    "carta": [
+        (None, "Uma carta do banco por baixo da porta."),
+        (None, "\"Prezado cliente, a fatura do seu cartão fechou em $ {valor}. Em atraso, ela sobe 10% ao dia.\""),
+        (None, "As compras no cartão... Melhor pagar logo no app do Banco, no PC."),
+    ],
+}
+PULO = {"demissao": (13, 0), "local": None}       # cena -> hora em que o relógio para depois dela
+
+INSPECAO = {
+    "janela": ["Aaah, que dia lindo...", "...acho que vai chover mais tarde."],
+    "prensado": ["Não aguento mais fumar isso."],
+    "cama": ["Pra que vou arrumar a cama? Vou desarrumar de novo de noite...",
+             "...e amanhã começa tudo de novo."],
+}
+INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
+
+FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
+FALA_VIDEO = "É isso. Vou plantar."
+DICA_ATRAV = ("Atravessador Sinistro",
+              "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
+              "sempre pela metade do preço. É uma boa opção se você ainda não tem uma clientela grande.")
+DICA_ZIP = ("Zip lock 1x1",
+            "Flor de semente comprada vai em zip lock 1x1: 1 bud = 1 g = 1 saquinho. O cliente só compra embalado.")
+
+
+# ---------------------------------------------------------------- etapas
+def _dia(w) -> int:
+    return w.clock.day
+
+
+def _tem_planta(w, gen: str | None = None) -> bool:
+    return any(p.plant and (gen is None or p.plant.genetic == gen) for p in w.pots)
+
+
+def _pronta(w) -> bool:
+    return any(p.plant and p.plant.harvestable for p in w.pots)
+
+
+def _vindo(w, item: str) -> bool:
+    return any(d["item"] == item for d in w.market.deliveries)
+
+
+def _comprou(w, item: str) -> bool:
+    inv = w.inv
+    have = {"terra": inv.terra > 0 or any(p.soil for p in w.pots if not p.plant),
+            "semente:rapida": inv.seeds.get("rapida", 0) > 0 or _tem_planta(w, "rapida"),
+            "ziplock": inv.ziplock > 0 or inv.packed_grams() > 0,
+            "tesoura": inv.tesoura, "vaso": len(w.pots) > 0}.get(item, False)
+    return have or _vindo(w, item)
+
+
+# id, título da missão, sub-linha, condição para passar
+ETAPAS = [
+    ("intro", "", "", lambda w: has(w, "intro")),
+    ("marta", "", "", lambda w: has(w, "marta0")),
+    ("pc_vitin", "Hoje é sexta", "Relaxa no PC: chame o Vitin no DarkChat", lambda w: has(w, "vitin")),
+    ("pc_antonio", "Hoje é sexta", "Chame o Antonio no DarkChat", lambda w: has(w, "local")),
+    ("espera_antonio", "Hoje é sexta", "Espere o Antonio bater na porta", lambda w: w.antonio["etapa"] == 3),
+    ("fumar", "Enfim sexta... Aproveite o momento", "Fume sua erva", lambda w: has(w, "janela0")),
+    ("videos", "Enfim sexta... Aproveite o momento", "Volte pro PC: veja os vídeos de cultivo",
+     lambda w: has(w, "videos")),
+    ("cartao0", "Vou plantar!", "Compre o vaso e a terra no cartão (Loja)",
+     lambda w: _comprou(w, "vaso") and _comprou(w, "terra")),
+    ("dormir0", "Vou plantar!", "Vá dormir (cama)", lambda w: _dia(w) >= 1),
+    ("entrega1", "Sábado", "Espere a entrega da Loja", lambda w: has(w, "antonio_d1")),
+    ("atrav_intro", "Contato novo", "Fale com o Atravessador Sinistro no DarkChat", lambda w: has(w, "atrav")),
+    ("plantar1", "Hora de plantar", "Encha o vaso de terra e plante a semente do prensado",
+     lambda w: _tem_planta(w)),
+    ("crescer1", "Hora de plantar", "Cuide da planta até ela ficar pronta", _pronta),
+    ("tesoura1", "Sem tesoura não colhe", "Compre a tesoura de poda no cartão (Loja)",
+     lambda w: _comprou(w, "tesoura")),
+    ("dormir1", "Sem tesoura não colhe", "Vá dormir (cama)", lambda w: _dia(w) >= 2),
+    ("entrega2", "Domingo", "Espere a entrega da tesoura", lambda w: has(w, "antonio_d2")),
+    ("colher2", "Primeira colheita", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 1),
+    ("vender2", "Primeira grana", "Chame o Atravessador Sinistro e venda a colheita",
+     lambda w: w.stats.get("atrav_vendas", 0) >= 1),
+    ("comprar2", "De novo, agora com semente boa", "Compre terra, semente rápida e zip lock (Loja)",
+     lambda w: all(_comprou(w, i) for i in ("terra", "semente:rapida", "ziplock"))),
+    ("inspecionar", "Enquanto a entrega não chega", "Inspecione sua casa: janela, prensado e cama",
+     lambda w: all(has(w, f"insp_{k}") for k in INSPECAO)),
+    ("plantar2", "De novo, agora com semente boa", "Plante a semente rápida", lambda w: _tem_planta(w, "rapida")),
+    ("crescer2", "De novo, agora com semente boa", "Cuide da planta até ela ficar pronta",
+     lambda w: _pronta(w) or w.stats.get("colheitas", 0) >= 2),
+    ("colher3", "Colheita da rápida", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
+    ("embalar2", "Embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock",
+     lambda w: w.inv.loose_grams() < 1 or w.inv.ziplock <= 0),
+    ("dormir2", "Amanhã é segunda", "Vá dormir (cama)", lambda w: _dia(w) >= 3),
+    ("demissao", "", "", lambda w: has(w, "demissao")),
+    ("vaso2", "Agora o grow paga as contas", "Compre um 2º vaso pra aumentar a produção (Loja)",
+     lambda w: len(w.pots) + sum(1 for d in w.market.deliveries if d["item"] == "vaso") >= 2),
+    ("livre", "", "", lambda w: False),
+]
+IDS = [e[0] for e in ETAPAS]
+_BY_ID = {e[0]: e for e in ETAPAS}
+
+
+def new_state() -> dict:
+    return {"etapa": "intro", "flags": [], "cenas": ["intro"], "falas": [], "nova": None}
+
+
+def done_state() -> dict:
+    """Save antigo (antes do roteiro): já começa livre."""
+    return {"etapa": "livre", "flags": ["intro", "marta0"], "cenas": [], "falas": [], "nova": None}
+
+
+def etapa(world) -> str:
+    return world.roteiro["etapa"]
+
+
+def livre(world) -> bool:
+    return world.roteiro["etapa"] == "livre"
+
+
+def has(world, f: str) -> bool:
+    return f in world.roteiro["flags"]
+
+
+def flag(world, f: str) -> None:
+    r = world.roteiro
+    if f not in r["flags"]:
+        r["flags"].append(f)
+        _on_flag(world, f)
+    check(world)
+
+
+def fala(world, *textos: str) -> None:
+    world.roteiro["falas"].extend(textos)
+
+
+def _on_flag(world, f: str) -> None:
+    from game import antonio
+    if f == "local":
+        antonio.vindo(world)
+    elif f == "antonio_d1":
+        contatos.show(world, "atravessador")
+        world.events.append("Atravessador Sinistro foi adicionado no seu DarkChat.")
+    elif f == "videos":
+        fala(world, FALA_VIDEO)
+
+
+def _enter(world, eid: str) -> None:
+    """Começou a etapa eid: o que acontece na hora."""
+    r = world.roteiro
+    r["etapa"] = eid
+    titulo = _BY_ID[eid][1]
+    r["nova"] = eid if titulo else None
+    if eid == "marta":
+        world.pending_encounter = world.pending_encounter or "marta0"
+    elif eid == "pc_vitin":
+        contatos.show(world, "vitin")
+        fala(world, "Sexta, finalmente. Bora relaxar no PC.")
+    elif eid == "pc_antonio":
+        contatos.show(world, "antonio")
+    elif eid == "cartao0":
+        divida.open_card(world, "vaso", "terra")
+    elif eid == "tesoura1":
+        divida.open_card(world, "tesoura")
+        fala(world, FALA_TESOURA)
+    elif eid == "comprar2":
+        world.stats.setdefault("dicas", []).append(list(DICA_ZIP))
+    elif eid == "demissao":
+        r["cenas"].append("demissao")
+    elif eid == "livre":
+        world.stats["roteiro_fim"] = world.clock.day
+
+
+def check(world) -> None:
+    """Passa as etapas cumpridas (pode passar várias de uma vez)."""
+    r = world.roteiro
+    for _ in range(len(ETAPAS)):
+        eid = r["etapa"]
+        if eid == "livre" or not _BY_ID[eid][3](world):
+            return
+        _enter(world, IDS[IDS.index(eid) + 1])
+
+
+# ---------------------------------------------------------------- cenas, pensamentos, pulos de tempo
+def cena_atual(world) -> str | None:
+    c = world.roteiro["cenas"]
+    return c[0] if c else None
+
+
+def cartoes(world, cid: str) -> list[tuple[str | None, str]]:
+    if cid == "carta":
+        val = f"{world.divida['valor']:.0f}"
+        return [(img, txt.replace("{valor}", val)) for img, txt in CENAS["carta"]]
+    return CENAS[cid]
+
+
+def cena_vista(world, cid: str) -> None:
+    """A tela mostrou a cena: marca, tira da fila e faz o pulo de tempo dela."""
+    r = world.roteiro
+    if cid in r["cenas"]:
+        r["cenas"].remove(cid)
+    if cid == "demissao":
+        h, m = PULO["demissao"]
+        skip_to(world, world.clock.day * 24 + h, m)
+        fala(world, "Sem salário... Preciso aumentar a produção. Um 2º vaso já ajuda.")
+    flag(world, cid)
+
+
+def skip_to(world, abs_hour: int, minute: int = 0) -> None:
+    """Pula o relógio até abs_hour:minute rodando todas as horas no caminho."""
+    from game.config import GAME_MINUTES_PER_SECOND
+    target = abs_hour * 60 + minute
+    now = world.abs_hour * 60 + world.clock.minutes % 60
+    if target > now:
+        world.update((target - now) / GAME_MINUTES_PER_SECOND, 1)
+
+
+def skip_minutes(world, minutes: int) -> None:
+    from game.config import GAME_MINUTES_PER_SECOND
+    world.update(minutes / GAME_MINUTES_PER_SECOND, 1)
+
+
+def pode_dormir(world) -> tuple[bool, str]:
+    h = world.clock.hour
+    if etapa(world).startswith("dormir"):
+        return True, ""
+    if not livre(world) and etapa(world) not in ("dormir0", "dormir1", "dormir2"):
+        return False, "Ainda tem coisa pra fazer hoje."
+    if h >= 20 or h < 5:
+        return True, ""
+    return False, "Ainda é cedo pra dormir (a partir das 20h)."
+
+
+def dormir(world) -> str:
+    """Dorme até as 7h do dia seguinte (de madrugada, até as 7h de hoje). Roda todas as horas no caminho."""
+    ok, why = pode_dormir(world)
+    if not ok:
+        return why
+    day = world.clock.day + (1 if world.clock.hour >= 5 else 0)
+    skip_to(world, day * 24 + 7)
+    world.stats["dormiu"] = world.stats.get("dormiu", 0) + 1
+    check(world)
+    return "Dormiu. Bom dia!"
+
+
+def pode_inspecionar(world, alvo: str) -> bool:
+    return etapa(world) == "inspecionar" and not has(world, f"insp_{alvo}")
+
+
+def inspecionar(world, alvo: str) -> list[str]:
+    """Inspeciona a janela, o prensado ou a cama (dia 2). Devolve as falas; o relógio anda INSPECAO_MIN."""
+    falas = INSPECAO[alvo]
+    if pode_inspecionar(world, alvo):
+        skip_minutes(world, INSPECAO_MIN)
+        flag(world, f"insp_{alvo}")
+    return falas
+
+
+# ---------------------------------------------------------------- DarkChat: o que o Ronnie pode mandar
+def _opt(key: str, label: str, ok: bool = True, why: str = "") -> dict:
+    return {"key": key, "label": label, "ok": ok, "why": why}
+
+
+def opcoes(world, cid: str) -> list[dict]:
+    from game import atravessador
+    e = etapa(world)
+    if cid == "vitin" and e == "pc_vitin":
+        return [_opt("prensado", "Fala Vitin! Sabe quem tem um prensado aí? Quero relaxar no fim de semana")]
+    if cid == "antonio":
+        a = world.antonio
+        if e == "pc_antonio" and not has(world, "tijolo"):
+            return [_opt("tijolo", "Fala Antonio! O Vitin passou teu contato. Tem um tijolinho aí?")]
+        if e == "pc_antonio":
+            return [_opt("local", "Mandar localização")]
+        if a["etapa"] == 0 and has(world, "local"):
+            ok = world.inv.money >= TIJOLO_PRICE
+            return [_opt("de_novo", "Antonio, agora tenho a grana. Ainda tem o tijolinho?", ok,
+                         "" if ok else "falta grana")]
+        return []
+    if cid == "atravessador":
+        if e == "atrav_intro":
+            return [_opt("oi", "Salve. O Antonio passou teu contato.")]
+        if has(world, "atrav"):
+            vazio = not world.inv.harvest
+            veio = atravessador.chamou_hoje(world)
+            return [_opt("chamar", "Tenho mercadoria aqui. Cola?", not vazio and not veio,
+                         "gaveta vazia" if vazio else "ele já veio hoje" if veio else "")]
+    return []
+
+
+def enviar(world, cid: str, key: str) -> str:
+    from game import antonio, atravessador
+    opts = {o["key"]: o for o in opcoes(world, cid)}
+    o = opts.get(key)
+    if o is None or not o["ok"]:
+        return o["why"] if o else "Nada pra mandar agora."
+    if cid == "vitin":
+        contatos.eu(world, cid, o["label"])
+        contatos.ele(world, cid, "Fala, Ronnie! Sumido, hein.",
+                     "Chama o Antonio, motoboy aqui da região. Gente fina, sempre tem.",
+                     ["show", "antonio"],
+                     "Te passei o contato dele. Fala que é meu parceiro.",
+                     ["fim", "vitin"])
+        return "Mensagem enviada pro Vitin."
+    if cid == "antonio":
+        contatos.eu(world, cid, o["label"] if key != "local" else "[localização enviada]")
+        if key == "tijolo":
+            contatos.ele(world, cid, "Salve, piá! Amigo do Vitin é amigo meu.",
+                         f"Tenho sim: *$ {TIJOLO_PRICE}* o tijolinho.",
+                         "Tô pertinho daí. Manda a localização.",
+                         ["fim", "tijolo"])
+            return "Mensagem enviada pro Antonio."
+        if key == "local":
+            contatos.ele(world, cid, "Fechou. Chego em 1 hora.", ["fim", "local"])
+            return "Localização enviada."
+        antonio.vindo(world)
+        contatos.ele(world, cid, "Guardei pra tu. Chego em 1 hora.")
+        return "O Antonio tá vindo."
+    if cid == "atravessador":
+        if key == "oi":
+            contatos.eu(world, cid, o["label"])
+            contatos.ele(world, cid, "Sei quem é.",
+                         "Minhas regras: pago *metade* do preço. Sempre.",
+                         "Venho *uma vez por dia*. Me chamou de novo no mesmo dia, nem respondo.",
+                         "Quando tiver mercadoria, me chama.",
+                         ["dica", *DICA_ATRAV],
+                         ["fim", "atrav"])
+            return "Mensagem enviada pro Atravessador."
+        return atravessador.chamar(world)
+    return ""
+
+
+# ---------------------------------------------------------------- eventos com dia marcado
+MARTA_DIAS = 2          # a Dona Marta (cliente) volta a cada 2 dias, às 16h
+
+
+def tick(world, now: int) -> list[str]:
+    """Uma hora passou: os eventos com dia e hora marcados (depois que o roteiro acaba fica só isso)."""
+    day, hour = divmod(now, 24)
+    msgs = []
+    if day >= 4 and hour >= 8 and world.divida["fechou"] is None and world.divida["fatura"] > 0:
+        msgs.append(divida.close(world))
+        world.roteiro["cenas"].append("carta")
+        world.stats.setdefault("dicas", []).append(
+            ["Fatura do cartão", "A fatura fechou e sobe 10% por dia até você pagar. Pague no app Banco, no PC."])
+    if day >= 3 and hour == 16 and has(world, "marta0") and (day - 3) % MARTA_DIAS == 0 \
+            and not world.pending_encounter:
+        world.pending_encounter = "vizinha"
+    if day == 7 and hour == 18 and not world.pending_encounter:
+        world.pending_encounter = "porta"
+    if day >= 3 and not has(world, "vitin_pedido") and has(world, "demissao") \
+            and world.inv.packed_grams() >= 5 and 9 <= hour <= 20:
+        _pedido_vitin(world, now)
+        msgs.append("Mensagem nova do Vitin no DarkChat: quer 5 g.")
+    check(world)
+    return msgs
+
+
+def _pedido_vitin(world, now: int) -> None:
+    """O 1º pedido é do Vitin: 5 g do que estiver embalado (roteirizado)."""
+    import random
+    from game import orders
+    lot = min((h for h in world.inv.harvest if h.get("emb")), key=lambda h: h["stars"])
+    prod = {"genetic": lot["genetic"], "tier": lot["stars"], "grams": world.inv.packed_grams(),
+            "livre": world.inv.packed_grams()}
+    o = orders.new_order(world.market, now, random.Random(now), prod, buyer="Vitin", grams=5)
+    o.say(now, "ele", "E aí, Ronnie! Soube que tu tá plantando, hein? Me vê 5 g.")
+    o.say(now, "info", f"O Antonio leva por $ {MOTOBOY_FEE} (sai do pagamento)")
+    flag(world, "vitin_pedido")
+
+
+# ---------------------------------------------------------------- missão (para o guia)
+def missao(world):
+    """A missão do roteiro agora, como um Objetivo do guia (None = o guia de regras decide)."""
+    from game import guia
+    r = world.roteiro
+    e = r["etapa"]
+    _eid, titulo, sub, _ok = _BY_ID[e]
+    O = guia.Objetivo
+    if e in ("intro", "marta"):                     # cartões de abertura e a Dona Marta na porta
+        return O(e, "Bateram na porta" if e == "marta" else "Fim do expediente", espera=True)
+    if not titulo:
+        return None
+    if e in ("pc_vitin", "pc_antonio", "atrav_intro"):
+        cid = {"pc_vitin": "vitin", "pc_antonio": "antonio", "atrav_intro": "atravessador"}[e]
+        return O(e, sub, "pc", app="papo", itens=(cid,), titulo=titulo)
+    if e == "vender2":
+        if world.atrav["chega"] is not None:
+            return O(e, f"O Atravessador chega às {world.atrav['chega'] % 24:02d}h", espera=True, titulo=titulo)
+        return O(e, sub, "pc", app="papo", itens=("atravessador",), titulo=titulo)
+    if e in ("espera_antonio", "entrega1", "entrega2"):
+        return O(e, sub, espera=True, titulo=titulo)
+    if e == "fumar":
+        return O(e, f"{sub}: pegue o prensado (tecla {guia.SLOT['prensado']}) e aperte E", "eu", titulo=titulo)
+    if e == "videos":
+        return O(e, sub, "pc", app="videos", titulo=titulo)
+    if e in ("cartao0", "tesoura1", "comprar2", "vaso2"):
+        itens = {"cartao0": ("vaso", "terra"), "tesoura1": ("tesoura",),
+                 "comprar2": tuple(i for i in ("terra", "semente:rapida", "ziplock") if not _comprou(world, i)),
+                 "vaso2": ("vaso",)}[e]
+        return O(e, sub, "pc", app="loja", itens=itens, titulo=titulo)
+    if e.startswith("dormir"):
+        return O(e, sub, "cama", titulo=titulo)
+    if e == "inspecionar":
+        falta = [k for k in INSPECAO if not has(world, f"insp_{k}")]
+        return O(e, f"{sub} (falta: {', '.join(falta)})", falta[0], titulo=titulo)
+    if e in ("plantar1", "plantar2", "crescer1", "crescer2", "colher2", "colher3"):
+        regra = guia._planta(world)
+        if regra is not None:
+            regra.titulo = titulo
+            return regra
+        if e == "plantar2" and world.inv.seeds.get("rapida", 0) == 0:
+            return O(e, "Espere a entrega da Loja", espera=True, titulo=titulo)
+        return O(e, sub, espera=e.startswith("crescer"), titulo=titulo)
+    if e == "embalar2":
+        return O(e, sub, "mesa", titulo=titulo)
+    return O(e, sub, titulo=titulo)
+
+
+def nova_missao(world) -> tuple[str, str] | None:
+    """A missão que acabou de começar (para o aviso "Missão nova"); some depois de lida."""
+    r = world.roteiro
+    if not r["nova"]:
+        return None
+    _eid, titulo, sub, _ok = _BY_ID[r["nova"]]
+    r["nova"] = None
+    return titulo, sub
+

@@ -36,18 +36,16 @@ def test_fumaca():
             g.screenshot("fumaca_fumando.png")
         if f == 250:
             g.screenshot("fumaca_jogo.png")
-    assert gs.world.inv.prensado == 2 and gs.world.inv.seeds["prensado"] >= 1
+    plantou = sum(1 for p in gs.world.pots if p.plant)
+    assert gs.world.inv.prensado == 2 and gs.world.inv.seeds["prensado"] + plantou >= 1
     gs.world.inv.harvest.append({"genetic": "rapida", "grams": 10.0, "stars": 2})
     from game.pc import PCScene
     g.push(PCScene(g, gs))
     for f in range(100):                          # boot
         g.step([], 1 / 60)
     g.screenshot("fumaca_pc.png")
-    g.step([key(pygame.K_e)], 1 / 60)              # abre a Feira
+    g.step([key(pygame.K_e)], 1 / 60)              # abre o DarkChat
     g.screenshot("fumaca_feira.png")
-    g.step([key(pygame.K_s)], 1 / 60)              # desce do Antonio para o atravessador
-    g.step([key(pygame.K_e)], 1 / 60)              # vende o lote
-    assert not gs.world.inv.harvest
     g.step([key(pygame.K_ESCAPE)], 1 / 60)
     g.step([key(pygame.K_s)], 1 / 60)
     g.step([key(pygame.K_e)], 1 / 60)              # abre a Loja

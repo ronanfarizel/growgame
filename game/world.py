@@ -1,4 +1,4 @@
-"""Estado do quarto: vasos, luz, timer, móveis, relógio e inventário. Sem desenho aqui."""
+"""Estado do quarto: vasos, luz, móveis, relógio, inventário e a história (roteiro, contatos, dívida). Sem desenho."""
 from __future__ import annotations
 
 import math
@@ -6,10 +6,11 @@ import random
 from dataclasses import dataclass
 
 from game.clock import Clock, light_on
-from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
-                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS,
-                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS)
-from game import antonio, cure, encounters, orders
+from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, LAMPS, LAMP_CENTER, GENETICS, LAMP_HOURS,
+                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
+                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
+                         PLANT_DEATH_FROM_DAY)
+from game import antonio, atravessador, contatos, cure, divida, encounters, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import Plant
@@ -45,7 +46,6 @@ class World:
     def __init__(self) -> None:
         self.clock = Clock()
         self.inv = Inventory()
-        self.photoperiod = 18
         self.lamp_level = 0
         self.pots: list[Pot] = [Pot(*s) for s in POT_SLOTS[:START_POTS]]
         self.player_pos = list(PLAYER_START)
@@ -55,7 +55,11 @@ class World:
         self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
         self.stats = new_stats()                    # para o resumo (fim da demo)
         self.antonio = antonio.new_state()          # o começo: comprar o tijolinho no DarkChat
-        self._early_confirm: tuple | None = None    # (col, row, hora): o 1º E numa planta com tricoma transparente
+        self.contatos = contatos.new_state()        # DarkChat: Vitin, Antonio, Atravessador Sinistro
+        self.atrav = atravessador.new_state()
+        self.divida = divida.new_state()            # a fatura do cartão (desafio único)
+        self.roteiro = roteiro.new_state()          # a história dos dias 0 a 3 (missões)
+        self.entregue: list[str] = []               # compras que o Antonio acabou de trazer (bate na porta)
 
     def note_sale(self, grams: float, money: float) -> None:
         self.stats["vendas"] += 1
@@ -77,8 +81,6 @@ class World:
                 return p
         if (c, r) == DESK_POS:
             return "pc"
-        if (c, r) == SWITCH_POS and self.has_timer:
-            return "timer"
         if (c, r) in BED_TILES:
             return "cama"
         if (c, r) == CHAIR_POS:
@@ -91,7 +93,11 @@ class World:
         return not self.inside(c, r) or self.object_at(c, r) is not None
 
     def interactables(self) -> list[tuple[int, int]]:
-        return [(p.col, p.row) for p in self.pots] + [DESK_POS] + ([SWITCH_POS] if self.has_timer else [])
+        return [(p.col, p.row) for p in self.pots] + [DESK_POS, BED_TILES[0]]
+
+    @property
+    def has_lamp(self) -> bool:
+        return self.lamp_level >= 1
 
     def add_pot(self) -> None:
         used = {(p.col, p.row) for p in self.pots}
@@ -102,27 +108,27 @@ class World:
 
     # ---------- luz e tempo ----------
     @property
-    def has_timer(self) -> bool:
-        """O poste do timer vem junto com a primeira lâmpada."""
-        return self.lamp_level >= 1
-
-    @property
     def light_period(self) -> int:
-        """Horas de luz por dia: o timer da lâmpada ou, sem lâmpada, o dia lá fora (12/12)."""
-        return self.photoperiod if self.has_timer else WINDOW_PHOTOPERIOD
+        """Horas de luz por dia, só para o desenho: a lâmpada (LAMP_HOURS) ou, sem lâmpada, o dia lá fora."""
+        return LAMP_HOURS if self.lamp_level >= 1 else WINDOW_PHOTOPERIOD
 
     @property
     def lamp_on(self) -> bool:
-        """Tem luz agora (lâmpada acesa ou, sem lâmpada, dia na janela)."""
+        """Tem luz agora (lâmpada acesa ou, sem lâmpada, dia na janela). Só visual: a planta cresce pelo tempo."""
         return light_on(self.clock.hour, self.light_period)
 
     @property
     def light_source(self) -> int:
-        """De onde vem a luz das plantas: 0 janela, 1 HPS, 2 LED."""
-        return self.lamp_level if self.has_timer else 0
+        """De onde vem a luz das plantas: 0 janela, 1 HPS, 2 LED. Define a cor da colheita."""
+        return self.lamp_level
+
+    def na_janela(self) -> bool:
+        """Planta na luz da janela: mais suscetível a pragas (quando as pragas entrarem no jogo)."""
+        return self.lamp_level == 0
 
     def light_power_at(self, c: int, r: int) -> float:
-        if not self.has_timer:
+        """Força da luz num tile, para o desenho do brilho da lâmpada."""
+        if self.lamp_level == 0:
             return LAMPS[0]["potencia"]
         dist = math.dist((c + 0.5, r + 0.5), LAMP_CENTER)
         return LAMPS[self.lamp_level]["potencia"] * max(0.6, 1 - 0.1 * dist)
@@ -131,22 +137,23 @@ class World:
         start_hour_abs = self.clock.day * 24 + self.clock.hour
         hours = self.clock.advance(real_seconds, speed)
         for i in range(1, hours + 1):
-            hour = (start_hour_abs + i) % 24
-            on = light_on(hour, self.light_period)
-            for p in self.pots:
-                if p.plant:
-                    p.plant.tick_hour(on, self.light_power_at(p.col, p.row), self.light_period, self.light_source)
-            self.events += cure.tick(self)
-            self.events += antonio.tick(self, start_hour_abs + i)
-            self.events += orders.tick(self, start_hour_abs + i)
-            self.pending_encounter = self.pending_encounter or encounters.tick(self, start_hour_abs + i)
+            self.tick_hour(start_hour_abs + i)
+
+    def tick_hour(self, now: int) -> None:
+        """Uma hora de jogo passou (now = hora absoluta que acabou de começar)."""
+        can_die = now // 24 >= PLANT_DEATH_FROM_DAY
+        for p in self.pots:
+            if p.plant:
+                p.plant.tick_hour(self.light_source, can_die)
+        self.events += cure.tick(self)
+        self.events += divida.tick(self, now)
+        self.events += antonio.tick(self, now)
+        self.events += atravessador.tick(self, now)
+        self.events += orders.tick(self, now)
+        self.events += roteiro.tick(self, now)
+        self.pending_encounter = self.pending_encounter or encounters.tick(self, now)
 
     # ---------- ações ----------
-    def toggle_timer(self) -> str:
-        self.photoperiod = 12 if self.photoperiod == 18 else 18
-        return f"Timer da lâmpada: {self.photoperiod}/{24 - self.photoperiod}" + (
-            " (floração)" if self.photoperiod == 12 else " (vegetativo)")
-
     def crumble_prensado(self, rnd: random.Random | None = None) -> tuple[int, str]:
         """Dichava um pedaço do prensado (e fuma o resto): solta 1-2 sementes. Devolve (sementes, mensagem)."""
         if self.inv.prensado <= 0:
@@ -155,12 +162,9 @@ class World:
         n = 2 if self.inv.prensado == 1 and self.inv.seeds.get("prensado", 0) == 0 else rnd.choice((1, 1, 2))
         self.inv.prensado -= 1
         self.inv.seeds["prensado"] = self.inv.seeds.get("prensado", 0) + n
-        msg = f"+{n} semente{'s' if n > 1 else ''} do prensado"
-        if self.inv.prensado_lacrado > 0:            # abriu um tijolinho: fica o saquinho dele
+        if self.inv.prensado_lacrado > 0:            # abriu o tijolinho: o saco grande fica (as 10 g da 1ª colheita)
             self.inv.prensado_lacrado -= 1
-            self.inv.ziplock += 1
-            msg += " · +1 zip lock"
-        return n, msg
+        return n, f"+{n} semente{'s' if n > 1 else ''} do prensado"
 
     def _spend_soil(self, pot: Pot) -> str:
         """A planta saiu do vaso: a terra perde uma colheita. Devolve o aviso se ela cansou."""
@@ -197,8 +201,10 @@ class World:
             return "Essa planta morreu. Use a mão para tirar."
         if pl is None and pot.fert_cycles > 0:
             return "A terra já está adubada."
-        if pl is not None and pl.nutrients >= 0.9:
-            return "Ainda tem nutriente de sobra."
+        if pl is not None and pl.adubada:
+            return "Essa planta já está adubada neste ciclo."
+        if pl is not None and pl.harvestable:
+            return "Já está pronta: não precisa mais de adubo."
         premium = inv.fert_premium > 0
         if premium:
             inv.fert_premium -= 1
@@ -209,7 +215,7 @@ class World:
             pl.give_nutrients()
             cycles -= 1                    # um ciclo vai para a planta de agora
         pot.fert_cycles += cycles
-        return "Adubou" + (f" com o premium ({ADUBO_PREMIUM_CYCLES} ciclos)." if premium else ".")
+        return "Adubou: cresce mais rápido" + (f" ({ADUBO_PREMIUM_CYCLES} ciclos)." if premium else ".")
 
     def use_tool(self, tool: str, pot: Pot) -> str:
         pl = pot.plant
@@ -228,24 +234,19 @@ class World:
                     return "Sem sementes. Dichave o prensado."
                 return f"Sem sementes {GENETICS[gen]['nome']}. Compre no PC."
             self.inv.seeds[gen] -= 1
-            nutr = SOIL_NUTRIENTS[pot.soil]
-            if pot.fert_cycles > 0:
+            adubada = pot.fert_cycles > 0
+            if adubada:
                 pot.fert_cycles -= 1
-                nutr = 1.0
-            pot.plant = Plant(gen, nutrients=nutr)
+            pot.plant = Plant(gen, nutrients=SOIL_NUTRIENTS[pot.soil], adubada=adubada)
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
             return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
         if tool == "mao":
-            if pl.early_ok and self._early_confirm != (pot.col, pot.row, self.abs_hour):
-                self._early_confirm = (pot.col, pot.row, self.abs_hour)     # colher cedo pede um segundo E
-                return "Tricoma transparente: E de novo colhe cedo (rende menos)"
-            if pl.harvestable or pl.early_ok:
-                self._early_confirm = None
-                early, ambar = pl.early_ok, pl.stage == "passou"
-                grams, stars = pl.harvest(by_hand=not self.inv.tesoura)
-                if not self.inv.tesoura:              # sem tesoura: arranca na mão e estraga parte das flores
-                    grams = round(grams * HAND_HARVEST_GRAMS, 1)
+            if pl.harvestable:
+                if not self.inv.tesoura:
+                    return "Precisa da tesoura de poda (Loja)."
+                ambar = pl.stage == "passou"
+                grams, stars = pl.harvest()
                 lot = {"genetic": pl.genetic, "grams": grams, "stars": stars}
                 if ambar:
                     lot["ambar"] = True               # efeito pesado: a Dona Marta paga mais (game/encounters.py)
@@ -257,12 +258,13 @@ class World:
                     self.stats["colheu_azul"] = True
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
-                how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
-                when = " · cedo" if early else " · âmbar" if ambar else ""
-                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when} {how}" + self._spend_soil(pot)
+                when = " · âmbar" if ambar else ""
+                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso." + self._spend_soil(pot)
+            if pl.trichomes() == "transparente":
+                return "Tricoma ainda transparente: espere ficar leitoso."
             return "Ainda não está pronta."
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
@@ -273,13 +275,17 @@ class World:
     # ---------- save ----------
     def to_dict(self) -> dict:
         return {
-            "versao": 3,
+            "versao": 4,
             "clock": self.clock.to_dict(),
             "inv": self.inv.to_dict(),
-            "photoperiod": self.photoperiod,
             "lamp_level": self.lamp_level,
             "pots": [p.to_dict() for p in self.pots],
             "antonio": self.antonio,
+            "contatos": self.contatos,
+            "atrav": self.atrav,
+            "divida": self.divida,
+            "roteiro": self.roteiro,
+            "entregue": self.entregue,
             "player_pos": list(self.player_pos),
             "market": self.market.to_dict(),
             "enc": self.enc,
@@ -292,7 +298,6 @@ class World:
         w = cls()
         w.clock = Clock(**d["clock"])
         w.inv = Inventory(**d["inv"])
-        w.photoperiod = d["photoperiod"]
         w.lamp_level = d["lamp_level"]
         w.pots = [Pot.from_dict(p) for p in d["pots"]]
         w.antonio = {**antonio.new_state(), **d.get("antonio", {"etapa": 3})}   # save antigo: já conhecia
@@ -302,6 +307,19 @@ class World:
         w.enc = d.get("enc", {"last": {}, "seen": []})
         w.pending_encounter = d.get("pending_encounter")
         w.stats = {**new_stats(), **d.get("stats", {})}
+        w.contatos = {**contatos.new_state(), **d.get("contatos", {})}
+        w.atrav = {**atravessador.new_state(), **d.get("atrav", {})}
+        w.divida = {**divida.new_state(), **d.get("divida", {})}
+        w.roteiro = d["roteiro"] if "roteiro" in d else roteiro.done_state()
+        if "roteiro" not in d:                # antes do roteiro: os contatos já estão todos no DarkChat
+            for cid in contatos.ORDEM:
+                w.contatos[cid]["on"] = True
+        w.entregue = list(d.get("entregue", []))
+        if d.get("versao", 1) < 4:            # antes da economia nova: sem cor roxa (dourada era 4), sem roteiro
+            for lot in w.inv.harvest:
+                if lot.get("stars") == 4:
+                    lot["stars"] = 5
+            w.inv.tesoura = True
         if d.get("versao", 1) < 2:            # save do cômodo antigo (8x8): vasos vão para o canto do quarto
             for p, slot in zip(w.pots, POT_SLOTS):
                 p.col, p.row = slot

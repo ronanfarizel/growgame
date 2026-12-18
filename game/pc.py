@@ -1,4 +1,5 @@
-"""PC de tubo do quarto: liga, mostra a área de trabalho e abre o DarkChat (mensagens dos compradores) e a Loja.
+"""PC de tubo do quarto: liga, mostra a área de trabalho e abre o DarkChat (contatos e compradores), a Loja,
+a Vitrine, os Vídeos de cultivo e o Banco (a fatura do cartão).
 
 Tudo é desenhado numa "tela" 420x252 que depois ganha linhas de varredura e entra na moldura do monitor.
 """
@@ -9,8 +10,8 @@ import pygame
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
-from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name, SHOP_CATS
-from game import antonio, cure, guia, sons
+from game.economy import shop_items, buy, item_name, SHOP_CATS
+from game import atravessador, contatos, cure, divida, guia, roteiro, sons
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -35,7 +36,15 @@ PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
 APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "Vitrine", "pote"),
-        ("desligar", "Desligar", "lampada_off")]
+        ("videos", "Vídeos", "lampada"), ("banco", "Banco", "moeda"), ("desligar", "Desligar", "lampada_off")]
+VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar o vídeo de verdade (assets/video/cultivo)
+    ("semente", "1. A semente vai na terra úmida, 1 dedo de fundo."),
+    ("muda", "2. Brotou: as primeiras folhas serrilhadas aparecem."),
+    ("vega", "3. Regue quando a terra secar. Adubo faz crescer mais rápido."),
+    ("flor", "4. Na flora, olhe os tricomas: leitoso é a hora."),
+    ("colher", "5. Colha com tesoura de poda e embale: 1 bud, 1 grama."),
+]
+VIDEO_SECONDS = 3.0
 BOOT_LINES = ["TuboBIOS v1.3  (c) 1998", "Memória ... 640K OK", "Disquete ... nenhum",
               "Iniciando TuboOS 98", "Conectando na discada ... ok"]
 
@@ -72,7 +81,7 @@ def _status_tag(o, now: int, sel: bool):
     if o.status == "novo":
         return f"responder até {o.answer_by % 24:02d}h", C("#ffd34a") if sel else C("#b8860b")
     if o.status == "aceito":
-        return f"motoboy {orders.fmt_hour(o.slot, now)}", C("#9fe39a") if sel else GREEN
+        return f"Antonio {orders.fmt_hour(o.slot, now)}", C("#9fe39a") if sel else GREEN
     if o.status == "a_caminho":
         return f"a caminho · chega {o.eta % 24:02d}h", C("#c8c8e8") if sel else C("#3a5a9c")
     bad = o.status in ("furou", "rodou", "expirou", "devolveu")
@@ -126,7 +135,9 @@ class PCScene(Scene):
         self.app: str | None = None        # None = área de trabalho
         self.sel_icon = 0
         self.sel = 0
-        self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou "antonio")
+        self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou do contato)
+        self.type_t = 0.0                        # relógio da digitação dos contatos (1 mensagem por segundo)
+        self.video_t = 0.0
         self.cat = SHOP_CATS[0][0]              # aba da Loja
         self.tab_rects: list[pygame.Rect] = []
         self.msg = ""
@@ -148,20 +159,15 @@ class PCScene(Scene):
         order = {"novo": 0, "aceito": 1, "a_caminho": 2}
         convs = sorted(self.world.market.orders,
                        key=lambda o: (order.get(o.status, 3), -(o.chat[-1][0] if o.chat else o.created)))
-        rows = [{"kind": "antonio"}] + [{"kind": "pedido", "o": o} for o in convs]
-        if self.world.inv.harvest:
-            rows.append({"kind": "atravessador"})
-        return rows
+        return ([{"kind": "contato", "cid": cid} for cid in contatos.visible(self.world)]
+                + [{"kind": "pedido", "o": o} for o in convs])
 
     def reply_rows(self) -> list[dict]:
         """Respostas rápidas da conversa aberta."""
         w = self.world
-        if self.detail == "antonio":
-            if antonio.message_label(w) is None:
-                return []
-            label = ("Sou o Ronnie, do atacadão" if w.antonio["etapa"] == 4
-                     else "Pedir o tijolinho" if not w.antonio["chat"] else "Chamar de novo")
-            return [{"kind": "opt", "choice": "antonio", "label": label, "ok": True, "why": ""}]
+        if isinstance(self.detail, str):
+            return [{"kind": "opt", "choice": ("contato", op["key"]), "label": op["label"], "ok": op["ok"],
+                     "why": op["why"]} for op in contatos.options(w, self.detail)]
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:
             return []
@@ -187,8 +193,12 @@ class PCScene(Scene):
         return []
 
     def apps(self) -> list[tuple[str, str, str]]:
-        """Ícones da área de trabalho: a Vitrine só aparece depois da primeira colheita."""
-        return [a for a in APPS if a[0] != "vitrine" or orders.vitrine_open(self.world)]
+        """Ícones da área de trabalho: a Vitrine aparece depois da primeira colheita, os Vídeos depois do primeiro
+        baseado e o Banco quando a fatura do cartão fecha."""
+        w = self.world
+        show = {"vitrine": orders.vitrine_open(w), "videos": roteiro.has(w, "janela0") or roteiro.livre(w),
+                "banco": w.divida["fechou"] is not None}
+        return [a for a in APPS if show.get(a[0], True)]
 
     def items(self) -> list[dict]:
         if self.app == "papo":
@@ -197,7 +207,24 @@ class PCScene(Scene):
             ads = {tuple(a) for a in self.world.market.anuncios}
             return [{**p, "kind": "produto", "on": (p["genetic"], p["tier"]) in ads}
                     for p in orders.products(self.world.inv)]
+        if self.app == "banco":
+            return self.bank_rows()
+        if self.app == "videos":
+            return [{"kind": "video"}]
         return shop_items(self.world, self.cat) if self.app == "loja" else []
+
+    def bank_rows(self) -> list[dict]:
+        w = self.world
+        if not divida.ativa(w):
+            return []
+        d, money = w.divida, w.inv.money
+        rows = [{"kind": "pagar", "valor": None, "label": f"Pagar tudo ($ {d['valor']:.0f})",
+                 "ok": money >= d["valor"], "why": "falta grana"}]
+        part = min(money, d["valor"])
+        if 0 < part < d["valor"]:
+            rows.append({"kind": "pagar", "valor": part, "label": f"Pagar o que tenho ($ {part:.0f})", "ok": True,
+                         "why": ""})
+        return rows
 
     def switch_cat(self, step: int) -> None:
         keys = [k for k, _ in SHOP_CATS]
@@ -290,19 +317,30 @@ class PCScene(Scene):
             self.msg = buy(w, it["id"])
         elif self.app == "vitrine":
             self.msg = orders.toggle_ad(w, it["genetic"], it["tier"])
-        elif it["kind"] == "antonio":
-            self.detail, self.sel, self.msg = "antonio", 0, ""
-            w.antonio["lido"] = len(w.antonio["chat"])
+        elif self.app == "banco":
+            if not it["ok"]:
+                self.msg = f"Não dá: {it['why']}."
+                return
+            self.msg = divida.pay(w, it["valor"])
+        elif self.app == "videos":
+            self.video_t = (int(self.video_t / VIDEO_SECONDS) + 1) * VIDEO_SECONDS   # E pula para a próxima parte
             return
-        elif it["kind"] == "opt" and it["choice"] == "antonio":
-            self.msg = antonio.send(w)
+        elif it["kind"] == "contato":
+            self.detail, self.sel, self.msg = it["cid"], 0, ""
+            c = contatos.get(w, it["cid"])
+            c["lido"] = len(c["chat"])
+            return
+        elif it["kind"] == "opt" and isinstance(it["choice"], tuple):
+            if not it["ok"]:
+                self.msg = f"Não dá: {it['why']}."
+                return
+            self.msg = contatos.send(w, self.detail, it["choice"][1])
+            self.type_t = 0.0
             self.sel = 0
         elif it["kind"] == "pedido":
             self.detail, self.sel, self.msg = it["o"].id, 0, ""
             it["o"].read = len(it["o"].chat)
             return
-        elif it["kind"] == "atravessador":
-            self.msg = sell(w, None)
         elif it["kind"] == "opt":
             if not it["ok"]:
                 self.msg = f"Não dá: {it['why']}."
@@ -323,9 +361,27 @@ class PCScene(Scene):
         self.sel = max(0, min(self.sel, len(self.items()) - 1))
         self.gs.say(self.msg)
         sons.play(sons.for_message(self.msg))
+        roteiro.check(w)
 
     def update(self, dt: float) -> None:
         self.t += dt
+        w = self.world
+        self.type_t += dt                       # os contatos "digitam": uma mensagem por segundo
+        if self.type_t >= contatos.TYPING_SECONDS:
+            self.type_t = 0.0
+            for cid in contatos.visible(w) + [c for c in contatos.ORDEM if c not in contatos.visible(w)]:
+                if contatos.typing(w, cid) or contatos.get(w, cid)["fila"]:
+                    if contatos.pop(w, cid):
+                        sons.play("chat")
+                        if self.detail == cid:
+                            contatos.get(w, cid)["lido"] = len(contatos.get(w, cid)["chat"])
+                    break
+            roteiro.check(w)
+        if self.app == "videos" and not self.booting():
+            self.video_t += dt
+            if self.video_t >= VIDEO_SECONDS * len(VIDEO) and not roteiro.has(w, "videos"):
+                roteiro.flag(w, "videos")
+                self.gs.say(roteiro.FALA_VIDEO)
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:
@@ -358,14 +414,12 @@ class PCScene(Scene):
             return it.get("id") in obj.itens
         if self.app == "vitrine":
             return "produtos" in obj.itens and not it.get("on")
-        if kind == "antonio":
-            return "antonio" in obj.itens
+        if kind == "contato":
+            return it["cid"] in obj.itens
         if kind == "pedido":
             return ("pedido", it["o"].id) in obj.itens
-        if kind == "atravessador":
-            return "atravessador" in obj.itens
         if kind == "opt" and it.get("ok") and not first_ok:
-            here = ("antonio" if self.detail == "antonio" else ("pedido", self.detail)) in obj.itens
+            here = (self.detail if isinstance(self.detail, str) else ("pedido", self.detail)) in obj.itens
             if here:
                 first_ok.append(True)
             return here
@@ -446,12 +500,13 @@ class PCScene(Scene):
         return _chat_icon() if app == "papo" else icon(name, 2)
 
     def _title(self) -> str:
-        if self.app == "papo" and self.detail == "antonio":
-            return "DarkChat · Antonio"
+        if self.app == "papo" and isinstance(self.detail, str):
+            return f"DarkChat · {contatos.nome(self.detail)}"
         if self.app == "papo" and self.detail is not None:
             o = self.world.market.get(self.detail)
             return f"DarkChat · {o.buyer}" if o else "DarkChat"
-        return {"papo": "DarkChat", "loja": "Correio Verde", "vitrine": "Vitrine"}.get(self.app or "", "")
+        return {"papo": "DarkChat", "loja": "Correio Verde", "vitrine": "Vitrine", "videos": "Vídeos",
+                "banco": "Banco Popular"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
         r = pygame.Rect(66, 8, SCREEN_W - 74, SCREEN_H - 30)
@@ -476,6 +531,10 @@ class PCScene(Scene):
             self._draw_papo(s, body)
         elif self.app == "vitrine":
             self._draw_vitrine(s, body)
+        elif self.app == "videos":
+            self._draw_video(s, body)
+        elif self.app == "banco":
+            self._draw_banco(s, body)
         else:
             self._draw_loja(s, body)
         status = pygame.Rect(r.x + 4, r.bottom - 17, r.w - 8, 13)
@@ -485,6 +544,10 @@ class PCScene(Scene):
     def _hint(self) -> str:
         if self.app == "vitrine":
             return "E: anunciar / tirar · só pedem o que está anunciado"
+        if self.app == "videos":
+            return "E: pular para a próxima parte"
+        if self.app == "banco":
+            return "E: pagar · a fatura sobe 10% por dia"
         if self.app == "loja":
             return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
         if self.detail is not None:
@@ -502,7 +565,7 @@ class PCScene(Scene):
         return row
 
     def _draw_papo(self, s, body) -> None:
-        if self.detail == "antonio":
+        if isinstance(self.detail, str):
             self._draw_contact(s, body)
         elif self.detail is not None and self.world.market.get(self.detail) is not None:
             self._draw_chat(s, body)
@@ -513,12 +576,10 @@ class PCScene(Scene):
     def _draw_list(self, s, body) -> None:
         w = self.world
         m, inv = w.market, w.inv
-        f = market_factor(w.clock.day)
         heat_col = RED if m.heat >= 60 else C("#b86a1a") if m.heat >= 30 else GREEN
         _ink(s, f"Reputação {m.rep}", (body.x + 6, body.y + 4), GREEN if m.rep >= 50 else RED)
         _ink(s, f"Calor {m.heat:.0f}%", (body.x + 104, body.y + 4), heat_col)
-        _ink(s, f"Mercado x{f:.2f}", (body.right - 6, body.y + 4), GREEN if f >= 1.1 else RED if f < 0.9 else INK,
-             "topright")
+        _ink(s, f"embalado {inv.packed_grams():.0f} g", (body.right - 6, body.y + 4), INK, "topright")
         tes = "tesoura ok" if inv.tesoura else "sem tesoura"
         x = body.x + 6
         x = _ink(s, f"Gaveta {inv.harvest_grams():.0f} g", (x, body.y + 15), MUTED).right + 4
@@ -527,7 +588,7 @@ class PCScene(Scene):
             x = _ink(s, f"★{g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
         cur = sum(1 for h in inv.harvest if cure.curing(h)) if inv.varal else 0
         extra = f" · curando {cur}" if cur else ""
-        _ink(s, f"· zip lock {inv.ziplock} · {tes}{extra} · motoboy $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
+        _ink(s, f"· zip lock {inv.ziplock} · {tes}{extra} · Antonio $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 27), (body.right - 5, body.y + 27))
         rows = self.chat_rows()
         self.rows = []
@@ -548,19 +609,27 @@ class PCScene(Scene):
             sel = idx == self.sel
             fg = C("#ffffff") if sel else INK
             sub = C("#c8c8e8") if sel else MUTED
-            if it["kind"] == "antonio":
-                a = w.antonio
-                _avatar(s, "Antonio", (row.x + 3, row.y + 3), C("#3a6a8c"))
-                _ink(s, "Antonio", (row.x + 26, row.y + 3), fg)
-                tag = antonio.status(w)
-                if tag:
-                    _ink(s, tag, (row.x + 30 + pixfont.width("Antonio"), row.y + 3), sub)
-                last = a["chat"][-1] if a["chat"] else None
-                prev_txt = ("Você: " if last[1] == "eu" else "") + last[2] if last else "Toca na conversa pra chamar ele"
+            if it["kind"] == "contato":
+                cid = it["cid"]
+                nome = contatos.nome(cid)
+                _avatar(s, nome, (row.x + 3, row.y + 3), C(contatos.INFO[cid]["cor"]))
+                _ink(s, nome, (row.x + 26, row.y + 3), fg)
+                tx = row.x + 30 + pixfont.width(nome)
+                if cid == atravessador.ID and roteiro.has(w, "atrav"):
+                    txt, livre = atravessador.contador(w)
+                    _ink(s, txt, (tx, row.y + 3), (C("#9ff09a") if sel else GREEN) if livre
+                         else (C("#ffb0a0") if sel else RED))
+                last = contatos.last(w, cid)
+                if contatos.typing(w, cid):
+                    prev_txt = "digitando..."
+                elif last:
+                    prev_txt = ("Você: " if last[1] == "eu" else "") + last[2].replace("*", "")
+                else:
+                    prev_txt = contatos.INFO[cid]["sub"]
                 _ink(s, _fit(prev_txt, row.w - 70), (row.x + 26, row.y + 13), sub)
                 if last:
                     _ink(s, f"{last[0] % 24:02d}h", (row.right - 4, row.y + 3), sub, "topright")
-                n = antonio.unread(w)
+                n = contatos.unread(w, cid)
                 if n:
                     dot = pygame.Rect(0, 0, 13, 10)
                     dot.topright = (row.right - 4, row.y + 13)
@@ -581,11 +650,6 @@ class PCScene(Scene):
                     dot.topright = (row.right - 4, row.y + 13)
                     pygame.draw.rect(s, C("#d9a21b"), dot, border_radius=4)
                     _ink(s, str(o.unread), (dot.centerx, dot.y + 1), C("#1e1c18"), "midtop")
-            else:
-                _avatar(s, "Atravessador", (row.x + 3, row.y + 3), C("#55504a"))
-                _ink(s, "Atravessador", (row.x + 26, row.y + 3), fg)
-                _ink(s, f"Levo tudo agora por $ {fence_value(inv, w.clock.day):.0f}. Sem motoboy, 60% do preço.",
-                     (row.x + 26, row.y + 13), sub)
         # o self.rows precisa casar com o índice de items(): preenche os escondidos com retângulos vazios
         self.rows = [pygame.Rect(0, 0, 0, 0)] * top + self.rows
 
@@ -610,21 +674,20 @@ class PCScene(Scene):
         self._draw_thread(s, body, o.chat)
 
     def _draw_contact(self, s, body) -> None:
-        """Conversa com o Antonio (não é pedido: só a mensagem do começo do jogo)."""
-        w = self.world
-        a = w.antonio
-        a["lido"] = len(a["chat"])
-        _avatar(s, "Antonio", (body.x + 4, body.y + 4), C("#3a6a8c"))
-        _ink(s, "Antonio", (body.x + 26, body.y + 3), INK)
-        sub = {0: "conhecido de um amigo · vende uns tijolinhos", 1: "visualizou", 4: "quer saber quem é você",
-               2: f"a caminho · chega {a['chega'] % 24:02d}h" if a["chega"] is not None else "",
-               3: "parceiro · também é o motoboy do bairro"}[a["etapa"]]
-        _ink(s, sub, (body.x + 26, body.y + 13), MUTED)
+        """Conversa com um contato (Vitin, Antonio, Atravessador): não é pedido."""
+        w, cid = self.world, self.detail
+        c = contatos.get(w, cid)
+        c["lido"] = len(c["chat"])
+        nome = contatos.nome(cid)
+        _avatar(s, nome, (body.x + 4, body.y + 4), C(contatos.INFO[cid]["cor"]))
+        _ink(s, nome, (body.x + 26, body.y + 3), INK)
+        if cid == atravessador.ID and roteiro.has(w, "atrav"):
+            txt, livre = atravessador.contador(w)
+            _ink(s, f"hoje {txt}", (body.right - 6, body.y + 3), GREEN if livre else RED, "topright")
+        sub = "digitando..." if contatos.typing(w, cid) else contatos.INFO[cid]["sub"]
+        _ink(s, sub, (body.x + 26, body.y + 13), GREEN if contatos.typing(w, cid) else MUTED)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 25), (body.right - 5, body.y + 25))
-        if not a["chat"]:
-            _ink(s, "Sem prensado, sem semente. O Antonio deve ter um tijolinho.", (body.centerx, body.y + 60), MUTED,
-                 "midtop")
-        self._draw_thread(s, body, a["chat"])
+        self._draw_thread(s, body, [[h, who, t.replace("*", "")] for h, who, t in c["chat"]])
 
     def _draw_thread(self, s, body, chat) -> None:
         """Respostas rápidas embaixo (duas colunas) e as mensagens de baixo para cima."""
@@ -642,7 +705,7 @@ class PCScene(Scene):
             if not sel:
                 pygame.draw.rect(s, WIN_LO, r, 1, border_radius=3)
             fg = C("#ffffff") if sel else INK if it["ok"] else C("#9a958a")
-            if it["choice"] in ("recusar", "cancelar"):
+            if not isinstance(it["choice"], tuple) and it["choice"] in ("recusar", "cancelar"):
                 fg = C("#ffb0a0") if sel else RED
             if "tier" in it and not sel and it["ok"]:
                 fg = _tier_color(it["tier"])
@@ -732,6 +795,10 @@ class PCScene(Scene):
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
             _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)
+            if it.get("cartao"):
+                _ink(s, f"$ {it['preco']:.0f} no cartão", (row.right - 4, row.y + 6),
+                     C("#d8b8ff") if sel else C("#6a3aa8"), "topright")
+                continue
             cara = it["preco"] > self.world.inv.money
             pc = (C("#ffb0a0") if sel else RED) if cara else fg
             _ink(s, f"$ {it['preco']:.0f}", (row.right - 4, row.y + 6), pc, "topright")
@@ -761,10 +828,53 @@ class PCScene(Scene):
             pygame.draw.circle(s, _tier_color(it["tier"]), (row.x + 12, row.centery), 6)
             pygame.draw.circle(s, INK, (row.x + 12, row.centery), 6, 1)
             _ink(s, f"{GENETICS[it['genetic']]['nome']} · {TIER_NAMES[it['tier']]}", (row.x + 26, row.y + 2), fg)
-            _ink(s, f"{it['grams']:.0f} g na gaveta", (row.x + 26, row.y + 11), C("#c8c8e8") if sel else MUTED)
+            _ink(s, f"{it['emb']:.0f} g embalado ({it.get('livre', it['emb']):.0f} livre) · {it['grams']:.0f} g na gaveta",
+                 (row.x + 26, row.y + 11), C("#c8c8e8") if sel else MUTED)
             tag = "ANUNCIADO" if it["on"] else "anunciar"
             _ink(s, tag, (row.right - 6, row.y + 6), (C("#9ff09a") if sel else GREEN) if it["on"]
                  else (C("#c8c8e8") if sel else MUTED), "topright")
+
+    def _draw_video(self, s, body) -> None:
+        """Vídeo de cultivo: os quadros de assets/video/cultivo (se existirem) ou o provisório desenhado aqui."""
+        self.rows = [pygame.Rect(body.x, body.y, body.w, body.h)]
+        n = min(int(self.video_t / VIDEO_SECONDS), len(VIDEO) - 1)
+        part, legenda = VIDEO[n]
+        tela = pygame.Rect(body.x + 4, body.y + 4, body.w - 8, body.h - 30)
+        pygame.draw.rect(s, C("#101410"), tela)
+        frames = sorted((ASSETS / "video" / "cultivo").glob("frame_*.png"))
+        if frames:
+            k = min(int(self.video_t / VIDEO_SECONDS / len(VIDEO) * len(frames)), len(frames) - 1)
+            img = pygame.image.load(str(frames[k]))
+            img = pygame.transform.scale(img, tela.size)
+            s.blit(img, tela)
+        else:
+            _video_frame(s, tela, part, (self.video_t % VIDEO_SECONDS) / VIDEO_SECONDS)
+        bar = pygame.Rect(tela.x, tela.bottom + 3, tela.w, 4)
+        pygame.draw.rect(s, C("#b9b3a5"), bar)
+        done = min(1.0, self.video_t / (VIDEO_SECONDS * len(VIDEO)))
+        pygame.draw.rect(s, C("#c0392b"), (bar.x, bar.y, int(bar.w * done), bar.h))
+        _ink(s, legenda, (body.centerx, bar.bottom + 4), INK, "midtop")
+
+    def _draw_banco(self, s, body) -> None:
+        w = self.world
+        d = w.divida
+        self.rows = []
+        _ink(s, "Cartão de crédito", (body.x + 6, body.y + 5), INK)
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
+        if d["paga"]:
+            _ink(s, "Fatura paga. Nada em aberto.", (body.centerx, body.y + 50), GREEN, "midtop", 2)
+            return
+        _ink(s, f"Fatura em atraso: $ {d['valor']:.2f}", (body.x + 8, body.y + 26), RED, scale=2)
+        _ink(s, f"Amanhã: $ {divida.amanha(w):.2f} (juros de 10% ao dia)", (body.x + 8, body.y + 48), MUTED)
+        _ink(s, f"Seu dinheiro: $ {w.inv.money:.0f}", (body.x + 8, body.y + 60), INK)
+        for i, it in enumerate(self.items()):
+            row = self._row(s, body, i, 22, body.y + 78)
+            self.rows.append(row)
+            sel = i == self.sel
+            fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
+            _ink(s, it["label"], (row.x + 8, row.y + 6), fg)
+            if not it["ok"]:
+                _ink(s, it["why"], (row.right - 6, row.y + 6), C("#ffb0a0") if sel else RED, "topright")
 
     # ---------- moldura e efeito de tubo ----------
     @staticmethod
@@ -806,3 +916,53 @@ class PCScene(Scene):
         g = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
         pygame.draw.polygon(g, (255, 255, 255, 14), [(20, 0), (120, 0), (40, SCREEN_H // 2), (0, SCREEN_H // 2)])
         hud.blit(g, SCREEN_POS)
+
+
+def _leaf(s, x: int, y: int, size: int, ang: float, col) -> None:
+    """Folha serrilhada de cannabis (5 dedos), desenhada com polígonos."""
+    import math
+    for k, spread in enumerate((-0.9, -0.45, 0.0, 0.45, 0.9)):
+        a = ang + spread
+        ln = size * (1.0 - abs(spread) * 0.45)
+        tip = (x + math.cos(a) * ln, y - math.sin(a) * ln)
+        side = (math.cos(a + 1.57) * size * 0.12, -math.sin(a + 1.57) * size * 0.12)
+        mid = (x + math.cos(a) * ln * 0.5, y - math.sin(a) * ln * 0.5)
+        pygame.draw.polygon(s, col, [(x, y), (mid[0] + side[0], mid[1] + side[1]), tip,
+                                     (mid[0] - side[0], mid[1] - side[1])])
+
+
+def _video_frame(s, r: pygame.Rect, part: str, t: float) -> None:
+    """Quadro do vídeo provisório: o vaso e a planta crescendo conforme a parte do vídeo."""
+    pygame.draw.rect(s, C("#2a3a2a"), r)
+    pygame.draw.rect(s, C("#3e3020"), (r.x, r.bottom - 18, r.w, 18))
+    cx, base = r.centerx, r.bottom - 22
+    pot = [(cx - 26, base - 30), (cx + 26, base - 30), (cx + 20, base + 4), (cx - 20, base + 4)]
+    pygame.draw.polygon(s, C("#b5562c"), pot)
+    pygame.draw.rect(s, C("#3a2616"), (cx - 24, base - 33, 48, 6))
+    soil = base - 31
+    green, dark = C("#4caf3c"), C("#2e7a26")
+    if part == "semente":
+        y = soil - 30 + int(min(1.0, t * 1.5) * 26)
+        pygame.draw.ellipse(s, C("#7a5a32"), (cx - 4, y, 8, 6))
+        return
+    grow = {"muda": 0.25 + 0.15 * t, "vega": 0.45 + 0.3 * t, "flor": 0.8, "colher": 0.8}[part]
+    h = int(grow * (r.h - 60))
+    pygame.draw.line(s, dark, (cx, soil), (cx, soil - h), 3)
+    n = max(1, int(grow * 5))
+    for i in range(n):
+        y = soil - h * (i + 1) // (n + 1)
+        size = 10 + int(grow * 14) - i * 2
+        _leaf(s, cx - 2, y, size, 2.6, green)
+        _leaf(s, cx + 2, y, size, 0.55, green)
+    _leaf(s, cx, soil - h, 8 + int(grow * 6), 1.57, green)
+    if part in ("flor", "colher"):
+        for i in range(n):
+            y = soil - h * (i + 1) // (n + 1) - 4
+            pygame.draw.circle(s, C("#d8e8c8"), (cx, y), 5)
+            pygame.draw.circle(s, C("#e09040"), (cx + 2, y - 2), 1)
+        pygame.draw.circle(s, C("#e8f0d8"), (cx, soil - h - 4), 7)
+    if part == "colher":
+        bx = r.right - 50
+        pygame.draw.rect(s, C("#e8e8f0"), (bx, base - 20, 22, 26))
+        pygame.draw.rect(s, C("#4caf3c"), (bx + 6, base - 10, 10, 10))
+        pygame.draw.line(s, C("#c0c0c8"), (bx - 30 + int(t * 20), base - 50), (bx - 10 + int(t * 20), base - 30), 2)

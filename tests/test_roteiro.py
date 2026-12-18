@@ -1,0 +1,176 @@
+"""O roteiro dos dias 0 a 3 jogado só pela API (sem tela): cada etapa tem que dar para cumprir e a economia
+tem que fechar (dia 2 termina com ~$ 5 e 10 g embaladas; o cartão vira dívida no dia 4)."""
+import pytest
+
+from game import contatos, divida, embalar, encounters, roteiro
+from game.economy import buy
+from game.world import World
+
+pytestmark = pytest.mark.comeco_real
+
+
+def porta(w, escolha: int = 0) -> list[str]:
+    """Abre a porta para quem bateu e escolhe sempre a opção `escolha` que estiver liberada."""
+    kind = w.pending_encounter
+    assert kind, "ninguém bateu"
+    w.pending_encounter = None
+    enc = encounters.build(w, kind)
+    steps, falas = list(enc.steps), []
+    while steps:
+        st = steps.pop(0)
+        if "choices" in st:
+            oks = [c for c in st["choices"] if c["ok"]]
+            steps = list((oks[min(escolha, len(oks) - 1)])["do"](w)) + steps
+        else:
+            falas.append(st["text"])
+    roteiro.check(w)
+    return falas
+
+
+def manda(w, cid: str, key: str | None = None) -> str:
+    opts = contatos.options(w, cid)
+    assert opts, f"nada pra mandar pro {cid} na etapa {roteiro.etapa(w)}"
+    msg = contatos.send(w, cid, key or opts[0]["key"])
+    contatos.flush(w)
+    roteiro.check(w)
+    return msg
+
+
+def ate(w, cond, horas: int = 30) -> None:
+    for _ in range(horas * 60):
+        if cond():
+            return
+        roteiro.skip_minutes(w, 1)
+        if w.pending_encounter and not cond():
+            porta(w)
+    assert cond(), f"não aconteceu em {horas} h (etapa {roteiro.etapa(w)}, {w.clock.text()})"
+
+
+def regar(w):
+    for p in w.pots:
+        if p.plant and p.plant.thirsty:
+            w.use_tool("regador", p)
+
+
+def crescer(w):
+    for _ in range(40 * 60):
+        if any(p.plant and p.plant.harvestable for p in w.pots):
+            return
+        regar(w)
+        roteiro.skip_minutes(w, 10)
+        if w.pending_encounter:
+            porta(w)
+    raise AssertionError("a planta não ficou pronta")
+
+
+def dia0(w):
+    assert roteiro.etapa(w) == "intro" and w.clock.text().startswith("Dia 0 · Sex 19")
+    roteiro.cena_vista(w, "intro")
+    assert w.pending_encounter == "marta0"
+    porta(w)
+    assert roteiro.etapa(w) == "pc_vitin"
+    manda(w, "vitin")
+    assert contatos.get(w, "antonio")["on"]
+    manda(w, "antonio")
+    manda(w, "antonio", "local")
+    assert roteiro.etapa(w) == "espera_antonio"
+    ate(w, lambda: w.pending_encounter == "antonio", 2)
+    porta(w)
+    assert w.inv.money == 0 and w.inv.prensado == 3
+    assert roteiro.etapa(w) == "fumar"
+    w.crumble_prensado()
+    roteiro.flag(w, "janela0")
+    roteiro.flag(w, "videos")
+    assert roteiro.etapa(w) == "cartao0"
+    assert "Comprou no cartão" in buy(w, "vaso") and "Comprou no cartão" in buy(w, "terra")
+    assert w.inv.money == 0 and w.divida["fatura"] == 50
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "dormir0"
+    roteiro.dormir(w)
+    assert w.clock.day == 1 and w.clock.hour == 7
+
+
+def dia1(w):
+    ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
+    assert len(w.pots) == 1 and w.inv.terra == 1
+    assert contatos.get(w, "atravessador")["on"]
+    manda(w, "atravessador")
+    assert w.stats["dicas"][-1][0] == "Atravessador Sinistro"
+    assert roteiro.etapa(w) == "plantar1"
+    pot = w.pots[0]
+    w.use_tool("terra", pot)
+    w.use_tool("semente:prensado", pot)
+    roteiro.check(w)
+    crescer(w)
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "tesoura1", roteiro.etapa(w)
+    assert w.clock.day == 1 and w.clock.hour <= 22, w.clock.text()
+    assert w.use_tool("mao", pot).startswith("Precisa da tesoura")
+    assert "no cartão" in buy(w, "tesoura")
+    roteiro.check(w)
+    roteiro.dormir(w)
+    assert w.clock.day == 2
+
+
+def dia2(w):
+    ate(w, lambda: roteiro.has(w, "antonio_d2"), 3)
+    pot = w.pots[0]
+    assert w.use_tool("mao", pot).startswith("Colheu 10 g ★ verde")
+    roteiro.check(w)
+    manda(w, "atravessador")
+    ate(w, lambda: w.pending_encounter == "atravessador", 2)
+    porta(w)
+    assert w.inv.money == 100 and not w.inv.harvest
+    assert roteiro.etapa(w) == "comprar2"
+    for item in ("terra", "semente:rapida", "ziplock"):
+        buy(w, item)
+    assert w.inv.money == 5
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "inspecionar"
+    for alvo in ("janela", "prensado", "cama"):
+        assert roteiro.inspecionar(w, alvo)
+    ate(w, lambda: w.inv.seeds.get("rapida", 0) > 0, 4)
+    w.use_tool("terra", pot)
+    w.use_tool("semente:rapida", pot)
+    roteiro.check(w)
+    crescer(w)
+    roteiro.check(w)
+    assert w.use_tool("mao", pot).startswith("Colheu 10 g")
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "embalar2"
+    assert embalar.pack_all(w) == 10
+    assert w.inv.packed_grams() == 10 and w.inv.ziplock == 0
+    roteiro.check(w)
+    roteiro.dormir(w)
+    assert w.clock.day == 3
+
+
+def test_dias_0_a_3():
+    w = World()
+    dia0(w)
+    dia1(w)
+    dia2(w)
+    ate(w, lambda: bool(roteiro.cena_atual(w)), 1)
+    assert roteiro.cena_atual(w) == "demissao"
+    roteiro.cena_vista(w, "demissao")
+    assert w.clock.hour == 13 and roteiro.etapa(w) == "vaso2"
+    # o Vitin pede 5 g (o 1º pedido é roteirizado)
+    ate(w, lambda: any(o.buyer == "Vitin" for o in w.market.orders), 2)
+    # a carta do banco no dia 4
+    ate(w, lambda: w.divida["fechou"] is not None, 30)
+    assert w.clock.day == 4 and w.divida["valor"] == 85
+    assert roteiro.cena_atual(w) == "carta"
+    assert divida.amanha(w) == pytest.approx(93.5)
+
+
+def test_atravessador_uma_vez_por_dia():
+    w = World()
+    w.roteiro = roteiro.done_state()
+    roteiro.flag(w, "atrav")
+    w.inv.harvest.append({"genetic": "prensado", "grams": 10.0, "stars": 2})
+    assert contatos.options(w, "atravessador")[0]["ok"]
+    contatos.send(w, "atravessador", "chamar")
+    contatos.flush(w)
+    assert not contatos.options(w, "atravessador")[0]["ok"]
+    from game import atravessador
+    assert atravessador.contador(w) == ("1/1", False)

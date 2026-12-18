@@ -3,16 +3,16 @@
 Python puro (sem pygame), para dar para testar.
 
 - Fica trancado na Loja até a primeira colheita azul.
-- Depois de comprado, cada lote da gaveta que ainda não curou conta as horas; com CURE_DAYS[cor] dias
-  ele sobe uma cor (vermelha -> verde, verde -> azul, azul -> dourada) e fica marcado como curado.
-- Cada lote sobe só uma vez: uma vermelha da janela vira verde e para aí. Dourada só sai de uma azul.
+- Depois de comprado, cada lote a granel (não embalado) que ainda não curou conta as horas; com CURE_DAYS[cor]
+  dias ele sobe uma cor (verde -> azul, azul -> roxa, roxa -> dourada) e fica marcado como curado.
+- Cada lote sobe só uma vez. Dourada só sai de uma roxa (LED + varal).
 - Não perde peso.
 """
 from __future__ import annotations
 
-from game.config import CURE_DAYS, TIER_NAMES
+from game.config import CURE_DAYS, TIER_NAMES, TOP_TIER
 
-TOP = 4          # dourada: não sobe mais
+TOP = TOP_TIER   # dourada: não sobe mais
 
 
 def need_hours(tier: int) -> int:
@@ -21,7 +21,7 @@ def need_hours(tier: int) -> int:
 
 def curing(lot: dict) -> bool:
     """O lote ainda vai subir de cor no varal."""
-    return not lot.get("curado") and lot["stars"] < TOP
+    return not lot.get("curado") and not lot.get("emb") and lot["stars"] < TOP
 
 
 def progress(lot: dict) -> float:

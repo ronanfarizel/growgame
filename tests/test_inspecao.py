@@ -35,17 +35,12 @@ def test_tricomas_seguem_a_fase():
     p.stage = "floracao"
     assert diagnose.bud_state(p) == "cedo"
     p.hours_in_stage = p.stage_hours() * 0.8
+    assert "transparente" in diagnose.advice(p).lower() or "ainda" in diagnose.advice(p).lower()
     assert diagnose.bud_state(p) == "transparente"
     p.stage = "pronta"
-    assert diagnose.bud_state(p) == "leitoso" and diagnose.advice(p).startswith("Colha")
+    assert diagnose.bud_state(p) == "leitoso" and "colha" in diagnose.advice(p)
     p.stage = "passou"
     assert diagnose.bud_state(p) == "ambar"
-
-
-def test_dica_de_trocar_o_timer():
-    p = Plant("rapida", stage="vegetativo")
-    p.hours_in_stage = p.stage_hours() + 1
-    assert "12/12" in diagnose.advice(p)
 
 
 def test_todos_os_estados_tem_texto_e_arte_provisoria():

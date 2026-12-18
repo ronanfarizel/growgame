@@ -1,6 +1,8 @@
-"""A história do Ronnie, contada na janela depois do primeiro baseado (docs/HISTORIA.md, cenas/intro_0..3).
+"""Cartões da história em tela cheia (docs/HISTORIA.md): a abertura do dia 0, a demissão, a carta do banco...
+Também mostra pensamentos e dicas por cima do quarto (cartão sem imagem, com o quarto escurecido atrás).
 
-Quatro cenas em tela cheia, cada uma com uma fala do Ronnie embaixo. E/Espaço/clique passa, Esc pula tudo.
+Cada cartão é (imagem, fala): imagem = nome em cenas/ ("intro_0", "elevador"), None = tela escura,
+"_" = por cima do quarto. E/Espaço/clique passa, Esc pula tudo.
 Cada cena pode ser animada: cenas/intro_<n>_0.png, _1.png... tocam em loop (só o Ronnie mexe). Sem quadros,
 usa a imagem parada cenas/intro_<n>.png; sem arte nenhuma, fica escuro e só a fala aparece.
 O tempo do jogo para enquanto ela está na tela.
@@ -25,14 +27,17 @@ FADE = 0.35
 FRAME_SECONDS = 0.32          # cada quadro da animação da cena
 
 
-def load_scene(n: int) -> list[pygame.Surface]:
-    """Os quadros da cena n (vazio se não tem arte)."""
+def load_scene(n: int | str | None) -> list[pygame.Surface]:
+    """Os quadros da cena (vazio se não tem arte). n = número (intro_<n>) ou nome do arquivo em cenas/."""
+    if n is None or n == "_":
+        return []
+    name = f"intro_{n}" if isinstance(n, int) else n
     base = ASSETS / "png" / "cenas"
     frames = []
-    while (base / f"intro_{n}_{len(frames)}.png").exists():
-        frames.append(pygame.image.load(str(base / f"intro_{n}_{len(frames)}.png")).convert())
-    if not frames and (base / f"intro_{n}.png").exists():
-        frames.append(pygame.image.load(str(base / f"intro_{n}.png")).convert())
+    while (base / f"{name}_{len(frames)}.png").exists():
+        frames.append(pygame.image.load(str(base / f"{name}_{len(frames)}.png")).convert())
+    if not frames and (base / f"{name}.png").exists():
+        frames.append(pygame.image.load(str(base / f"{name}.png")).convert())
     return frames
 
 
@@ -49,12 +54,17 @@ def _wrap(text: str, width: int) -> list[str]:
 
 
 class HistoriaScene(Scene):
-    def __init__(self, game, game_scene) -> None:
+    def __init__(self, game, game_scene, cards: list | None = None, on_done=None, titulo: str = "") -> None:
         super().__init__(game)
         self.gs = game_scene
         self.i = 0
         self.t = 0.0
-        self.imgs = [load_scene(n) for n in range(len(FALAS))]
+        self.cards = cards if cards is not None else list(enumerate(FALAS))
+        self.falas = [f for _img, f in self.cards]
+        self.imgs = [load_scene(img) for img, _f in self.cards]
+        self.on_done = on_done
+        self.titulo = titulo
+        self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento/dica: o quarto aparece atrás
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
@@ -71,25 +81,37 @@ class HistoriaScene(Scene):
             return
         self.i += 1
         self.t = 0.0
-        if self.i >= len(FALAS):
+        if self.i >= len(self.falas):
             self.finish()
 
     def finish(self) -> None:
         self.game.pop()
-        self.gs.story_done()
+        if self.on_done is not None:
+            self.on_done()
+        else:
+            self.gs.story_done()
 
     def update(self, dt: float) -> None:
         self.t += dt
 
     def draw(self, surf, hud) -> None:
-        i = min(self.i, len(FALAS) - 1)
+        i = min(self.i, len(self.falas) - 1)
         frames = self.imgs[i]
         if frames:
             hud.blit(frames[int(self.t / FRAME_SECONDS) % len(frames)], (0, 0))
+        elif self.overlay:
+            dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+            dim.fill((6, 8, 12, 120))
+            hud.blit(dim, (0, 0))
         else:
             hud.fill((14, 16, 22))
+        if self.titulo:
+            tw = pixfont.width(self.titulo, 2) + 28
+            r0 = pygame.Rect((INTERNAL_W - tw) // 2, 40, tw, 30)
+            hud.blit(ui.frame("placa", r0.w, r0.h), r0)
+            ui.text(hud, self.titulo, (r0.centerx, r0.y + 7), ui.GOLD, scale=2, anchor="midtop")
         # fala do Ronnie numa placa embaixo
-        lines = _wrap(FALAS[i], INTERNAL_W - 90)
+        lines = _wrap(self.falas[i], INTERNAL_W - 90)
         h = 16 + 13 * len(lines)
         r = pygame.Rect(24, INTERNAL_H - h - 12, INTERNAL_W - 48, h)
         hud.blit(ui.frame("placa", r.w, r.h), r)
@@ -97,10 +119,42 @@ class HistoriaScene(Scene):
             ui.text(hud, line, (r.x + 12, r.y + 8 + 13 * k), ui.CREAM)
         k = keycap("E")
         hud.blit(k, (r.right - k.get_width() - 8, r.bottom - k.get_height() - 5))
-        ui.text(hud, f"{i + 1}/{len(FALAS)}", (r.right - k.get_width() - 14, r.bottom - 14), ui.SOFT,
-                anchor="topright")
-        ui.text(hud, "Esc pula", (INTERNAL_W - 8, 6), ui.SOFT, anchor="topright")
-        if self.t < FADE:                    # entra vindo do preto
+        if len(self.falas) > 1:
+            ui.text(hud, f"{i + 1}/{len(self.falas)}", (r.right - k.get_width() - 14, r.bottom - 14), ui.SOFT,
+                    anchor="topright")
+            ui.text(hud, "Esc pula", (INTERNAL_W - 8, 6), ui.SOFT, anchor="topright")
+        if self.t < FADE and not self.overlay:                    # entra vindo do preto
             dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
             dark.fill((0, 0, 0, int(255 * (1 - self.t / FADE))))
             hud.blit(dark, (0, 0))
+
+
+class TransicaoScene(Scene):
+    """Escurece, mostra um texto ("1 hora depois...", "Zzz..."), roda a ação (o pulo de tempo) e clareia."""
+    overlay = True
+    SECONDS = 1.6
+
+    def __init__(self, game, texto: str, acao) -> None:
+        super().__init__(game)
+        self.texto, self.acao, self.t, self.feito = texto, acao, 0.0, False
+
+    def handle(self, ev) -> None:
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN, pygame.K_ESCAPE):
+            self.t = max(self.t, self.SECONDS / 2)
+
+    def update(self, dt: float) -> None:
+        self.t += dt
+        if not self.feito and self.t >= self.SECONDS / 2:
+            self.feito = True
+            self.acao()
+        if self.t >= self.SECONDS:
+            self.game.pop()
+
+    def draw(self, surf, hud) -> None:
+        half = self.SECONDS / 2
+        a = self.t / (half * 0.6) if self.t < half else (self.SECONDS - self.t) / (half * 0.6)
+        dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+        dark.fill((0, 0, 0, int(255 * max(0.0, min(1.0, a)))))
+        hud.blit(dark, (0, 0))
+        if a > 0.6:
+            ui.text(hud, self.texto, (INTERNAL_W // 2, INTERNAL_H // 2 - 8), ui.CREAM, scale=2, anchor="midtop")
