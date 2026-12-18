@@ -13,7 +13,6 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
-- [ ] RONNIE_SENTADO → `ronnie_sentado.png` (cadeira virada pro PC, 2 quadros; hoje é montagem no código)
 
 ## Código (depois da demo ou se sobrar tempo)
 - [ ] Colheita pela lupa: tricomas leitosos = melhor; cedo rende menos; âmbar vira outro produto.
@@ -23,6 +22,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Ideias em aberto (Ronan decide): tenda de cultivo, segunda sala (`assets/alternativas/sala_cultivo/`).
 
 ## Feito
+- 18/12: Ronnie sentado no PC desenhado pelo Gemini (2 quadros, digitando com o PC aberto), `tools/ronnie_sentado.py`.
 - 18/12: arte do Gemini no jogo: planta de perto (15), buds (12), folhas (8, com ácaro/fungo/mofo ainda sem
   mecânica), lupa maior com cabo e fundo; janela do quarto igual à de perto; ícones do PC (DarkChat, Loja, Desligar);
   ícones das contas e as cenas (intro, elevador, fim da demo) prontos em assets, ainda sem uso. Conversores em tools/.
