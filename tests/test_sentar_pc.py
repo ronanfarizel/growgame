@@ -6,7 +6,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 
-from game.config import CHAIR_POS, WINDOW_PIECE
+from game.config import CHAIR_POS, DESK_POS, WINDOW_PIECE
 
 
 def _game():
@@ -57,13 +57,17 @@ def test_perto_do_vaso_nao_e_perto_da_janela():
     assert gs.near_window()
 
 
-def test_com_prensado_na_mao_ainda_abre_o_pc():
+def test_com_prensado_na_mao_a_roda_troca_fumar_pelo_pc():
     from game.pc import PCScene
     g = _game()
     gs = g.scenes[0]
     gs.world.inv.prensado = 2
     gs.tool = "prensado"
     gs.player.x, gs.player.y = CHAIR_POS[0] + 0.6, CHAIR_POS[1] + 1.2
+    assert gs.options()[0] == "fumar" and DESK_POS in gs.options()
+    assert gs.smoke_aim()                                       # de cara: fumar
+    while gs.selected() != DESK_POS:
+        gs.cycle_target(1)                                      # roda do mouse até o PC
     gs.act()
     assert gs.smoke_t < 0                                       # não começou a fumar
     for _ in range(60):
@@ -81,17 +85,34 @@ def test_prensado_longe_de_tudo_fuma():
     assert gs.smoke_t >= 0
 
 
-def test_barra_so_mostra_o_que_tem():
+def test_barra_slots_fixos_item_so_quando_tem():
     from game import ui
     g = _game()
-    w = g.scenes[0].world
+    gs = g.scenes[0]
+    w = gs.world
     w.inv.seeds = {k: 0 for k in w.inv.seeds}
     w.inv.fert = w.inv.fert_premium = w.inv.terra = w.inv.super_solo = w.inv.prensado = 0
     assert ui.visible_tool_ids(w) == ["mao", "regador"]
+    gs.select_slot(7)                                           # 8: semente lenta, slot vazio
+    assert gs.tool == "semente:lenta" and gs.tool_id == "mao"
     w.inv.seeds["lenta"] = 1
-    assert ui.visible_tool_ids(w) == ["mao", "regador", "semente:lenta"]
-    gs = g.scenes[0]
-    gs.select_slot(2)
-    assert gs.tool_id == "semente:lenta"
-    w.inv.seeds["lenta"] = 0                                    # plantou a última: volta para a mão
+    assert gs.tool_id == "semente:lenta"                       # comprou: aparece no mesmo slot
+    w.inv.seeds["lenta"] = 0                                    # plantou a última: slot vazio de novo
     assert gs.tool_id == "mao"
+
+
+def test_roda_alterna_entre_dois_vasos():
+    from game.world import Pot
+    g = _game()
+    gs = g.scenes[0]
+    w = gs.world
+    w.pots.append(Pot(2, 2))
+    gs.player.x, gs.player.y = 3.3, 2.0                         # entre os vasos (2,1) e (2,2)
+    vasos = [o for o in gs.options() if isinstance(w.object_at(*o), Pot)]
+    assert len(vasos) == 2
+    first = gs.target()
+    gs.cycle_target(1)
+    assert gs.target() != first and gs.target() in vasos
+    gs.cycle_target(1)
+    gs.cycle_target(-1)
+    assert gs.target() in vasos

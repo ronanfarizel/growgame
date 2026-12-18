@@ -20,8 +20,8 @@ def test_fumaca():
     gs.world.pots[0].soil, gs.world.pots[0].soil_cycles = "vegetal", 1
     script = {
         1: [key(pygame.K_h)],                       # esconde a ajuda
-        2: [key(pygame.K_4)], 3: [key(pygame.K_e)],  # barra: mão, regador, terra, prensado → fuma (4 s)
-        280: [key(pygame.K_5)],                     # semente do prensado (entra como 5º item)
+        2: [key(pygame.K_5)], 3: [key(pygame.K_e)],  # prensado: dichava e fuma (4 s)
+        280: [key(pygame.K_6)],                     # semente do prensado
         282: [key(pygame.K_a)], 300: [key(pygame.K_a, False), key(pygame.K_w)],
         340: [key(pygame.K_w, False)],
         341: [key(pygame.K_e)],                     # planta se estiver perto

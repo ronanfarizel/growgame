@@ -158,7 +158,9 @@ def visible_tool_ids(world) -> list[str]:
 
 
 def draw_hotbar(surf, selected_id: str, world) -> None:
-    ids = visible_tool_ids(world)
+    """Os 8 slots ficam sempre no lugar; o item só aparece no slot quando você tem."""
+    ids = [tid for tid, _ in TOOLS]
+    have = set(visible_tool_ids(world))
     names = dict(TOOLS)
     selected = ids.index(selected_id) if selected_id in ids else 0
     n, sw, gap = len(ids), 36, 4
@@ -166,6 +168,11 @@ def draw_hotbar(surf, selected_id: str, world) -> None:
     y = INTERNAL_H - sw - 8
     for i, tid in enumerate(ids):
         sel = i == selected
+        if tid not in have:                                  # slot vazio: só o quadro e o número
+            x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
+            surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
+            text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
+            continue
         x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
         surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
         ic = tool_icon(tid)
@@ -175,7 +182,7 @@ def draw_hotbar(surf, selected_id: str, world) -> None:
             text(surf, str(count), (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
         text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
     sel_id = ids[selected]
-    name = names[sel_id]
+    name = names[sel_id] if sel_id in have else "Vazio"
     if sel_id == "adubo" and world.inv.fert_premium:
         name = "Adubo premium"
     elif sel_id == "terra" and world.inv.super_solo:
@@ -278,8 +285,9 @@ def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:
 
 # ---------------------------------------------------------------- dica de ação [E]
 def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None,
-                key: str = "E") -> None:
-    """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar)."""
+                key: str = "E", roda: tuple[int, int] | None = None) -> None:
+    """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar).
+    roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "roda do mouse i/n"."""
     k = keycap(key)
     w = k.get_width() + pixfont.width(label) + 18
     k2 = keycap(extra[0]) if extra else None
@@ -296,6 +304,8 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
         x2 = r.x + 10 + k.get_width() + pixfont.width(label) + 12
         surf.blit(k2, (x2, r.y + 5))
         text(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
+    if roda:
+        text(surf, f"roda do mouse {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
 
 
 # ---------------------------------------------------------------- textos flutuantes e faixa
@@ -345,7 +355,7 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 
 
 # ---------------------------------------------------------------- ajuda
-HELP = [("WASD", "andar (ou setas)"), ("1-9", "trocar o item na mão (ou roda do mouse)"),
+HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar o item na mão"), ("Roda", "escolher o alvo (vaso, PC, fumar...)"),
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),

@@ -84,6 +84,7 @@ class GameScene(Scene):
         self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
         self._bubbles: list[tuple[str, int, int]] = []
         self.mouse_tile: tuple[int, int] | None = None
+        self.pick = None                  # alvo escolhido com a roda do mouse (um tile ou "fumar")
 
     def set_world(self, world: World) -> None:
         self.world = world
@@ -105,36 +106,50 @@ class GameScene(Scene):
             self.floaters.append(ui.Floater(msg, ui.floater_color(msg), gx, gy, lift))
 
     # ---------- alvo ----------
-    def target(self) -> tuple[int, int] | None:
-        """O que a ação vai atingir: o tile sob o mouse (se alcançável) ou o objeto mais próximo."""
+    def options(self) -> list:
+        """Tudo o que o E pode fazer daqui, na ordem da roda do mouse: "fumar" (prensado na mão) e os objetos
+        ao alcance, do mais perto ao mais longe. Com o prensado, os vasos saem (ele não faz nada no vaso)."""
         p = self.player
-        if self.mouse_tile and self.mouse_tile in self.world.interactables():
-            if p.dist_to_tile(*self.mouse_tile) <= REACH:
-                return self.mouse_tile
-        near = [(p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables()]
-        near = [n for n in near if n[0] <= REACH]
-        return min(near)[1] if near else None
+        smoke = self.tool_id == "prensado" and self.world.inv.prensado > 0
+        near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
+        tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
+        return (["fumar"] if smoke else []) + tiles
+
+    def selected(self):
+        """O alvo atual: o tile sob o mouse (se der para usar), senão o escolhido na roda, senão o primeiro."""
+        opts = self.options()
+        if self.mouse_tile in opts:
+            return self.mouse_tile
+        if self.pick in opts:
+            return self.pick
+        return opts[0] if opts else None
+
+    def cycle_target(self, step: int) -> None:
+        """Roda do mouse: passa para o próximo alvo (vaso, PC, fumar...)."""
+        opts = self.options()
+        if len(opts) < 2:
+            return
+        self.mouse_tile = None                    # a roda manda até o mouse mexer de novo
+        cur = self.selected()
+        self.pick = opts[(opts.index(cur) + step) % len(opts)]
+
+    def target(self) -> tuple[int, int] | None:
+        """O tile que a ação vai atingir (None quando nada está ao alcance ou o escolhido é fumar)."""
+        sel = self.selected()
+        return sel if isinstance(sel, tuple) else None
 
     @property
     def tool_id(self) -> str:
-        """O item na mão; se ele acabou (some da barra), volta para a mão."""
+        """O item na mão; slot vazio (o item acabou ou ainda não tem) funciona como a mão."""
         return self.tool if self.tool in ui.visible_tool_ids(self.world) else "mao"
 
     def select_slot(self, i: int) -> None:
-        ids = ui.visible_tool_ids(self.world)
-        if 0 <= i < len(ids):
-            self.tool = ids[i]
-
-    def cycle_tool(self, step: int) -> None:
-        ids = ui.visible_tool_ids(self.world)
-        self.tool = ids[(ids.index(self.tool_id) + step) % len(ids)]
+        if 0 <= i < len(ui.TOOLS):
+            self.tool = ui.TOOLS[i][0]
 
     def smoke_aim(self) -> bool:
-        """Com o prensado na mão, E fuma; só não fuma se estiver mirando um objeto que não é vaso (PC, timer)."""
-        if self.tool_id != "prensado":
-            return False
-        t = self.target()
-        return t is None or isinstance(self.world.object_at(*t), Pot)
+        """O alvo escolhido é fumar o prensado."""
+        return self.selected() == "fumar"
 
     def act(self) -> None:
         if self.busy():
@@ -252,7 +267,12 @@ class GameScene(Scene):
             return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
-        if not isinstance(obj, Pot) or obj.plant is None:
+        if not isinstance(obj, Pot) or obj.plant is None:     # alvo é outra coisa (PC, fumar): a planta mais perto
+            p = self.player
+            pots = sorted((p.dist_to_tile(q.col, q.row), i) for i, q in enumerate(self.world.pots)
+                          if q.plant and p.dist_to_tile(q.col, q.row) <= REACH)
+            obj = self.world.pots[pots[0][1]] if pots else None
+        if obj is None:
             self.float_at("Chegue perto de uma planta ou da janela", self.player.x, self.player.y, 52)
             return
         from game.inspecao import InspectScene
@@ -296,7 +316,7 @@ class GameScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
-            elif pygame.K_1 <= ev.key <= pygame.K_9:
+            elif pygame.K_1 <= ev.key < pygame.K_1 + len(ui.TOOLS):
                 self.select_slot(ev.key - pygame.K_1)
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()
@@ -336,7 +356,7 @@ class GameScene(Scene):
             self.mouse_tile = self.tile_under(ev.pos)
             self.act()
         elif ev.type == pygame.MOUSEWHEEL:
-            self.cycle_tool(-ev.y)
+            self.cycle_target(-ev.y)
 
     def tile_under(self, pos) -> tuple[int, int] | None:
         x, y = self.game.to_world(pos)
@@ -488,8 +508,6 @@ class GameScene(Scene):
         self._draw_glow(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.sit is None else None
-        if t and self.smoke_aim():                                  # prensado mirando um vaso: E fuma
-            t = None
         if self.mouse_tile and self.mouse_tile != t:
             surf.blit(self.hl_mouse, cam.tile_origin(*self.mouse_tile))
         if t:
@@ -516,6 +534,8 @@ class GameScene(Scene):
         # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
         for status, bx, by in self._bubbles:
             ui.draw_bubble(hud, status, bx // A, by // A, self.t)
+        n_opts = len(self.options()) if not self.busy() else 0
+        roda = (self.options().index(self.selected()) + 1, n_opts) if n_opts > 1 else None
         if t and t in self._anchors:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
@@ -524,13 +544,13 @@ class GameScene(Scene):
                 obj = w.object_at(*t)
                 extra = (("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
-                ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra)
+                ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
+        elif self.smoke_aim() and not self.busy():
+            px, py = cam.to_screen(self.player.x, self.player.y)
+            ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54, roda=roda)
         elif self.near_window() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
-        elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
-            px, py = cam.to_screen(self.player.x, self.player.y)
-            ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54)
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
         ui.draw_top(hud, w, self.speed)
         from game import demo

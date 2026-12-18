@@ -22,7 +22,8 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Ideias em aberto (Ronan decide): tenda de cultivo, segunda sala (`assets/alternativas/sala_cultivo/`).
 
 ## Feito
-- 18/12: Ronnie sentado no PC desenhado pelo Gemini (2 quadros, digitando com o PC aberto), `tools/ronnie_sentado.py`.
+- 18/12: roda do mouse escolhe o alvo (vasos, PC, fumar) com a borda amarela; barra com 8 slots fixos, item só quando tem.
+- 18/12: arte do Ronnie sentado do Gemini recusada (de perfil, fora da câmera do jogo): voltou a montagem de costas. `tools/ronnie_sentado.py` fica para uma folha nova.
 - 18/12: arte do Gemini no jogo: planta de perto (15), buds (12), folhas (8, com ácaro/fungo/mofo ainda sem
   mecânica), lupa maior com cabo e fundo; janela do quarto igual à de perto; ícones do PC (DarkChat, Loja, Desligar);
   ícones das contas e as cenas (intro, elevador, fim da demo) prontos em assets, ainda sem uso. Conversores em tools/.
