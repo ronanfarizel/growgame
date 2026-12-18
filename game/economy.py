@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, asdict
 
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES, TERRA_PRICE,
-                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
+                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, STAR_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
                          CURE_DAYS)
 
@@ -22,6 +22,7 @@ class Inventory:
     harvest: list = field(default_factory=list)     # [{"genetic", "grams", "stars"}]
     prensado: int = START_PRENSADO
     ziplock: int = START_ZIPLOCK
+    prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saquinho (abrir dá 1 zip lock)
     tesoura: bool = False
     varal: bool = False
 
@@ -125,9 +126,10 @@ def _grow(world) -> list[dict]:
     items = []
     coming_pots = sum(1 for d in world.market.deliveries if d["item"] == "vaso")
     full = len(world.pots) + coming_pots >= len(POT_SLOTS)
-    items.append({"id": "vaso", "rotulo": f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
+    first = len(world.pots) + coming_pots == 0
+    items.append({"id": "vaso", "rotulo": "Vaso de barro" if first else f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
                   "desc": "Canto cheio" if full else "Vem vazio: precisa de terra",
-                  "preco": POT_PRICE, "ok": not full})
+                  "preco": FIRST_POT_PRICE if first else POT_PRICE, "ok": not full})
     items.append({"id": "terra", "rotulo": "Terra vegetal", "desc": f"Enche 1 vaso: dura 1 colheita (tem {inv.terra})",
                   "preco": TERRA_PRICE, "ok": True})
     items.append({"id": "super_solo", "rotulo": "Super solo premium",

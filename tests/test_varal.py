@@ -1,3 +1,5 @@
+from game.config import GAME_MINUTES_PER_SECOND
+HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game import cure
 from game.config import CURE_DAYS, VARAL_PRICE
 from game.economy import buy, receive, shop_items
@@ -15,7 +17,7 @@ def _world(lots=((1, 18.0),), varal=True):
 def _hours(w, n):
     msgs = []
     for _ in range(n):
-        w.update(60, speed=1)
+        w.update(HORA, speed=1)
         msgs += w.events
         w.events.clear()
     return msgs

@@ -18,6 +18,7 @@ def test_fumaca():
     gs = g.scenes[0]
     gs.world.inv.prensado = 3                       # como se já tivesse comprado o tijolinho do Antonio
     gs.world.pots[0].soil, gs.world.pots[0].soil_cycles = "vegetal", 1
+    gs.world.stats["historia"] = True               # a história da janela tem teste próprio (test_historia)
     script = {
         1: [key(pygame.K_h)],                       # esconde a ajuda
         2: [key(pygame.K_5)], 3: [key(pygame.K_e)],  # prensado: dichava e fuma (4 s)

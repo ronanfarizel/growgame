@@ -1,0 +1,95 @@
+"""A história do Ronnie, contada na janela depois do primeiro baseado (docs/HISTORIA.md, cenas/intro_0..3).
+
+Quatro quadros em tela cheia, cada um com uma fala do Ronnie embaixo. E/Espaço/clique passa, Esc pula tudo.
+Sem a arte, os quadros ficam escuros e só a fala aparece. O tempo do jogo para enquanto ela está na tela.
+"""
+from __future__ import annotations
+
+import pygame
+
+from game import pixfont, ui
+from game.config import ASSETS, INTERNAL_W, INTERNAL_H
+from game.hudart import keycap
+from game.scenes import Scene
+
+FALAS = [
+    "Eu era do atacadão. Hoje é telemarketing: fone na orelha o dia inteiro, por um salário mínimo.",
+    "O salário mal fecha o mês. Aluguel, luz, internet... e quase nada sobra.",
+    "O que sobra vai no prensadinho. Pelo menos aqui na janela, de noite, dá pra respirar.",
+    "Aí, dichavando, caiu a ficha: e se eu plantar essas sementes? Uma planta só minha...",
+]
+FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja do PC."
+FADE = 0.35
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    lines, cur = [], ""
+    for word in text.split():
+        test = f"{cur} {word}".strip()
+        if pixfont.width(test) > width and cur:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = test
+    return lines + ([cur] if cur else [])
+
+
+class HistoriaScene(Scene):
+    def __init__(self, game, game_scene) -> None:
+        super().__init__(game)
+        self.gs = game_scene
+        self.i = 0
+        self.t = 0.0
+        self.imgs = []
+        for n in range(len(FALAS)):
+            p = ASSETS / "png" / "cenas" / f"intro_{n}.png"
+            self.imgs.append(pygame.image.load(str(p)).convert() if p.exists() else None)
+
+    def handle(self, ev) -> None:
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                self.finish()
+            elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
+                self.next()
+        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            self.next()
+
+    def next(self) -> None:
+        if self.t < FADE:                    # o quadro ainda está entrando: completa primeiro
+            self.t = FADE
+            return
+        self.i += 1
+        self.t = 0.0
+        if self.i >= len(FALAS):
+            self.finish()
+
+    def finish(self) -> None:
+        self.game.pop()
+        self.gs.story_done()
+
+    def update(self, dt: float) -> None:
+        self.t += dt
+
+    def draw(self, surf, hud) -> None:
+        i = min(self.i, len(FALAS) - 1)
+        img = self.imgs[i]
+        if img is not None:
+            hud.blit(img, (0, 0))
+        else:
+            hud.fill((14, 16, 22))
+        # fala do Ronnie numa placa embaixo
+        lines = _wrap(FALAS[i], INTERNAL_W - 90)
+        h = 16 + 13 * len(lines)
+        r = pygame.Rect(24, INTERNAL_H - h - 12, INTERNAL_W - 48, h)
+        hud.blit(ui.frame("placa", r.w, r.h), r)
+        for k, line in enumerate(lines):
+            ui.text(hud, line, (r.x + 12, r.y + 8 + 13 * k), ui.CREAM)
+        k = keycap("E")
+        hud.blit(k, (r.right - k.get_width() - 8, r.bottom - k.get_height() - 5))
+        ui.text(hud, f"{i + 1}/{len(FALAS)}", (r.right - k.get_width() - 14, r.bottom - 14), ui.SOFT,
+                anchor="topright")
+        ui.text(hud, "Esc pula", (INTERNAL_W - 8, 6), ui.SOFT, anchor="topright")
+        if self.t < FADE:                    # entra vindo do preto
+            dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+            dark.fill((0, 0, 0, int(255 * (1 - self.t / FADE))))
+            hud.blit(dark, (0, 0))

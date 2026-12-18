@@ -1,5 +1,7 @@
 import random
 
+from game.config import GAME_MINUTES_PER_SECOND
+HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game import encounters
 from game.config import ENC_PORTA_GRAMS, ENC_PORTA_HEAT, ENC_VIZINHA_HEAT, ENC_PORTA_REP
 from game.world import World
@@ -23,7 +25,7 @@ def _run(enc, picks):
 
 def _hours(w, n):
     for _ in range(n):
-        w.update(60, speed=1)
+        w.update(HORA, speed=1)
 
 
 def test_motoboy_aparece_uma_vez_depois_do_primeiro_pedido():

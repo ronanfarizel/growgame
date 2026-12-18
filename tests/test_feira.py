@@ -1,5 +1,7 @@
 import random
 
+from game.config import GAME_MINUTES_PER_SECOND
+HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game import orders
 from game.config import (MOTOBOY_FEE, SHOP_DELIVERY_HOURS, ZIPLOCK_PACK, REP_START, REP_DELIVERED, REP_FAILED,
                          ATRAVESSADOR, HAND_HARVEST_GRAMS)
@@ -27,7 +29,7 @@ def _order(w, grams=10, min_stars=1, genetic=None, deliver_in=20):
 def _pass_hours(w, n):
     msgs = []
     for _ in range(n):
-        w.update(60, speed=1)
+        w.update(HORA, speed=1)
         msgs += w.events
         w.events.clear()
     return msgs

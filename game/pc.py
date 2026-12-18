@@ -154,7 +154,8 @@ class PCScene(Scene):
         if self.detail == "antonio":
             if antonio.message_label(w) is None:
                 return []
-            label = "Pedir o tijolinho" if not w.antonio["chat"] else "Chamar de novo"
+            label = ("Sou o Ronnie, do atacadão" if w.antonio["etapa"] == 4
+                     else "Pedir o tijolinho" if not w.antonio["chat"] else "Chamar de novo")
             return [{"kind": "opt", "choice": "antonio", "label": label, "ok": True, "why": ""}]
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:

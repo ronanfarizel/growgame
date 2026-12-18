@@ -35,8 +35,8 @@ ROOM_COLS, ROOM_ROWS = 6, 6        # quarto pequeno
 # Sprites
 SPRITE_W, SPRITE_H = 64, 96
 
-# Tempo: 1 segundo real = 1 minuto de jogo na velocidade 1 (1 dia = 24 min reais)
-GAME_MINUTES_PER_SECOND = 1.0
+# Tempo: 1 segundo real = 2 minutos de jogo na velocidade 1 (1 dia = 12 min reais)
+GAME_MINUTES_PER_SECOND = 2.0
 SPEEDS = [1, 10, 60]          # F2 alterna (debug)
 LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoperíodo" horas
 
@@ -68,7 +68,8 @@ START_MONEY = 100
 START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
 START_FERT = 0
 START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 1-2 sementes
-START_TERRA = 1               # 1 saco de terra vegetal para o 1º vaso (que começa vazio)
+START_TERRA = 0               # sem terra e sem vaso: compra os dois na Loja com o que sobra do prensado
+START_POTS = 0
 SMOKE_SECONDS = 4.0           # duração da animação de fumar
 # Antonio: o tijolinho do cliente que deu pra trás (game/antonio.py)
 TIJOLO_PRICE, TIJOLO_PIECES, ANTONIO_HOURS = 70, 3, 1
@@ -78,6 +79,7 @@ SOIL_CYCLES = {"vegetal": 1, "super": 3}
 SOIL_NUTRIENTS = {"vegetal": 0.25, "super": 0.45}   # nutriente que a terra sozinha dá a uma planta nova
 ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 25, 60, 3
 POT_PRICE = 60
+FIRST_POT_PRICE = 15          # o primeiro vaso (de barro): com a terra, dá os $ 30 que sobram do tijolinho
 # Qualidade da flor em 4 cores (o campo "stars" dos lotes guarda o nível 1-4).
 TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "dourada"}
 TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#ffc832"}   # sobre fundo escuro (HUD)

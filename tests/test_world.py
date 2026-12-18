@@ -1,5 +1,9 @@
 import random
 
+import pytest
+
+from game.config import GAME_MINUTES_PER_SECOND
+HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game.config import GENETICS
 from game.economy import buy, sell, market_factor
 from game.world import World
@@ -26,7 +30,7 @@ def _grow(w, gen="rapida"):
             assert w.use_tool("regador", pot) == "Regou."
         if pot.plant.stage == "vegetativo" and pot.plant.progress() >= 1 and w.has_timer and w.photoperiod == 18:
             w.toggle_timer()
-        w.update(60, speed=1)
+        w.update(HORA, speed=1)
         if pot.plant.harvestable:
             break
     assert pot.plant.harvestable
@@ -34,12 +38,36 @@ def _grow(w, gen="rapida"):
     return w.inv.harvest[-1]["grams"], w.inv.harvest[-1]["stars"]
 
 
+@pytest.mark.comeco_real
 def test_comeco_pobre():
     w = World()
     assert w.lamp_level == 0 and not w.has_timer and w.light_period == 12
     assert w.inv.money == 100 and w.inv.prensado == 0 and sum(w.inv.seeds.values()) == 0 and w.inv.fert == 0
-    assert w.inv.terra == 1 and w.pots[0].soil is None              # o vaso vem vazio, com 1 saco de terra
-    assert w.object_at(*w.interactables()[-1]) == "pc"
+    assert w.inv.terra == 0 and w.pots == []                        # sem vaso e sem terra: compra na Loja
+    assert w.interactables() == [w.interactables()[0]] and w.object_at(*w.interactables()[0]) == "pc"
+
+
+@pytest.mark.comeco_real
+def test_sobra_do_tijolinho_compra_vaso_e_terra():
+    from game.config import TIJOLO_PRICE, FIRST_POT_PRICE, POT_PRICE, SHOP_DELIVERY_HOURS
+    w = World()
+    w.inv.money -= TIJOLO_PRICE                                     # pagou o Antonio: sobram $ 30
+    assert buy(w, "vaso").startswith("Pedido feito") and buy(w, "terra").startswith("Pedido feito")
+    assert w.inv.money == 0
+    vaso = next(i for i in __import__("game.economy").economy.shop_items(w, "grow") if i["id"] == "vaso")
+    assert vaso["preco"] == POT_PRICE                               # o 2º vaso já é o preço cheio
+    for _ in range(SHOP_DELIVERY_HOURS):
+        w.update(HORA)
+    assert len(w.pots) == 1 and w.inv.terra == 1 and FIRST_POT_PRICE == 15
+
+
+def test_abrir_o_tijolinho_da_o_zip_lock():
+    w = World()
+    w.inv.prensado, w.inv.prensado_lacrado, w.inv.ziplock = 3, 1, 0
+    n, msg = w.crumble_prensado(random.Random(1))
+    assert w.inv.ziplock == 1 and "zip lock" in msg and n >= 1
+    w.crumble_prensado(random.Random(1))                            # o 2º pedaço já é do saquinho aberto
+    assert w.inv.ziplock == 1
 
 
 def test_vaso_precisa_de_terra_e_a_terra_cansa():
@@ -125,7 +153,7 @@ def test_hps_custa_e_traz_timer():
     w = World()
     assert "chega" in buy(w, "lampada") and not w.has_timer and w.inv.money == 100 - 90
     for _ in range(5):
-        w.update(60)
+        w.update(HORA)
     assert w.has_timer and w.lamp_level == 1
     assert "timer" in [w.object_at(c, r) for c, r in w.interactables()]
 
@@ -141,7 +169,7 @@ def test_ciclo_completo_planta_colhe_vende():
             w.use_tool("regador", pot)
         if pot.plant.stage == "vegetativo" and pot.plant.progress() >= 1 and w.photoperiod == 18:
             w.toggle_timer()
-        w.update(3600 / 30, speed=1)       # 1 hora de jogo (30 min de jogo por segundo real)
+        w.update(HORA, speed=1)            # 1 hora de jogo
         if pot.plant.harvestable:
             break
     assert pot.plant.harvestable

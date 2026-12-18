@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, SWITCH_POS, LAMPS, LAMP_CENTER, GENETICS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD, HAND_HARVEST_GRAMS,
-                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES)
+                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS)
 from game import antonio, cure, encounters, orders
 from game.economy import Inventory
 from game.orders import Market
@@ -47,7 +47,7 @@ class World:
         self.inv = Inventory()
         self.photoperiod = 18
         self.lamp_level = 0
-        self.pots: list[Pot] = [Pot(*POT_SLOTS[0])]
+        self.pots: list[Pot] = [Pot(*s) for s in POT_SLOTS[:START_POTS]]
         self.player_pos = list(PLAYER_START)
         self.market = Market()
         self.events: list[str] = []      # mensagens da Feira e do correio para o HUD (não vão para o save)
@@ -154,7 +154,12 @@ class World:
         n = 2 if self.inv.prensado == 1 and self.inv.seeds.get("prensado", 0) == 0 else rnd.choice((1, 1, 2))
         self.inv.prensado -= 1
         self.inv.seeds["prensado"] = self.inv.seeds.get("prensado", 0) + n
-        return n, f"+{n} semente{'s' if n > 1 else ''} do prensado"
+        msg = f"+{n} semente{'s' if n > 1 else ''} do prensado"
+        if self.inv.prensado_lacrado > 0:            # abriu um tijolinho: fica o saquinho dele
+            self.inv.prensado_lacrado -= 1
+            self.inv.ziplock += 1
+            msg += " · +1 zip lock"
+        return n, msg
 
     def _spend_soil(self, pot: Pot) -> str:
         """A planta saiu do vaso: a terra perde uma colheita. Devolve o aviso se ela cansou."""

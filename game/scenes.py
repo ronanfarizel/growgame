@@ -12,8 +12,8 @@ from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, SWITCH_POS, LAMP_CENTER, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
-                         WINDOW_PIECE)
-from game.iso import screen_to_grid, depth
+                         WINDOW_PIECE, PLAYER_SPEED)
+from game.iso import SCREEN_DIRS, screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
 
@@ -59,6 +59,8 @@ class GameScene(Scene):
         self.fan_img = procedural.fan()
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
+        self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
+        self.walk_t = 0.0
         self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
         self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
         self._rnd = random.Random(7)
@@ -244,7 +246,7 @@ class GameScene(Scene):
         return k if phase == "abrindo" else max(0, last - 1 - k)
 
     def busy(self) -> bool:
-        return self.smoke_t >= 0 or self.action is not None or self.sit is not None
+        return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None
 
     def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
         """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
@@ -401,6 +403,8 @@ class GameScene(Scene):
             return
         if self.smoke_t >= 0:
             self.update_smoke(dt)
+        elif self.walk_to is not None:
+            self._walk_step(dt)
         elif self.action is not None:
             self.action[1] += dt
             if self.action[1] >= self.action[2]:
@@ -469,6 +473,40 @@ class GameScene(Scene):
         self.float_at(msg, self.player.x, self.player.y, 60)
         if n:
             self.tool = "semente:prensado"
+        if not self.world.stats.get("historia"):           # o primeiro baseado: vai até a janela e lembra
+            self.walk_to, self.walk_t = self.WINDOW_SPOT, 0.0
+            self.held.clear()
+
+    # ---------- a história (game/historia.py) ----------
+    WINDOW_SPOT = (WINDOW_PIECE + 1.0, 0.55)          # encostado na janela, no meio dos 2 pedaços
+    WALK_SLOW = 1.1                                   # tiles por segundo (o normal é PLAYER_SPEED)
+    WALK_MAX = 8.0                                    # se travar em algum móvel, a história começa assim mesmo
+
+    def _walk_step(self, dt: float) -> None:
+        p, (tx, ty) = self.player, self.walk_to
+        dx, dy = tx - p.x, ty - p.y
+        d = math.hypot(dx, dy)
+        self.walk_t += dt
+        if d < 0.06 or self.walk_t > self.WALK_MAX:
+            p.moving, p.facing, p.anim_t = False, "n", 0.0
+            self.walk_to = None
+            from game.historia import HistoriaScene
+            self.game.push(HistoriaScene(self.game, self))
+            return
+        step = min(d, self.WALK_SLOW * dt)
+        mx, my = dx / d * step, dy / d * step
+        p.facing = max(SCREEN_DIRS, key=lambda k: SCREEN_DIRS[k][0] * dx + SCREEN_DIRS[k][1] * dy)
+        p.moving = True
+        if not p._hits(p.x + mx, p.y, 0.25, self.world.blocked):
+            p.x += mx
+        if not p._hits(p.x, p.y + my, 0.25, self.world.blocked):
+            p.y += my
+        p.anim_t += dt * self.WALK_SLOW / PLAYER_SPEED
+
+    def story_done(self) -> None:
+        from game.historia import FINAL
+        self.world.stats["historia"] = True
+        self.say(FINAL)
 
     def _update_puffs(self, dt: float) -> None:
         for p in self.puffs:

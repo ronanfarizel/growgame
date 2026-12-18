@@ -1,3 +1,5 @@
+from game.config import GAME_MINUTES_PER_SECOND
+HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game import save
 from game.world import World
 
@@ -7,7 +9,7 @@ def test_save_load_identico(tmp_path):
     w.inv.seeds["rapida"] = 1
     w.use_tool("semente:rapida", w.pots[0])
     w.lamp_level = 1
-    w.update(60, speed=10)
+    w.update(HORA, speed=10)
     w.add_pot()
     w.toggle_timer()
     path = save.save(w, tmp_path / "s.json")
@@ -27,7 +29,7 @@ def test_loop_de_compra_e_venda():
     buy(w, "vaso")
     assert len(w.pots) == 1                       # vem pelo correio
     for _ in range(SHOP_DELIVERY_HOURS):
-        w.update(60)
+        w.update(HORA)
     assert len(w.pots) == 2
 
 
