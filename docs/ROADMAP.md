@@ -14,6 +14,8 @@ Pronta quando tudo isto estiver marcado:
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
 - [ ] CENAS_PIXEL → `intro_1..4.png`, `elevador.png`, `fim_demo.png` (as cenas atuais parecem pintura; refazer no estilo dos retratos)
+- [ ] RONNIE_SENTADO v3 → `ronnie_sentado.png` (sprite de costas, pixel dos sprites; hoje é a montagem)
+- Padrão de tudo: `docs/GUIA_DE_ESTILO_ARTE.md` (pacote `growgame_gemini_padrao.zip` com as referências)
 
 ## Código (depois da demo ou se sobrar tempo)
 - [ ] Colheita pela lupa: tricomas leitosos = melhor; cedo rende menos; âmbar vira outro produto.

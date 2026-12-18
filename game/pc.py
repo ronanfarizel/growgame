@@ -391,7 +391,7 @@ class PCScene(Scene):
 
     @staticmethod
     def _app_icon(app: str, name: str) -> pygame.Surface:
-        path = ASSETS / "png" / "pc" / f"app_{app}.png"
+        path = ASSETS / "png" / "pc" / f"app_{'feira' if app == 'vitrine' else app}.png"   # a Vitrine usa a folha com $
         if path.exists():
             return pygame.image.load(str(path))
         return _chat_icon() if app == "papo" else icon(name, 2)
