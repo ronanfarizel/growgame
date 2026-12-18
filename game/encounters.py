@@ -15,7 +15,8 @@ import random
 
 from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, STAR_PRICE, ENC_VIZINHA_HEAT,
                          ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN, ENC_PORTA_REP, ENC_PORTA_CHANCE,
-                         ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS)
+                         ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS,
+                         MARTA_AMBAR)
 from game.economy import market_factor
 
 NPCS = {
@@ -64,10 +65,10 @@ def motoboy(world) -> Encounter:
     ])
 
 
-def _take_grams(inv, grams: float) -> None:
-    """Tira da gaveta gastando primeiro os lotes de menor qualidade."""
+def _take_grams(inv, grams: float, ambar_first: bool = False) -> None:
+    """Tira da gaveta gastando primeiro os lotes de menor qualidade (com ambar_first, os âmbar antes)."""
     need = float(grams)
-    for lot in sorted(inv.harvest, key=lambda h: (h["stars"], h["grams"])):
+    for lot in sorted(inv.harvest, key=lambda h: (not (ambar_first and h.get("ambar")), h["stars"], h["grams"])):
         use = min(need, lot["grams"])
         lot["grams"] = round(lot["grams"] - use, 1)
         need -= use
@@ -81,17 +82,18 @@ def vizinha(world, rnd: random.Random) -> Encounter:
     fuma para aliviar a dor nas costas. Pode virar aliada (e cobrir o cheiro) ou a fofoqueira do prédio."""
     m, inv = world.market, world.inv
     have = sum(h["grams"] for h in inv.harvest)
-    price = round(MARTA_GRAMS * door_price(world), 2)
+    pesada = sum(h["grams"] for h in inv.harvest if h.get("ambar")) >= MARTA_GRAMS   # tem flor âmbar
+    price = round(MARTA_GRAMS * door_price(world) * (MARTA_AMBAR if pesada else 1), 2)
     why = "falta produto" if have < MARTA_GRAMS else ""
 
     def dar(w):
-        _take_grams(inv, MARTA_GRAMS)
+        _take_grams(inv, MARTA_GRAMS, pesada)
         m.heat = max(0.0, m.heat - 20)
         return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
                 say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta")]
 
     def vender(w):
-        _take_grams(inv, MARTA_GRAMS)
+        _take_grams(inv, MARTA_GRAMS, pesada)
         inv.money += price
         world.note_sale(MARTA_GRAMS, price)
         m.heat = max(0.0, m.heat - 5)
@@ -112,6 +114,8 @@ def vizinha(world, rnd: random.Random) -> Encounter:
         say("eu", "(Ela tá olhando pra dentro do quarto.)", "desconfiado", act="drag"),
         say("npc", "Não precisa fazer essa cara. Esse *cheirinho* no corredor eu conheço de longe.", "esperta"),
         say("npc", "Só ele alivia minhas costas. O médico do posto só me dá dipirona.", "esperta"),
+        *([say("npc", "E esse aí é do *âmbar*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.", "esperta")]
+          if pesada else []),
         {"choices": [
             choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
             choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),

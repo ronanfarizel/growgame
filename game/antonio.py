@@ -63,7 +63,7 @@ def send(world) -> str:
 def status(world) -> str:
     a = world.antonio
     return {0: "", 1: "visto", 4: "esperando você", 2: f"chega {a['chega'] % 24:02d}h" if a["chega"] is not None
-            else "", 3: "amigo"}[a["etapa"]]
+            else "na porta", 3: "amigo"}[a["etapa"]]
 
 
 def tick(world, now: int) -> list[str]:
@@ -80,8 +80,9 @@ def tick(world, now: int) -> list[str]:
         ]
         a["etapa"], a["chega"] = 2, now + ANTONIO_HOURS
         return ["Antonio respondeu no DarkChat."]
-    if a["etapa"] == 2 and now >= a["chega"] and not world.pending_encounter:
+    if a["etapa"] == 2 and a["chega"] is not None and now >= a["chega"] and not world.pending_encounter:
         world.pending_encounter = "antonio"
+        a["chega"] = None                            # já bateu: não bate de novo enquanto a porta abre
         return ["Bateram na porta."]
     return []
 

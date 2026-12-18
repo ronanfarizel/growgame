@@ -10,7 +10,7 @@ from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
 from game.economy import shop_items, buy, sell, market_factor, fence_value, item_name, SHOP_CATS
-from game import antonio, cure
+from game import antonio, cure, guia, sons
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -322,6 +322,7 @@ class PCScene(Scene):
             self.sel = 0
         self.sel = max(0, min(self.sel, len(self.items()) - 1))
         self.gs.say(self.msg)
+        sons.play(sons.for_message(self.msg))
 
     def update(self, dt: float) -> None:
         self.t += dt
@@ -338,12 +339,60 @@ class PCScene(Scene):
             self._draw_desktop(s)
             if self.app:
                 self._draw_window(s)
+            self._guia_marks(s)
         s.blit(self.scan, (0, 0))
         hud.blit(self.bezel, BEZEL)
         hud.blit(s, SCREEN_POS)
         self._glare(hud)
         ui.text(hud, "Esc volta · E escolhe · W/S anda", (INTERNAL_W // 2, BEZEL.bottom + 4), C("#9a9384"),
                 anchor="midtop")
+        if not self.world.stats.get("guia_off") and not self.booting():
+            obj = guia.atual(self.world)
+            label = "Esperando: " if obj.espera else "Objetivo: "
+            ui.text(hud, label + obj.texto, (INTERNAL_W // 2, 1), ui.GOLD, anchor="midtop")
+
+    # ---------- guia: destaca no PC o que o objetivo pede ----------
+    def _wanted(self, it: dict, obj, first_ok: list) -> bool:
+        kind = it.get("kind")
+        if self.app == "loja":
+            return it.get("id") in obj.itens
+        if self.app == "vitrine":
+            return "produtos" in obj.itens and not it.get("on")
+        if kind == "antonio":
+            return "antonio" in obj.itens
+        if kind == "pedido":
+            return ("pedido", it["o"].id) in obj.itens
+        if kind == "atravessador":
+            return "atravessador" in obj.itens
+        if kind == "opt" and it.get("ok") and not first_ok:
+            here = ("antonio" if self.detail == "antonio" else ("pedido", self.detail)) in obj.itens
+            if here:
+                first_ok.append(True)
+            return here
+        return False
+
+    def _guia_marks(self, s) -> None:
+        if self.world.stats.get("guia_off"):
+            return
+        obj = guia.atual(self.world)
+        if not obj.app:
+            return
+        gold, wide = C("#f2c94c"), 2 if int(self.t * 4) % 2 == 0 else 1
+        if self.app is None:
+            for (app, _l, _i), r in zip(self.apps(), self.icon_rects):
+                if app == obj.app:
+                    pygame.draw.rect(s, gold, r.inflate(4, 4), wide)
+            return
+        if self.app != obj.app:
+            return
+        first_ok: list = []
+        for it, row in zip(self.items(), self.rows):
+            if self._wanted(it, obj, first_ok):
+                pygame.draw.rect(s, gold, row.inflate(2, 2), wide)
+        if self.app == "loja":
+            for (key, _), r in zip(SHOP_CATS, self.tab_rects):
+                if key != self.cat and any(i["id"] in obj.itens for i in shop_items(self.world, key)):
+                    pygame.draw.rect(s, gold, r.inflate(2, 2), wide)
 
     def _draw_boot(self, s) -> None:
         s.fill((4, 6, 4))

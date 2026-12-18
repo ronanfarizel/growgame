@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import procedural, ui
+from game import guia, procedural, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -87,6 +87,9 @@ class GameScene(Scene):
         self._bubbles: list[tuple[str, int, int]] = []
         self.mouse_tile: tuple[int, int] | None = None
         self.pick = None                  # alvo escolhido com a roda do mouse (um tile ou "fumar")
+        self.guia_id: str | None = None   # objetivo do guia mostrado agora (game/guia.py)
+        self.guia_flash = 0.0             # > 0: o objetivo acabou de mudar (o cartão pisca)
+        guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
     def set_world(self, world: World) -> None:
         self.world = world
@@ -177,6 +180,7 @@ class GameScene(Scene):
         elif isinstance(obj, Pot):
             msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
+            sons.play(sons.for_message(msg))
             gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
             if gesture:
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
@@ -308,7 +312,8 @@ class GameScene(Scene):
         if pl is None:
             return "Adubar a terra" if tool == "adubo" else "Vaso vazio: escolha uma semente"
         if tool == "mao":
-            return "Colher" if pl.harvestable else "Limpar vaso" if not pl.alive else "Ainda crescendo"
+            return ("Colher" if pl.harvestable else "Limpar vaso" if not pl.alive
+                    else "Colher cedo (rende menos)" if pl.early_ok else "Ainda crescendo")
         if not pl.alive:
             return "Planta morta: use a mão"
         return {"regador": "Regar", "adubo": "Adubar"}.get(tool, "")
@@ -326,6 +331,10 @@ class GameScene(Scene):
                 self.inspect()
             elif ev.key == pygame.K_h:
                 self.show_help = not self.show_help
+            elif ev.key == pygame.K_g:
+                off = not self.world.stats.get("guia_off")
+                self.world.stats["guia_off"] = off
+                self.say("Guia escondido (G mostra)" if off else "Guia ligado")
             elif ev.key == pygame.K_m:
                 on = self.game.music.toggle()
                 name = self.game.music.current
@@ -370,14 +379,31 @@ class GameScene(Scene):
         self.world.player_pos = [self.player.x, self.player.y]
 
     # ---------- atualização ----------
+    def _unstick(self) -> None:
+        """Um vaso chegou pelo correio no tile em que o Ronnie estava: tira ele de dentro (senão não anda mais)."""
+        p, w = self.player, self.world
+        if not p._hits(p.x, p.y, 0.25, w.blocked):
+            return
+        spots = [(c + 0.5, r + 0.5) for c in range(-1, 2) for r in range(-1, 2)]
+        spots = [(math.floor(p.x) + dx, math.floor(p.y) + dy) for dx, dy in spots]
+        free = [s for s in spots if not p._hits(s[0], s[1], 0.25, w.blocked)]
+        if free:
+            p.x, p.y = min(free, key=lambda s: math.dist(s, (p.x, p.y)))
+
     def update(self, dt: float) -> None:
         self.t += dt
+        pots = len(self.world.pots)
         self.world.update(dt, self.speed)
+        if len(self.world.pots) > pots:
+            self._unstick()
         if self.world.events:
             if any("recebeu e pagou" in e for e in self.world.events) and not self.busy():
                 self.play("comemora", dur=1.2)
+            for name in dict.fromkeys(sons.for_message(e) for e in self.world.events):
+                sons.play(name)
             self.banner_queue += self.world.events
             self.world.events.clear()
+        self._guia_step(dt)
         heat = self.world.market.heat
         if any(self._heat_seen < lim <= heat for lim in HEAT_WORRY) and not self.busy():
             self.play("ansioso", dur=1.4)                           # o bairro esquentou
@@ -396,6 +422,7 @@ class GameScene(Scene):
             enc = encounters.build(self.world, self.world.pending_encounter)
             self.world.pending_encounter = None
             self.held.clear()
+            sons.play("porta")
             if self.door_imgs:
                 self.door = ["abrindo", 0.0, enc]
             else:
@@ -424,6 +451,51 @@ class GameScene(Scene):
         if self.banner_t <= 0 and self.banner_queue:
             self.banner = self.banner_queue.pop(0)
             self.banner_t = 3.0 if not self.banner_queue else 1.4    # com fila, passa mais rápido
+
+    # ---------- guia (game/guia.py) ----------
+    def _guia_step(self, dt: float) -> None:
+        """Metas cumpridas viram aviso com som; objetivo novo faz o cartão piscar."""
+        for txt in guia.check_metas(self.world):
+            self.banner_queue.insert(0, f"✓ Meta cumprida: {txt}")
+            sons.play("meta")
+        obj = guia.atual(self.world)
+        if obj.id != self.guia_id:
+            if self.guia_id is not None:
+                self.guia_flash = 1.2
+            self.guia_id = obj.id
+        self.guia_flash = max(0.0, self.guia_flash - dt)
+
+    def guide_point(self, obj) -> tuple[int, int] | None:
+        """Onde a seta do guia aponta (pixels do HUD), ou None."""
+        alvo, w = obj.alvo, self.world
+        pos = None
+        if alvo == "pc":
+            pos = self._anchors.get(DESK_POS)
+        elif alvo == "timer":
+            pos = self._anchors.get(SWITCH_POS)
+        elif isinstance(alvo, tuple) and alvo[0] == "vaso" and alvo[1] < len(w.pots):
+            p = w.pots[alvo[1]]
+            pos = self._anchors.get((p.col, p.row))
+        elif alvo == "eu":                                    # acima da dica "Dichavar e fumar"
+            x, y = self.camera.to_screen(self.player.x, self.player.y)
+            return x // A, y // A - 80
+        if pos is None:
+            return None
+        x, y = pos[0] // A, pos[1] // A
+        t = self.target() if not self.busy() else None
+        prompt_here = t is not None and pos == self._anchors.get(t)
+        return x, y - (40 if prompt_here else 8)
+
+    def _draw_guia(self, hud) -> None:
+        if self.world.stats.get("guia_off") or self.show_help:
+            return
+        obj = guia.atual(self.world)
+        ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
+                     self.guia_flash, self.t)
+        if not obj.espera or obj.alvo:
+            pt = None if self.busy() else self.guide_point(obj)
+            if pt and not obj.espera:
+                ui.draw_guide_arrow(hud, pt[0], pt[1], self.t)
 
     # ---------- fumando o prensado ----------
     def start_smoke(self) -> None:
@@ -591,6 +663,7 @@ class GameScene(Scene):
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
         ui.draw_top(hud, w, self.speed)
+        self._draw_guia(hud)
         from game import demo
         if demo.active():
             demo.draw_tag(hud, w)

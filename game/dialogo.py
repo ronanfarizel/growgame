@@ -134,6 +134,9 @@ class DialogScene(Scene):
             parts.append(f"Calor {w.market.heat - heat:+.0f}")
         if round(w.inv.money - money):
             parts.append(f"$ {w.inv.money - money:+.0f}")
+            if w.inv.money > money:
+                from game import sons
+                sons.play("moeda")
         if w.market.rep != rep:
             parts.append(f"Reputação {w.market.rep - rep:+d}")
         if parts:

@@ -26,6 +26,11 @@ NUTRIENT_USE = dict.fromkeys(NUTRIENT_STAGES)       # compatibilidade: as fases 
 CYCLE_NUTRIENTS = 0.8
 VEG_BONUS_HOURS = 6       # cada 6 h a mais de vega (timer 18/6) = +3% de rendimento, até 7 vezes
 
+# Tricomas (vistos na lupa): transparentes na 2ª metade da floração, leitosos quando fica pronta, âmbar quando passa.
+EARLY_FROM = 0.4          # progresso da floração a partir do qual dá para colher cedo (tricoma transparente)
+EARLY_GRAMS = 0.7         # colher cedo rende 70% e cai 1 cor
+AMBAR_GRAMS = 0.8         # passou do ponto (âmbar): rende 80% e cai 1 cor, mas o efeito fica pesado
+
 LOW = 0.15        # abaixo disso falta água/nutriente
 SOAKED = 1.0      # acima disso está encharcado / queimando
 
@@ -72,6 +77,17 @@ class Plant:
     @property
     def harvestable(self) -> bool:
         return self.stage in ("pronta", "passou")
+
+    def trichomes(self) -> str | None:
+        """Como estão os tricomas: None (sem flor ou começo), "transparente", "leitoso" (ponto) ou "ambar"."""
+        if self.stage == "floracao" and self.progress() >= EARLY_FROM:
+            return "transparente"
+        return {"pronta": "leitoso", "passou": "ambar"}.get(self.stage)
+
+    @property
+    def early_ok(self) -> bool:
+        """Dá para colher cedo (tricomas transparentes): rende menos e perde 1 cor."""
+        return self.trichomes() == "transparente"
 
     def progress(self) -> float:
         """0–1 dentro da fase atual (para a barra do HUD)."""
@@ -165,18 +181,22 @@ class Plant:
         return int(best)
 
     def harvest(self, by_hand: bool = False) -> tuple[float, int]:
-        """Gramas e cor (1 vermelha, 2 verde, 3 azul). Só vale se harvestable.
+        """Gramas e cor (1 vermelha, 2 verde, 3 azul). Vale com a planta pronta ou, mais cedo, com os tricomas
+        transparentes (rende EARLY_GRAMS).
 
-        A luz da floração define a melhor cor possível; saúde baixa, passar do ponto ou colher na mão
+        A luz da floração define a melhor cor possível; saúde baixa, colher cedo, passar do ponto ou colher na mão
         derrubam 1 cor (no máximo 1, e nunca abaixo da vermelha)."""
-        if not self.harvestable:
+        early = self.early_ok
+        if not (self.harvestable or early):
             raise ValueError("planta não está pronta")
         veg_bonus = 1 + min(self.extra_veg_hours / VEG_BONUS_HOURS, 7) * 0.03
         grams = self.gen["rend_base"] * self.avg_health() * max(self.light_factor(), 0.2) * veg_bonus
         if self.stage == "passou":
-            grams *= 0.8
+            grams *= AMBAR_GRAMS
+        if early:
+            grams *= EARLY_GRAMS
         tier = LIGHT_TIER_CAP[self.main_light()]
-        if by_hand or self.stage == "passou" or self.avg_health() < CARE_HEALTH_MIN:
+        if by_hand or early or self.stage == "passou" or self.avg_health() < CARE_HEALTH_MIN:
             tier -= 1
         return round(grams, 1), max(1, tier)
 

@@ -21,9 +21,9 @@ LEAF_TEXT = {
 BUD_TEXT = {
     None: "Ainda sem flor. Os buds aparecem na floração.",
     "cedo": "Pistilos brancos, quase sem resina: começo da floração.",
-    "transparente": "Tricomas transparentes: ainda cedo para colher.",
+    "transparente": "Tricomas transparentes: dá pra colher cedo, mas rende menos e perde 1 cor.",
     "leitoso": "Tricomas leitosos: ponto certo de colheita!",
-    "ambar": "Tricomas âmbar: passou do ponto. Colha logo.",
+    "ambar": "Tricomas âmbar: passou do ponto. Efeito pesado (a Dona Marta gosta), mas rende menos.",
 }
 
 
@@ -47,12 +47,8 @@ def bud_state(p: Plant) -> str | None:
     if p.stage == "pre_floracao":
         return "cedo"
     if p.stage == "floracao":
-        return "cedo" if p.progress() < 0.4 else "transparente"
-    if p.stage == "pronta":
-        return "leitoso"
-    if p.stage == "passou":
-        return "ambar"
-    return None
+        return p.trichomes() or "cedo"
+    return p.trichomes()
 
 
 def advice(p: Plant) -> str:
@@ -68,6 +64,8 @@ def advice(p: Plant) -> str:
         return tips[leaf]
     if p.water < 0.4:
         return "Logo vai precisar de água."
+    if p.early_ok:
+        return "Espere ficar leitoso: colher agora rende menos."
     if p.stage == "vegetativo" and p.progress() >= 1:
         return "Pronta para florar: troque o timer para 12/12."
     if p.stage in ("semente", "muda"):

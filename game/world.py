@@ -55,6 +55,7 @@ class World:
         self.pending_encounter: str | None = None   # alguém batendo na porta (a cena de jogo abre o diálogo)
         self.stats = new_stats()                    # para o resumo (fim da demo)
         self.antonio = antonio.new_state()          # o começo: comprar o tijolinho no DarkChat
+        self._early_confirm: tuple | None = None    # (col, row, hora): o 1º E numa planta com tricoma transparente
 
     def note_sale(self, grams: float, money: float) -> None:
         self.stats["vendas"] += 1
@@ -236,11 +237,19 @@ class World:
         if pl is None:
             return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
         if tool == "mao":
-            if pl.harvestable:
+            if pl.early_ok and self._early_confirm != (pot.col, pot.row, self.abs_hour):
+                self._early_confirm = (pot.col, pot.row, self.abs_hour)     # colher cedo pede um segundo E
+                return "Tricoma transparente: E de novo colhe cedo (rende menos)"
+            if pl.harvestable or pl.early_ok:
+                self._early_confirm = None
+                early, ambar = pl.early_ok, pl.stage == "passou"
                 grams, stars = pl.harvest(by_hand=not self.inv.tesoura)
                 if not self.inv.tesoura:              # sem tesoura: arranca na mão e estraga parte das flores
                     grams = round(grams * HAND_HARVEST_GRAMS, 1)
-                self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
+                lot = {"genetic": pl.genetic, "grams": grams, "stars": stars}
+                if ambar:
+                    lot["ambar"] = True               # efeito pesado: a Dona Marta paga mais (game/encounters.py)
+                self.inv.harvest.append(lot)
                 self.stats["colheitas"] += 1
                 if self.stats["colheitas"] == 1:
                     self.events.append("App novo no PC: Vitrine. Anuncie o que colheu e o DarkChat começa a pedir.")
@@ -249,7 +258,8 @@ class World:
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 how = "com a tesoura" if self.inv.tesoura else "na mão (sem tesoura perde qualidade)"
-                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]} {how}" + self._spend_soil(pot)
+                when = " · cedo" if early else " · âmbar" if ambar else ""
+                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when} {how}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso." + self._spend_soil(pot)

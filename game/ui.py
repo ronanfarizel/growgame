@@ -359,7 +359,7 @@ HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar o item na mão"), ("Roda",
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
-        ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
+        ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
 
 
 def draw_help(surf) -> None:
@@ -375,3 +375,55 @@ def draw_help(surf) -> None:
         ink(surf, desc, (r.x + 78, y + 1))
     ink(surf, "PC = DarkChat (Antonio e compradores) e Loja. Dichavar o prensado solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
     ink(surf, "Terra no vaso antes de plantar. Regue na vega e na flora.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
+
+
+# ---------------------------------------------------------------- guia (game/guia.py)
+def wrap_px(msg: str, maxw: int) -> list[str]:
+    words, lines, cur = msg.split(), [], ""
+    for w in words:
+        nxt = f"{cur} {w}".strip()
+        if pixfont.width(nxt) > maxw and cur:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = nxt
+    return lines + [cur] if cur else lines
+
+
+GUIA_W = 190
+GUIA_BOTTOM = INTERNAL_H - 62          # canto de baixo à esquerda, acima da dica da ajuda e fora da barra
+
+
+def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) -> None:
+    """Cartão do objetivo no canto de baixo à esquerda: o que fazer agora e a meta do dia.
+    flash > 0: o objetivo acabou de mudar (a borda pisca em dourado)."""
+    lines = wrap_px(obj.texto, GUIA_W - 20)[:4]
+    meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}", GUIA_W - 20)[:2] if meta else ["Metas da semana: todas ✓"]
+    h = 20 + 11 * len(lines) + 6 + 11 * len(meta_lines) + 6
+    x, y = 6, GUIA_BOTTOM - h
+    surf.blit(frame("placa", GUIA_W, h), (x, y))
+    if flash > 0 and int(flash * 8) % 2 == 0:
+        pygame.draw.rect(surf, GOLD, (x, y, GUIA_W, h), 2)
+    label = "ESPERANDO" if obj.espera else "OBJETIVO"
+    text(surf, label, (x + 9, y + 6), SOFT if obj.espera else GOLD)
+    text(surf, f"metas {feitas}/{total}", (x + GUIA_W - 9, y + 6), SOFT, anchor="topright")
+    yy = y + 18
+    for ln in lines:
+        text(surf, ln, (x + 9, yy), CREAM)
+        yy += 11
+    pygame.draw.line(surf, C("#6a5a46"), (x + 8, yy + 2), (x + GUIA_W - 9, yy + 2))
+    yy += 6
+    late = meta and meta[2]
+    for ln in meta_lines:
+        text(surf, ln, (x + 9, yy), BAD if late else SOFT)
+        yy += 11
+
+
+def draw_guide_arrow(surf, x: int, y: int, t: float) -> None:
+    """Seta dourada balançando, apontando para baixo em (x, y) (ponta)."""
+    y = int(y - 3 * abs(math.sin(t * 5)))
+    pts = [(x - 7, y - 9), (x + 7, y - 9), (x, y)]
+    pygame.draw.polygon(surf, OUTLINE, [(x - 9, y - 10), (x + 9, y - 10), (x, y + 2)])
+    pygame.draw.polygon(surf, GOLD, pts)
+    pygame.draw.rect(surf, OUTLINE, (x - 4, y - 19, 8, 10))
+    pygame.draw.rect(surf, GOLD, (x - 3, y - 18, 6, 9))
