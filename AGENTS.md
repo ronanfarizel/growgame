@@ -23,6 +23,8 @@ O repositório é a memória comum: o que não está nesses arquivos, o outro Cl
 - Arte é lida com reserva: PNG faltando cai na arte por código, nunca quebra.
 - Nunca redesenhar por código uma arte do Gemini (só efeitos por cima: luz, noite, balanço).
 - Arte nova: briefing em `docs/`, conversor em `tools/`, **só as `folhas_brutas` do zip**. Ver PROJETO.md.
+- Briefings para o Gemini: use o agente **briefing-gemini** (`.claude/agents/briefing-gemini.md`). Ele escreve o
+  `docs/BRIEFING_*.md` e monta a pasta do pacote com as referências; a conversão e o commit ficam com a conversa principal.
 - Antes de dizer "falta X", confira `git log` e `assets/png/`: não confie em memória.
 
 ## Git (nós dois commitando)
