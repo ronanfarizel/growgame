@@ -10,6 +10,7 @@ Python puro (sem pygame). Estado em world.divida:
 from __future__ import annotations
 
 JUROS_DIA = 0.10
+VIRADA = 6               # hora em que os juros entram (só acontece dormindo)
 
 
 def new_state() -> dict:
@@ -37,7 +38,7 @@ def charge(world, item_id: str, price: float) -> None:
 def close(world) -> str:
     """A carta do banco: a fatura fechou. O cartão some e a dívida começa a crescer."""
     d = world.divida
-    d["fechou"], d["valor"], d["cartao"] = world.clock.day, d["fatura"], []
+    d["fechou"], d["valor"], d["cartao"] = world.clock.dia, d["fatura"], []
     if d["valor"] <= 0:
         d["paga"] = True
     return f"Carta do banco: a fatura do cartão fechou em $ {d['valor']:.0f}. Sobe 10% por dia até pagar."
@@ -53,9 +54,9 @@ def amanha(world) -> float:
 
 
 def tick(world, now: int) -> list[str]:
-    """Virada do dia: a dívida em aberto sobe 10%."""
+    """Virada do dia (enquanto ele dorme, às 6h: acordado o relógio para às 5h): a dívida sobe 10%."""
     d = world.divida
-    if now % 24 != 0 or not ativa(world) or now // 24 <= d["fechou"]:
+    if now % 24 != VIRADA or not ativa(world) or now // 24 <= d["fechou"]:
         return []
     d["valor"] = amanha(world)
     return [f"A fatura do cartão subiu 10%: agora $ {d['valor']:.0f}."]
@@ -74,6 +75,6 @@ def pay(world, amount: float | None = None) -> str:
     d["valor"] = round(d["valor"] - val, 2)
     if d["valor"] <= 0.009:
         d["valor"], d["paga"] = 0.0, True
-        world.stats["quitou_dia"] = world.clock.day
+        world.stats["quitou_dia"] = world.clock.dia
         return f"Pagou $ {val:.0f}: fatura quitada!"
     return f"Pagou $ {val:.0f}. Faltam $ {d['valor']:.0f} (amanhã sobe 10%)."

@@ -9,7 +9,7 @@ from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, LAMPS, LAMP_CENTER, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
-                         PLANT_DEATH_FROM_DAY)
+                         PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
 from game import antonio, atravessador, contatos, cure, divida, encounters, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
@@ -59,6 +59,8 @@ class World:
         self.atrav = atravessador.new_state()
         self.divida = divida.new_state()            # a fatura do cartão (desafio único)
         self.roteiro = roteiro.new_state()          # a história dos dias 0 a 3 (missões)
+        self.dormindo = False               # roteiro.dormir: o relógio pode passar das 5h
+        self.para_as_5 = True               # acordado, o tempo para às 5h (os testes antigos desligam)
         self.entregue: list[str] = []               # compras que o Antonio acabou de trazer (bate na porta)
 
     def note_sale(self, grams: float, money: float) -> None:
@@ -133,9 +135,30 @@ class World:
         dist = math.dist((c + 0.5, r + 0.5), LAMP_CENTER)
         return LAMPS[self.lamp_level]["potencia"] * max(0.6, 1 - 0.1 * dist)
 
+    @property
+    def parado(self) -> bool:
+        """5 da manhã e ele não dormiu: o tempo para até ele ir pra cama (o dia só vira dormindo)."""
+        return self.para_as_5 and not self.dormindo and self.clock.minutes == FIM_DO_DIA * 60
+
     def update(self, real_seconds: float, speed: int = 1) -> None:
         start_hour_abs = self.clock.day * 24 + self.clock.hour
+        if self.para_as_5 and not self.dormindo:    # acordado, o relógio não passa das 5h
+            now = self.clock.day * 1440 + self.clock.minutes
+            limite = (self.clock.day + (1 if self.clock.minutes > FIM_DO_DIA * 60 else 0)) * 1440 + FIM_DO_DIA * 60
+            falta = max(0.0, limite - now)
+            if falta <= 1e-6:
+                return
+            cap = falta / (GAME_MINUTES_PER_SECOND * max(speed, 1))
+            if real_seconds >= cap:                 # chega às 5h em ponto e para
+                hours = int(limite // 60 - now // 60)
+                self.clock.minutes = FIM_DO_DIA * 60
+                self.clock.day = limite // 1440
+                self._ticks(start_hour_abs, hours)
+                return
         hours = self.clock.advance(real_seconds, speed)
+        self._ticks(start_hour_abs, hours)
+
+    def _ticks(self, start_hour_abs: int, hours: int) -> None:
         for i in range(1, hours + 1):
             self.tick_hour(start_hour_abs + i)
 

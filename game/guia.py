@@ -66,15 +66,24 @@ def _starving(pl) -> bool:
 # ---------------------------------------------------------------- o objetivo de agora
 def atual(world) -> Objetivo:
     from game import roteiro
-    if not roteiro.livre(world):                 # dias 0-3: a missão do roteiro manda
+    if world.parado:
+        return Objetivo("dormir", "Já são 5 da manhã: o dia só vira quando você dormir (cama)", "cama")
+    if not roteiro.livre(world) and roteiro.etapa(world) not in roteiro.ABERTAS:   # dias 0-3: o roteiro manda
         obj = roteiro.missao(world)
         if obj is not None:
             return obj
-    for regra in (_planta, _pedidos, _divida, _embalar, _montar, _vender, _melhorar):
+    meta = roteiro.missao(world) if roteiro.etapa(world) in roteiro.ABERTAS else None
+    for regra in (_planta, _pedidos, _divida, _embalar):          # o que não pode esperar vem antes da meta
         obj = regra(world)
         if obj is not None:
             return obj
-    return _esperar(world)
+    if meta is not None and not meta.espera:
+        return meta
+    for regra in (_montar, _vender, _melhorar):
+        obj = regra(world)
+        if obj is not None:
+            return obj
+    return meta if meta is not None else _esperar(world)
 
 
 def _planta(world) -> Objetivo | None:
@@ -104,7 +113,7 @@ def _planta(world) -> Objetivo | None:
         if pl and pl.alive and pl.stage in NUTRIENT_STAGES and pl.nutrients < LOW:
             if has_fert:
                 return Objetivo("adubar", f"Falta nutriente: adubo (tecla {SLOT['adubo']}) e E", ("vaso", i))
-            if not _pending(world, "adubo", "adubo_premium") and inv.money >= ADUBO_PRICE:
+            if not _pending(world, "adubo", "adubo_premium") and inv.money - reserva(world) >= ADUBO_PRICE:
                 return Objetivo("comprar_adubo", "Falta nutriente: compre adubo na Loja (Agricultura)", "pc",
                                 app="loja", itens=("adubo",))
     return None
@@ -136,6 +145,11 @@ def _embalar(world) -> Objetivo | None:
     """Tem flor a granel: embalar (ou comprar zip lock para isso)."""
     inv = world.inv
     if inv.loose_grams() < 1:
+        flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots
+                   if p.plant and p.plant.alive and p.plant.stage in ("floracao", "pronta", "passou"))
+        if flor > inv.ziplock and not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
+            return Objetivo("ziplock", "A colheita tá chegando: compre zip lock na Loja pra embalar", "pc",
+                            app="loja", itens=("ziplock",))
         return None
     if inv.ziplock > 0:
         return Objetivo("embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock", "mesa")
@@ -145,12 +159,40 @@ def _embalar(world) -> Objetivo | None:
     return None
 
 
+def reserva(world) -> float:
+    """O dinheiro que segura o corre: terra (e semente, se não tiver) pros vasos vazios e zip lock pro que
+    está a granel. Pagar conta ou comprar melhoria com isso trava a produção."""
+    inv = world.inv
+    vazios = [p for p in world.pots if p.plant is None]
+    terra = max(0, sum(1 for p in vazios if not p.soil) - inv.terra - inv.super_solo
+                - len([d for d in world.market.deliveries if d["item"] in ("terra", "super_solo")]))
+    sementes = sum(inv.seeds.values()) + (2 if inv.prensado else 0)
+    semente = max(0, len(vazios) - sementes) * GENETICS["rapida"]["preco_semente"]
+    return terra * TERRA_PRICE + semente + _zip_reserva(world)
+
+
+def _zip_reserva(world) -> float:
+    """Zip lock pra embalar o que está a granel e o que vai sair das plantas crescendo."""
+    inv = world.inv
+    vindo = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots if p.plant and p.plant.alive)
+    falta = inv.loose_grams() + vindo - inv.ziplock
+    if falta <= 0 or _pending(world, "ziplock"):
+        return 0
+    return ZIPLOCK_PRICE * -(-falta // 10)
+
+
 def _divida(world) -> Objetivo | None:
-    """A fatura do cartão: pagar assim que der (sobe 10% por dia)."""
+    """A fatura do cartão: pagar o quanto der sem travar o corre (sobe 10% por dia)."""
     from game import divida
-    if divida.ativa(world) and world.inv.money >= world.divida["valor"]:
-        return Objetivo("pagar", f"Pague a fatura no Banco: $ {world.divida['valor']:.0f} (amanhã "
-                                 f"$ {divida.amanha(world):.0f})", "pc", app="banco")
+    if not divida.ativa(world):
+        return None
+    valor = world.divida["valor"]
+    sobra = world.inv.money - reserva(world)
+    paga = round(min(valor, sobra), 2)
+    if paga >= valor or paga >= 20:
+        txt = "Quite" if paga >= valor else f"Pague $ {paga:.0f} de"
+        return Objetivo("pagar", f"{txt} a fatura no Banco: $ {valor:.0f} hoje, $ {divida.amanha(world):.0f} amanhã",
+                        "pc", app="banco", itens=(paga,))
     return None
 
 
@@ -177,12 +219,13 @@ def _montar(world) -> Objetivo | None:
             if inv.prensado > 0:
                 return Objetivo("dichavar", f"Sem semente: dichave mais prensado (tecla {SLOT['prensado']} e E)",
                                 "eu")
-            if not _pending(world, "semente:rapida", "semente:lenta") and inv.money >= GENETICS["rapida"]["preco_semente"]:
+            if not _pending(world, "semente:rapida", "semente:lenta") \
+                    and inv.money - _zip_reserva(world) >= GENETICS["rapida"]["preco_semente"]:
                 return Objetivo("comprar_semente", "Vaso pronto e sem semente: compre semente na Loja", "pc",
                                 app="loja", itens=("semente:rapida",))
     for p in pots:
         if p.plant is None and not p.soil and not soil_in_hand and not _pending(world, "terra", "super_solo") \
-                and inv.money >= TERRA_PRICE:
+                and inv.money - _zip_reserva(world) >= TERRA_PRICE:
             return Objetivo("comprar_terra", "Vaso vazio: compre terra na Loja (aba Grow)", "pc", app="loja",
                             itens=("terra",))
     return None
@@ -205,15 +248,30 @@ def _vender(world) -> Objetivo | None:
     growing = any(p.plant and p.plant.alive for p in world.pots)
     can_plant = any(p.plant is None and p.soil for p in world.pots) and (_seed_tool(inv) or inv.prensado)
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \
-            and not any(o.status in orders.OPEN for o in world.market.orders) and not atravessador.chamou_hoje(world):
+            and not any(o.status in orders.OPEN for o in world.market.orders) and not atravessador.chamou_hoje(world) \
+            and not _vem_pedido(world):
         return Objetivo("atravessador", "Sem grana pra terra: chame o Atravessador no DarkChat (paga metade)",
                         "pc", app="papo", itens=("atravessador",))
     return None
 
 
+def _vem_pedido(world) -> bool:
+    """Tem embalado anunciado e pedido a caminho (o do Vitin, ou o último chegou há menos de 12 h):
+    vender pro atravessador agora queimaria o estoque dos clientes."""
+    from game import roteiro
+    if world.inv.packed_grams() < orders.ORDER_MIN_GRAMS or not world.market.anuncios:
+        return False
+    if roteiro.has(world, "demissao") and not roteiro.has(world, "vitin_pedido"):
+        return True
+    if ORDER_HOURS[0] <= world.clock.hour <= ORDER_HOURS[1] - 3:      # ainda é dia: os pedidos chegam
+        return True
+    ultimo = max((o.created for o in world.market.orders), default=None)
+    return ultimo is not None and world.abs_hour - ultimo < 12
+
+
 def _melhorar(world) -> Objetivo | None:
     """Com dinheiro sobrando: o que deixa o próximo ciclo melhor."""
-    inv, money = world.inv, world.inv.money
+    inv, money = world.inv, world.inv.money - reserva(world)
     plants = [p.plant for p in world.pots if p.plant and p.plant.alive]
     if any(_starving(pl) for pl in plants) and inv.fert + inv.fert_premium == 0 \
             and not _pending(world, "adubo", "adubo_premium") and money >= ADUBO_PRICE:
@@ -227,7 +285,8 @@ def _melhorar(world) -> Objetivo | None:
         return Objetivo("lampada", f"Dá pra comprar a {LAMPS[nxt]['nome']}: mais luz, cor melhor (Loja, Grow)", "pc",
                         app="loja", itens=("lampada",))
     if len(world.pots) + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
-            and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE + RESERVA:
+            and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE + RESERVA \
+            and (len(world.pots) < 2 or world.lamp_level >= 1):      # com 2 vasos, junta pra HPS antes do 3º
         return Objetivo("mais_vaso", "Mais um vaso = mais colheita: compre vaso e terra na Loja", "pc", app="loja",
                         itens=("vaso", "terra"))
     return None
@@ -292,7 +351,7 @@ def meta_atual(world) -> tuple[int, str, bool] | None:
     """A meta para mostrar: a primeira não cumprida até hoje; com todas em dia, a de amanhã (cumprida = False).
     Devolve (dia, texto, atrasada)."""
     feitas = world.stats.get("metas", [])
-    day = world.clock.day
+    day = world.clock.dia
     for dia, mid, texto, _ok in METAS:
         if mid not in feitas:
             return dia, texto, dia < day

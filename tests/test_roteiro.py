@@ -40,6 +40,8 @@ def ate(w, cond, horas: int = 30) -> None:
     for _ in range(horas * 60):
         if cond():
             return
+        if w.parado:                                 # 5h: o dia só vira dormindo
+            roteiro.dormir(w)
         roteiro.skip_minutes(w, 1)
         if w.pending_encounter and not cond():
             porta(w)
@@ -174,3 +176,26 @@ def test_atravessador_uma_vez_por_dia():
     assert not contatos.options(w, "atravessador")[0]["ok"]
     from game import atravessador
     assert atravessador.contador(w) == ("1/1", False)
+
+
+def test_o_dia_so_vira_dormindo():
+    """Acordado, o relógio para às 5h da manhã: o guia manda dormir e a cama leva até as 7h do mesmo dia."""
+    from game import guia
+    from game.config import GAME_MINUTES_PER_SECOND
+    w = World()
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = 3, 22 * 60
+    for _ in range(3):
+        w.update(60 / GAME_MINUTES_PER_SECOND)
+    assert w.clock.day == 4 and w.clock.dia == 3          # passou da meia-noite: o relógio virou, o dia não
+    for _ in range(20):
+        w.update(60 / GAME_MINUTES_PER_SECOND)            # 20 horas acordado
+    assert (w.clock.day, w.clock.minutes) == (4, 5 * 60) and w.parado
+    assert w.clock.dia == 3 and w.clock.text().startswith("Dia 3 · Seg 05:00")   # na tela ainda é o dia 3
+    w.update(999)
+    assert (w.clock.day, w.clock.minutes) == (4, 5 * 60)  # parado
+    assert guia.atual(w).alvo == "cama" and roteiro.pode_dormir(w)[0]
+    roteiro.dormir(w)
+    assert (w.clock.day, w.clock.hour) == (4, 7) and not w.parado
+    w.update(60 / GAME_MINUTES_PER_SECOND)
+    assert w.clock.hour == 8 and w.clock.dia == 4         # dormiu: agora sim é o dia 4

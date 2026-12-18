@@ -37,6 +37,7 @@ SPRITE_W, SPRITE_H = 64, 96
 
 # Tempo: 1 segundo real = 3 minutos de jogo na velocidade 1 (1 dia = 8 min reais)
 GAME_MINUTES_PER_SECOND = 3.0
+FIM_DO_DIA = 5               # acordado, o relógio para às 5h: o dia só vira quando ele dorme
 SPEEDS = [1, 10, 60]          # F2 alterna (debug)
 LIGHTS_ON_HOUR = 6            # dia lá fora e lâmpada acesa a partir das 06:00 (só visual: a planta não depende disso)
 LAMP_HOURS = 18               # a lâmpada fica acesa 18 h por dia (visual)
@@ -123,7 +124,8 @@ ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes
 ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
 ORDER_MIN_GRAMS = 5                       # pedido do DarkChat: no mínimo 5 g, sempre
 REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, -3   # começa desconhecido
-ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.10, 1 / 500   # chance por hora com produto anunciado e embalado
+ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.08, 1 / 300   # chance por hora com produto anunciado e embalado
+ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX = 0.03, 0.7      # + por grama embalada livre: a demanda segue a produção
 REP_SMALL_ORDERS = 40                     # abaixo disso só chegam pedidos pequenos (5 ou 10 g)
 HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas/2) e cai 2 por hora
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz

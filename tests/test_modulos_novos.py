@@ -43,9 +43,9 @@ def test_carta_fecha_e_cartao_some():
 def test_sobe_10_por_cento_composto_na_virada():
     w = _fatura(100.0)
     assert divida.tick(w, 4 * 24 + 10) == []            # não é virada
-    assert divida.tick(w, 4 * 24) == []                 # o dia em que fechou não conta
-    divida.tick(w, 5 * 24)
-    divida.tick(w, 6 * 24)
+    assert divida.tick(w, 4 * 24 + 6) == []             # o dia em que fechou não conta
+    divida.tick(w, 5 * 24 + 6)
+    divida.tick(w, 6 * 24 + 6)
     assert w.divida["valor"] == 121.0 and divida.amanha(w) == 133.1
 
 
@@ -57,7 +57,7 @@ def test_pagar_em_partes_e_quitar_fecha_o_assunto():
     assert divida.pay(w) == "Sem dinheiro para pagar."
     w.inv.money = 100
     assert "quitada" in divida.pay(w) and w.inv.money == 60 and w.divida["paga"]
-    assert divida.tick(w, 9 * 24) == [] and divida.pay(w) == "Não tem fatura para pagar."
+    assert divida.tick(w, 9 * 24 + 6) == [] and divida.pay(w) == "Não tem fatura para pagar."
 
 
 def test_fatura_zerada_ja_nasce_paga():

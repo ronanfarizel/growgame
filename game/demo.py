@@ -22,12 +22,12 @@ def active() -> bool:
 
 def over(world) -> bool:
     """A demo acabou para este mundo?"""
-    return config.DEMO and world.clock.day > DEMO_DAYS
+    return config.DEMO and world.clock.dia > DEMO_DAYS
 
 
 def draw_tag(hud, world) -> None:
     """Etiqueta no alto da tela: em que dia da demo o jogador está."""
-    ui.text(hud, f"DEMO · dia {min(world.clock.day, DEMO_DAYS)} de {DEMO_DAYS}", (INTERNAL_W // 2, 4), GOLD,
+    ui.text(hud, f"DEMO · dia {min(world.clock.dia, DEMO_DAYS)} de {DEMO_DAYS}", (INTERNAL_W // 2, 4), GOLD,
             anchor="midtop")
 
 

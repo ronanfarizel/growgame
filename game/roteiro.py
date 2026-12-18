@@ -57,7 +57,7 @@ DICA_ZIP = ("Zip lock 1x1",
 
 # ---------------------------------------------------------------- etapas
 def _dia(w) -> int:
-    return w.clock.day
+    return w.clock.dia
 
 
 def _tem_planta(w, gen: str | None = None) -> bool:
@@ -123,6 +123,7 @@ ETAPAS = [
     ("livre", "", "", lambda w: False),
 ]
 IDS = [e[0] for e in ETAPAS]
+ABERTAS = ("vaso2",)        # missão aberta: pedidos, planta e embalar vêm antes (o guia de regras decide como)
 _BY_ID = {e[0]: e for e in ETAPAS}
 
 
@@ -193,7 +194,7 @@ def _enter(world, eid: str) -> None:
     elif eid == "demissao":
         r["cenas"].append("demissao")
     elif eid == "livre":
-        world.stats["roteiro_fim"] = world.clock.day
+        world.stats["roteiro_fim"] = world.clock.dia
 
 
 def check(world) -> None:
@@ -246,23 +247,31 @@ def skip_minutes(world, minutes: int) -> None:
 
 
 def pode_dormir(world) -> tuple[bool, str]:
+    from game.config import FIM_DO_DIA
     h = world.clock.hour
-    if etapa(world).startswith("dormir"):
+    if world.parado or etapa(world).startswith("dormir"):     # às 5h o tempo parou: dormir sempre pode
         return True, ""
-    if not livre(world) and etapa(world) not in ("dormir0", "dormir1", "dormir2"):
+    if not livre(world) and etapa(world) not in ABERTAS:
         return False, "Ainda tem coisa pra fazer hoje."
-    if h >= 20 or h < 5:
+    if any(o.status == "novo" for o in world.market.orders):
+        return False, "Responda os pedidos do DarkChat antes de dormir."
+    if h >= 20 or h <= FIM_DO_DIA:
         return True, ""
     return False, "Ainda é cedo pra dormir (a partir das 20h)."
 
 
 def dormir(world) -> str:
     """Dorme até as 7h do dia seguinte (de madrugada, até as 7h de hoje). Roda todas as horas no caminho."""
+    from game.config import FIM_DO_DIA
     ok, why = pode_dormir(world)
     if not ok:
         return why
-    day = world.clock.day + (1 if world.clock.hour >= 5 else 0)
-    skip_to(world, day * 24 + 7)
+    day = world.clock.day + (1 if world.clock.hour > FIM_DO_DIA else 0)
+    world.dormindo = True                 # celular no silencioso: não chega pedido novo enquanto ele dorme
+    try:
+        skip_to(world, day * 24 + 7)
+    finally:
+        world.dormindo = False
     world.stats["dormiu"] = world.stats.get("dormiu", 0) + 1
     check(world)
     return "Dormiu. Bom dia!"
@@ -419,10 +428,16 @@ def missao(world):
         return O(e, f"{sub}: pegue o prensado (tecla {guia.SLOT['prensado']}) e aperte E", "eu", titulo=titulo)
     if e == "videos":
         return O(e, sub, "pc", app="videos", titulo=titulo)
-    if e in ("cartao0", "tesoura1", "comprar2", "vaso2"):
+    if e == "vaso2":
+        from game.config import POT_PRICE, TERRA_PRICE
+        precisa = POT_PRICE + TERRA_PRICE + guia.reserva(world)
+        if world.inv.money < precisa:
+            return O(e, f"Junte $ {precisa} pro 2º vaso com terra: venda o embalado (tem $ {world.inv.money:.0f})",
+                     espera=True, titulo=titulo)
+        return O(e, sub, "pc", app="loja", itens=("vaso", "terra"), titulo=titulo)
+    if e in ("cartao0", "tesoura1", "comprar2"):
         itens = {"cartao0": ("vaso", "terra"), "tesoura1": ("tesoura",),
-                 "comprar2": tuple(i for i in ("terra", "semente:rapida", "ziplock") if not _comprou(world, i)),
-                 "vaso2": ("vaso",)}[e]
+                 "comprar2": tuple(i for i in ("terra", "semente:rapida", "ziplock") if not _comprou(world, i))}[e]
         return O(e, sub, "pc", app="loja", itens=itens, titulo=titulo)
     if e.startswith("dormir"):
         return O(e, sub, "cama", titulo=titulo)
@@ -436,6 +451,15 @@ def missao(world):
             return regra
         if e == "plantar2" and world.inv.seeds.get("rapida", 0) == 0:
             return O(e, "Espere a entrega da Loja", espera=True, titulo=titulo)
+        if e.startswith("plantar"):
+            gen = "prensado" if e == "plantar1" else "rapida"
+            for i, p in enumerate(world.pots):
+                if p.plant is None and not p.soil and world.inv.terra + world.inv.super_solo > 0:
+                    return O(e, f"Encha o vaso com terra (tecla {guia.SLOT['terra']}) e E", ("vaso", i),
+                             titulo=titulo)
+                if p.plant is None and p.soil and world.inv.seeds.get(gen, 0) > 0:
+                    return O("plantar", f"Plante a semente (tecla {guia.SLOT['semente:' + gen]}) e E no vaso",
+                             ("vaso", i), itens=("semente:" + gen,), titulo=titulo)
         return O(e, sub, espera=e.startswith("crescer"), titulo=titulo)
     if e == "embalar2":
         return O(e, sub, "mesa", titulo=titulo)

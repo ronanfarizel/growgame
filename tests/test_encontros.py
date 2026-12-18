@@ -81,8 +81,12 @@ def test_comprador_na_porta_vira_pedido_no_papo():
     enc = encounters.door_buyer(w, random.Random(3))
     assert not enc.steps[-1]["choices"][0]["ok"]          # sem produto
     _run(enc, [1])
+    assert not w.market.orders                            # sem embalado: não vira pedido pra recusar
+    w.inv.harvest = [{"genetic": "rapida", "grams": 8.0, "stars": 2, "emb": True}]
+    enc = encounters.door_buyer(w, random.Random(3))
+    _run(enc, [1])
     o = w.market.orders[-1]
-    assert o.buyer == enc.name and o.status == "novo" and len(o.chat) == 2
+    assert o.buyer == enc.name and o.status == "novo" and o.grams == 5 and o.min_stars <= 2
 
 
 def test_encontro_fica_pendente_no_save(tmp_path):

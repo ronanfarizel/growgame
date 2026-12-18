@@ -172,12 +172,14 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
                 say("eu", "(Gente batendo na porta chama atenção... o *calor* subiu.)", "sem_graca", act="drag")]
 
     def papo(w):
-        o = orders.new_order(m, world.abs_hour, rnd)
-        o.buyer = buyer
-        o.chat.clear()
-        o.__post_init__()
+        prods = [p for p in orders.products(inv) if p.get("emb", 0) >= orders.ORDER_MIN_GRAMS]
+        if not prods:                       # sem embalado: ele não pede nada agora (não vira pedido pra recusar)
+            return [say("npc", "Tá bom, tá bom... quando tiver eu te chamo lá.", "sem_graca")]
+        p = max(prods, key=lambda p: p["emb"])
+        o = orders.new_order(m, world.abs_hour, rnd, {**p, "grams": p["emb"], "livre": p["emb"]}, buyer=buyer,
+                             grams=orders.ORDER_MIN_GRAMS)
         return [say("npc", "Tá bom, tá bom... já te mandei mensagem.", "sem_graca"),
-                say("eu", "(Pedido novo no *DarkChat*.)", "neutro")]
+                say("eu", f"(Pedido novo no *DarkChat*: {o.grams} g.)", "neutro")]
 
     def expulsar(w):
         m.heat = max(0.0, m.heat - 5)

@@ -85,7 +85,7 @@ def draw_top(surf, world, speed: int) -> None:
     surf.blit(hudart.clock_face(world.clock.minutes), (13, 14))
     day = 6 * 60 <= world.clock.minutes < 18 * 60
     surf.blit(icon("sol" if day else "lua"), (34, 13))
-    text(surf, f"Dia {world.clock.day} · {world.clock.weekday}", (46, 11), SOFT)
+    text(surf, f"Dia {world.clock.dia} · {world.clock.weekday}", (46, 11), SOFT)
     m = int(world.clock.minutes)
     text(surf, f"{m // 60:02d}:{m % 60:02d}", (45, 21), CREAM, scale=2)
     # luz

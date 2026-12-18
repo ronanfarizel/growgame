@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 
-from game.config import GAME_MINUTES_PER_SECOND, LIGHTS_ON_HOUR, START_DAY, START_HOUR, WEEKDAYS
+from game.config import GAME_MINUTES_PER_SECOND, LIGHTS_ON_HOUR, START_DAY, START_HOUR, WEEKDAYS, FIM_DO_DIA
 
 
 @dataclass
@@ -26,12 +26,18 @@ class Clock:
         return int(after - before)
 
     @property
+    def dia(self) -> int:
+        """O dia do jogador: a madrugada (até as 5h) ainda é o dia anterior. Ele só vira dormindo
+        (acordado, o relógio para às 5h)."""
+        return self.day - (1 if self.minutes <= FIM_DO_DIA * 60 and self.day > 0 else 0)
+
+    @property
     def weekday(self) -> str:
-        return WEEKDAYS[self.day % len(WEEKDAYS)]
+        return WEEKDAYS[self.dia % len(WEEKDAYS)]
 
     def text(self) -> str:
         m = int(self.minutes)
-        return f"Dia {self.day} · {self.weekday} {m // 60:02d}:{m % 60:02d}"
+        return f"Dia {self.dia} · {self.weekday} {m // 60:02d}:{m % 60:02d}"
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -18,7 +18,7 @@ def new_state() -> dict:
 
 
 def chamou_hoje(world) -> bool:
-    return world.atrav["dia"] == world.clock.day
+    return world.atrav["dia"] == world.clock.dia
 
 
 def contador(world) -> tuple[str, bool]:
@@ -34,7 +34,7 @@ def chamar(world) -> str:
         contatos.info(world, ID, "visualizou · ele já veio hoje, só amanhã")
         return "O Atravessador nem respondeu: ele só vem uma vez por dia."
     a = world.atrav
-    a["dia"], a["chega"] = world.clock.day, world.abs_hour + ATRAVESSADOR_HOURS
+    a["dia"], a["chega"] = world.clock.dia, world.abs_hour + ATRAVESSADOR_HOURS
     contatos.ele(world, ID, "Tô indo. Uma hora.")
     return f"Chamou o Atravessador: chega às {a['chega'] % 24:02d}h"
 

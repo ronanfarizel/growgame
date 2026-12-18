@@ -224,6 +224,7 @@ def test_comeco_poucos_pedidos_e_pequenos():
     novato, famoso = Market(), Market(rep=90)
     assert novato.rep == REP_START
     assert order_chance(novato) < order_chance(famoso) / 2
+    assert order_chance(novato, 10) > 2 * order_chance(novato)        # embalado anunciado chama pedido
     rnd = random.Random(1)
     assert all(ORDER_MIN_GRAMS <= new_order(novato, 30, rnd).grams <= 10 for _ in range(50))
 

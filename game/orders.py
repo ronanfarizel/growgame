@@ -25,7 +25,7 @@ from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_R
                          LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS,
                          MOTOBOY_FEE, MOTOBOY_PAGA, MOTOBOY_HOURS, ORDER_ANSWER_HOURS, ORDER_MIN_GRAMS,
                          ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
-                         REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, REP_SMALL_ORDERS,
+                         REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX, REP_SMALL_ORDERS,
                          HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
 from game.economy import gram_price, item_name, receive
 
@@ -392,9 +392,10 @@ def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = No
     return o
 
 
-def order_chance(m: Market) -> float:
-    """Chance por hora de chegar um pedido novo."""
-    c = ORDER_CHANCE_BASE + m.rep * ORDER_CHANCE_REP
+def order_chance(m: Market, livre: float = 0.0) -> float:
+    """Chance por hora de chegar um pedido novo: sobe com a reputação e com o embalado anunciado livre
+    (quem produz mais recebe mais pedido; o estoque não encalha)."""
+    c = min(ORDER_CHANCE_MAX, ORDER_CHANCE_BASE + m.rep * ORDER_CHANCE_REP + livre * ORDER_CHANCE_STOCK)
     return c * (0.4 if m.heat >= HEAT_RISK_FROM else 1.0)
 
 
@@ -438,7 +439,8 @@ def tick(world, now: int) -> list[str]:
             msgs.append(f"{o.buyer} recebeu e pagou: + $ {o.net:.0f}{fee}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     ads = listed(world)                              # só chamam pelo que está anunciado na Vitrine
-    if ads and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
+    if ads and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
+            and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
         o = new_order(m, now, rnd, rnd.choice(ads))
         msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
     return msgs

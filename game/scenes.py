@@ -786,7 +786,7 @@ class GameScene(Scene):
         rect = self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
-        if self.world.clock.day == 0 or roteiro.etapa(self.world) in ("intro", "marta", "pc_vitin"):
+        if self.world.clock.dia == 0 or roteiro.etapa(self.world) in ("intro", "marta", "pc_vitin"):
             mx, my = rect.centerx - 6 * A, rect.top + 16 * A       # a mochila jogada na cama (dia 0)
             pygame.draw.rect(surf, (36, 34, 40), (mx, my, 14 * A, 9 * A), border_radius=3 * A)
             pygame.draw.rect(surf, (58, 56, 66), (mx + A, my + A, 12 * A, 3 * A), border_radius=2 * A)
