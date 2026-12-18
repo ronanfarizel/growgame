@@ -459,11 +459,26 @@ def chair() -> tuple[pygame.Surface, tuple[int, int]]:
 SEAT_TOP = 32          # espaço a mais em cima para a cabeça do Ronnie sentado
 
 
-def chair_seated(back: pygame.Surface) -> tuple[pygame.Surface, tuple[int, int]] | None:
-    """Cadeira virada para o PC com o Ronnie sentado de costas (montada da arte da cadeira e do sprite de costas).
+SEATED_SIZE = (128, 112 + SEAT_TOP)
 
-    Ordem: assento e base (sem encosto e sem braços) → Ronnie do quadril pra cima → encosto espelhado na frente.
-    Os recortes valem para quarto_cadeira.png (128x112); sem essa arte devolve None (o jogo não senta)."""
+
+def chair_seated(back: pygame.Surface) -> list[tuple[pygame.Surface, tuple[int, int]]] | None:
+    """Quadros do Ronnie sentado na cadeira virada para o PC.
+
+    Usa a arte desenhada (world/quarto_cadeira_sentado_0.png, _1...) se existir; senão monta um quadro da cadeira
+    normal e do sprite de costas. Sem arte nenhuma da cadeira devolve None (o jogo não senta)."""
+    drawn = []
+    while (img := world_png(f"quarto_cadeira_sentado_{len(drawn)}", SEATED_SIZE)) is not None:
+        drawn.append((img, (img.get_width() // 2, img.get_height() - 2 * HH * ART_SCALE)))
+    if drawn:
+        return drawn
+    made = _chair_seated_montage(back)
+    return [made] if made else None
+
+
+def _chair_seated_montage(back: pygame.Surface) -> tuple[pygame.Surface, tuple[int, int]] | None:
+    """Montagem provisória: assento e base (sem encosto e sem braços) → Ronnie do quadril pra cima → encosto
+    espelhado na frente. Os recortes valem para quarto_cadeira.png (128x112)."""
     chair_img = world_png("quarto_cadeira")
     if chair_img is None or chair_img.get_size() != (128, 112) or back.get_size() != (64, 96):
         return None

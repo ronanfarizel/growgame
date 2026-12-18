@@ -563,8 +563,12 @@ class GameScene(Scene):
         self._anchors[DESK_POS] = (x, rect.top + 4 * A)
 
     def _draw_chair(self, surf, _):
-        seated = self.sit is not None and self.chair_seated
-        self._blit_furniture(surf, self.chair_seated if seated else self.chair_img, *CHAIR_POS)
+        if self.sit is not None and self.chair_seated:
+            frames = self.chair_seated
+            k = int(self.t * 3) % len(frames) if self.sit[0] == "no_pc" else 0     # digitando com o PC aberto
+            self._blit_furniture(surf, frames[k], *CHAIR_POS)
+        else:
+            self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
 
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)

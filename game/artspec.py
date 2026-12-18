@@ -39,6 +39,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_cama", (192, 160), "cama 2x1"),
     (r"world/quarto_pc_(?:on|off)", (128, 160), "escrivaninha com PC"),
     (r"world/quarto_cadeira", (128, 112), "cadeira"),
+    (r"world/quarto_cadeira_sentado_[01]", (128, 144), "Ronnie sentado na cadeira virada pro PC"),
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),

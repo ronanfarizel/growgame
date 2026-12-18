@@ -19,6 +19,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] INSPECAO_PLANTAS → `perto_prensado/rapida/lenta.png`
 - [ ] INSPECAO_LUPA → `lupa_buds/folhas/moldura.png` (inclui pragas: ácaro, fungo, mofo)
 - [ ] JANELA_QUARTO → `janela_quarto.png`
+- [ ] RONNIE_SENTADO → `ronnie_sentado.png` (cadeira virada pro PC, 2 quadros; hoje é montagem no código)
 - [ ] APPS_PC → `icones_pc.png` (inclui banco e contas, para o salário)
 - [ ] CENAS → `intro.png`, `elevador.png`, `fim_demo.png`
 
