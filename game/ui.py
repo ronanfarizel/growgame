@@ -261,9 +261,10 @@ def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:
 
 
 # ---------------------------------------------------------------- dica de ação [E]
-def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None) -> None:
+def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None,
+                key: str = "E") -> None:
     """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar)."""
-    k = keycap("E")
+    k = keycap(key)
     w = k.get_width() + pixfont.width(label) + 18
     k2 = keycap(extra[0]) if extra else None
     if extra:

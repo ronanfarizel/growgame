@@ -30,6 +30,8 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Ideias em aberto (Ronan decide): tenda de cultivo, segunda sala (`assets/alternativas/sala_cultivo/`).
 
 ## Feito
+- 18/12: Ronnie senta na cadeira virada pro PC (montada da arte da cadeira + sprite de costas) antes de abrir o PC e
+  levanta depois; dica [Q] janela perto da janela. Versão de navegador (pygbag) na branch `web`, ainda sem merge.
 - 17/12: música de fundo da pasta `musica/` (M/N). Porta que abre quando batem; janela de perto em 8 horários;
   12 ícones da Loja. Começo com o Antonio no DarkChat ($100, tijolinho $70), ciclo de ~1 dia, rega na mudança de
   fase, adubo e terra por ciclo, vaso vazio, Loja em abas. Varal de cura como item da Loja. Qualidade em 4 cores.

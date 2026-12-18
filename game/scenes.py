@@ -54,6 +54,8 @@ class GameScene(Scene):
         self.bed_img = procedural.bed()
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
+        self.chair_seated = procedural.chair_seated(self.sprites.player_idle["n"][0])
+        self.sit: list | None = None        # no PC: [fase ("sentando"|"no_pc"|"levantando"), segundos]
         self.fan_img = procedural.fan()
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
@@ -130,9 +132,12 @@ class GameScene(Scene):
         obj = self.world.object_at(*t)
         cx, cy = t[0] + 0.5, t[1] + 0.5
         if obj == "pc":
-            from game.pc import PCScene
             self.held.clear()
-            self.game.push(PCScene(self.game, self))
+            if self.chair_seated:                          # senta, vira pro PC e aí abre a tela
+                self.sit = ["sentando", 0.0]
+                self.player.moving = False
+            else:
+                self._open_pc()
         elif obj == "timer":
             self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
         elif isinstance(obj, Pot):
@@ -142,6 +147,33 @@ class GameScene(Scene):
             if gesture:
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
+
+    SIT_SECONDS = 0.45                                # sentado antes de a tela do PC abrir
+    STAND_SECONDS = 0.35                              # ainda sentado depois de fechar o PC
+
+    def _open_pc(self) -> None:
+        from game.pc import PCScene
+        self.game.push(PCScene(self.game, self))
+
+    def _sit_step(self, dt: float) -> bool:
+        """Sentando no PC. True enquanto segura o jogo; quando o PC fecha, levanta."""
+        if self.sit is None:
+            return False
+        phase, t = self.sit
+        if phase == "no_pc":                              # o PC fechou: fica sentado um instante
+            self.sit = ["levantando", 0.0]
+            return True
+        t += dt
+        if phase == "sentando" and t >= self.SIT_SECONDS:
+            self.sit = ["no_pc", 0.0]
+            self._open_pc()
+        elif phase == "levantando" and t >= self.STAND_SECONDS:
+            self.sit = None
+            self.player.facing = "s"
+            return False
+        else:
+            self.sit[1] = t
+        return True
 
     DOOR_STEP = 0.16                                  # segundos por quadro da porta
 
@@ -180,7 +212,7 @@ class GameScene(Scene):
         return k if phase == "abrindo" else max(0, last - 1 - k)
 
     def busy(self) -> bool:
-        return self.smoke_t >= 0 or self.action is not None
+        return self.smoke_t >= 0 or self.action is not None or self.sit is not None
 
     def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
         """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
@@ -313,6 +345,8 @@ class GameScene(Scene):
             self.held.clear()
             self.game.push(demo.DemoEndScene(self.game, self))
             return
+        if self._sit_step(dt):
+            return
         if self.door is not None and self._door_step(dt):          # a porta abrindo ou fechando
             return
         if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
@@ -433,7 +467,7 @@ class GameScene(Scene):
             surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
         self._draw_glow(surf)
         # destaque
-        t = self.target() if self.smoke_t < 0 and self.tool_id != "prensado" else None
+        t = self.target() if self.smoke_t < 0 and self.sit is None and self.tool_id != "prensado" else None
         if self.mouse_tile and self.mouse_tile != t:
             surf.blit(self.hl_mouse, cam.tile_origin(*self.mouse_tile))
         if t:
@@ -451,7 +485,8 @@ class GameScene(Scene):
             items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
         if w.has_timer:
             items.append((depth(SWITCH_POS[0] + 0.5, SWITCH_POS[1] + 0.5), "timer", None))
-        items.append((depth(self.player.x, self.player.y), "player", None))
+        if self.sit is None:
+            items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
         self._draw_puffs(surf)
@@ -465,8 +500,12 @@ class GameScene(Scene):
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
                 obj = w.object_at(*t)
-                extra = ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None
+                extra = (("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant
+                         else ("Q", "janela") if self.near_window() else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra)
+        elif self.near_window() and not self.busy() and self.tool_id != "prensado":
+            px, py = cam.to_screen(self.player.x, self.player.y)
+            ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
         elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54)
@@ -524,7 +563,8 @@ class GameScene(Scene):
         self._anchors[DESK_POS] = (x, rect.top + 4 * A)
 
     def _draw_chair(self, surf, _):
-        self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
+        seated = self.sit is not None and self.chair_seated
+        self._blit_furniture(surf, self.chair_seated if seated else self.chair_img, *CHAIR_POS)
 
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)

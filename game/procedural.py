@@ -456,6 +456,35 @@ def chair() -> tuple[pygame.Surface, tuple[int, int]]:
     return _chair()
 
 
+SEAT_TOP = 32          # espaço a mais em cima para a cabeça do Ronnie sentado
+
+
+def chair_seated(back: pygame.Surface) -> tuple[pygame.Surface, tuple[int, int]] | None:
+    """Cadeira virada para o PC com o Ronnie sentado de costas (montada da arte da cadeira e do sprite de costas).
+
+    Ordem: assento e base (sem encosto e sem braços) → Ronnie do quadril pra cima → encosto espelhado na frente.
+    Os recortes valem para quarto_cadeira.png (128x112); sem essa arte devolve None (o jogo não senta)."""
+    chair_img = world_png("quarto_cadeira")
+    if chair_img is None or chair_img.get_size() != (128, 112) or back.get_size() != (64, 96):
+        return None
+    w, h = chair_img.get_size()
+    seat = chair_img.copy()
+    for x in range(w):
+        for y in range(60):
+            c = chair_img.get_at((x, y))
+            grey = c.a and (c.b - c.r) < 40
+            if ((28 <= x <= 70 and y < 47) or (36 <= x <= 62 and 41 <= y < 50)
+                    or (72 <= x <= 99 and 26 <= y <= 46) or (32 <= x <= 54 and 44 <= y <= 57 and grey)):
+                seat.set_at((x, y), (0, 0, 0, 0))
+    out = pygame.Surface((w, h + SEAT_TOP), pygame.SRCALPHA)
+    out.blit(seat, (0, SEAT_TOP))
+    sx, sy = 64, 56 + SEAT_TOP                                   # centro do assento
+    out.blit(back.subsurface(pygame.Rect(0, 0, 64, 74)), (sx - 32, sy - 74))
+    rest = pygame.transform.flip(chair_img.subsurface(pygame.Rect(28, 0, 43, 47)), True, False)
+    out.blit(rest, (sx - 14, sy - 34))
+    return out, (w // 2, h - 2 * HH * ART_SCALE + SEAT_TOP)
+
+
 @_x2
 def _chair():
     s, P, o = _canvas(1, 1, 34)
