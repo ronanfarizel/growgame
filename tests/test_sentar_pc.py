@@ -116,3 +116,13 @@ def test_roda_alterna_entre_dois_vasos():
     gs.cycle_target(1)
     gs.cycle_target(-1)
     assert gs.target() in vasos
+
+
+def test_pc_da_boot_so_uma_vez_por_dia():
+    from game.pc import PCScene
+    g = _game()
+    gs = g.scenes[0]
+    assert PCScene(g, gs).booting()                             # primeira vez no dia: liga
+    assert not PCScene(g, gs).booting()                         # de novo no mesmo dia: já está ligado
+    gs.world.clock.day += 1
+    assert PCScene(g, gs).booting()                             # dia seguinte: liga de novo

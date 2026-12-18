@@ -13,6 +13,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
+- [ ] CENAS_PIXEL → `intro_1..4.png`, `elevador.png`, `fim_demo.png` (as cenas atuais parecem pintura; refazer no estilo dos retratos)
 
 ## Código (depois da demo ou se sobrar tempo)
 - [ ] Colheita pela lupa: tricomas leitosos = melhor; cedo rende menos; âmbar vira outro produto.

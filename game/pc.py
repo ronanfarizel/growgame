@@ -119,6 +119,10 @@ class PCScene(Scene):
         super().__init__(game)
         self.gs = game_scene
         self.t = 0.0
+        stats = game_scene.world.stats                 # o boot só na primeira vez do dia; depois já está ligado
+        if stats.get("pc_boot_dia") == game_scene.world.clock.day:
+            self.t = BOOT_SECONDS
+        stats["pc_boot_dia"] = game_scene.world.clock.day
         self.app: str | None = None        # None = área de trabalho
         self.sel_icon = 0
         self.sel = 0
