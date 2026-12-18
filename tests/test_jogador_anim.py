@@ -23,7 +23,7 @@ def _game():
 def _use(gs, tool: str):
     pot = gs.world.pots[0]
     gs.target = lambda: (pot.col, pot.row)
-    gs.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == tool)
+    gs.tool = tool
     gs.act()
     return pot
 
@@ -63,7 +63,7 @@ def test_ferramenta_que_falha_nao_toca_gesto():
 
 def test_fumar_passa_pelos_quadros_e_solta_sementes():
     g, gs = _game()
-    gs.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == "prensado")
+    gs.tool = "prensado"
     before = gs.world.inv.prensado
     gs.act()
     seen = set()

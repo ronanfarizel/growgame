@@ -74,7 +74,7 @@ class GameScene(Scene):
         self.set_world(world or World())
         self._heat_seen = self.world.market.heat
         self.held: set[str] = set()
-        self.tool = 0
+        self.tool = "mao"                 # id do item na mão (ui.TOOLS); só vale se ainda estiver no inventário
         self.speed_i = 0
         self.floaters: list[ui.Floater] = []
         self.banner = ""
@@ -117,12 +117,29 @@ class GameScene(Scene):
 
     @property
     def tool_id(self) -> str:
-        return ui.TOOLS[self.tool][0]
+        """O item na mão; se ele acabou (some da barra), volta para a mão."""
+        return self.tool if self.tool in ui.visible_tool_ids(self.world) else "mao"
+
+    def select_slot(self, i: int) -> None:
+        ids = ui.visible_tool_ids(self.world)
+        if 0 <= i < len(ids):
+            self.tool = ids[i]
+
+    def cycle_tool(self, step: int) -> None:
+        ids = ui.visible_tool_ids(self.world)
+        self.tool = ids[(ids.index(self.tool_id) + step) % len(ids)]
+
+    def smoke_aim(self) -> bool:
+        """Com o prensado na mão, E fuma; só não fuma se estiver mirando um objeto que não é vaso (PC, timer)."""
+        if self.tool_id != "prensado":
+            return False
+        t = self.target()
+        return t is None or isinstance(self.world.object_at(*t), Pot)
 
     def act(self) -> None:
         if self.busy():
             return
-        if self.tool_id == "prensado":
+        if self.smoke_aim():
             self.start_smoke()
             return
         t = self.target()
@@ -141,7 +158,7 @@ class GameScene(Scene):
         elif obj == "timer":
             self.float_at(self.world.toggle_timer().split(" (")[0], cx, cy, 46)
         elif isinstance(obj, Pot):
-            msg = self.world.use_tool(ui.TOOLS[self.tool][0], obj)
+            msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
             gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
             if gesture:
@@ -228,23 +245,26 @@ class GameScene(Scene):
         """Abre a tela de inspeção da planta destacada."""
         if self.busy():
             return
+        if self.near_window():                    # encostado na janela: Q é a janela (o vaso se olha de outro lado)
+            from game.janela import WindowScene
+            self.held.clear()
+            self.game.push(WindowScene(self.game, self))
+            return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
         if not isinstance(obj, Pot) or obj.plant is None:
-            if self.near_window():
-                from game.janela import WindowScene
-                self.held.clear()
-                self.game.push(WindowScene(self.game, self))
-                return
             self.float_at("Chegue perto de uma planta ou da janela", self.player.x, self.player.y, 52)
             return
         from game.inspecao import InspectScene
         self.held.clear()
         self.game.push(InspectScene(self.game, self, obj))
 
+    WINDOW_NEAR = 1.0                                 # até onde (em tiles, a partir da parede) dá para olhar a janela
+
     def near_window(self) -> bool:
-        """Perto da parede da janela (o tile embaixo dela)."""
-        return min(self.player.dist_to_tile(WINDOW_PIECE + k, 0) for k in (0, 1)) <= REACH + 0.4
+        """Encostado na parede da janela: na faixa da primeira fileira de tiles, embaixo dos 2 pedaços dela."""
+        p = self.player
+        return p.y <= self.WINDOW_NEAR and WINDOW_PIECE - 0.1 <= p.x <= WINDOW_PIECE + 2.1
 
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
@@ -256,11 +276,11 @@ class GameScene(Scene):
             return f"Timer → {nxt}/{24 - nxt}"
         if not isinstance(obj, Pot):
             return ""
-        tool, pl = ui.TOOLS[self.tool][0], obj.plant
+        tool, pl = self.tool_id, obj.plant
         if tool == "terra":
             return "Vaso ocupado" if pl else "Já tem terra" if obj.soil else "Colocar terra"
         if not obj.soil:
-            return "Vaso sem terra: use a terra (3)"
+            return "Vaso sem terra: use a terra"
         if tool.startswith("semente:"):
             return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
         if pl is None:
@@ -276,8 +296,8 @@ class GameScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
-            elif pygame.K_1 <= ev.key < pygame.K_1 + len(ui.TOOLS):
-                self.tool = ev.key - pygame.K_1
+            elif pygame.K_1 <= ev.key <= pygame.K_9:
+                self.select_slot(ev.key - pygame.K_1)
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()
             elif ev.key == pygame.K_q:
@@ -316,7 +336,7 @@ class GameScene(Scene):
             self.mouse_tile = self.tile_under(ev.pos)
             self.act()
         elif ev.type == pygame.MOUSEWHEEL:
-            self.tool = (self.tool - ev.y) % len(ui.TOOLS)
+            self.cycle_tool(-ev.y)
 
     def tile_under(self, pos) -> tuple[int, int] | None:
         x, y = self.game.to_world(pos)
@@ -428,7 +448,7 @@ class GameScene(Scene):
         n, msg = self.world.crumble_prensado()
         self.float_at(msg, self.player.x, self.player.y, 60)
         if n:
-            self.tool = next(i for i, t in enumerate(ui.TOOLS) if t[0] == "semente:prensado")
+            self.tool = "semente:prensado"
 
     def _update_puffs(self, dt: float) -> None:
         for p in self.puffs:
@@ -467,7 +487,9 @@ class GameScene(Scene):
             surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
         self._draw_glow(surf)
         # destaque
-        t = self.target() if self.smoke_t < 0 and self.sit is None and self.tool_id != "prensado" else None
+        t = self.target() if self.smoke_t < 0 and self.sit is None else None
+        if t and self.smoke_aim():                                  # prensado mirando um vaso: E fuma
+            t = None
         if self.mouse_tile and self.mouse_tile != t:
             surf.blit(self.hl_mouse, cam.tile_origin(*self.mouse_tile))
         if t:
@@ -500,10 +522,10 @@ class GameScene(Scene):
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
                 obj = w.object_at(*t)
-                extra = (("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant
-                         else ("Q", "janela") if self.near_window() else None)
+                extra = (("Q", "janela") if self.near_window()
+                         else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra)
-        elif self.near_window() and not self.busy() and self.tool_id != "prensado":
+        elif self.near_window() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
         elif self.tool_id == "prensado" and self.smoke_t < 0 and w.inv.prensado > 0:
@@ -517,7 +539,7 @@ class GameScene(Scene):
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
             ui.draw_plant_tooltip(hud, pot.plant)
-        ui.draw_hotbar(hud, self.tool, w)
+        ui.draw_hotbar(hud, self.tool_id, w)
         ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
             ui.draw_help(hud)

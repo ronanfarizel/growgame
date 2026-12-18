@@ -46,3 +46,52 @@ def test_perto_da_janela_tem_dica():
     assert gs.near_window()
     gs.player.x, gs.player.y = CHAIR_POS[0] + 0.6, CHAIR_POS[1] + 1.2
     assert not gs.near_window()
+
+
+def test_perto_do_vaso_nao_e_perto_da_janela():
+    g = _game()
+    gs = g.scenes[0]
+    gs.player.x, gs.player.y = WINDOW_PIECE + 0.5, 1.9           # na frente do vaso embaixo da janela
+    assert not gs.near_window()
+    gs.player.x, gs.player.y = WINDOW_PIECE + 1.5, 0.6           # encostado na parede da janela
+    assert gs.near_window()
+
+
+def test_com_prensado_na_mao_ainda_abre_o_pc():
+    from game.pc import PCScene
+    g = _game()
+    gs = g.scenes[0]
+    gs.world.inv.prensado = 2
+    gs.tool = "prensado"
+    gs.player.x, gs.player.y = CHAIR_POS[0] + 0.6, CHAIR_POS[1] + 1.2
+    gs.act()
+    assert gs.smoke_t < 0                                       # não começou a fumar
+    for _ in range(60):
+        g.step([], 1 / 60)
+    assert isinstance(g.scenes[-1], PCScene)
+
+
+def test_prensado_longe_de_tudo_fuma():
+    g = _game()
+    gs = g.scenes[0]
+    gs.world.inv.prensado = 2
+    gs.tool = "prensado"
+    gs.player.x, gs.player.y = 4.5, 4.5
+    gs.act()
+    assert gs.smoke_t >= 0
+
+
+def test_barra_so_mostra_o_que_tem():
+    from game import ui
+    g = _game()
+    w = g.scenes[0].world
+    w.inv.seeds = {k: 0 for k in w.inv.seeds}
+    w.inv.fert = w.inv.fert_premium = w.inv.terra = w.inv.super_solo = w.inv.prensado = 0
+    assert ui.visible_tool_ids(w) == ["mao", "regador"]
+    w.inv.seeds["lenta"] = 1
+    assert ui.visible_tool_ids(w) == ["mao", "regador", "semente:lenta"]
+    gs = g.scenes[0]
+    gs.select_slot(2)
+    assert gs.tool_id == "semente:lenta"
+    w.inv.seeds["lenta"] = 0                                    # plantou a última: volta para a mão
+    assert gs.tool_id == "mao"

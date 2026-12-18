@@ -10,6 +10,7 @@ from game import hudart, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
+ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", "Adubo"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta")]
@@ -137,32 +138,47 @@ def draw_top(surf, world, speed: int) -> None:
 
 
 # ---------------------------------------------------------------- hotbar
-def draw_hotbar(surf, selected: int, world) -> None:
-    n, sw, gap = len(TOOLS), 36, 4
+def tool_count(tid: str, world) -> int | None:
+    """Quantos você tem do item (None para as ferramentas, que não acabam)."""
+    inv = world.inv
+    if tid == "adubo":
+        return inv.fert + inv.fert_premium
+    if tid == "terra":
+        return inv.terra + inv.super_solo
+    if tid == "prensado":
+        return inv.prensado
+    if tid.startswith("semente:"):
+        return inv.seeds.get(tid.split(":", 1)[1], 0)
+    return None
+
+
+def visible_tool_ids(world) -> list[str]:
+    """Os itens da barra, na ordem de TOOLS: as ferramentas e o que você tem pelo menos 1."""
+    return [tid for tid, _ in TOOLS if tid in ALWAYS or (tool_count(tid, world) or 0) > 0]
+
+
+def draw_hotbar(surf, selected_id: str, world) -> None:
+    ids = visible_tool_ids(world)
+    names = dict(TOOLS)
+    selected = ids.index(selected_id) if selected_id in ids else 0
+    n, sw, gap = len(ids), 36, 4
     x0 = INTERNAL_W // 2 - (n * sw + (n - 1) * gap) // 2
     y = INTERNAL_H - sw - 8
-    for i, (tid, _name) in enumerate(TOOLS):
+    for i, tid in enumerate(ids):
         sel = i == selected
         x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
         surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
         ic = tool_icon(tid)
         surf.blit(ic, ic.get_rect(center=(x + sw // 2, yy + sw // 2)))
-        count = None
-        if tid == "adubo":
-            count = world.inv.fert + world.inv.fert_premium
-        elif tid == "terra":
-            count = world.inv.terra + world.inv.super_solo
-        elif tid == "prensado":
-            count = world.inv.prensado
-        elif tid.startswith("semente:"):
-            count = world.inv.seeds.get(tid.split(":", 1)[1], 0)
+        count = tool_count(tid, world)
         if count is not None:
             text(surf, str(count), (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
         text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
-    name = TOOLS[selected][1]
-    if TOOLS[selected][0] == "adubo" and world.inv.fert_premium:
+    sel_id = ids[selected]
+    name = names[sel_id]
+    if sel_id == "adubo" and world.inv.fert_premium:
         name = "Adubo premium"
-    elif TOOLS[selected][0] == "terra" and world.inv.super_solo:
+    elif sel_id == "terra" and world.inv.super_solo:
         name = "Super solo"
     cx = x0 + selected * (sw + gap) + sw // 2
     text(surf, name, (cx, y - 7), CREAM, anchor="midbottom")
@@ -329,7 +345,7 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 
 
 # ---------------------------------------------------------------- ajuda
-HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar ferramenta (ou roda do mouse)"),
+HELP = [("WASD", "andar (ou setas)"), ("1-9", "trocar o item na mão (ou roda do mouse)"),
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
@@ -347,5 +363,5 @@ def draw_help(surf) -> None:
         k = keycap(key)
         surf.blit(k, (r.x + 70 - k.get_width(), y))
         ink(surf, desc, (r.x + 78, y + 1))
-    ink(surf, "PC = DarkChat (Antonio e compradores) e Loja. Prensado (5) solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
-    ink(surf, "Terra (3) no vaso antes de plantar. Regue na vega e na flora.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
+    ink(surf, "PC = DarkChat (Antonio e compradores) e Loja. Dichavar o prensado solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
+    ink(surf, "Terra no vaso antes de plantar. Regue na vega e na flora.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
