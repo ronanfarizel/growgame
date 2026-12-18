@@ -59,8 +59,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"retratos/(?:eu|motoboy|vizinha|comprador)_anim", (640, 448),
      "retrato animado: 4x2 quadros de 160x224 (tools/retrato_anim.py gera junto o .json)"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
-    (r"cenas/intro_[0-3]", (640, 360), "introdução em 4 quadros (ampliada x2; ainda sem uso no jogo)"),
-    (r"cenas/(?:elevador|fim_demo)", (1280, 720), "cena do elevador / fim da demo (ainda sem uso no jogo)"),
+    (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
+    (r"cenas/(?:elevador|fim_demo(?:_[0-9])?)", (1280, 720), "cena do elevador / fim da demo (ainda sem uso no jogo)"),
 ]
 
 # Folha única do personagem (alternativa aos quadros soltos): 4 colunas s, n, l, o.

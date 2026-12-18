@@ -46,3 +46,20 @@ def test_segundo_baseado_nao_repete_a_historia():
     gs.world.stats["historia"] = True
     _fuma(g, gs)
     assert gs.walk_to is None and g.scenes[-1] is gs
+
+
+def test_cena_animada_usa_os_quadros(tmp_path, monkeypatch):
+    from game import historia
+    Game(headless=True)                                 # display pronto para o convert()
+    cenas = tmp_path / "png" / "cenas"
+    cenas.mkdir(parents=True)
+    for k, cor in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)]):
+        s = pygame.Surface((640, 360))
+        s.fill(cor)
+        pygame.image.save(s, str(cenas / f"intro_0_{k}.png"))
+    s.fill((9, 9, 9))
+    pygame.image.save(s, str(cenas / "intro_1.png"))
+    monkeypatch.setattr(historia, "ASSETS", tmp_path)
+    assert len(historia.load_scene(0)) == 3            # animada: 3 quadros
+    assert len(historia.load_scene(1)) == 1            # parada: a imagem única
+    assert historia.load_scene(2) == []                # sem arte

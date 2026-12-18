@@ -1,7 +1,9 @@
 """A história do Ronnie, contada na janela depois do primeiro baseado (docs/HISTORIA.md, cenas/intro_0..3).
 
-Quatro quadros em tela cheia, cada um com uma fala do Ronnie embaixo. E/Espaço/clique passa, Esc pula tudo.
-Sem a arte, os quadros ficam escuros e só a fala aparece. O tempo do jogo para enquanto ela está na tela.
+Quatro cenas em tela cheia, cada uma com uma fala do Ronnie embaixo. E/Espaço/clique passa, Esc pula tudo.
+Cada cena pode ser animada: cenas/intro_<n>_0.png, _1.png... tocam em loop (só o Ronnie mexe). Sem quadros,
+usa a imagem parada cenas/intro_<n>.png; sem arte nenhuma, fica escuro e só a fala aparece.
+O tempo do jogo para enquanto ela está na tela.
 """
 from __future__ import annotations
 
@@ -20,6 +22,18 @@ FALAS = [
 ]
 FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja do PC."
 FADE = 0.35
+FRAME_SECONDS = 0.32          # cada quadro da animação da cena
+
+
+def load_scene(n: int) -> list[pygame.Surface]:
+    """Os quadros da cena n (vazio se não tem arte)."""
+    base = ASSETS / "png" / "cenas"
+    frames = []
+    while (base / f"intro_{n}_{len(frames)}.png").exists():
+        frames.append(pygame.image.load(str(base / f"intro_{n}_{len(frames)}.png")).convert())
+    if not frames and (base / f"intro_{n}.png").exists():
+        frames.append(pygame.image.load(str(base / f"intro_{n}.png")).convert())
+    return frames
 
 
 def _wrap(text: str, width: int) -> list[str]:
@@ -40,10 +54,7 @@ class HistoriaScene(Scene):
         self.gs = game_scene
         self.i = 0
         self.t = 0.0
-        self.imgs = []
-        for n in range(len(FALAS)):
-            p = ASSETS / "png" / "cenas" / f"intro_{n}.png"
-            self.imgs.append(pygame.image.load(str(p)).convert() if p.exists() else None)
+        self.imgs = [load_scene(n) for n in range(len(FALAS))]
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
@@ -72,9 +83,9 @@ class HistoriaScene(Scene):
 
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(FALAS) - 1)
-        img = self.imgs[i]
-        if img is not None:
-            hud.blit(img, (0, 0))
+        frames = self.imgs[i]
+        if frames:
+            hud.blit(frames[int(self.t / FRAME_SECONDS) % len(frames)], (0, 0))
         else:
             hud.fill((14, 16, 22))
         # fala do Ronnie numa placa embaixo

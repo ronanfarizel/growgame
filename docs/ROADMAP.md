@@ -13,7 +13,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
-- [ ] CENAS_PIXEL → `intro_1..4.png`, `elevador.png`, `fim_demo.png` (as cenas atuais parecem pintura; refazer no estilo dos retratos)
+- [ ] CENAS_PIXEL v3 → 16 imagens (intro_1a..4c, elevador, fim_demo_a/b): pixel art, só o Ronnie animado, cena 3 vista de dentro do quarto
 - [ ] RONNIE_SENTADO v3 → `ronnie_sentado.png` (sprite de costas, pixel dos sprites; hoje é a montagem)
 - Padrão de tudo: `docs/GUIA_DE_ESTILO_ARTE.md` (pacote `growgame_gemini_padrao.zip` com as referências)
 
