@@ -136,9 +136,37 @@ def test_calor_alto_pode_rodar_na_blitz():
 
 def test_pedidos_chegam_com_o_tempo():
     w = _world()
+    orders.toggle_ad(w, "rapida", 2)                # anunciado na Vitrine
     msgs = _pass_hours(w, 48)
     assert any("Mensagem nova" in m for m in msgs)
     assert all(o.status != "novo" or o.answer_by > w.abs_hour for o in w.market.orders)
+
+
+def test_sem_anuncio_ninguem_pede():
+    w = _world()
+    msgs = _pass_hours(w, 48)
+    assert not any("Mensagem nova" in m for m in msgs) and not w.market.orders
+
+
+def test_pedido_e_do_que_esta_anunciado():
+    w = _world()
+    w.inv.harvest.append({"genetic": "lenta", "grams": 12.0, "stars": 3})
+    orders.toggle_ad(w, "lenta", 3)
+    novos = {}
+    for _ in range(96):                             # pedido sem resposta some em 1 dia: olha hora a hora
+        _pass_hours(w, 1)
+        novos.update({o.id: o for o in w.market.orders})
+    novos = list(novos.values())
+    assert novos and all(o.genetic == "lenta" and o.min_stars == 3 and o.grams <= 12 for o in novos)
+    assert orders.listed(w)[0]["grams"] == 12.0
+
+
+def test_vitrine_so_depois_de_colher():
+    w = _world()
+    w.stats["colheitas"] = 0
+    assert not orders.vitrine_open(w)
+    w.stats["colheitas"] = 1
+    assert orders.vitrine_open(w)
 
 
 def test_loja_entrega_em_5_horas():

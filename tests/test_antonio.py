@@ -67,3 +67,20 @@ def test_save_guarda_a_conversa():
     old = w.to_dict()
     del old["antonio"]                               # save de antes do Antonio: já se conheciam
     assert World.from_dict(old).antonio["etapa"] == 3
+
+
+def test_tela_do_pc_desenha_todas_as_etapas():
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    from game.pc import PCScene, BOOT_SECONDS
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    s = PCScene(g, gs)
+    s.t, s.app, s.detail = BOOT_SECONDS, "papo", "antonio"
+    g.push(s)
+    for etapa in (0, 1, 4, 2, 3):
+        w.antonio["etapa"], w.antonio["chega"] = etapa, 10
+        g.draw()                                         # não pode quebrar em nenhuma etapa

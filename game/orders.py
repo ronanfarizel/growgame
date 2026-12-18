@@ -85,6 +85,7 @@ class Market:
     heat: float = 0.0                               # 0 a 100
     next_id: int = 1
     seed: int = 12345
+    anuncios: list = field(default_factory=list)    # Vitrine: [[genética, cor]] anunciados no DarkChat
 
     def active(self) -> list[Order]:
         return [o for o in self.orders if o.status in OPEN]
@@ -309,7 +310,38 @@ def _arrive_lower(world, o: Order, now: int) -> str:
 
 
 # ---------------------------------------------------------------- pedidos novos
-def new_order(m: Market, now: int, rnd: random.Random) -> Order:
+# ---------------------------------------------------------------- vitrine
+def products(inv) -> list[dict]:
+    """O que tem na gaveta, por genética e cor: [{"genetic", "tier", "grams"}], da melhor cor para a pior."""
+    tot: dict[tuple[str, int], float] = {}
+    for lot in inv.harvest:
+        key = (lot["genetic"], lot["stars"])
+        tot[key] = tot.get(key, 0.0) + lot["grams"]
+    return [{"genetic": g, "tier": t, "grams": v} for (g, t), v in sorted(tot.items(), key=lambda kv: (-kv[0][1], kv[0][0]))]
+
+
+def listed(world) -> list[dict]:
+    """Os produtos anunciados que ainda têm na gaveta (só esses geram pedido)."""
+    ads = {tuple(a) for a in world.market.anuncios}
+    return [p for p in products(world.inv) if (p["genetic"], p["tier"]) in ads]
+
+
+def toggle_ad(world, genetic: str, tier: int) -> str:
+    ads = world.market.anuncios
+    if [genetic, tier] in ads:
+        ads.remove([genetic, tier])
+        return f"Tirou do anúncio: {GENETICS[genetic]['nome']} {TIER_NAMES[tier]}."
+    ads.append([genetic, tier])
+    return f"Anunciou {GENETICS[genetic]['nome']} {TIER_NAMES[tier]}: o pessoal do DarkChat vai pedir."
+
+
+def vitrine_open(world) -> bool:
+    """O app aparece no PC depois da primeira colheita."""
+    return world.stats.get("colheitas", 0) > 0
+
+
+def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = None) -> Order:
+    """Pedido novo. Com product (da Vitrine), o comprador pede aquela genética e cor, no máximo o que tem."""
     rep = m.rep
     if rep < REP_SMALL_ORDERS:
         grams = rnd.choice([5, 5, 5, 10])        # ninguém confia em você ainda
@@ -318,6 +350,9 @@ def new_order(m: Market, now: int, rnd: random.Random) -> Order:
     r = rnd.random()
     min_stars = 4 if (rep >= 80 and r < 0.06) else 3 if (rep >= 55 and r < 0.2) else 2 if r < 0.5 else 1
     genetic = rnd.choice([g for g in GENETICS]) if rnd.random() < 0.2 else None
+    if product is not None:
+        genetic, min_stars = product["genetic"], product["tier"]
+        grams = max(5, min(grams, int(product["grams"] // 5) * 5))
     base = GENETICS[genetic]["preco_g"] if genetic else 4.0
     premium = 1.25 + rep / 400                       # pedido paga melhor que o atravessador; reputação aumenta
     price = base * STAR_PRICE[min_stars] * market_factor(now // 24) * premium
@@ -372,7 +407,8 @@ def tick(world, now: int) -> list[str]:
             o.say(now, "info", f"+ $ {o.total:.0f} · reputação +{REP_DELIVERED}")
             msgs.append(f"{o.buyer} recebeu e pagou $ {o.total:.0f}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
-    if ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
-        o = new_order(m, now, rnd)
+    ads = listed(world)                              # só chamam pelo que está anunciado na Vitrine
+    if ads and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and rnd.random() < order_chance(m):
+        o = new_order(m, now, rnd, rnd.choice(ads))
         msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
     return msgs

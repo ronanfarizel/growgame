@@ -242,6 +242,8 @@ class World:
                     grams = round(grams * HAND_HARVEST_GRAMS, 1)
                 self.inv.harvest.append({"genetic": pl.genetic, "grams": grams, "stars": stars})
                 self.stats["colheitas"] += 1
+                if self.stats["colheitas"] == 1:
+                    self.events.append("App novo no PC: Vitrine. Anuncie o que colheu e o DarkChat começa a pedir.")
                 if stars >= 3:
                     self.stats["colheu_azul"] = True
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)

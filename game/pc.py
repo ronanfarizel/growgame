@@ -34,7 +34,8 @@ RED = C("#a33a2a")
 PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
-APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("desligar", "Desligar", "lampada_off")]
+APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "Vitrine", "pote"),
+        ("desligar", "Desligar", "lampada_off")]
 BOOT_LINES = ["TuboBIOS v1.3  (c) 1998", "Memória ... 640K OK", "Disquete ... nenhum",
               "Iniciando TuboOS 98", "Conectando na discada ... ok"]
 
@@ -181,9 +182,17 @@ class PCScene(Scene):
                      "why": "perde reputação"}]
         return []
 
+    def apps(self) -> list[tuple[str, str, str]]:
+        """Ícones da área de trabalho: a Vitrine só aparece depois da primeira colheita."""
+        return [a for a in APPS if a[0] != "vitrine" or orders.vitrine_open(self.world)]
+
     def items(self) -> list[dict]:
         if self.app == "papo":
             return self.reply_rows() if self.detail is not None else self.chat_rows()
+        if self.app == "vitrine":
+            ads = {tuple(a) for a in self.world.market.anuncios}
+            return [{**p, "kind": "produto", "on": (p["genetic"], p["tier"]) in ads}
+                    for p in orders.products(self.world.inv)]
         return shop_items(self.world, self.cat) if self.app == "loja" else []
 
     def switch_cat(self, step: int) -> None:
@@ -246,7 +255,7 @@ class PCScene(Scene):
 
     def move(self, step: int) -> None:
         if self.app is None:
-            self.sel_icon = (self.sel_icon + step) % len(APPS)
+            self.sel_icon = (self.sel_icon + step) % len(self.apps())
         else:
             n = len(self.items())
             if n:
@@ -262,7 +271,7 @@ class PCScene(Scene):
 
     def activate(self) -> None:
         if self.app is None:
-            app = APPS[self.sel_icon][0]
+            app = self.apps()[self.sel_icon][0]
             if app == "desligar":
                 self.game.pop()
             else:
@@ -275,6 +284,8 @@ class PCScene(Scene):
         w = self.world
         if self.app == "loja":
             self.msg = buy(w, it["id"])
+        elif self.app == "vitrine":
+            self.msg = orders.toggle_ad(w, it["genetic"], it["tier"])
         elif it["kind"] == "antonio":
             self.detail, self.sel, self.msg = "antonio", 0, ""
             w.antonio["lido"] = len(w.antonio["chat"])
@@ -345,7 +356,7 @@ class PCScene(Scene):
                 s.set_at((x, y), DESK_BG2)
         _ink(s, "TuboOS 98", (SCREEN_W - 8, SCREEN_H - 32), C("#2b8a83"), "bottomright", 2)
         self.icon_rects = []
-        for i, (app, label, ic) in enumerate(APPS):
+        for i, (app, label, ic) in enumerate(self.apps()):
             r = pygame.Rect(10, 10 + i * 52, 52, 46)
             self.icon_rects.append(r)
             img = self._app_icon(app, ic)
@@ -387,7 +398,7 @@ class PCScene(Scene):
         if self.app == "papo" and self.detail is not None:
             o = self.world.market.get(self.detail)
             return f"DarkChat · {o.buyer}" if o else "DarkChat"
-        return {"papo": "DarkChat", "loja": "Correio Verde"}.get(self.app or "", "")
+        return {"papo": "DarkChat", "loja": "Correio Verde", "vitrine": "Vitrine"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
         r = pygame.Rect(66, 8, SCREEN_W - 74, SCREEN_H - 30)
@@ -410,6 +421,8 @@ class PCScene(Scene):
         _bevel(s, body, sunken=True)
         if self.app == "papo":
             self._draw_papo(s, body)
+        elif self.app == "vitrine":
+            self._draw_vitrine(s, body)
         else:
             self._draw_loja(s, body)
         status = pygame.Rect(r.x + 4, r.bottom - 17, r.w - 8, 13)
@@ -417,6 +430,8 @@ class PCScene(Scene):
         _ink(s, self.msg or self._hint(), (status.x + 4, status.y + 2), MUTED)
 
     def _hint(self) -> str:
+        if self.app == "vitrine":
+            return "E: anunciar / tirar · só pedem o que está anunciado"
         if self.app == "loja":
             return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
         if self.detail is not None:
@@ -548,7 +563,7 @@ class PCScene(Scene):
         a["lido"] = len(a["chat"])
         _avatar(s, "Antonio", (body.x + 4, body.y + 4), C("#3a6a8c"))
         _ink(s, "Antonio", (body.x + 26, body.y + 3), INK)
-        sub = {0: "conhecido de um amigo · vende uns tijolinhos", 1: "visualizou",
+        sub = {0: "conhecido de um amigo · vende uns tijolinhos", 1: "visualizou", 4: "quer saber quem é você",
                2: f"a caminho · chega {a['chega'] % 24:02d}h" if a["chega"] is not None else "",
                3: "parceiro · também é o motoboy do bairro"}[a["etapa"]]
         _ink(s, sub, (body.x + 26, body.y + 13), MUTED)
@@ -674,6 +689,29 @@ class PCScene(Scene):
             txt = " · ".join(f"{item_name(d['item'])} {d['arrive'] % 24:02d}h" for d in dels[:3])
             more = f" +{len(dels) - 3}" if len(dels) > 3 else ""
             _ink(s, f"A caminho: {txt}{more}", (body.x + 6, y), MUTED)
+
+    def _draw_vitrine(self, s, body) -> None:
+        _ink(s, "O DarkChat só pede o que estiver anunciado aqui.",
+             (body.x + 6, body.y + 5), MUTED)
+        pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
+        items = self.items()
+        self.rows = []
+        if not items:
+            _ink(s, "Gaveta vazia: colha e volte aqui.", (body.centerx, body.y + 40), MUTED, "midtop")
+            return
+        h = 22
+        for i, it in enumerate(items):
+            row = self._row(s, body, i, h, body.y + 21)
+            self.rows.append(row)
+            sel = i == self.sel
+            fg = C("#ffffff") if sel else INK
+            pygame.draw.circle(s, _tier_color(it["tier"]), (row.x + 12, row.centery), 6)
+            pygame.draw.circle(s, INK, (row.x + 12, row.centery), 6, 1)
+            _ink(s, f"{GENETICS[it['genetic']]['nome']} · {TIER_NAMES[it['tier']]}", (row.x + 26, row.y + 2), fg)
+            _ink(s, f"{it['grams']:.0f} g na gaveta", (row.x + 26, row.y + 11), C("#c8c8e8") if sel else MUTED)
+            tag = "ANUNCIADO" if it["on"] else "anunciar"
+            _ink(s, tag, (row.right - 6, row.y + 6), (C("#9ff09a") if sel else GREEN) if it["on"]
+                 else (C("#c8c8e8") if sel else MUTED), "topright")
 
     # ---------- moldura e efeito de tubo ----------
     @staticmethod
