@@ -66,8 +66,8 @@ A arte parada ganha movimento sozinha:
 3. Rode o jogo.
 
 Instalado em `assets/png/`: plantas do primeiro zip (`growgame_all_sprites_bundle.zip`) e personagem, vaso, timers,
-lâmpadas e ícones do Gemini (`growgame_todas_tarefas_1_a_6.zip`). O quarto, os móveis, o PC e o personagem fumando
-ainda são arte provisória feita por código: o pedido ao Gemini está em `docs/BRIEFING_GEMINI.md` (tarefas 7 a 12).
+lâmpadas e ícones do Gemini (`growgame_todas_tarefas_1_a_6.zip`). Depois vieram o quarto, os móveis, o PC, as
+animações e a inspeção; o padrão de toda arte nova está em `docs/GUIA_DE_ESTILO_ARTE.md`.
 A sala de cultivo com placas de metal e a mesa (tarefas 3 a 5) estão em `assets/alternativas/sala_cultivo/`.
 Alternativas guardadas em `assets/alternativas/`: `player_casual/` e `player_zip1/` (personagem do primeiro zip,
 quadros 0–1). Para usar uma, copie os PNG dela por cima de `assets/png/player/`.

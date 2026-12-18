@@ -35,8 +35,8 @@ ROOM_COLS, ROOM_ROWS = 6, 6        # quarto pequeno
 # Sprites
 SPRITE_W, SPRITE_H = 64, 96
 
-# Tempo: 1 segundo real = 2 minutos de jogo na velocidade 1 (1 dia = 12 min reais)
-GAME_MINUTES_PER_SECOND = 2.0
+# Tempo: 1 segundo real = 3 minutos de jogo na velocidade 1 (1 dia = 8 min reais)
+GAME_MINUTES_PER_SECOND = 3.0
 SPEEDS = [1, 10, 60]          # F2 alterna (debug)
 LIGHTS_ON_HOUR = 6            # a lâmpada liga às 06:00 e fica acesa "fotoperíodo" horas
 

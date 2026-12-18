@@ -25,7 +25,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Ideias em aberto (Ronan decide): tenda de cultivo, segunda sala (`assets/alternativas/sala_cultivo/`).
 
 ## Feito
-- 18/12: começo novo (sem vaso e terra; Antonio lembra do Ronnie do atacadão; zip lock do tijolinho), história na janela depois do 1º baseado, tempo 2x, app Vitrine (pedidos só do que está anunciado, depois da 1ª colheita).
+- 18/12: começo novo (sem vaso e terra; Antonio lembra do Ronnie do atacadão; zip lock do tijolinho), história na janela depois do 1º baseado, tempo 3x (1 dia = 8 min), app Vitrine (pedidos só do que está anunciado, depois da 1ª colheita).
 - 18/12: roda do mouse escolhe o alvo (vasos, PC, fumar) com a borda amarela; barra com 8 slots fixos, item só quando tem.
 - 18/12: arte do Ronnie sentado do Gemini recusada (de perfil, fora da câmera do jogo): voltou a montagem de costas. `tools/ronnie_sentado.py` fica para uma folha nova.
 - 18/12: arte do Gemini no jogo: planta de perto (15), buds (12), folhas (8, com ácaro/fungo/mofo ainda sem

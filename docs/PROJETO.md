@@ -74,7 +74,8 @@ Todos os números estão em `game/config.py` (fonte única do balanço).
 | `game/demo.py` | corte e resumo da demo |
 | `game/musica.py` | música de fundo da pasta `musica/` |
 | `tools/*.py` | conversores das folhas do Gemini (um por entrega), conferidor, gerador do .exe |
-| `docs/BRIEFING_*.md` | pedidos de arte para o Gemini (um por entrega) |
+| `docs/BRIEFING_*.md` | pedidos de arte para o Gemini **ainda esperando a arte** (os entregues saem; ficam no histórico do git) |
+| `docs/GUIA_DE_ESTILO_ARTE.md` | o padrão da arte (pixel, contorno, paleta, fichas dos personagens) que todo briefing segue |
 
 ## Arte: como entra
 A arte é feita no **Gemini (gerador de imagem)**, nunca desenhada por código (código só faz arte **provisória**).

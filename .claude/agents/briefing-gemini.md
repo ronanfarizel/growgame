@@ -16,9 +16,10 @@ sozinho.
 1. Leia `docs/PROJETO.md` (estado do jogo e pipeline de arte) e `game/artspec.py` (todo PNG que o jogo lê e o tamanho
    exato). O tamanho final do que você pedir vem do artspec; se for arte nova, proponha o nome e o tamanho e diga
    que o artspec precisa ganhar a linha.
-2. Leia 2 briefings parecidos em `docs/BRIEFING_*.md` e siga o mesmo formato. Bons modelos:
-   `BRIEFING_RONNIE_SENTADO.md` (sprite com 2 quadros), `BRIEFING_ACOES_4Q.md` (folhas de animação, uma por vez),
-   `BRIEFING_INSPECAO_LUPA.md` (várias folhas), `BRIEFING_CENAS.md` (ilustrações).
+2. Leia `docs/GUIA_DE_ESTILO_ARTE.md` (o padrão: tamanho do pixel, contorno, paleta, fichas dos personagens) e os
+   briefings que estão em `docs/BRIEFING_*.md`, e siga o mesmo formato. Bons modelos:
+   `BRIEFING_RONNIE_SENTADO.md` (sprite com 2 quadros) e `BRIEFING_CENAS_PIXEL.md` (cenas com quadros de animação).
+   Os briefings antigos, já entregues, estão no histórico do git (`git log --diff-filter=D -- docs/`).
 3. Confira o que já existe antes de dizer que falta: `git log --oneline -15`, `docs/ROADMAP.md` e a pasta
    `assets/png/`. Nunca peça de novo uma arte que já está no jogo.
 4. Veja a arte aprovada que vai de referência (abra os PNGs com Read) para descrever cores, roupa e escala certas.
