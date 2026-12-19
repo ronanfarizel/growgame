@@ -20,7 +20,7 @@ from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
 SLOT = {"mao": 1, "regador": 2, "terra": 3, "adubo": 4, "prensado": 5,
         "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8}
-RESERVA = 30           # o guia só sugere melhorias se sobrar isso (terra + motoboy)
+RESERVA = 30           # o guia só sugere a lâmpada se sobrar isso
 
 
 @dataclass
@@ -286,12 +286,12 @@ def _melhorar(world) -> Objetivo | None:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
     nxt = world.lamp_level + 1
-    if nxt in LAMPS and not _pending(world, "lampada") and money >= LAMPS[nxt]["preco"] + RESERVA:
+    if nxt in LAMPS and len(world.pots) >= 3 and not _pending(world, "lampada") and money >= LAMPS[nxt]["preco"] + RESERVA:
         return Objetivo("lampada", f"Dá pra comprar a {LAMPS[nxt]['nome']}: mais luz, cor melhor (Loja, Grow)", "pc",
                         app="loja", itens=("lampada",))
     if len(world.pots) + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
-            and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE + RESERVA \
-            and (len(world.pots) < 2 or world.lamp_level >= 1):      # com 2 vasos, junta pra HPS antes do 3º
+            and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE \
+            and (len(world.pots) < 3 or world.lamp_level >= 1):      # com 3 vasos, junta pra HPS antes do 4º
         return Objetivo("mais_vaso", "Mais um vaso = mais colheita: compre vaso e terra na Loja", "pc", app="loja",
                         itens=("vaso", "terra"))
     return None
@@ -336,8 +336,8 @@ METAS = [
     (3, "dois_vasos", "Ter 2 vasos", lambda w: len(w.pots) >= 2),
     (4, "vendas", "Fazer 3 vendas para clientes", lambda w: w.stats["vendas"] >= 3),
     (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
-    (6, "lampada", "Instalar a HPS", lambda w: w.lamp_level >= 1),
-    (7, "faturar", "Faturar $ 400 em vendas", lambda w: w.stats["faturado"] >= 400),
+    (6, "faturar", "Faturar $ 400 em vendas", lambda w: w.stats["faturado"] >= 400),
+    (7, "tres_vasos", "Ter 3 vasos", lambda w: len(w.pots) >= 3),
 ]
 
 
@@ -364,4 +364,5 @@ def meta_atual(world) -> tuple[int, str, bool] | None:
 
 
 def metas_feitas(world) -> int:
-    return len(world.stats.get("metas", []))
+    feitas = world.stats.get("metas", [])                    # save antigo pode ter meta que já saiu
+    return sum(1 for _d, mid, _t, _ok in METAS if mid in feitas)

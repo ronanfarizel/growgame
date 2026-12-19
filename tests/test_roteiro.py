@@ -297,3 +297,24 @@ def test_dinheiro_da_conversa_na_porta_vira_aviso():
         gs.update(1 / 60)
         vistos.add(gs.banner)
     assert any("40" in v for v in vistos), vistos
+
+
+def test_meta_do_3o_vaso_no_lugar_da_hps():
+    """O 3º vaso vem antes da HPS no guia; meta antiga guardada no save não conta a mais."""
+    from game import guia
+    from game.config import POT_PRICE, POT_SLOTS, TERRA_PRICE
+    from game.world import Pot
+    ids = [m[1] for m in guia.METAS]
+    assert ids[-1] == "tres_vasos" and "lampada" not in ids
+    w = World()
+    w.roteiro = roteiro.done_state()
+    w.stats["colheitas"], w.inv.tesoura = 1, True
+    while len(w.pots) < 2:
+        w.pots.append(Pot(*POT_SLOTS[len(w.pots)]))
+    w.inv.terra, w.inv.seeds["rapida"] = 2, 2
+    w.inv.money = guia.reserva(w) + POT_PRICE + TERRA_PRICE
+    assert guia._melhorar(w).id == "mais_vaso"
+    w.inv.money = 2000
+    assert guia._melhorar(w).id == "mais_vaso"          # mesmo rico, primeiro o vaso
+    w.stats["metas"] = ["lampada", "plantar"]
+    assert guia.metas_feitas(w) == 1
