@@ -3,7 +3,7 @@
 Python puro (sem pygame). Estado em world.contatos[id]:
 - chat: [[hora absoluta, quem, texto]] (quem = "eu", "ele" ou "info"), como as conversas de pedido;
 - lido: quantas mensagens já foram vistas;
-- fila: o que o contato ainda vai "digitar". O PC mostra uma por vez, com TYPING_SECONDS de intervalo e um
+- fila: o que o contato ainda vai "digitar". O PC mostra uma por vez, com segundos(...) de intervalo e um
   "digitando..." (game/pc.py). Entradas especiais da fila rodam na hora em que chegam:
   ["show", id] mostra outro contato, ["dica", título, texto] abre uma dica na tela, ["fim", flag] marca um passo
   do roteiro (game/roteiro.py);
@@ -13,7 +13,7 @@ O que o Ronnie pode mandar para cada um depende do roteiro: options() e send() p
 """
 from __future__ import annotations
 
-TYPING_SECONDS = 1.0
+TYPING_MIN, TYPING_LETRA, TYPING_MAX = 1.2, 0.03, 4.0    # segundos: base + por letra, até o teto
 
 INFO = {
     "vitin": {"nome": "Vitin", "cor": "#5a7a2a", "sub": "parceiro dos tempos do atacadão"},
@@ -77,6 +77,12 @@ def _run(world, entry: list) -> bool:
         roteiro.flag(world, entry[1])
         return False
     return True
+
+
+def segundos(world, cid: str) -> float:
+    """Quanto o contato demora "digitando" a próxima mensagem: mensagem longa demora mais (e dá para ler a anterior)."""
+    txt = next((e[1] for e in world.contatos[cid]["fila"] if e[0] in ("ele", "info")), None)
+    return 0.4 if txt is None else min(TYPING_MAX, TYPING_MIN + TYPING_LETRA * len(txt))
 
 
 def pop(world, cid: str) -> bool:

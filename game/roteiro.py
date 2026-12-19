@@ -207,6 +207,8 @@ def _enter(world, eid: str) -> None:
         world.stats.setdefault("dicas", []).extend([list(DICA_TERRA), list(DICA_ZIP)])
     elif eid == "demissao":
         r["cenas"].append("demissao")
+    elif eid == "vaso2":
+        world.events.append("App novo no PC: Vitrine. Anuncie o que embalou e o DarkChat começa a pedir.")
     elif eid == "livre":
         world.stats["roteiro_fim"] = world.clock.dia
 
@@ -253,7 +255,7 @@ def skip_to(world, abs_hour: int, minute: int = 0) -> None:
     target = abs_hour * 60 + minute
     now = world.abs_hour * 60 + world.clock.minutes % 60
     if target > now:
-        world.update((target - now) / GAME_MINUTES_PER_SECOND, 1)
+        world.update((target - now + 0.001) / GAME_MINUTES_PER_SECOND, 1)      # folga: não parar em 06:59
 
 
 def skip_minutes(world, minutes: int) -> None:
@@ -276,7 +278,8 @@ def pode_dormir(world) -> tuple[bool, str]:
 
 
 def dormir(world) -> str:
-    """Dorme até as 7h do dia seguinte (de madrugada, até as 7h de hoje). Roda todas as horas no caminho."""
+    """Dorme até as 7h do dia seguinte (de madrugada, até as 7h de hoje). Roda todas as horas no caminho.
+    Nos dias 1 e 2 ele acorda às 8h, com o Antonio batendo na porta."""
     from game.config import FIM_DO_DIA
     ok, why = pode_dormir(world)
     if not ok:
@@ -284,7 +287,7 @@ def dormir(world) -> str:
     day = world.clock.day + (1 if world.clock.hour > FIM_DO_DIA else 0)
     world.dormindo = True                 # celular no silencioso: não chega pedido novo enquanto ele dorme
     try:
-        skip_to(world, day * 24 + 7)
+        skip_to(world, day * 24 + (8 if etapa(world) in ("dormir0", "dormir1") else 7))
     finally:
         world.dormindo = False
     world.stats["dormiu"] = world.stats.get("dormiu", 0) + 1
@@ -436,17 +439,21 @@ def _tutorial(world) -> None:
             world.stats.setdefault("dicas", []).append([titulo, texto])
 
 
-ACELERA = 6           # nas esperas do tutorial (planta crescendo) o tempo corre 6x
+ACELERA = 12          # roteiro (dias 0 a 3): quando só dá para esperar, o tempo corre 12x
+ACELERA_LIVRE = 6     # dali em diante (2º vaso, pedidos, planta crescendo): 6x
 
 
 def acelera(world) -> int:
-    """Quanto o tempo corre mais rápido agora: nas esperas da planta dos dias 1 e 2 (sem pedido esperando)."""
-    if etapa(world) not in ("crescer1", "crescer2") or world.pending_encounter:
+    """Quanto o tempo corre mais rápido agora: só quando o guia diz que não há nada a fazer além de esperar
+    (ninguém na porta, nenhum pedido sem resposta)."""
+    if world.pending_encounter:
         return 1
     if any(o.status == "novo" for o in world.market.orders):
         return 1
     from game import guia
-    return ACELERA if guia.atual(world).espera else 1
+    if not guia.atual(world).espera:
+        return 1
+    return ACELERA_LIVRE if livre(world) or etapa(world) in ABERTAS else ACELERA
 
 
 def tick(world, now: int) -> list[str]:
@@ -491,6 +498,8 @@ def missao(world):
     O = guia.Objetivo
     if e in ("intro", "marta"):                     # cartões de abertura e a Dona Marta na porta
         return O(e, "Bateram na porta" if e == "marta" else "Fim do expediente", espera=True)
+    if e == "demissao":
+        return O(e, "Segunda-feira: hora de ir trabalhar", espera=True)
     if not titulo:
         return None
     if e in ("pc_vitin", "pc_antonio", "atrav_intro"):

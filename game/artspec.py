@@ -56,11 +56,11 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/lupa", (288, 288), "lupa com cabo (vidro transparente de raio 80, centro em 112,112)"),
     (r"retratos/(?:eu|motoboy|vizinha|comprador)(?:_(?:neutro|desconfiado|sem_graca|negociando|rindo|esperta|brava|feliz))?",
      (160, 224), "retrato do diálogo: meio corpo com gesto, olhando para a direita"),
-    (r"retratos/(?:eu|motoboy|vizinha|comprador)_anim", (640, 448),
+    (r"retratos/(?:eu|motoboy|vizinha|comprador|atravessador)_anim", (640, 448),
      "retrato animado: 4x2 quadros de 160x224 (tools/retrato_anim.py gera junto o .json)"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
-    (r"cenas/(?:elevador|(?:atacadao|contas)_[01]|sementes(?:_ideia)?|onibus_(?:[01]|olhos)|demissao_(?:gerente|envelope|abatido))", (640, 360),
+    (r"cenas/(?:elevador|(?:atacadao|contas)_[01]|sementes(?:_ideia)?|cama_desarrumada|onibus_(?:[01]|olhos)|demissao_(?:gerente|envelope|abatido))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),
     (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "fim da demo (ainda sem uso no jogo)"),
 ]

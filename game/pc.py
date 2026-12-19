@@ -136,7 +136,7 @@ class PCScene(Scene):
         self.sel_icon = 0
         self.sel = 0
         self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou do contato)
-        self.type_t = 0.0                        # relógio da digitação dos contatos (1 mensagem por segundo)
+        self.type_t = 0.0                        # relógio da digitação dos contatos (contatos.segundos)
         self.video_t = 0.0
         self.cat = SHOP_CATS[0][0]              # aba da Loja
         self.tab_rects: list[pygame.Rect] = []
@@ -250,7 +250,11 @@ class PCScene(Scene):
             elif k in (pygame.K_s, pygame.K_DOWN, pygame.K_d, pygame.K_RIGHT):
                 self.move(1)
             elif k in (pygame.K_RETURN, pygame.K_e, pygame.K_SPACE):
-                self.activate()
+                if self.app == "papo" and self.detail in contatos.ORDEM and contatos.typing(self.world, self.detail) \
+                        and self.type_t > 0.4:
+                    self.type_t = contatos.TYPING_MAX     # com pressa: a próxima mensagem chega já
+                else:
+                    self.activate()
         elif ev.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN) and not self.booting():
             p = self._to_screen(self.game.to_hud(ev.pos))
             if p is None:
@@ -366,16 +370,16 @@ class PCScene(Scene):
     def update(self, dt: float) -> None:
         self.t += dt
         w = self.world
-        self.type_t += dt                       # os contatos "digitam": uma mensagem por segundo
-        if self.type_t >= contatos.TYPING_SECONDS:
+        visiveis = contatos.visible(w)          # os contatos "digitam": uma mensagem por vez, no tempo do texto
+        cid = next((c for c in visiveis + [c for c in contatos.ORDEM if c not in visiveis]
+                    if contatos.get(w, c)["fila"]), None)
+        self.type_t = self.type_t + dt if cid else 0.0
+        if cid and self.type_t >= contatos.segundos(w, cid):
             self.type_t = 0.0
-            for cid in contatos.visible(w) + [c for c in contatos.ORDEM if c not in contatos.visible(w)]:
-                if contatos.typing(w, cid) or contatos.get(w, cid)["fila"]:
-                    if contatos.pop(w, cid):
-                        sons.play("chat")
-                        if self.detail == cid:
-                            contatos.get(w, cid)["lido"] = len(contatos.get(w, cid)["chat"])
-                    break
+            if contatos.pop(w, cid):
+                sons.play("chat")
+                if self.detail == cid:
+                    contatos.get(w, cid)["lido"] = len(contatos.get(w, cid)["chat"])
             roteiro.check(w)
         if self.app == "videos" and not self.booting():
             self.video_t += dt
@@ -552,6 +556,8 @@ class PCScene(Scene):
         if self.detail is not None:
             items = self.items()
             if not items:
+                if self.detail in contatos.ORDEM and contatos.typing(self.world, self.detail):
+                    return "E: próxima mensagem · Esc: voltar às conversas"
                 return "Esc: voltar às conversas"
             it = items[min(self.sel, len(items) - 1)]
             return f"Não dá: {it['why']}" if not it["ok"] else "E: responder · Esc: voltar às conversas"

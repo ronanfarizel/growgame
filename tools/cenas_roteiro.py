@@ -32,6 +32,7 @@ CENAS = {
     "cena08_01_onibus_exausto": "onibus_0",          # _0 e _1 alternam: ele bufa
     "cena08_02_onibus_bufando": "onibus_1",
     "cena08_03_onibus_olhos_fechados": "onibus_olhos",
+    "cena10_01_cama_desarrumada": "cama_desarrumada",
     "cena09_01_demissao_gerente_a": "demissao_gerente",
     "cena09_02_demissao_envelope_b": "demissao_envelope",
     "cena09_03_demissao_abatido_c": "demissao_abatido",
@@ -66,6 +67,8 @@ def main() -> None:
     pygame.init()
     pygame.display.set_mode((1, 1))
     for origem, nome in CENAS.items():
+        if not (pasta / f"{origem}.png").exists():       # cada zip traz só uma parte
+            continue
         img = pygame.image.load(str(pasta / f"{origem}.png")).convert()
         r = dentro_da_moldura(img)
         pygame.image.save(to_16x9(img, r, INTRO_SIZE), str(ASSETS / "png" / "cenas" / f"{nome}.png"))

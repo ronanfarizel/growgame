@@ -81,7 +81,8 @@ class GameScene(Scene):
         self.floaters: list[ui.Floater] = []
         self.banner = ""
         self.banner_t = 0.0
-        self.banner_queue: list[str] = []      # avisos da Feira e do correio, um de cada vez
+        self.banner_queue: list[tuple[float, str, str]] = []   # avisos (quando, tipo, texto), um de cada vez
+        self.banner_etapa = None              # etapa da "Missão nova" que está na tela (some se ela mudou)
         self.show_help = False
         self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
         self._bubbles: list[tuple[str, int, int]] = []
@@ -97,12 +98,28 @@ class GameScene(Scene):
 
     @property
     def speed(self) -> int:
-        return max(SPEEDS[self.speed_i], roteiro.acelera(self.world))
+        ocupado = self.door is not None or self.busy()         # porta abrindo ou gesto: tempo normal
+        return max(SPEEDS[self.speed_i], 1 if ocupado else roteiro.acelera(self.world))
+
+    AVISO_VELHO = 6.0        # segundos que um aviso espera na fila antes de perder a graça
+
+    def avisar(self, txt: str, tipo: str = "evento") -> None:
+        """Põe um aviso na fila, na ordem em que as coisas aconteceram. Missão nova substitui a anterior."""
+        if txt.startswith("Bateram na porta"):
+            return                                   # a porta já toca e abre na hora
+        if tipo == "missao":
+            tipo = roteiro.etapa(self.world)
+            self.banner_queue = [b for b in self.banner_queue if b[1] in ("evento", "meta")]
+        self.banner_queue.append((self.t, tipo, txt))
+
+    def limpar_avisos(self) -> None:
+        """Uma cena vai cobrir o quarto: o que estava na faixa não volta depois dela."""
+        self.banner, self.banner_t, self.banner_etapa = "", 0.0, None
 
     def say(self, msg: str) -> None:
         """Mensagem geral (salvar, carregar, velocidade) numa faixa no alto da tela."""
         if msg:
-            self.banner, self.banner_t = msg, 2.2
+            self.banner, self.banner_t, self.banner_etapa = msg, 2.2, None
 
     def float_at(self, msg: str, gx: float, gy: float, lift: int = 56) -> None:
         """Texto que sobe a partir de um ponto do cômodo e some."""
@@ -238,6 +255,9 @@ class GameScene(Scene):
 
     def _open_dialog(self, enc) -> None:
         from game.dialogo import DialogScene
+        self.limpar_avisos()
+        if enc.kind == "entrega":                        # o Antonio já diz na porta o que trouxe
+            self.banner_queue = [b for b in self.banner_queue if not b[2].startswith("Antonio entregou")]
         self.game.push(DialogScene(self.game, self, enc))
 
     def _door_step(self, dt: float) -> bool:
@@ -254,6 +274,7 @@ class GameScene(Scene):
             return True
         if phase == "aberta":                             # a conversa acabou: fecha
             self.door = ["fechando", 0.0, None]
+            roteiro.check(self.world)                     # a conversa pode ter cumprido a missão
             return False
         self.door[1] = t + dt
         if self.door[1] >= self.DOOR_STEP * last:
@@ -438,7 +459,8 @@ class GameScene(Scene):
                 self.play("comemora", dur=1.2)
             for name in dict.fromkeys(sons.for_message(e) for e in self.world.events):
                 sons.play(name)
-            self.banner_queue += self.world.events
+            for e in self.world.events:
+                self.avisar(e)
             self.world.events.clear()
         self._guia_step(dt)
         heat = self.world.market.heat
@@ -487,9 +509,17 @@ class GameScene(Scene):
             self.banner_t -= dt
             if self.banner_t <= 0:
                 self.banner = ""
-        if self.banner_t <= 0 and self.banner_queue:
-            self.banner = self.banner_queue.pop(0)
-            self.banner_t = 3.0 if not self.banner_queue else 1.4    # com fila, passa mais rápido
+        etapa = roteiro.etapa(self.world)
+        if self.banner_etapa not in (None, etapa):               # a missão do aviso já passou
+            self.banner, self.banner_t, self.banner_etapa = "", 0.0, None
+        while self.banner_t <= 0 and self.banner_queue:
+            nasceu, tipo, txt = self.banner_queue.pop(0)
+            if (tipo == "evento" and self.t - nasceu > self.AVISO_VELHO) or (tipo not in ("evento", "meta", etapa)):
+                continue                                         # ficou velho na fila: não mostra fora de hora
+            if txt.startswith("Mensagem nova") and not any(o.status == "novo" for o in self.world.market.orders):
+                continue                                         # já respondeu
+            self.banner, self.banner_etapa = txt, tipo if tipo == etapa else None
+            self.banner_t = 3.0 if not self.banner_queue else 2.0
 
     # ---------- roteiro (game/roteiro.py) ----------
     def pensar(self, falas: list[str], img: str = "_", titulo: str = "", on_done=None) -> None:
@@ -510,12 +540,13 @@ class GameScene(Scene):
         r = w.roteiro
         nova = roteiro.nova_missao(w)
         if nova:
-            self.banner_queue.insert(0, f"Missão nova: {nova[0]} · {nova[1]}")
+            self.avisar(f"Missão nova: {nova[0]} · {nova[1]}", "missao")
             sons.play("meta")
         cid = roteiro.cena_atual(w)
         if cid:
             from game.historia import HistoriaScene
             self.held.clear()
+            self.limpar_avisos()
             self.game.push(HistoriaScene(self.game, self, roteiro.cartoes(w, cid),
                                          on_done=lambda c=cid: roteiro.cena_vista(self.world, c)))
             return True
@@ -544,7 +575,7 @@ class GameScene(Scene):
     def _guia_step(self, dt: float) -> None:
         """Metas cumpridas viram aviso com som; objetivo novo faz o cartão piscar."""
         for txt in guia.check_metas(self.world):
-            self.banner_queue.insert(0, f"✓ Meta cumprida: {txt}")
+            self.avisar(f"✓ Meta cumprida: {txt}", "meta")
             sons.play("meta")
         obj = guia.atual(self.world)
         if obj.id != self.guia_id:

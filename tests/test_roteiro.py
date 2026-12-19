@@ -90,7 +90,7 @@ def dia0(w):
     roteiro.check(w)
     assert roteiro.etapa(w) == "dormir0"
     roteiro.dormir(w)
-    assert w.clock.day == 1 and w.clock.hour == 7
+    assert w.clock.day == 1 and w.clock.hour == 8 and w.pending_encounter == "entrega"   # acorda com a batida
 
 
 def dia1(w):
@@ -246,3 +246,54 @@ def test_todos_os_cartoes_da_historia_tem_arte():
     for cid in roteiro.CENAS:
         for img, _fala in roteiro.CENAS[cid]:
             assert img and ((base / f"{img}.png").exists() or (base / f"{img}_0.png").exists()), (cid, img)
+
+
+def test_chat_no_ritmo_de_quem_digita():
+    """Mensagem longa demora mais que curta; nada chega na mesma hora em que o Ronnie manda."""
+    w = World()
+    contatos.ele(w, "vitin", "Oi.")
+    curta = contatos.segundos(w, "vitin")
+    contatos.flush(w)
+    contatos.ele(w, "vitin", "x" * 70)
+    assert 1.2 <= curta < contatos.segundos(w, "vitin") <= contatos.TYPING_MAX
+
+
+def test_primeiro_cliente_do_darkchat_e_o_vitin():
+    from game import orders
+    w = World()
+    w.roteiro["etapa"] = "vaso2"
+    w.roteiro["flags"].append("demissao")
+    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2, "emb": 10}]
+    w.market.anuncios = [["rapida", 2]]
+    for h in range(24):
+        orders.tick(w, 3 * 24 + h)
+    assert not w.market.orders
+
+
+def test_avisos_na_ordem_e_sem_missao_velha():
+    from main import Game
+    gs = Game(headless=True).scenes[0]
+    gs.banner_queue.clear()
+    gs.avisar("Missão nova: velha", "missao")
+    gs.avisar("primeiro")
+    gs.avisar("Bateram na porta.")
+    gs.avisar("Missão nova: atual", "missao")
+    assert [b[2] for b in gs.banner_queue] == ["primeiro", "Missão nova: atual"]
+
+
+def test_dinheiro_da_conversa_na_porta_vira_aviso():
+    """O "$ -70" do diálogo entra na mesma fila de avisos e aparece no quarto sem quebrar nada."""
+    from main import Game
+    from game.dialogo import DialogScene
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.world.roteiro = roteiro.done_state()
+    d = DialogScene(g, gs, encounters.Encounter("x", "X", "motoboy", []))
+    gs.world.inv.money += 40
+    g.push(d)
+    d.finish()
+    vistos = set()
+    for _ in range(240):
+        gs.update(1 / 60)
+        vistos.add(gs.banner)
+    assert any("40" in v for v in vistos), vistos

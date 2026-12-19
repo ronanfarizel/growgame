@@ -3,7 +3,7 @@ r"""Converte uma folha 4x2 gerada por IA no retrato animado do diálogo (mesmo m
 Uso:
     .venv\Scripts\python tools\retrato_anim.py <folha.png> <nome> [--corte 0.90] [--margem 8] [--tolerancia 24]
 
-<nome> é o dono do retrato no jogo: eu, motoboy, vizinha ou comprador.
+<nome> é o dono do retrato no jogo: eu, motoboy, vizinha, comprador ou atravessador.
 Gera assets/png/retratos/<nome>_anim.png (4x2 quadros de 160x224) e <nome>_anim.json (quadros + animações).
 
 O que faz, por quadro da grade:
@@ -32,6 +32,9 @@ from game.config import ASSETS  # noqa: E402
 from game.retratos import SIZE, ANIM_FRAMES, ANIMATIONS  # noqa: E402
 
 COLS, ROWS = 4, 2
+# No quadro 0 do Atravessador ele está sem o cigarro: fica sempre no 1 para o cigarro não piscar na mão.
+POR_NOME = {"atravessador": {"idle": {"frames": [1], "ms": 450, "loop": True},
+                             "talk": {"frames": [1, 3], "ms": 140, "loop": True}}}
 
 
 def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
@@ -135,7 +138,7 @@ def build(src: Path, name: str, cut: float = 0.90, tol: int = 24, out_dir: Path 
     png, js = out_dir / f"{name}_anim.png", out_dir / f"{name}_anim.json"
     pygame.image.save(out, str(png))
     js.write_text(json.dumps({"image": png.name, "frameWidth": SIZE[0], "frameHeight": SIZE[1],
-                              "frames": frames, "animations": ANIMATIONS}, indent=2, ensure_ascii=False),
+                              "frames": frames, "animations": {**ANIMATIONS, **POR_NOME.get(name, {})}}, indent=2, ensure_ascii=False),
                   encoding="utf-8")
     return png, js
 
@@ -143,7 +146,7 @@ def build(src: Path, name: str, cut: float = 0.90, tol: int = 24, out_dir: Path 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("folha", type=Path)
-    ap.add_argument("nome", choices=["eu", "motoboy", "vizinha", "comprador"])
+    ap.add_argument("nome", choices=["eu", "motoboy", "vizinha", "comprador", "atravessador"])
     ap.add_argument("--corte", type=float, default=0.90, help="parte útil da célula, sem o rótulo de baixo")
     ap.add_argument("--margem", type=int, default=8, help="pixels cortados em volta de cada célula (divisórias)")
     ap.add_argument("--tolerancia", type=int, default=24, help="o quanto uma cor pode variar e ainda ser fundo")

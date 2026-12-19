@@ -68,6 +68,8 @@ def atual(world) -> Objetivo:
     from game import roteiro
     if world.parado:
         return Objetivo("dormir", "Já são 5 da manhã: o dia só vira quando você dormir (cama)", "cama")
+    if world.pending_encounter:                            # primeiro a porta; depois o que chegou por ela
+        return Objetivo("porta_bate", "Bateram na porta", espera=True)
     if not roteiro.livre(world) and roteiro.etapa(world) not in roteiro.ABERTAS:   # dias 0-3: o roteiro manda
         obj = roteiro.missao(world)
         if obj is not None:
@@ -190,8 +192,8 @@ def _divida(world) -> Objetivo | None:
     sobra = world.inv.money - reserva(world)
     paga = round(min(valor, sobra), 2)
     if paga >= valor or paga >= 20:
-        txt = "Quite" if paga >= valor else f"Pague $ {paga:.0f} de"
-        return Objetivo("pagar", f"{txt} a fatura no Banco: $ {valor:.0f} hoje, $ {divida.amanha(world):.0f} amanhã",
+        txt = "Quite" if paga >= valor else f"Adiante $ {paga:.0f} d"
+        return Objetivo("pagar", f"{txt}{' ' if paga >= valor else ''}a fatura no Banco: $ {valor:.0f} hoje, $ {divida.amanha(world):.0f} amanhã",
                         "pc", app="banco", itens=(paga,))
     return None
 

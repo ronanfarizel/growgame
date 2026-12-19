@@ -439,7 +439,9 @@ def tick(world, now: int) -> list[str]:
             msgs.append(f"{o.buyer} recebeu e pagou: + $ {o.net:.0f}{fee}.")
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     ads = listed(world)                              # só chamam pelo que está anunciado na Vitrine
-    if ads and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
+    from game import roteiro
+    comecou = roteiro.livre(world) or roteiro.has(world, "vitin_pedido")     # o 1º cliente é o Vitin (dia 3)
+    if ads and comecou and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
             and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
         o = new_order(m, now, rnd, rnd.choice(ads))
         msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")

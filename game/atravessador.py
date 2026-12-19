@@ -57,9 +57,8 @@ def encounter(world):
     why = "" if inv.harvest else "gaveta vazia"
 
     def vender(w):
-        msg = sell(w)
+        sell(w)                                  # o "$ +100" já aparece no fim da conversa
         w.stats["atrav_vendas"] = w.stats.get("atrav_vendas", 0) + 1
-        w.events.append(msg)
         saco = (say("npc", "Joga tudo no saco grande do tijolinho que coube. Tô levando.", "neutro")
                 if w.stats["atrav_vendas"] == 1 else say("npc", "Fechado. Amanhã, se quiser, me chama.", "neutro"))
         return [saco, say("eu", "(Metade do preço... mas é dinheiro na mão.)", "sem_graca")]
@@ -68,8 +67,8 @@ def encounter(world):
         return [say("npc", "Me fez vir até aqui à toa. Hoje não volto mais.", "sem_graca")]
 
     preco = f"metade do preço: *$ {total:.0f}*" if inv.harvest else "nada aqui pra mim"
-    return Encounter(ID, contatos.nome(ID), "comprador", [
-        say("npc", "Sou eu. Rápido.", "neutro"),
+    return Encounter(ID, contatos.nome(ID), ID, [
+        say("npc", "Sou eu. Rápido.", "neutro", act="drag"),
         say("npc", f"Deixa eu ver... {grams:.0f} g. Pago {preco}." if inv.harvest else
                    "Cadê a mercadoria? Não tem nada aqui.", "neutro"),
         {"choices": [choice(f"Fechado: leva tudo (+$ {total:.0f})", vender, not why, why),

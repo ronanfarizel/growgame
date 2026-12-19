@@ -275,7 +275,7 @@ class World:
                     lot["ambar"] = True               # efeito pesado: a Dona Marta paga mais (game/encounters.py)
                 self.inv.harvest.append(lot)
                 self.stats["colheitas"] += 1
-                if self.stats["colheitas"] == 1:
+                if self.stats["colheitas"] == 1 and roteiro.livre(self):   # no roteiro o aviso é no dia 3
                     self.events.append("App novo no PC: Vitrine. Anuncie o que colheu e o DarkChat começa a pedir.")
                 if stars >= 3:
                     self.stats["colheu_azul"] = True

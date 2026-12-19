@@ -140,7 +140,7 @@ class DialogScene(Scene):
         if w.market.rep != rep:
             parts.append(f"Reputação {w.market.rep - rep:+d}")
         if parts:
-            self.gs.banner_queue.append(" · ".join(parts))
+            self.gs.avisar(" · ".join(parts))
         self.game.pop()
 
     def advance(self) -> None:
