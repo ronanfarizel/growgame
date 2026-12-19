@@ -1,4 +1,4 @@
-# GrowGame: o projeto hoje (17/12/2026)
+# GrowGame: o projeto hoje (19/12/2026)
 
 Leia este arquivo inteiro antes de mexer em qualquer coisa. As decisões de design e o motivo de cada uma estão em
 [DECISOES.md](DECISOES.md); o que falta fazer e quem está fazendo, em [ROADMAP.md](ROADMAP.md).
@@ -22,29 +22,31 @@ Teclas de debug: **F2** acelera o tempo (x1, x10, x60), **F5/F9** salva/carrega,
 A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada tag `demo-*` (ex.: `demo-v2`).
 
 ## Como se joga (estado atual)
-- **Começo:** $100, quarto 6x6, 1 vaso **vazio** embaixo da janela, 1 saco de terra vegetal, nada de prensado.
-- **Antonio (DarkChat):** a 1ª conversa já está aberta. O Ronnie pede um tijolinho; o Antonio tem um "de um cliente que
-  deu pra trás" por **$70**, entrega em 1 h e **bate na porta** (a porta abre, cena de diálogo, os dois se conhecem).
-  Sobram $30: dá só para o **adubo comum ($25)**.
-- **Prensado:** 3 pedaços. Dichavar um pedaço (fumar) solta 1–2 sementes do prensado.
-- **Vaso:** vem vazio. Põe **terra** (vegetal: 1 colheita, $15; super solo: 3 colheitas, $45), planta a semente,
-  **adubo** dura o ciclo inteiro (comum $25, premium $60 dura 3 ciclos).
-- **Ciclo de ~1 dia de jogo** (1 s real = 1 min de jogo): semente 2 h → muda 3 h → vega → pré-flora 3 h → flora → pronta
-  (12 h para colher antes de passar). Vega/flora por genética: Prensado 6/10 h, Rápida 5/8 h, Lenta 10/16 h.
-- **Água:** só **2 regas** por ciclo, ao entrar na vega e ao entrar na flora (a planta fica com sede nessas horas).
-- **Luz:** só a janela (12/12, 6h–18h, fraca) → HPS barata $90 (vem com timer) → LED $350.
-- **Qualidade em 4 cores:** a luz que mais iluminou a floração dá o teto: janela = **vermelha**, HPS = **verde**,
-  LED = **azul**. **Dourada só curando no varal.** Descuido (saúde média < 0,7, colher na mão sem tesoura, passar do
-  ponto) derruba 1 cor. Preço por cor: x0,6 / x1 / x1,5 / x2,2.
-- **Varal de cura:** item da Loja ($250), **trancado até a 1ª colheita azul**. Cada lote sobe **uma** cor só
-  (2/3/5 dias para vermelha/verde/azul subir).
-- **Vender:** pedidos chegam pelo DarkChat (9h–23h); responder com pronta entrega ou horário; o motoboy (Antonio)
-  leva por $12 em 1 h. Reputação (começa 15) traz mais e maiores pedidos; **calor** sobe a cada despacho e acima de 60
-  pode dar blitz. Mandar abaixo da cor pedida: o comprador aceita com 55/20/5% de chance (+ reputação + pressa).
-- **Loja (Correio Verde, PC):** abas **Agricultura** (sementes, adubos, zip lock, tesoura, varal) e **Grow** (vaso,
-  terras, lâmpadas). Tudo chega em 5 h.
-- **Encontros no quarto** (cena de diálogo com retratos): Dona Marta (com calor ≥ 35), comprador na porta (reputação
-  ≥ 25). A porta abre antes da conversa e fecha depois.
+- **Começo:** sexta-feira (dia 0), 19h, $ 70, quarto 6x6 sem vaso e sem terra. Os dias 0 a 3 seguem o roteiro
+  ([HISTORIA.md](HISTORIA.md), `game/roteiro.py`): uma missão por vez, sempre mostrada pelo guia.
+- **Tempo:** 1 s real = 3 min de jogo (1 dia = 8 min). Quando só dá para esperar, corre 12x no roteiro e 6x depois.
+  Acordado, o relógio para às 5h; **o dia só vira dormindo** (cama, a partir das 20h).
+- **Prensado:** 3 pedaços, trazidos pelo Antonio por $ 70. Dichavar um pedaço (fumar) solta 1–2 sementes.
+- **Vaso:** vem vazio. Terra vegetal ($ 25, 1 colheita) ou super solo ($ 70, 3 colheitas). O 1º vaso custa $ 25, os
+  outros $ 80; cabem 4.
+- **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. Adubo (comum $ 20, premium $ 50 para 3 ciclos)
+  faz crescer 1,25x mais rápido. Sede e falta de nutriente só atrasam.
+- **Rendimento fixo:** prensado 10 g, rápida 10 g, lenta 22 g. Só colhe com a **tesoura de poda** ($ 35).
+- **Qualidade em 5 cores** ($ por grama): vermelha 12, verde 20, azul 32, roxa 45, dourada 65. A luz da floração decide:
+  janela = verde, HPS ($ 250) = azul, LED ($ 900) = roxa. A lenta paga 1,3x.
+- **Varal de cura:** item da Loja ($ 300), trancado até a 1ª colheita azul. Cada lote sobe uma cor só; dourada só sai de
+  uma roxa.
+- **Embalar** (escrivaninha): 1 bud = 1 g = 1 zip lock (10 por $ 20). O cliente só compra embalado.
+- **Vender:**
+  - **DarkChat:** anuncie na **Vitrine**; chegam pedidos de 5 g ou mais, só do que está anunciado e embalado. O Antonio
+    entrega em 1 h e fica com $ 30. Reputação traz mais pedidos; calor acima de 60 pode dar blitz.
+  - **Atravessador Sinistro:** 1 vez por dia, leva tudo pela metade do preço.
+  - **Dona Marta:** o Ronnie vai até a porta e oferece 2 g (1 vez por dia). Paga em dobro pela flor âmbar.
+- **Loja (Correio Verde, PC):** abas Agricultura e Grow. O Antonio entrega em 4 h, das 8h às 21h.
+- **Cartão e Banco:** vaso, terra e tesoura do começo vão para a fatura. No dia 4 chega a carta do banco; a dívida sobe
+  10% por dia até ser paga no app Banco.
+- **Metas, uma por dia** (`METAS` em `game/guia.py`): tijolinho, plantar, embalar, 2 vasos, 3 vendas, quitar o cartão,
+  faturar $ 400, 3 vasos.
 - **Inspeção:** Q perto da planta (lupa: folha e bud/tricomas, diagnóstico); Q perto da janela (janela de perto, céu
   da hora do jogo em 8 horários, cortina balançando).
 - **Música:** o jogo toca o que estiver em `musica/` (fora do git e da demo). M liga/desliga, N pula.
@@ -61,18 +63,25 @@ Todos os números estão em `game/config.py` (fonte única do balanço).
 | `game/world.py` | estado do jogo: vasos, inventário, relógio, mercado; salva/carrega como dict |
 | `game/economy.py` | Loja (itens por aba), inventário, preços |
 | `game/orders.py` | pedidos do DarkChat, motoboy, reputação, calor |
-| `game/antonio.py` | começo do jogo com o Antonio (conversa e cena na porta) |
+| `game/roteiro.py` | **o roteiro dos dias 0 a 3**: etapas, missões, cartões da história, tutorial, dormir, tempo acelerado |
+| `game/guia.py` | o objetivo de agora e as metas de cada dia |
+| `game/contatos.py` | as conversas do DarkChat (Vitin, Antonio, Atravessador), com o tempo de digitação |
+| `game/antonio.py`, `game/atravessador.py` | as cenas dos dois na porta |
+| `game/divida.py` | a fatura do cartão |
+| `game/embalar.py` | a mesa de embalar |
+| `game/historia.py` | a tela dos cartões da história |
 | `game/encounters.py`, `game/dialogo.py` | encontros no quarto e a cena de diálogo com retratos |
 | `game/cure.py` | varal de cura |
 | `game/scenes.py` | a cena do quarto (desenho, jogador, ações, porta, feixe de sol) |
-| `game/pc.py` | o PC de tubo: DarkChat e Loja |
+| `game/pc.py` | o PC de tubo: DarkChat, Loja, Vitrine, Vídeos e Banco |
 | `game/inspecao.py`, `diagnose.py`, `inspect_art.py` | inspeção da planta com a lupa |
 | `game/janela.py` | janela de perto |
 | `game/procedural.py`, `sprites_gen.py` | arte provisória por código e montagem do quarto com a arte PNG |
 | `game/ui.py`, `hudart.py`, `pixfont.py` | HUD, hotbar, fonte pixel |
 | `game/artspec.py` | **nome e tamanho de toda a arte** (o conferidor e os testes usam) |
 | `game/demo.py` | corte e resumo da demo |
-| `game/musica.py` | música de fundo da pasta `musica/` |
+| `game/musica.py`, `game/sons.py` | música de fundo da pasta `musica/` e efeitos sonoros gerados por código |
+| `tools/bot_7dias.py`, `tools/ver_bot.py` | o bot que joga a demo inteira: sem janela (mede a economia) ou numa janela, para assistir |
 | `tools/*.py` | conversores das folhas do Gemini (um por entrega), conferidor, gerador do .exe |
 | `docs/BRIEFING_*.md` | pedidos de arte para o Gemini **ainda esperando a arte** (os entregues saem; ficam no histórico do git) |
 | `docs/GUIA_DE_ESTILO_ARTE.md` | o padrão da arte (pixel, contorno, paleta, fichas dos personagens) que todo briefing segue |
@@ -90,7 +99,8 @@ A arte é feita no **Gemini (gerador de imagem)**, nunca desenhada por código (
 Se um PNG faltar, o jogo cai na arte gerada por código: nada quebra.
 
 Arte que já é do Gemini: Ronnie do quarto (regata preta; andar, parado, fumar, reações, ações em 4 quadros),
-retratos animados (Ronnie, Dona Marta, Antonio, comprador), piso e paredes, móveis, plantas no vaso, janela grande
-(dia/noite), porta (4 quadros), janela de perto em 8 horários, 12 ícones da Loja, ícone do varal.
-**Ainda provisória** (antiga, por código): planta de perto, buds, folhas e lupa da inspeção; ícones dos apps do PC.
-Briefings prontos e ainda não entregues: INSPECAO_PLANTAS, INSPECAO_LUPA, JANELA_QUARTO, APPS_PC, CENAS.
+retratos animados (Ronnie, Dona Marta, Antonio, comprador, Atravessador), piso e paredes, móveis, mochila, plantas no
+vaso, janela grande (dia/noite), porta (4 quadros), janela de perto em 8 horários, planta de perto, buds, folhas e lupa,
+ícones da Loja e do PC, saquinhos da mesa de embalar e os cartões da história.
+**Ainda provisória:** o vídeo de cultivo (desenhado por código) e o Ronnie sentado (montagem).
+Briefing pronto e ainda não entregue: RONNIE_SENTADO.

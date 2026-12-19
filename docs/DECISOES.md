@@ -6,24 +6,37 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 ## Jogo
 - **O jogo é difícil e as coisas demoram a liberar.** Pouco dinheiro, pouca rep no começo, sem limite de pedidos
   abertos (a raridade vem da reputação). Na dúvida, mais lento e mais caro. (03/12, 17/12)
-- **Começa com $100 e sem prensado**; o prensado vem do Antonio pelo DarkChat (tijolinho $70) e sobra só para o adubo
-  comum. As falas da abertura são do Ronan: "Fala Antonio, tá com um tijolinho aí? Tô querendo dar uma relaxada esse
-  fim de semana" / "Cara, eu tenho um aqui comigo de um cliente que deu pra trás, vou repassar pra você". (17/12)
-- **Plantar e colher em ~1 dia de jogo**, para não ficar muito tempo parado só passando o tempo. (17/12)
-- **Rega só na mudança de fase** (ao entrar na vega e na flora); **um adubo dura o ciclo** (~100% dos nutrientes),
-  o premium dura 3 ciclos. (17/12)
-- **Vaso vem vazio**: terra vegetal (padrão, 1 colheita, já vem 1) e super solo premium (3 colheitas). (17/12)
-- **Loja em categorias**: Agricultura (adubo, tesoura, sementes...) e Grow (LED, vasos, terra). (17/12)
-- **Qualidade em 4 cores de estrela**: vermelha (janela, a pior), verde (padrão, HPS), azul (LED, excelente),
-  dourada (perfeita, só curando). (17/12)
-- **Varal de cura é um ITEM DA LOJA, não um objeto no quarto** (o Ronan foi enfático). Libera só depois da 1ª
-  colheita azul. **Cada lote sobe uma cor só, uma vez**: vermelha nunca chega a dourada. (17/12)
+- **Economia escassa, estilo tycoon, em que dá para sentir o progresso.** Começa com **$ 70**, exatamente o tijolinho.
+  Todo ciclo lucra, mesmo vendendo ao Atravessador. (18/12)
+- **Preço e gramas fixos.** Sem variação de mercado. Cada genética rende sempre o mesmo (prensado 10 g, rápida 10 g,
+  lenta 22 g). Crescer vem de mais vasos, luz melhor e varal. (18/12)
+- **Qualidade em 5 cores**: vermelha, verde, azul, roxa, dourada. **A cor vem da luz da floração**: janela = verde, HPS =
+  azul, LED = roxa. Descuido (sede, sem nutriente) só atrasa a planta. (18/12)
+- **Dourada só curando uma roxa no varal.** Cada lote sobe uma cor só, uma vez. O varal é um ITEM DA LOJA, não um objeto
+  no quarto (o Ronan foi enfático), e libera depois da 1ª colheita azul. (17/12, 18/12)
+- **Sem timer nem ciclo de luz.** A planta cresce só com o tempo. (18/12)
+- **Só colhe com a tesoura de poda.** (18/12)
+- **Na demo a planta não morre**; a regra de morte volta no dia 8. (18/12)
+- **Plantar e colher em menos de 1 dia de jogo** (prensado 12 h, rápida 10 h, lenta 20 h). (17/12, 18/12)
+- **Rega só na mudança de fase**, 2 vezes por ciclo. **Vaso vem vazio**: terra vegetal (1 colheita) ou super solo (3).
+  Adubo faz crescer mais rápido; o premium dura 3 ciclos. (17/12, 18/12)
+- **Loja em categorias**: Agricultura e Grow. (17/12)
+- **O dia só vira quando o Ronnie dorme.** Acordado, o relógio para às 5h, e a madrugada ainda conta como o dia
+  anterior. (18/12)
+- **O cartão de crédito é um desafio único, não uma mecânica recorrente.** Vaso, terra e tesoura dos dias 0 e 1 vão para
+  a fatura; a carta chega no dia 4 e a dívida sobe 10% por dia até quitar. (18/12)
+- **Antonio cobra $ 30 fixos por corrida**, descontados do que o cliente paga. **Pedido do DarkChat: no mínimo 5 g**, e
+  só do que está anunciado e embalado (1 bud = 1 g = 1 zip lock). (18/12)
+- **O Atravessador paga metade e só vem uma vez por dia.** (18/12)
+- **A Dona Marta nunca vem pedir**: o Ronnie nunca contou que vende. É ele que vai até a porta oferecer. (19/12)
+- **O jogo guia o jogador pelos diálogos dos dias 0 a 3**, e o tempo corre mais rápido quando só dá para esperar, para
+  não ficar massante. (19/12)
+- **As metas da demo acabam em "Ter 3 vasos"**; a HPS fica para depois, porque o dinheiro não chega. (19/12)
 - **O app de mensagens se chama DarkChat** (antes Papo, antes Feira). (17/12)
 - **Encontros presenciais** (gente que bate na porta) são cena de diálogo com retratos, estilo Dave the Diver; o
   DarkChat é texto. A porta abre antes da conversa. (03/12, 17/12)
-- O jogador se chama **Ronnie** ("Ronnie The Dealer"). Personagens e histórias: [HISTORIA.md](HISTORIA.md). Os 6
-  itens do fim da HISTORIA (salário/contas, Antonio +10% pago pelo cliente, cena do elevador da Marta, comprador na
-  porta como evento do fim da demo, introdução) **ainda precisam do OK do Ronan** antes de entrar.
+- O jogador se chama **Ronnie** ("Ronnie The Dealer"). Personagens, roteiro e ideias para depois:
+  [HISTORIA.md](HISTORIA.md).
 
 ## Arte
 - **Toda a arte é do Gemini (gerador de imagem).** Desenho por código não dá carisma: retratos feitos por código foram

@@ -1,6 +1,8 @@
 # História do GrowGame (base da demo)
 
-Escrita pelo Ronan em 16/12/2026. É a fonte para roteiros, diálogos e briefings de arte.
+Escrita pelo Ronan em 16/12/2026, com o roteiro dos dias 0 a 3 que ele escreveu em 18/12. É a fonte para roteiros,
+diálogos e briefings de arte. As falas completas estão no código: `game/roteiro.py` (etapas e cartões),
+`game/encounters.py` (porta) e `game/contatos.py` (DarkChat).
 
 ## Ronnie (o jogador)
 - É **estoquista num atacadão** (genérico, sem marca: escrever sempre "atacadão" em minúsculo), um emprego ruim; ganha um salário mínimo (uns **1000 moedas** por mês) e mora sozinho num apartamento simples e pequeno.
@@ -8,28 +10,42 @@ Escrita pelo Ronan em 16/12/2026. É a fonte para roteiros, diálogos e briefing
 - Com a frustração e o estresse do trabalho, começou a fumar maconha depois do serviço, e isso o ajudou muito a relaxar.
 - O salário vai quase todo em despesas. No fim do mês sobra pouco, só para o **prensadinho**.
 - Cansado de fumar coisa ruim, e vendo vídeos no YouTube, teve a ideia de plantar. Pegou as **sementes do prensado** e começou.
-- No começo era só para consumo próprio. Com o tempo pegou gosto pelo cultivo e viu uma oportunidade: repassar algumas poucas gramas do seu grow pequeno, dentro de casa, pela internet (a "dark web" do jogo é o app **Papo**).
+- No começo era só para consumo próprio. Com o tempo pegou gosto pelo cultivo e viu uma oportunidade: repassar algumas poucas gramas do seu grow pequeno, dentro de casa, pela internet (a "dark web" do jogo é o app **DarkChat**).
+
+- Na segunda-feira (dia 3) ele é **demitido do atacadão**. Sem salário, o grow passa a pagar as contas.
 
 ## Dona Marta (vizinha)
 - É uma senhora de uns 70 anos que mora no fim do corredor. Fuma cigarro, tem cabelo grisalho de senhora e está sempre de camisola e tem **muitos gatos**, tantos que chega a ser engraçado. É uma boa senhora.
-- Um dia, no elevador, comentou com o Ronnie que usa maconha para a dor nas costas.
-- Pode virar **amiga ou inimiga**.
-- Na conversa, o Ronnie diz que é **paciente medicinal** e oferece repassar algumas gramas para ela, por debaixo dos panos. Ela aceita de bom grado.
-- Enquanto o Ronnie ajuda, ela vai se abrindo e contando mais da própria história. (O aprofundamento fica para depois da demo.)
+- No dia 0 ela bate na porta: sente o "cheirinho herbal" todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
+- **Ela nunca vem pedir de novo, porque o Ronnie nunca contou que vende.** Quando tem flor, é ele que vai até a porta dela oferecer (a partir do dia 3).
+- Pode virar **amiga ou inimiga**. Enquanto o Ronnie ajuda, ela vai se abrindo e contando mais da própria história. (O aprofundamento fica para depois da demo.)
 
 ## Antonio (motoboy)
 - Cria de Curitiba: corta-vento branco, calça larga, óculos estilo juliete.
-- Trabalha com entregas, uma profissão sucateada, e faz um bico levando maconha junto com as encomendas: mistura as drogas com as entregas normais.
-- O Ronnie conheceu o Antonio por um antigo amigo do trabalho. É um cara de confiança: sempre que o Ronnie precisa, ele aparece.
-- Cobra **+10% da venda pela corrida**, e quem paga é o cliente.
+- Trabalha com entregas, uma profissão sucateada, e faz um bico levando maconha junto com as encomendas: mistura as drogas com as entregas normais. É ele também quem entrega as compras da Loja.
+- O Ronnie chega nele pelo **Vitin**, que passa o contato. É um cara de confiança: sempre que o Ronnie precisa, ele aparece.
+- Cobra **$ 30 fixos por corrida**, descontados do que o cliente paga (o Ronnie não adianta nada).
+
+## Vitin
+- Amigo que passa o contato do Antonio no dia 0 e vira o **primeiro cliente** do DarkChat no dia 3 (5 g).
+
+## Atravessador Sinistro
+- O Antonio apresenta no dia 1: um cara "meio sinistro", cheio de exigências.
+- Só dá para chamar **uma vez por dia**. Compra qualquer coisa, sempre pela **metade do preço**. É a saída de quem ainda não tem clientela.
 
 ## Comprador na porta
-- Aparece só **no fim da demo**, como um gancho: alguém descobriu onde o Ronnie mora.
+- Aparece **no fim da demo** (dia 7, às 18h), como um gancho: alguém descobriu onde o Ronnie mora.
 
-## O que isso muda no jogo (a fazer, com o OK do Ronan)
-1. **Nome:** o jogador se chama Ronnie (a plaquinha do diálogo já diz isso).
-2. **Salário e contas:** 1000 moedas por mês, com despesas fixas que comem quase tudo. Hoje o jogo não tem salário nem contas.
-3. **Antonio:** hoje a corrida custa $ 12 fixos e sai do bolso do Ronnie. Precisa virar +10% sobre o valor do pedido, pago pelo cliente.
-4. **Dona Marta:** o roteiro precisa da cena do elevador e da fala do "paciente medicinal". A aliança dela deve abrir conversas novas aos poucos.
-5. **Comprador na porta:** sai do sorteio por reputação e vira o evento do fim da demo (por exemplo, no dia 7).
-6. **Introdução:** uma cena curta no começo da demo contando quem é o Ronnie (trabalho, prensado, a ideia de plantar).
+## Roteiro dia a dia
+| Dia | O que acontece |
+|---|---|
+| **0 · Sexta** | Fim do expediente no atacadão, 3 horas de ônibus, o elevador. A Dona Marta bate na porta. No PC: Vitin, depois Antonio, que traz o tijolinho ($ 70). O Ronnie fuma na janela, vê as sementes, assiste aos vídeos de cultivo e decide plantar: vaso e terra **no cartão**. Dorme. |
+| **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Tutorial do cultivo em 5 cartões (fases, água, nutriente, luz e cor, tricomas). A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
+| **2 · Domingo** | Chega a tesoura. Primeira colheita (10 g verdes), vendida ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
+| **3 · Segunda** | Demitido do atacadão. Volta para casa às 13h: agora o grow paga as contas. Abre a Vitrine, o Vitin faz o primeiro pedido e a Dona Marta pode virar cliente. Missão: 2º vaso. |
+| **4 · Terça** | Carta do banco por baixo da porta: a fatura fechou e sobe **10% por dia** até ser paga no app Banco. |
+| **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. |
+
+## Depois da demo (ideias do Ronan, ainda não fazer)
+- **Gancho do fim da demo:** o último objetivo é **"Compre um grow"**. Daí entram a tenda e os equipamentos.
+- **Corredor jogável** até a porta da Dona Marta. Por enquanto é só uma opção na porta do quarto.

@@ -59,7 +59,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
      (160, 224), "retrato do diálogo: meio corpo com gesto, olhando para a direita"),
     (r"retratos/(?:eu|motoboy|vizinha|comprador|atravessador)_anim", (640, 448),
      "retrato animado: 4x2 quadros de 160x224 (tools/retrato_anim.py gera junto o .json)"),
-    (r"inspecao/saco_aberto", (28, 36), "mesa de embalar: zip lock aberto"),
+    (r"inspecao/saco_aberto", (29, 36), "mesa de embalar: zip lock aberto"),
     (r"inspecao/saco_fechado", (29, 35), "mesa de embalar: zip lock fechado com 1 g"),
     (r"inspecao/bud_mesa", (15, 16), "mesa de embalar: bud de 1 g"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),

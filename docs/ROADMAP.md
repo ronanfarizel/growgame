@@ -5,26 +5,39 @@ Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md)
 
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:
-- [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo (o "deu pau a demo" antigo nunca foi achado).
-- [ ] Introdução curta antes do Antonio (quem é o Ronnie). Arte pronta em `cenas/intro_0..3`. *Precisa do OK do Ronan (HISTORIA.md).*
-- [ ] Comprador na porta vira o evento do fim da demo (dia 7). Arte pronta em `cenas/fim_demo`. *Precisa do OK do Ronan.*
-- [ ] Antonio cobra +10% do pedido, pago pelo cliente (hoje $12 fixo do bolso do Ronnie). *Precisa do OK do Ronan.*
-- [ ] Efeitos sonoros (porta, rega, DarkChat, moeda) e uma música original.
+- [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo, com uma pessoa jogando. (O bot já termina pelo código.)
+- [x] Introdução curta: atacadão, ônibus, elevador (19/12).
+- [x] Comprador na porta como evento do dia 7 (18/12). A arte `cenas/fim_demo` ainda não é usada.
+- [x] Corrida do Antonio: $ 30 fixos, descontados do pagamento do cliente (18/12).
+- [x] Efeitos sonoros (18/12).
+- [ ] Vídeo de cultivo de verdade, gravado pelo Ronan (`assets/video/cultivo`). Hoje é um provisório desenhado por código.
+- [ ] Uma música original.
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
-- [ ] CENAS_PIXEL v3 → 16 imagens (intro_1a..4c, elevador, fim_demo_a/b): pixel art, só o Ronnie animado, cena 3 vista de dentro do quarto
 - [ ] RONNIE_SENTADO v3 → `ronnie_sentado.png` (sprite de costas, pixel dos sprites; hoje é a montagem)
+- O briefing CENAS_PIXEL ficou sem uso: a abertura agora usa as cenas novas do roteiro.
+- Já entregue e sem uso no jogo: o Ronnie na janela, o fim da demo no elevador e o PC visto de costas.
 - Padrão de tudo: `docs/GUIA_DE_ESTILO_ARTE.md` (pacote `growgame_gemini_padrao.zip` com as referências)
 
-## Código (depois da demo ou se sobrar tempo)
-- [ ] Colheita pela lupa: tricomas leitosos = melhor; cedo rende menos; âmbar vira outro produto.
-- [ ] Pragas: umidade alta traz ácaro, fungo, mofo (arte no briefing da lupa).
-- [ ] Salário de 1000/mês e contas fixas (HISTORIA.md). *Precisa do OK e dos valores.*
-- [ ] Dona Marta: cena do elevador e "paciente medicinal" (arte no briefing CENAS). *Precisa do OK.*
-- [ ] Ideias em aberto (Ronan decide): tenda de cultivo, segunda sala (`assets/alternativas/sala_cultivo/`).
+## Depois da demo
+- [ ] Gancho do fim: último objetivo "Compre um grow", que abre a tenda e os equipamentos. *Ideia do Ronan (19/12): ainda não fazer.*
+- [ ] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.*
+- [ ] HPS como objetivo: na demo o dinheiro não chega.
+- [ ] Pragas: umidade alta traz ácaro, fungo, mofo. Só praga com descuido derruba a cor e tira grama; a planta da janela sofre mais. A arte das folhas já existe.
+- [ ] Compradores de 1 g batendo na porta.
+- [ ] Dona Marta: aliança que abre conversas novas aos poucos.
 
 ## Feito
+- 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
+- 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
+  Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.
+- 19/12: ritmo: chat no tempo de quem digita (E adianta), avisos na ordem, dias 1 e 2 começam com o Antonio batendo,
+  tempo acelerado quando só dá para esperar (12x no roteiro, 6x depois).
+- 19/12: a Dona Marta só compra se o Ronnie for até a porta dela; tutorial do cultivo em 5 cartões no dia 1.
+  `tools/ver_bot.py` mostra o bot jogando numa janela.
+- 18/12: economia nova (5 cores, preço e gramas fixos, cor pela luz, sem timer, só colhe com tesoura), roteiro dos dias
+  0 a 3, cartão que vira dívida, embalar, Atravessador, dormir na cama (o dia só vira dormindo).
 - 18/12: começo novo (sem vaso e terra; Antonio lembra do Ronnie do atacadão; zip lock do tijolinho), história na janela depois do 1º baseado, tempo 3x (1 dia = 8 min), app Vitrine (pedidos só do que está anunciado, depois da 1ª colheita).
 - 18/12: roda do mouse escolhe o alvo (vasos, PC, fumar) com a borda amarela; barra com 8 slots fixos, item só quando tem.
 - 18/12: arte do Ronnie sentado do Gemini recusada (de perfil, fora da câmera do jogo): voltou a montagem de costas. `tools/ronnie_sentado.py` fica para uma folha nova.

@@ -1,10 +1,10 @@
 r"""Põe no jogo as artes soltas do Gemini (19/12): carta do banco, mochila, ícones Vídeos/Banco e embalagens.
 
 Uso:
-    .venv\Scripts\python tools\arte_solta.py <pasta com carta, mochila, icones e embalagens .jpeg>
+    .venv\Scripts\python tools\arte_solta.py <pasta folhas_brutas do zip v3>
 
-As folhas vêm ampliadas e em JPEG. Para voltar ao pixel de verdade, mede o tamanho do quadradinho (grade) e lê a
-cor do centro de cada um: o borrão e o halo do JPEG ficam na borda dos quadradinhos e somem.
+As folhas vêm ampliadas. Para voltar ao pixel de verdade, mede o tamanho do quadradinho (grade) e lê a cor do centro
+de cada um: o borrão e o halo do magenta ficam na borda dos quadradinhos e somem.
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def perfil(img: pygame.Surface, r: pygame.Rect, eixo: int) -> list[float]:
     return out
 
 
-def grade(p: list[float], menor: float = 7.0, maior: float = 30.0) -> tuple[float, float]:
+def grade(p: list[float], menor: float = 5.0, maior: float = 15.0) -> tuple[float, float]:
     """(tamanho, início) do quadradinho: o passo em que as mudanças de cor caem mais na linha da grade."""
     media, melhor = sum(p) / len(p), (0.0, 0.0, 0.0)
     passo = menor
@@ -55,7 +55,7 @@ def grade(p: list[float], menor: float = 7.0, maior: float = 30.0) -> tuple[floa
             v = sum(p[q] + p[q + 1] for q in ks) / (2 * len(ks)) / media * passo ** 0.5   # não preferir submúltiplos
             if v > melhor[0]:
                 melhor = (v, passo, k)
-        passo += 0.05
+        passo += 0.025
     return melhor[1], melhor[2]
 
 
@@ -67,7 +67,7 @@ def pixel_art(img: pygame.Surface, regiao: pygame.Rect) -> pygame.Surface:
             if not fundo(img.get_at((x, y))):
                 xs.append(x)
                 ys.append(y)
-    r = pygame.Rect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)).inflate(40, 40).clip(img.get_rect())
+    r = pygame.Rect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)).inflate(20, 20).clip(img.get_rect())
     (px, ox), (py, oy) = grade(perfil(img, r, 0)), grade(perfil(img, r, 1))
     w, h = int((r.w - ox) / px), int((r.h - oy) / py)
     out = pygame.Surface((w, h), pygame.SRCALPHA)
@@ -108,9 +108,12 @@ def main() -> None:
     pygame.init()
     pygame.display.set_mode((1, 1))
 
+    arquivos = {"carta": "item10_carta_do_banco", "mochila": "item11_mochila", "icones": "item12_icones_pc",
+                "embalagens": "item13_embalar"}
+
     def folha(nome: str) -> pygame.Surface:
         print(" ", nome)
-        return pygame.image.load(str(pasta / f"{nome}.jpeg")).convert()
+        return pygame.image.load(str(pasta / f"{arquivos[nome]}.png")).convert()
 
     def salva(img: pygame.Surface, nome: str) -> None:
         pygame.image.save(img, str(PNG / f"{nome}.png"))

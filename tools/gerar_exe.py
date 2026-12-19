@@ -42,8 +42,8 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
         f"{name}\n\nAbra {name}.exe para jogar.\n"
         "Se o Windows avisar \"O Windows protegeu o computador\": clique em \"Mais informações\" e depois em "
         "\"Executar assim mesmo\".\n\n"
-        "Teclas: WASD anda · E interage · Q inspeciona a planta · 1-7 ferramentas · H ajuda · "
-        "F5 salva · F9 carrega · Esc sai\n"
+        "Teclas: WASD anda · E interage · roda do mouse escolhe o alvo · Q olha a planta ou a janela de perto · "
+        "1-8 item na mão · F2 acelera o tempo · H ajuda · F5 salva · F9 carrega · M música · Esc sai\n"
         + ("\nDemo: 7 dias de jogo.\n" if demo else ""), encoding="utf-8")
     if zip_it:
         z = shutil.make_archive(str(DIST / name), "zip", DIST, name)
