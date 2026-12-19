@@ -48,15 +48,11 @@ def pack_all(world) -> int:
 
 
 # ---------------------------------------------------------------- tela do minigame
-def _bud_name(genetic: str) -> str:
-    return "bud_leitoso" if genetic == "prensado" else f"{genetic}_bud_leitoso"
-
-
 class EmbalarScene:
     """Mesa de embalar: os buds (1 g cada) à esquerda, o zip lock aberto à direita. Arraste um bud com o mouse
     para dentro do saquinho (ou aperte E) e ele fecha; vem o próximo. Esc/Q volta."""
     overlay = False
-    BAG = (820, 300)                  # centro do saquinho (pixels do mundo 1280x720)
+    BAG = (820, 350)                  # centro do saquinho (pixels do mundo 1280x720)
     BAG_R = 120
 
     def __init__(self, game, game_scene) -> None:
@@ -67,14 +63,12 @@ class EmbalarScene:
         self.t, self.drag, self.closed_t = 0.0, None, -1.0
         base = ASSETS / "png" / "inspecao"
         self.bg = pygame.image.load(str(base / "fundo.png")).convert() if (base / "fundo.png").exists() else None
-        self.buds: dict[str, pygame.Surface] = {}
-        for gen in ("prensado", "rapida", "lenta"):
-            p = base / f"{_bud_name(gen)}.png"
-            if p.exists():
-                self.buds[gen] = pygame.transform.scale_by(pygame.image.load(str(p)).convert_alpha(), 0.6)
-        zp = ASSETS / "png" / "hud" / "loja_ziplock.png"
-        self.bag = (pygame.transform.scale_by(pygame.image.load(str(zp)).convert_alpha(), 8)
-                    if zp.exists() else None)
+
+        def arte(nome: str, escala: int):
+            p = base / f"{nome}.png"
+            return pygame.transform.scale_by(pygame.image.load(str(p)).convert_alpha(), escala) if p.exists() else None
+
+        self.bud, self.bag, self.bag_fechado = arte("bud_mesa", 6), arte("saco_aberto", 8), arte("saco_fechado", 8)
 
     @property
     def world(self):
@@ -88,7 +82,7 @@ class EmbalarScene:
                 i = len(out)
                 if i >= 10:
                     return out
-                out.append((140 + (i % 3) * 130, 150 + (i // 3) * 120, lot["genetic"]))
+                out.append((140 + (i % 3) * 130, 205 + (i // 3) * 115, lot["genetic"]))
         return out
 
     def _pack(self) -> None:
@@ -136,9 +130,8 @@ class EmbalarScene:
 
     def _draw_bud(self, surf, gen: str, x: int, y: int) -> None:
         pg = self.pg
-        img = self.buds.get(gen) or self.buds.get("prensado")
-        if img is not None:
-            surf.blit(img, img.get_rect(center=(x, y)))
+        if self.bud is not None:
+            surf.blit(self.bud, self.bud.get_rect(center=(x, y)))
         else:
             pg.draw.circle(surf, (110, 170, 70), (x, y), 26)
             pg.draw.circle(surf, (230, 150, 60), (x + 8, y - 6), 4)
@@ -159,7 +152,7 @@ class EmbalarScene:
             self._draw_bud(surf, gen, sx, sy)
         bx, by = self.BAG
         if self.bag is not None:
-            img = self.bag if self.closed_t < 0 else pg.transform.scale_by(self.bag, 0.9)
+            img = self.bag if self.closed_t < 0 or self.bag_fechado is None else self.bag_fechado
             surf.blit(img, img.get_rect(center=(bx, by)))
         else:
             r = pg.Rect(0, 0, 200, 240)

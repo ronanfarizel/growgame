@@ -37,8 +37,8 @@ CENAS = {
         ("elevador", "Voltei pra casa no meio da tarde. Sem salário, agora é o grow que paga as contas."),
     ],
     "carta": [
-        ("contas", "Uma carta do banco por baixo da porta."),
-        ("contas", "\"Prezado cliente, a fatura do seu cartão fechou em $ {valor}. Em atraso, ela sobe 10% ao dia.\""),
+        ("carta_banco", "Uma carta do banco por baixo da porta."),
+        ("carta_banco", "\"Prezado cliente, a fatura do seu cartão fechou em $ {valor}. Em atraso, ela sobe 10% ao dia.\""),
         ("contas", "As compras no cartão... Melhor pagar logo no app do Banco, no PC."),
     ],
 }

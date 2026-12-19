@@ -10,7 +10,7 @@ from game import embalar, guia, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ART_SCALE as A, GENETICS, REACH, SPEEDS, LAMP_CENTER, WALL_H,
+from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, LAMP_CENTER, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
                          WINDOW_PIECE, PLAYER_SPEED)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
@@ -52,6 +52,8 @@ class GameScene(Scene):
         self.pot_img = procedural.pot()
         self.pot_empty = procedural.pot_empty(self.pot_img)
         self.bed_img = procedural.bed()
+        mochila = ASSETS / "png" / "world" / "mochila.png"
+        self.mochila_img = pygame.image.load(str(mochila)).convert_alpha() if mochila.exists() else None
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
         self.chair_seated = procedural.chair_seated(self.sprites.player_idle["n"][0])
@@ -840,10 +842,8 @@ class GameScene(Scene):
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
         if self.world.clock.dia == 0 or roteiro.etapa(self.world) in ("intro", "marta", "pc_vitin"):
-            mx, my = rect.centerx - 6 * A, rect.top + 16 * A       # a mochila jogada na cama (dia 0)
-            pygame.draw.rect(surf, (36, 34, 40), (mx, my, 14 * A, 9 * A), border_radius=3 * A)
-            pygame.draw.rect(surf, (58, 56, 66), (mx + A, my + A, 12 * A, 3 * A), border_radius=2 * A)
-            pygame.draw.rect(surf, (20, 18, 24), (mx + 4 * A, my + 5 * A, 6 * A, 3 * A))
+            if self.mochila_img is not None:                       # a mochila jogada na cama (dia 0)
+                surf.blit(self.mochila_img, self.mochila_img.get_rect(center=(rect.centerx + 8 * A, rect.top + 34 * A)))
 
     def _draw_desk(self, surf, _):
         rect = self._blit_furniture(surf, self.desk_img, *DESK_POS)
