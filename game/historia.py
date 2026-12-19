@@ -26,6 +26,12 @@ FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja 
 FADE = 0.35
 
 
+def _quadro(path) -> pygame.Surface:
+    """Mantém a transparência dos quadros que têm (os vidros do ônibus)."""
+    img = pygame.image.load(str(path))
+    return img.convert_alpha() if img.get_flags() & pygame.SRCALPHA else img.convert()
+
+
 def load_scene(n: int | str | None) -> list[pygame.Surface]:
     """Os quadros da cena (vazio se não tem arte). n = número (intro_<n>) ou nome do arquivo em cenas/."""
     if n is None or n == "_":
@@ -34,10 +40,9 @@ def load_scene(n: int | str | None) -> list[pygame.Surface]:
     base = ASSETS / "png" / "cenas"
     frames = []
     while (base / f"{name}_{len(frames)}.png").exists():
-        img = pygame.image.load(str(base / f"{name}_{len(frames)}.png"))
-        frames.append(img.convert_alpha() if img.get_flags() & pygame.SRCALPHA else img.convert())
+        frames.append(_quadro(base / f"{name}_{len(frames)}.png"))
     if not frames and (base / f"{name}.png").exists():
-        frames.append(pygame.image.load(str(base / f"{name}.png")).convert())
+        frames.append(_quadro(base / f"{name}.png"))
     return frames
 
 

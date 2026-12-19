@@ -109,3 +109,25 @@ def test_cena_tem_ritmo_em_vez_de_loop():
     assert set(vistos) == {0, 1, 2} and vistos.count(0) > 0.7 * len(vistos)      # quase sempre parado
     assert vistos.count(1) < 0.1 * len(vistos)                                   # piscada é rápida
     assert {cenas_anim.quadro("atacadao", 2, i / 10) for i in range(80)} == {0, 1}   # arte incompleta: usa o que tem
+
+
+def test_cidade_passa_atras_dos_vidros(jogo):
+    from game import cenas_anim, historia
+    for nome in ("onibus", "onibus_olhos"):
+        frames = historia.load_scene(nome)
+        telas = []
+        for t in (0.0, 1.0):
+            hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+            cenas_anim.desenhar(hud, nome, frames, t)
+            telas.append(hud.get_at((600, 200))[:3])
+            assert telas[-1] != (255, 0, 255)                              # vidro furado, sem magenta
+        assert frames[0].get_at((600, 200)).a == 0
+    assert jogo.scenes[0].sprites.moletom                                  # chega vestido da rua
+
+
+def test_visitante_olha_para_o_ronnie(jogo):
+    from game import encounters
+    from game.dialogo import DialogScene
+    gs = jogo.scenes[0]
+    for quem, espelha in (("antonio", False), ("atravessador", False), ("porta", False), ("marta0", True)):
+        assert DialogScene(jogo, gs, encounters.build(gs.world, quem)).espelha_visitante() == espelha

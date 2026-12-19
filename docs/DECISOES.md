@@ -45,6 +45,9 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
   [HISTORIA.md](HISTORIA.md).
 
 ## Arte
+- **O Ronnie tem que ser sempre o mesmo.** O boneco de moletom do Gemini não parecia ele; ficou com a cabeça do sprite do
+  jogo. Roupa nova não muda rosto, cabelo nem barba. (19/12)
+- **Na conversa, quem visita olha para o Ronnie.** (19/12)
 - **Toda a arte é do Gemini (gerador de imagem).** Desenho por código não dá carisma: retratos feitos por código foram
   reprovados duas vezes. Código só faz arte provisória e efeitos (luz, noite, balanço). (16/12)
 - **Use só as `folhas_brutas` dos zips do Gemini**, nunca os PNGs ou scripts processados que vêm junto. (16/12)

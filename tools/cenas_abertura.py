@@ -22,7 +22,6 @@ sys.path[:0] = [str(RAIZ), str(RAIZ / "tools")]
 import pygame  # noqa: E402
 
 from cenas import INTRO_SIZE, to_16x9  # noqa: E402
-from cenas_roteiro import dentro_da_moldura  # noqa: E402
 from game.config import ASSETS  # noqa: E402
 from jogador_anim import WALK, convert_sheet  # noqa: E402
 
@@ -33,6 +32,8 @@ CENAS = {
     "abertura_mesa_vazia": "abertura_mesa_vazia",
     "abertura_atacadao_c": "atacadao_2", "abertura_atacadao_d": "atacadao_3",
 }
+GOLA, OMBRO = 40, 41                         # linha do sprite onde começa o moletom e onde começa o ombro no jogo
+LARGURA = 0.86                               # o corpo veio mais largo que o do jogo
 EMENDA = 48                                  # px fundidos na volta da cidade
 FOLHAS = {
     "ronnie_moletom_andar1": [(f"moletom_{d}_{i}", WALK) for d in "sn" for i in range(4)],
@@ -44,6 +45,27 @@ FOLHAS = {
 
 def _magenta(r: int, g: int, b: int) -> bool:
     return r > 130 and b > 130 and g < 110 and abs(r - b) < 90
+
+
+def moldura(img: pygame.Surface) -> pygame.Rect:
+    """O lado de dentro da moldura. Mede em várias linhas e fica com a menor: o vidro magenta do ônibus encosta nela."""
+    w, h = img.get_size()
+
+    def conta(pontos) -> int:
+        n = 0
+        for p in pontos:
+            if not _magenta(*img.get_at(p)[:3]):
+                break
+            n += 1
+        return n
+
+    ys = [h * k // 20 for k in range(2, 19)]
+    xs = [w * k // 20 for k in range(2, 19)]
+    esq = min(conta((x, y) for x in range(w)) for y in ys) + 3
+    dir_ = min(conta((w - 1 - x, y) for x in range(w)) for y in ys) + 3
+    topo = min(conta((x, y) for y in range(h)) for x in xs) + 3
+    base = min(conta((x, h - 1 - y) for y in range(h)) for x in xs) + 3
+    return pygame.Rect(esq, topo, w - esq - dir_, h - topo - base)
 
 
 def fura_vidros(img: pygame.Surface) -> tuple[pygame.Surface, float]:
@@ -59,6 +81,28 @@ def fura_vidros(img: pygame.Surface) -> tuple[pygame.Surface, float]:
         elif min(r, b) > g + 40:                             # franja: puxa o rosa para cinza escuro
             buf[o] = buf[o + 2] = g + 20
     return pygame.image.frombytes(bytes(buf), (w, h), "RGBA"), n / (w * h)
+
+
+def com_a_cabeca_do_jogo(corpo: pygame.Surface, jogo: pygame.Surface, de_costas: bool) -> pygame.Surface:
+    """A cabeça que o Gemini fez no boneco não parecia o Ronnie: usa a do sprite do jogo no corpo de moletom."""
+    w, h = corpo.get_size()
+    roupa = corpo.copy()
+    roupa.fill((0, 0, 0, 0), (0, 0, w, GOLA))
+    for y in range(GOLA, GOLA + 10):                         # o que sobrou da barba e do pescoço vira moletom
+        for x in range(w):
+            r, _g, b, a = roupa.get_at((x, y))
+            if a and r > b + 4:
+                roupa.set_at((x, y), (24, 27, 33, 255))
+    nw = round(w * LARGURA)
+    out = pygame.Surface((w, h), pygame.SRCALPHA)
+    out.blit(pygame.transform.scale(roupa, (nw, h)), ((w - nw) // 2, 0))
+    for y in range(OMBRO + 5):
+        for x in range(w):
+            r, g, b, a = jogo.get_at((x, y))
+            barba = not de_costas and 23 <= x <= 46 and r < 150 and r > b + 15 and g > b
+            if a and (y < OMBRO or barba):                    # abaixo do ombro, só a ponta da barba
+                out.set_at((x, y), (r, g, b, a))
+    return out
 
 
 def sem_emenda(img: pygame.Surface) -> pygame.Surface:
@@ -87,7 +131,7 @@ def main() -> None:
             print(f"  falta {origem}")
             continue
         img = pygame.image.load(str(src)).convert()
-        img = to_16x9(img, dentro_da_moldura(img), INTRO_SIZE)
+        img = to_16x9(img, moldura(img), INTRO_SIZE)
         extra = ""
         if nome.startswith("onibus") and nome != "onibus_cidade":
             img, vidro = fura_vidros(img)
@@ -101,9 +145,17 @@ def main() -> None:
         if not src.exists():
             print(f"  falta {folha}")
             continue
-        for w in convert_sheet(src, nomes, player):
+        for w in convert_sheet(src, nomes, player, cut=1.0):      # a folha não tem rótulo: o corte comeria os tênis
             print("  aviso:", w)
+        for nome, _ in filter(None, nomes):
+            p, jogo = player / f"{nome}.png", ASSETS / "png" / "player" / f"{nome.removeprefix('moletom_')}.png"
+            img = com_a_cabeca_do_jogo(pygame.image.load(str(p)), pygame.image.load(str(jogo)), "_n_" in nome)
+            pygame.image.save(img, str(p))
         print(f"  {folha} ok")
+    parado = player / "moletom_idle_n_0.png"                 # o Gemini girou um passo de costas: usa o parado no lugar
+    if parado.exists():
+        for i in (0, 2):
+            (player / f"moletom_n_{i}.png").write_bytes(parado.read_bytes())
 
 
 if __name__ == "__main__":

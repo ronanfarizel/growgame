@@ -24,6 +24,8 @@ C = pygame.Color
 KNOCK_SECONDS = 0.9
 SLIDE_SECONDS = 0.35
 CPS = 45                                       # letras por segundo
+# Retratos animados que já vieram olhando para a esquerda (para o Ronnie); os outros são espelhados
+JA_OLHA_PRO_RONNIE = {"motoboy", "atravessador", "comprador"}
 MARGIN = 6                                     # retrato até a borda da tela
 PORTRAIT_BOTTOM = INTERNAL_H - 22
 BOX = pygame.Rect(150, 222, INTERNAL_W - 300, 84)
@@ -219,7 +221,7 @@ class DialogScene(Scene):
         me_x = int(-SIZE[0] + (MARGIN + SIZE[0]) * k)
         npc_x = int(INTERNAL_W - (MARGIN + SIZE[0]) * k)
         self._portrait(hud, self._img("eu"), me_x, y, speaker == "eu", flip=False)
-        self._portrait(hud, self._img("npc"), npc_x, y, speaker == "npc", flip=True)
+        self._portrait(hud, self._img("npc"), npc_x, y, speaker == "npc", flip=self.espelha_visitante())
         self._plate(hud, PLAYER_NAME, me_x + SIZE[0] // 2, speaker == "eu")
         self._plate(hud, self.enc.name, npc_x + SIZE[0] // 2, speaker == "npc")
         if k < 1 or st is None:
@@ -252,13 +254,17 @@ class DialogScene(Scene):
             return a.frame()
         return portrait("eu" if side == "eu" else self.enc.portrait, self.pose[side])
 
+    def espelha_visitante(self) -> bool:
+        """O visitante fica à direita e tem que olhar para o Ronnie, à esquerda."""
+        return not (self.anim["npc"] is not None and self.enc.portrait in JA_OLHA_PRO_RONNIE)
+
     def _portrait(self, hud, img, x, y, active: bool, flip: bool) -> None:
         if flip:                                 # as poses olham para a direita; o visitante olha para a esquerda
             img = pygame.transform.flip(img, True, False)
         if not active:
             img = img.copy()
             img.set_alpha(GHOST)
-        animated_ = (self.anim["eu"] if not flip else self.anim["npc"]) is not None
+        animated_ = self.anim["eu" if x < INTERNAL_W // 2 else "npc"] is not None
         bob = int(math.sin(self.t * 7) * 1.5) if active and self.typing() and not animated_ else 0
         hud.blit(img, (x, y + (0 if active else 4) + bob))
 

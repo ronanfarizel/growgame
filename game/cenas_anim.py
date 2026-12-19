@@ -14,8 +14,9 @@ from game.config import ASSETS, INTERNAL_W
 
 PADRAO = 0.32                    # segundos por quadro, sem sequência própria
 SEQUENCIAS = {
-    # 0 = olhos abertos, 1 = piscando, 2 = bufando (3, no atacadão = enxugando a testa)
-    "atacadao": [(0, 1.8), (1, 0.14), (0, 1.5), (2, 0.8), (0, 1.1), (1, 0.14), (0, 0.9), (3, 1.0)],
+    # atacadão: 1 = parado, 2 = piscando, 0 = bufando, 3 = enxugando a testa
+    "atacadao": [(1, 1.6), (2, 0.14), (1, 1.1), (0, 0.8), (1, 1.2), (2, 0.14), (1, 0.8), (3, 1.1)],
+    # 0 = olhos abertos, 1 = piscando, 2 = bufando
     "onibus": [(0, 2.2), (1, 0.14), (0, 1.4), (2, 0.8), (0, 1.8), (1, 0.12), (0, 0.16), (1, 0.12)],
     "elevador": [(0, 1.6), (1, 0.14), (0, 1.0), (2, 1.5), (0, 0.8), (1, 0.14)],      # 2 = olha o andar
 }

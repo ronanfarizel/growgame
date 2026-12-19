@@ -15,8 +15,6 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
-- [ ] Abertura v2 (`BRIEFING_ABERTURA.md`): ônibus e elevador de moletom escuro, cidade rolando na janela, mesa vazia, Ronnie
-  de moletom no quarto e mais quadros no atacadão. O código já toca tudo; falta só a arte.
 - [ ] RONNIE_SENTADO v3 → `ronnie_sentado.png` (sprite de costas, pixel dos sprites; hoje é a montagem)
 - O briefing CENAS_PIXEL ficou sem uso: a abertura agora usa as cenas novas do roteiro.
 - Já entregue e sem uso no jogo: o Ronnie na janela, o fim da demo no elevador e o PC visto de costas.
@@ -34,7 +32,9 @@ Pronta quando tudo isto estiver marcado:
 - 19/12: abertura nova: menu na janela com a cortina balançando (novo jogo, continuar, tela cheia, sair; Esc volta para
   ele, F11 troca a tela); o Ronnie entra no quarto, joga a mochila, vê que não tem nada e chama o Vitin; a Dona Marta bate
   enquanto ele espera o Antonio; o Antonio pede a localização antes; câmera já começa no quarto; cenas com ritmo
-  (parado, pisca, bufa) em vez de loop (`game/cenas_anim.py`).
+  (parado, pisca, bufa) em vez de loop (`game/cenas_anim.py`). Arte do Gemini: Ronnie de moletom no ônibus, no elevador
+  e entrando no quarto, a cidade passando na janela do ônibus, a mesa vazia (`tools/cenas_abertura.py`).
+- 19/12: Antonio, Atravessador e Galego olham para o Ronnie na conversa.
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
 - 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
   Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.

@@ -51,10 +51,11 @@ class Chegada:
         elif self.fase == "ate_cama":
             if gs.andar_para(*CAMA, PASSO, dt) or self.t > ANDAR_MAX:
                 p.facing, p.moving = "n", False
+                self.de_moletom = False                  # larga a mochila e o moletom juntos
                 self._vai("jogar")
         elif self.fase == "jogar":
             if self.t >= VOO:
-                self.mochila_na_cama, self.de_moletom = True, False
+                self.mochila_na_cama = True
                 sons.play("mochila")
                 self._vai("respiro")
         elif self.fase == "respiro":
