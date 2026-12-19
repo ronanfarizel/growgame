@@ -221,6 +221,18 @@ class Bot:
             self.act_note("embalou")
             self.g.push(EmbalarScene(self.g, gs))
             return []
+        if obj.alvo == "porta":
+            from game.procedural import DOOR_PIECE
+            gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
+            gs.pick, gs.mouse_tile = "marta", None
+            self.act_note("foi falar com a Dona Marta")
+            return self.press(pygame.K_e)
+        if obj.id == "lupa" and isinstance(obj.alvo, tuple):
+            pot = w.pots[obj.alvo[1]]
+            self.near(pot.col, pot.row)
+            gs.pick, gs.mouse_tile = (pot.col, pot.row), None
+            self.act_note("olhou os tricomas na lupa")
+            return self.press(pygame.K_q)
         if obj.alvo in ("janela", "prensado"):
             self.act_note(f"inspecionou {obj.alvo}")
             gs.pensar(roteiro.inspecionar(w, obj.alvo))

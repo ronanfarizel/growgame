@@ -6,7 +6,7 @@ Python puro (sem pygame), para dar para testar. Um encontro é um roteiro: uma l
 
 Encontros de agora:
 - marta0:   dia 0, a Dona Marta (70 anos, dor nas costas) bate na porta: sente o cheiro e pede (game/roteiro.py).
-- vizinha:  do dia 3 em diante a Dona Marta volta a cada 2 dias como cliente (paga o dobro pelo âmbar).
+- vizinha:  o Ronnie vai até a porta oferecer pra Dona Marta (1 vez por dia; paga o dobro pelo âmbar).
 - antonio / entrega: o Antonio com o tijolinho e com as compras da Loja (game/antonio.py).
 - atravessador: o Atravessador Sinistro (game/atravessador.py).
 - porta:    com alguma reputação (e no dia 7), um comprador aparece na porta sem avisar.
@@ -84,11 +84,17 @@ def marta0(world) -> Encounter:
 
     def resto(w):
         roteiro.flag(w, "marta0")
-        return [say("npc", "Ronnie, não me leve a mal... sou velha, mas não sou burra.", "esperta"),
-                say("npc", "Ouvi dizer que *óleo de cannabis* é bom pra dor nas costas. Você não teria um "
-                           "pouquinho?", "neutro"),
-                say("eu", "Tá bom, Dona Marta, eu fumo sim... mas tô sem nada. Época de vacas magras.", "sem_graca"),
-                say("npc", "Ai, que pena. Se um dia tiver, lembra de mim, viu? Eu pago direitinho.", "esperta")]
+        return [say("npc", "Ronnie, não me leve a mal, sou velha mas não sou burra.", "esperta"),
+                say("npc", "Eu queria saber se tu consegue arranjar um pouco pra mim. Eu usava quando tinha a sua "
+                           "idade também, mas sabe como é, né... filhos.", "neutro"),
+                say("npc", "Bom, eu tô com uma dor nas costas ferrada e costumo tomar *óleo de cannabis* pra aliviar. "
+                           "Mas tô sem, e a minha aposentadoria não tá dando pra comprar todo mês.", "neutro"),
+                say("npc", "Você teria um pouco?", "esperta"),
+                say("eu", "(Olha só a Dona Marta...)", "desconfiado"),
+                say("eu", "Tá bom, Dona Marta, eu fumo sim. Mas infelizmente tô sem também: época de vacas magras.",
+                    "sem_graca"),
+                say("npc", "Ai, que pena. Boa noite, meu filho.", "neutro"),
+                say("eu", "Boa noite, Dona Marta.", "neutro")]
 
     def desconversar(w):
         return [say("eu", "Eu? Imagina, Dona Marta... deve ser do vizinho de baixo.", "sem_graca"), *resto(w)]
@@ -97,7 +103,7 @@ def marta0(world) -> Encounter:
         return [say("eu", "Cheirinho? Que cheirinho?", "desconfiado"), *resto(w)]
 
     return Encounter("marta0", NPCS["vizinha"]["nome"], "vizinha", [
-        say("npc", "Oi, Ronnie, tudo bem? Sou a Marta, do fim do corredor.", "neutro"),
+        say("npc", "Ei, vizinho! Oi, Ronnie, tudo bem?", "neutro"),
         say("npc", "Você fuma, né? Sinto um *cheirinho herbal* entrando pela minha janela todo começo de noite, "
                    "no mesmo horário.", "esperta"),
         {"choices": [choice("Desconversar", desconversar), choice("Me fazer de desentendido", desentendido)]},
@@ -109,17 +115,20 @@ def _cheapest(inv):
 
 
 def vizinha(world, rnd: random.Random) -> Encounter:
-    """Dona Marta, cliente: leva MARTA_GRAMS para a dor nas costas, paga o preço da cor (o dobro pelo âmbar)."""
-    m, inv = world.market, world.inv
+    """O Ronnie vai até a porta da Dona Marta oferecer (ela nunca soube que ele vende: no dia 0 ele disse que
+    estava sem). Ela leva MARTA_GRAMS para a dor nas costas, paga o preço da cor (o dobro pelo âmbar)."""
+    inv = world.inv
     have = inv.harvest_grams()
     pesada = sum(h["grams"] for h in inv.harvest if h.get("ambar")) >= MARTA_GRAMS   # tem flor âmbar
     lot = _cheapest(inv)
     price = round(MARTA_GRAMS * (gram_price(lot["genetic"], lot["stars"]) if lot else 0)
                   * (MARTA_AMBAR if pesada else 1), 2)
     why = "falta produto" if have < MARTA_GRAMS else ""
+    primeira = not world.stats.get("marta_cliente")
 
     def dar(w):
         _take_grams(inv, MARTA_GRAMS, pesada)
+        world.stats["marta_cliente"] = True
         return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
                 say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta")]
 
@@ -127,22 +136,34 @@ def vizinha(world, rnd: random.Random) -> Encounter:
         _take_grams(inv, MARTA_GRAMS, pesada)
         inv.money += price
         world.note_sale(MARTA_GRAMS, price)
+        world.stats["marta_cliente"] = True
         return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
-                say("npc", "Mas vale. Toma aqui, contadinho. Daqui a dois dias eu volto.", "esperta")]
+                say("npc", "Mas vale. Toma aqui, contadinho. Quando tiver mais, bate aqui.", "esperta")]
 
-    def negar(w):
-        return [say("npc", "Hm. Tá bom, então. Volto outro dia.", "neutro")]
+    def so_oi(w):
+        return [say("npc", "Ah, que menino educado. Vai com Deus, Ronnie.", "neutro")]
 
+    if primeira:
+        abertura = [
+            say("eu", "Dona Marta? Lembra daquele dia que a senhora perguntou se eu tinha?", "sem_graca"),
+            say("npc", "Lembro sim... Ai, essa coluna. Não me diga que...", "esperta"),
+            say("eu", "Tô plantando agora. Já tenho umas flores aqui, se a senhora quiser.", "neutro"),
+            say("npc", f"Ai, meu filho, você é um anjo. Me vê *{MARTA_GRAMS} g*, então?", "esperta"),
+        ]
+    else:
+        abertura = [
+            say("npc", "Oi, Ronnie! Veio ver a velha?", "neutro"),
+            say("eu", f"Trouxe mais um pouco, Dona Marta. Quer {MARTA_GRAMS} g?", "neutro"),
+        ]
+    if pesada:
+        abertura.append(say("npc", "Esse aí é do *âmbar*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.",
+                            "esperta"))
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
-        say("npc", "Oi, Ronnie! Sou eu de novo. Ai, essa coluna...", "neutro"),
-        say("eu", "(Ela tá olhando pra dentro do quarto.)", "desconfiado", act="drag"),
-        say("npc", f"Agora você tem, né? Esse cheirinho não engana. Me vê {MARTA_GRAMS} g?", "esperta"),
-        *([say("npc", "E esse aí é do *âmbar*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.", "esperta")]
-          if pesada else []),
+        *abertura,
         {"choices": [
             choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),
             choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
-            choice("Hoje não tenho, Dona Marta", negar),
+            choice("Só passei pra dar um oi", so_oi),
         ]},
     ])
 

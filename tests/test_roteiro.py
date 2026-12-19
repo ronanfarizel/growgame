@@ -199,3 +199,41 @@ def test_o_dia_so_vira_dormindo():
     assert (w.clock.day, w.clock.hour) == (4, 7) and not w.parado
     w.update(60 / GAME_MINUTES_PER_SECOND)
     assert w.clock.hour == 8 and w.clock.dia == 4         # dormiu: agora sim é o dia 4
+
+
+def test_dia1_tutorial_do_cultivo():
+    """Dia 1: cada fase nova da 1ª planta abre um cartão do tutorial (5 no total, na ordem)."""
+    w = World()
+    dia0(w)
+    w.stats["dicas"] = []
+    dia1(w)
+    titulos = [d[0] for d in w.stats.get("dicas", []) if d[0].startswith("Cultivo")]
+    assert titulos == [f"Cultivo {i}/5: {t}" for i, t in
+                       enumerate(["as fases", "água", "nutriente", "luz e cor", "tricomas"], 1)]
+
+
+def test_tempo_acelera_so_na_espera_da_planta():
+    from game import guia
+    w = World()
+    dia0(w)
+    ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
+    assert roteiro.acelera(w) == 1                    # diálogos e chat: tempo normal
+    manda(w, "atravessador")
+    pot = w.pots[0]
+    w.use_tool("terra", pot)
+    w.use_tool("semente:prensado", pot)
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "crescer1"
+    vistos = set()
+    for _ in range(14 * 60):
+        if roteiro.etapa(w) != "crescer1":
+            break
+        regar(w)
+        a = roteiro.acelera(w)
+        assert a == (roteiro.ACELERA if guia.atual(w).espera else 1)
+        vistos.add(a)
+        roteiro.skip_minutes(w, 1)
+    assert vistos == {1, roteiro.ACELERA}             # acelera na espera, volta ao normal quando pede algo
+    w.roteiro["etapa"] = "crescer1"
+    w.pending_encounter = "entrega"
+    assert roteiro.acelera(w) == 1                    # alguém na porta: normal

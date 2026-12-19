@@ -27,7 +27,7 @@ RESERVA = 30           # o guia só sugere melhorias se sobrar isso (terra + mot
 class Objetivo:
     id: str
     texto: str
-    alvo: object = None            # "pc" | ("vaso", i) | "eu" | "cama" | "mesa" | "janela" | "prensado" | None
+    alvo: object = None            # "pc" | ("vaso", i) | "eu" | "cama" | "mesa" | "janela" | "prensado" | "porta" | None
     espera: bool = False           # nada para fazer agora: só esperar (o bot acelera o tempo)
     app: str | None = None         # no PC: "papo", "loja" ou "vitrine"
     itens: tuple = field(default_factory=tuple)   # no PC: o que destacar (ids da loja, "antonio", ("pedido", id)...)
@@ -245,6 +245,9 @@ def _vender(world) -> Objetivo | None:
     if orders.vitrine_open(world) and fora:
         return Objetivo("vitrine", "Anuncie o embalado na Vitrine do PC: só assim chegam pedidos", "pc",
                         app="vitrine", itens=("produtos",))
+    from game import roteiro
+    if roteiro.pode_falar_marta(world) and not world.stats.get("marta_cliente"):
+        return Objetivo("marta", "A Dona Marta queria pra dor nas costas: vá até a porta e ofereça", "porta")
     growing = any(p.plant and p.plant.alive for p in world.pots)
     can_plant = any(p.plant is None and p.soil for p in world.pots) and (_seed_tool(inv) or inv.prensado)
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \

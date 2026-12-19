@@ -97,7 +97,7 @@ class GameScene(Scene):
 
     @property
     def speed(self) -> int:
-        return SPEEDS[self.speed_i]
+        return max(SPEEDS[self.speed_i], roteiro.acelera(self.world))
 
     def say(self, msg: str) -> None:
         """Mensagem geral (salvar, carregar, velocidade) numa faixa no alto da tela."""
@@ -119,7 +119,8 @@ class GameScene(Scene):
         near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
         pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
-        return (["fumar"] if smoke else []) + pack + tiles
+        marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
+        return (["fumar"] if smoke else []) + marta + pack + tiles
 
     def selected(self):
         """O alvo atual: o tile sob o mouse (se der para usar), senão o escolhido na roda, senão o primeiro."""
@@ -162,6 +163,10 @@ class GameScene(Scene):
             return
         if self.smoke_aim():
             self.start_smoke()
+            return
+        if self.selected() == "marta":
+            self.held.clear()
+            roteiro.falar_marta(self.world)                # a porta abre e entra a conversa
             return
         if self.selected() == "embalar":
             self.held.clear()
@@ -304,9 +309,18 @@ class GameScene(Scene):
             return
         from game.inspecao import InspectScene
         self.held.clear()
+        if obj.plant.stage == "floracao":
+            roteiro.flag(w, "lupa1")                       # o tutorial do dia 1 pede uma olhada na lupa
         self.game.push(InspectScene(self.game, self, obj))
 
     WINDOW_NEAR = 1.0                                 # até onde (em tiles, a partir da parede) dá para olhar a janela
+    DOOR_NEAR = 1.2                                   # até onde dá para usar a porta (parede da esquerda)
+
+    def near_door(self) -> bool:
+        """Encostado na parede da porta: na primeira coluna de tiles, na frente do pedaço da porta."""
+        from game.procedural import DOOR_PIECE
+        p = self.player
+        return p.x <= self.DOOR_NEAR and DOOR_PIECE - 0.4 <= p.y <= DOOR_PIECE + 1.4
 
     def near_window(self) -> bool:
         """Encostado na parede da janela: na faixa da primeira fileira de tiles, embaixo dos 2 pedaços dela."""
@@ -553,6 +567,10 @@ class GameScene(Scene):
         elif isinstance(alvo, tuple) and alvo[0] == "vaso" and alvo[1] < len(w.pots):
             p = w.pots[alvo[1]]
             pos = self._anchors.get((p.col, p.row))
+        elif alvo == "porta":
+            from game.procedural import DOOR_PIECE
+            x, y = self.camera.to_screen(0.0, DOOR_PIECE + 0.5)
+            return x // A, y // A - 90
         elif alvo in ("eu", "prensado"):                      # acima da dica "Dichavar e fumar"
             x, y = self.camera.to_screen(self.player.x, self.player.y)
             return x // A, y // A - 80
@@ -730,6 +748,10 @@ class GameScene(Scene):
                 extra = (("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
+        elif self.selected() in ("marta", "embalar") and not self.busy():
+            px, py = cam.to_screen(self.player.x, self.player.y)
+            label = "Falar com a Dona Marta" if self.selected() == "marta" else "Embalar"
+            ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54, roda=roda)

@@ -52,7 +52,14 @@ DICA_ATRAV = ("Atravessador Sinistro",
               "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
               "sempre pela metade do preço. É uma boa opção se você ainda não tem uma clientela grande.")
 DICA_ZIP = ("Zip lock 1x1",
-            "Flor de semente comprada vai em zip lock 1x1: 1 bud = 1 g = 1 saquinho. O cliente só compra embalado.")
+            "O tijolinho de prensado vinha num saco grande, que cabia as 10 g. Flor de semente comprada é "
+            "diferente: cada grama vai num zip lock 1x1 (1 bud = 1 g = 1 saquinho). O cliente só compra embalado.")
+DICA_VENDA = ("Cliente x Atravessador",
+              "Cada grama verde vale $ 20 pro cliente que te chamar no DarkChat. Mas você ainda não tem clientela: "
+              "chame o Atravessador Sinistro, que compra cada grama por $ 10. As 10 g dão $ 100.")
+DICA_TERRA = ("Reabastecer",
+              "A terra vegetal gastou o nutriente no ciclo: compre outra. E agora semente de verdade (rápida), "
+              "com zip lock pra embalar o que ela der.")
 
 
 # ---------------------------------------------------------------- etapas
@@ -189,8 +196,10 @@ def _enter(world, eid: str) -> None:
     elif eid == "tesoura1":
         divida.open_card(world, "tesoura")
         fala(world, FALA_TESOURA)
+    elif eid == "vender2":
+        world.stats.setdefault("dicas", []).append(list(DICA_VENDA))
     elif eid == "comprar2":
-        world.stats.setdefault("dicas", []).append(list(DICA_ZIP))
+        world.stats.setdefault("dicas", []).extend([list(DICA_TERRA), list(DICA_ZIP)])
     elif eid == "demissao":
         r["cenas"].append("demissao")
     elif eid == "livre":
@@ -198,8 +207,9 @@ def _enter(world, eid: str) -> None:
 
 
 def check(world) -> None:
-    """Passa as etapas cumpridas (pode passar várias de uma vez)."""
+    """Passa as etapas cumpridas (pode passar várias de uma vez) e solta os cartões do tutorial do cultivo."""
     r = world.roteiro
+    _tutorial(world)
     for _ in range(len(ETAPAS)):
         eid = r["etapa"]
         if eid == "livre" or not _BY_ID[eid][3](world):
@@ -353,10 +363,13 @@ def enviar(world, cid: str, key: str) -> str:
     if cid == "atravessador":
         if key == "oi":
             contatos.eu(world, cid, o["label"])
-            contatos.ele(world, cid, "Sei quem é.",
-                         "Minhas regras: pago *metade* do preço. Sempre.",
-                         "Venho *uma vez por dia*. Me chamou de novo no mesmo dia, nem respondo.",
-                         "Quando tiver mercadoria, me chama.",
+            contatos.ele(world, cid, "Oi. Se você conseguiu meu contato, provavelmente é de confiança.",
+                         "Eu compro o que você tiver vendendo no seu aplicativo. Claro, não vou pagar o preço "
+                         "cheio: pago *metade*.",
+                         "Eu vou aí sempre que tu quiser falar comigo. Mas claro, né, eu não sou otário: só vou aí "
+                         "*uma vez ao dia*.",
+                         "Então se tu me chamar de novo e eu já tiver ido aí, nem vou te responder. Vai ter que "
+                         "esperar o próximo dia.",
                          ["dica", *DICA_ATRAV],
                          ["fim", "atrav"])
             return "Mensagem enviada pro Atravessador."
@@ -365,7 +378,70 @@ def enviar(world, cid: str, key: str) -> str:
 
 
 # ---------------------------------------------------------------- eventos com dia marcado
-MARTA_DIAS = 2          # a Dona Marta (cliente) volta a cada 2 dias, às 16h
+# A Dona Marta não vem pedir: no dia 0 ele só contou que fuma (e que estava sem). Quem oferece é o Ronnie,
+# indo até a porta (o corredor jogável entra depois). Uma visita por dia, de dia, com flor pra oferecer.
+
+
+def pode_falar_marta(world) -> bool:
+    """Ir até a porta falar com a Dona Marta: depois de conhecê-la, de dia, 1 vez por dia, com flor na gaveta."""
+    from game.config import ENC_HOURS, MARTA_GRAMS
+    return (has(world, "marta0") and (livre(world) or etapa(world) in ABERTAS)
+            and ENC_HOURS[0] <= world.clock.hour < ENC_HOURS[1]
+            and world.stats.get("marta_dia") != world.clock.dia
+            and world.inv.harvest_grams() >= MARTA_GRAMS and not world.pending_encounter)
+
+
+def falar_marta(world) -> bool:
+    """O Ronnie bate na porta da vizinha (a porta abre e entra o diálogo)."""
+    if not pode_falar_marta(world):
+        return False
+    world.stats["marta_dia"] = world.clock.dia
+    world.pending_encounter = "vizinha"
+    return True
+
+
+# ---------------------------------------------------------------- tutorial do cultivo (dia 1)
+TUTORIAL = [   # (chave, fase da planta que dispara, título, texto)
+    ("fases", "semente", "Cultivo 1/5: as fases",
+     "Plantou! Agora é com o tempo: semente, muda, vegetativo, pré-floração e floração. Não tem timer nem "
+     "ciclo de luz. Enquanto ela cresce, o tempo passa mais rápido."),
+    ("agua", "muda", "Cultivo 2/5: água",
+     "Brotou! Ela só pede água duas vezes no ciclo: no vegetativo e na pré-floração. "
+     "Quando aparecer a gota em cima do vaso, regue (regador na mão, E no vaso)."),
+    ("nutriente", "vegetativo", "Cultivo 3/5: nutriente",
+     "Vegetativo: aqui ela estica. A terra vegetal tem nutriente pra um ciclo. Adubo (Loja) faz crescer mais "
+     "rápido; sem nutriente ela só atrasa."),
+    ("luz", "pre_floracao", "Cultivo 4/5: luz e cor",
+     "Pré-floração. A cor da flor vem da luz da floração: janela dá verde, HPS dá azul, LED dá roxa. "
+     "Cor melhor, preço melhor."),
+    ("tricomas", "floracao", "Cultivo 5/5: tricomas",
+     "Floração! Chegue no vaso e aperte Q pra olhar com a lupa. Tricoma transparente: ainda não. "
+     "Leitoso: hora de colher. Âmbar: passou do ponto, efeito pesado."),
+]
+
+
+def _tutorial(world) -> None:
+    """Dia 1: cada fase nova da primeira planta abre um cartão do tutorial (uma vez só)."""
+    if etapa(world) not in ("plantar1", "crescer1"):
+        return
+    fases = {p.plant.stage for p in world.pots if p.plant and p.plant.alive}
+    for chave, fase, titulo, texto in TUTORIAL:
+        if fase in fases and not has(world, f"tut_{chave}"):
+            world.roteiro["flags"].append(f"tut_{chave}")
+            world.stats.setdefault("dicas", []).append([titulo, texto])
+
+
+ACELERA = 6           # nas esperas do tutorial (planta crescendo) o tempo corre 6x
+
+
+def acelera(world) -> int:
+    """Quanto o tempo corre mais rápido agora: nas esperas da planta dos dias 1 e 2 (sem pedido esperando)."""
+    if etapa(world) not in ("crescer1", "crescer2") or world.pending_encounter:
+        return 1
+    if any(o.status == "novo" for o in world.market.orders):
+        return 1
+    from game import guia
+    return ACELERA if guia.atual(world).espera else 1
 
 
 def tick(world, now: int) -> list[str]:
@@ -377,9 +453,6 @@ def tick(world, now: int) -> list[str]:
         world.roteiro["cenas"].append("carta")
         world.stats.setdefault("dicas", []).append(
             ["Fatura do cartão", "A fatura fechou e sobe 10% por dia até você pagar. Pague no app Banco, no PC."])
-    if day >= 3 and hour == 16 and has(world, "marta0") and (day - 3) % MARTA_DIAS == 0 \
-            and not world.pending_encounter:
-        world.pending_encounter = "vizinha"
     if day == 7 and hour == 18 and not world.pending_encounter:
         world.pending_encounter = "porta"
     if day >= 3 and not has(world, "vitin_pedido") and has(world, "demissao") \
@@ -449,6 +522,10 @@ def missao(world):
         if regra is not None:
             regra.titulo = titulo
             return regra
+        if e == "crescer1" and not has(world, "lupa1"):
+            for i, p in enumerate(world.pots):
+                if p.plant and p.plant.stage == "floracao":
+                    return O("lupa", "Olhe o bud de perto: chegue no vaso e aperte Q", ("vaso", i), titulo=titulo)
         if e == "plantar2" and world.inv.seeds.get("rapida", 0) == 0:
             return O(e, "Espere a entrega da Loja", espera=True, titulo=titulo)
         if e.startswith("plantar"):

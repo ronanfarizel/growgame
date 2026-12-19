@@ -28,17 +28,27 @@ def _hours(w, n):
         w.update(HORA, speed=1)
 
 
-def test_marta_volta_a_cada_2_dias_as_16h():
+def test_marta_nao_vem_pedir_e_o_ronnie_vai_ate_a_porta():
+    """Ela nunca soube que ele vende: não bate sozinha. Ele vai até a porta, 1 vez por dia, de dia, com flor."""
+    from game import roteiro
+    from game.config import MARTA_GRAMS
     w = World()
     w.roteiro["flags"].append("marta0")
-    hits = []
+    w.roteiro["etapa"] = "livre"
     for now in range(3 * 24, 8 * 24):
         w.pending_encounter = None
-        from game import roteiro
         roteiro.tick(w, now)
-        if w.pending_encounter == "vizinha":
-            hits.append(now)
-    assert [h // 24 for h in hits] == [3, 5, 7] and all(h % 24 == 16 for h in hits)
+        assert w.pending_encounter != "vizinha"
+    w.clock.day, w.clock.minutes = 4, 10 * 60
+    assert not roteiro.pode_falar_marta(w)                      # gaveta vazia
+    w.inv.harvest = [{"genetic": "rapida", "grams": float(MARTA_GRAMS), "stars": 2}]
+    assert roteiro.falar_marta(w) and w.pending_encounter == "vizinha"
+    w.pending_encounter = None
+    assert not roteiro.pode_falar_marta(w)                      # já foi hoje
+    w.clock.day, w.clock.minutes = 5, 23 * 60
+    assert not roteiro.pode_falar_marta(w)                      # de noite não
+    w.clock.minutes = 10 * 60
+    assert roteiro.pode_falar_marta(w)
 
 
 def test_dona_marta_vende_pelo_preco_da_cor():
