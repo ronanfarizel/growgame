@@ -287,9 +287,13 @@ class WindowScene:
             lines[2] = f"Com {LAMPS[w.lamp_level]['nome']}: flor {TIER_NAMES[LIGHT_TIER_CAP[w.lamp_level]]}."
         if self.falas:                                          # pensamento do Ronnie na janela
             fala = self.falas[min(self.fala_i, len(self.falas) - 1)]
-            fr = pygame.Rect(24, INTERNAL_H - 78, INTERNAL_W - 300, 44)
+            from game.historia import _wrap
+            linhas = _wrap(fala, INTERNAL_W - 350)                # sem passar por cima da tecla E
+            fh = max(44, 20 + 13 * len(linhas))
+            fr = pygame.Rect(24, INTERNAL_H - 34 - fh, INTERNAL_W - 300, fh)
             hud.blit(frame("placa", fr.w, fr.h), fr)
-            ui.text(hud, fala, (fr.x + 12, fr.y + 10), CREAM)
+            for i, linha in enumerate(linhas):
+                ui.text(hud, linha, (fr.x + 12, fr.y + 10 + 13 * i), CREAM)
             kk = keycap("E")
             hud.blit(kk, (fr.right - kk.get_width() - 8, fr.bottom - kk.get_height() - 5))
         for i, line in enumerate(lines):

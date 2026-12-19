@@ -381,7 +381,6 @@ class PCScene(Scene):
             self.video_t += dt
             if self.video_t >= VIDEO_SECONDS * len(VIDEO) and not roteiro.has(w, "videos"):
                 roteiro.flag(w, "videos")
-                self.gs.say(roteiro.FALA_VIDEO)
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:

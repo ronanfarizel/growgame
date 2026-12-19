@@ -1,4 +1,5 @@
-r"""Põe no jogo as cenas do roteiro vindas do Gemini (pasta folhas_brutas): ônibus, demissão e elevador.
+r"""Põe no jogo as cenas do roteiro vindas do Gemini (pasta folhas_brutas): atacadão, ônibus, elevador,
+sementes no PC, demissão e contas.
 
 Uso:
     .venv\Scripts\python tools\cenas_roteiro.py <pasta folhas_brutas>
@@ -21,6 +22,12 @@ from cenas import INTRO_SIZE, to_16x9  # noqa: E402
 from game.config import ASSETS  # noqa: E402
 
 CENAS = {
+    "cena01_01_quarto_inicio_a": "atacadao_0",       # _0 e _1 alternam: ele bufa com a caixa na mão
+    "cena01_02_quarto_inicio_b": "atacadao_1",
+    "cena02_01_contas_choro_a": "contas_0",
+    "cena02_02_contas_choro_b": "contas_1",
+    "cena04_01_pc_sementes_ideia_a": "sementes",
+    "cena04_03_pc_sementes_lampada_c": "sementes_ideia",
     "cena05_01_elevador_uniforme": "elevador",
     "cena08_01_onibus_exausto": "onibus_0",          # _0 e _1 alternam: ele bufa
     "cena08_02_onibus_bufando": "onibus_1",

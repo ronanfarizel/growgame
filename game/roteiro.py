@@ -16,13 +16,19 @@ from __future__ import annotations
 from game import contatos, divida
 from game.config import TIJOLO_PRICE, MOTOBOY_FEE
 
+FALA_VIDEO = "É isso. Vou plantar."
+
 # Cartões e cenas (a tela de jogo desenha; aqui só os textos)
 CENAS = {
     "intro": [
-        ("onibus", "Sexta-feira, 18h. Fim de expediente no atacadão."),
+        ("atacadao", "Sexta-feira, 18h. Fim de expediente no atacadão."),
         ("onibus", "3 horas de ônibus vermelhão todo dia não é fácil..."),
         ("onibus_olhos", "...nessas horas eu sinto saudade do metrô da minha antiga cidade."),
         ("elevador", "Enfim, em casa."),
+    ],
+    "ideia": [                                     # depois dos vídeos de cultivo
+        ("sementes", "Essas sementinhas do prensado, jogadas aqui..."),
+        ("sementes_ideia", FALA_VIDEO),
     ],
     "demissao": [
         ("demissao_gerente", "Segunda-feira, 7h. Mal bati o ponto e o gerente me chamou na salinha."),
@@ -31,9 +37,9 @@ CENAS = {
         ("elevador", "Voltei pra casa no meio da tarde. Sem salário, agora é o grow que paga as contas."),
     ],
     "carta": [
-        (None, "Uma carta do banco por baixo da porta."),
-        (None, "\"Prezado cliente, a fatura do seu cartão fechou em $ {valor}. Em atraso, ela sobe 10% ao dia.\""),
-        (None, "As compras no cartão... Melhor pagar logo no app do Banco, no PC."),
+        ("contas", "Uma carta do banco por baixo da porta."),
+        ("contas", "\"Prezado cliente, a fatura do seu cartão fechou em $ {valor}. Em atraso, ela sobe 10% ao dia.\""),
+        ("contas", "As compras no cartão... Melhor pagar logo no app do Banco, no PC."),
     ],
 }
 PULO = {"demissao": (13, 0), "local": None}       # cena -> hora em que o relógio para depois dela
@@ -47,7 +53,6 @@ INSPECAO = {
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
-FALA_VIDEO = "É isso. Vou plantar."
 DICA_ATRAV = ("Atravessador Sinistro",
               "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
               "sempre pela metade do preço. É uma boa opção se você ainda não tem uma clientela grande.")
@@ -175,7 +180,7 @@ def _on_flag(world, f: str) -> None:
         contatos.show(world, "atravessador")
         world.events.append("Atravessador Sinistro foi adicionado no seu DarkChat.")
     elif f == "videos":
-        fala(world, FALA_VIDEO)
+        world.roteiro["cenas"].append("ideia")
 
 
 def _enter(world, eid: str) -> None:

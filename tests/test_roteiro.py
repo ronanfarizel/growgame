@@ -83,6 +83,7 @@ def dia0(w):
     w.crumble_prensado()
     roteiro.flag(w, "janela0")
     roteiro.flag(w, "videos")
+    roteiro.cena_vista(w, "ideia")
     assert roteiro.etapa(w) == "cartao0"
     assert "Comprou no cartão" in buy(w, "vaso") and "Comprou no cartão" in buy(w, "terra")
     assert w.inv.money == 0 and w.divida["fatura"] == 50
@@ -239,9 +240,9 @@ def test_tempo_acelera_so_na_espera_da_planta():
     assert roteiro.acelera(w) == 1                    # alguém na porta: normal
 
 
-def test_cartoes_da_abertura_e_da_demissao_tem_arte():
+def test_todos_os_cartoes_da_historia_tem_arte():
     from game.config import ASSETS
     base = ASSETS / "png" / "cenas"
-    for cid in ("intro", "demissao"):
+    for cid in roteiro.CENAS:
         for img, _fala in roteiro.CENAS[cid]:
             assert img and ((base / f"{img}.png").exists() or (base / f"{img}_0.png").exists()), (cid, img)
