@@ -9,7 +9,7 @@ import sys
 
 import pygame
 
-from game.config import INTERNAL_W, INTERNAL_H, WORLD_W, WORLD_H, SCALE, FPS, TITLE, SCREENS
+from game.config import INTERNAL_W, INTERNAL_H, WORLD_W, WORLD_H, FPS, TITLE, SCREENS
 from game.scenes import GameScene, Scene
 
 
@@ -18,11 +18,15 @@ class Game:
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
             os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+        from game import config, video
+        if not headless:
+            video.tamanho_real()                # antes de abrir a janela
         pygame.init()
-        from game import config
         pygame.display.set_caption(TITLE + (" (demo)" if config.DEMO else ""))
-        self.window = pygame.display.set_mode((WORLD_W * SCALE, WORLD_H * SCALE))
-        self.tela_cheia = False
+        self.video = video.Video()
+        if not headless:
+            self.video.carregar()
+        self.window = self.video.abrir()
         self.canvas = pygame.Surface((WORLD_W, WORLD_H))                       # mundo
         self.hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)   # HUD, ampliado x2
         self.clock = pygame.time.Clock()
@@ -46,27 +50,22 @@ class Game:
         from game.menu import MenuScene
         self.push(MenuScene(self, self.scenes[0], pausa))
 
+    @property
+    def tela_cheia(self) -> bool:
+        return self.video.cheia
+
     def alternar_tela(self) -> None:
-        """Janela <-> tela cheia. O jogo continua em 1280x720; a placa de vídeo amplia e mantém a proporção."""
-        size = (WORLD_W * SCALE, WORLD_H * SCALE)
-        cheia = not self.tela_cheia
-        flags = 0
-        if cheia:
-            dw, dh = pygame.display.get_desktop_sizes()[0]
-            exato = min(dw // size[0], dh // size[1])
-            # ampliação inteira = pixel nítido; quebrada (1920x1080 = 1,5x) = suaviza, senão o pixel fica torto
-            if exato >= 1 and (size[0] * exato == dw or size[1] * exato == dh):
-                os.environ.pop("PYGAME_FORCE_SCALE", None)
-            else:
-                os.environ["PYGAME_FORCE_SCALE"] = "photo"
-            flags = pygame.SCALED | pygame.FULLSCREEN
-        try:
-            self.window = pygame.display.set_mode(size, flags)
-            self.tela_cheia = cheia
-        except pygame.error as e:                        # a placa não aceitou: continua em janela
-            print(f"[tela] não deu para trocar: {e}")
-            self.window = pygame.display.set_mode(size)
-            self.tela_cheia = False
+        """Janela <-> tela cheia (menu e F11)."""
+        self.video.cheia = not self.video.cheia
+        self._trocar_video()
+
+    def trocar_resolucao(self, res: tuple[int, int]) -> None:
+        self.video.escolher(res)
+        self._trocar_video()
+
+    def _trocar_video(self) -> None:
+        self.window = self.video.abrir()
+        self.video.salvar()
 
     # ---------- pilha de cenas ----------
     def push(self, scene: Scene) -> None:
@@ -110,11 +109,9 @@ class Game:
         self.hud.fill((0, 0, 0, 0))
         for sc in self.scenes[start:]:
             sc.draw(self.canvas, self.hud)
-        if self.canvas.get_size() == self.window.get_size():
-            self.window.blit(self.canvas, (0, 0))
-        else:
-            pygame.transform.scale(self.canvas, self.window.get_size(), self.window)
-        self.window.blit(pygame.transform.scale(self.hud, self.window.get_size()), (0, 0))
+        from game.video import ampliar
+        self.canvas.blit(pygame.transform.scale(self.hud, self.canvas.get_size()), (0, 0))
+        ampliar(self.canvas, self.window)
         pygame.display.flip()
 
     def screenshot(self, name: str = "screenshot.png"):

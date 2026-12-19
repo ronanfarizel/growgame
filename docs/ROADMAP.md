@@ -35,6 +35,7 @@ Pronta quando tudo isto estiver marcado:
   (parado, pisca, bufa) em vez de loop (`game/cenas_anim.py`). Arte do Gemini: Ronnie de moletom no ônibus, no elevador
   e entrando no quarto, a cidade passando na janela do ônibus, a mesa vazia (`tools/cenas_abertura.py`).
 - 19/12: Antonio, Atravessador e Galego olham para o Ronnie na conversa.
+- 19/12: menu Opções (música) > Vídeo (tela cheia e resolução), guardado em `saves/opcoes.json` (`game/video.py`).
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
 - 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
   Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.

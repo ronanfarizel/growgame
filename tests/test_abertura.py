@@ -8,7 +8,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
-from game import roteiro, save as savefile  # noqa: E402
+from game import roteiro, save as savefile, video  # noqa: E402
 from game.menu import MenuScene  # noqa: E402
 from game.world import World  # noqa: E402
 from main import Game  # noqa: E402
@@ -21,6 +21,8 @@ def tecla(k):
 @pytest.fixture
 def jogo(tmp_path, monkeypatch):
     monkeypatch.setattr(savefile, "DEFAULT", tmp_path / "save.json")
+    monkeypatch.setattr(video, "ARQUIVO", tmp_path / "opcoes.json")
+    monkeypatch.setattr(video, "monitor", lambda: (1920, 1080))
     return Game(headless=True)
 
 
@@ -33,7 +35,7 @@ def escolhe(g, op):
 def test_menu_inicial(jogo):
     jogo.abrir_menu()
     m = jogo.scenes[-1]
-    assert isinstance(m, MenuScene) and [o for o, _ in m.opcoes()] == ["novo", "tela", "sair"]
+    assert isinstance(m, MenuScene) and [o for o, _ in m.opcoes()] == ["novo", "opcoes", "sair"]
     quarto = jogo.scenes[0]
     for _ in range(30):
         jogo.step([], 1 / 60)
@@ -44,13 +46,38 @@ def test_menu_inicial(jogo):
     assert jogo.scenes == [quarto]
 
 
-def test_tela_cheia_e_volta(jogo):
+def test_opcoes_de_video(jogo):
     jogo.abrir_menu()
+    m = jogo.scenes[-1]
+    escolhe(jogo, "opcoes")
+    escolhe(jogo, "video")
+    assert [o[1] for o, _ in m.opcoes() if o[0] == "res"] == [(960, 540), (1280, 720), (1600, 900)]
+    escolhe(jogo, ("res", (1600, 900)))
+    assert jogo.window.get_size() == (1600, 900) and jogo.to_hud((1600, 900)) == (640, 360)
+    r = m.rect(1)                                        # o clique cai no botão certo na janela nova
+    pos = (round(r.centerx * 2.5), round(r.centery * 2.5))
+    jogo.step([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos)], 1 / 60)
+    assert jogo.window.get_size() == (960, 540)
     escolhe(jogo, "tela")
-    assert jogo.tela_cheia and jogo.window.get_size() == (1280, 720)      # o mouse continua na mesma régua
-    assert isinstance(jogo.scenes[-1], MenuScene)
+    assert jogo.tela_cheia and (("res", (1920, 1080)) in [o for o, _ in m.opcoes()])
+    escolhe(jogo, ("res", (1920, 1080)))
+    assert jogo.window.get_size() == (1920, 1080)
+    outra = video.Video()
+    outra.carregar()                                     # abriu o jogo de novo: lembra
+    assert outra.cheia and outra.tela == (1920, 1080) and outra.janela == (960, 540)
     jogo.step([tecla(pygame.K_F11)], 1 / 60)
-    assert not jogo.tela_cheia
+    assert not jogo.tela_cheia and jogo.window.get_size() == (960, 540)
+    for pagina in ("opcoes", "principal", "principal"):  # Esc volta uma página por vez e não fecha o menu inicial
+        jogo.step([tecla(pygame.K_ESCAPE)], 1 / 60)
+        assert m.pagina == pagina and jogo.scenes[-1] is m
+
+
+def test_opcoes_estragadas_ou_de_outro_monitor(tmp_path, jogo):
+    for texto in ("{", "[]", '{"janela": [3840, 2160], "tela": [3840, 2160], "cheia": false}'):
+        video.ARQUIVO.write_text(texto, encoding="utf-8")
+        v = video.Video()
+        v.carregar()
+        assert v.janela == (1600, 900) and v.tela == (1920, 1080) and not v.cheia
 
 
 def test_esc_abre_o_menu_e_novo_jogo_pede_confirmacao(jogo):

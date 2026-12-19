@@ -1,7 +1,8 @@
 """Menu: a janela do quarto com a cortina balançando e as opções na parede, à direita dela.
 
 Abre ao iniciar o jogo (main.py run) e com Esc no quarto (aí "Continuar" volta para a partida, que fica parada).
-Setas/WASD ou mouse escolhem; E, Enter, Espaço ou clique confirmam.
+Setas/WASD ou mouse escolhem; E, Enter, Espaço ou clique confirmam; Esc volta.
+Páginas: principal, Opções (vídeo e música) e Vídeo (tela cheia e resolução, game/video.py).
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import math
 
 import pygame
 
-from game import pixfont, save as savefile, sons, ui
+from game import pixfont, save as savefile, sons, ui, video
 from game.config import INTERNAL_W, INTERNAL_H
 from game.hudart import frame, CREAM, GOLD
 from game.janela import WindowScene
@@ -17,30 +18,50 @@ from game.janela import WindowScene
 MINUTOS = 18 * 60                # pôr do sol em cheio (hora da arte, sem fundir com a vizinha)
 MENU_X = 506                     # centro da parede vazia, à direita da janela (px do HUD)
 TITULO_Y, LISTA_Y = 62, 138
-BOTAO = (196, 30)
-VAO = 36
+BOTAO, VAO = (196, 30), 36
+BOTAO_VIDEO, VAO_VIDEO, LISTA_VIDEO_Y = (196, 24), 27, 132      # mais opções: botões mais baixos
+VOLTA = {"opcoes": "principal", "video": "opcoes"}
+SUBTITULO = {"principal": "um vaso, uma janela e um salário mínimo", "opcoes": "Opções", "video": "Vídeo"}
 
 
 class MenuScene(WindowScene):
     def __init__(self, game, game_scene, pausa: bool = False) -> None:
         super().__init__(game, game_scene, minutos=MINUTOS)
         self.pausa = pausa                     # aberto com Esc: a partida está parada embaixo
+        self.pagina = "principal"
         self.i = 0
         self.certeza: str | None = None        # opção que perde a partida: pede para apertar de novo
 
     # ---------- opções ----------
-    def opcoes(self) -> list[tuple[str, str]]:
+    def opcoes(self) -> list[tuple]:
+        """[(id, texto)] da página. Resolução vem como id ("res", (largura, altura))."""
+        if self.pagina == "opcoes":
+            return [("video", "Vídeo"), ("musica", f"Música: {'ligada' if self.game.music.on else 'desligada'}"),
+                    ("voltar", "Voltar")]
+        if self.pagina == "video":
+            v = self.game.video
+            res = [(("res", r), f"{'✓ ' if r == v.atual else ''}{r[0]} x {r[1]}") for r in video.disponiveis(v.cheia)]
+            return [("tela", f"Tela cheia: {'sim' if v.cheia else 'não'}"), *res, ("voltar", "Voltar")]
         ops = []
         if self.pausa or savefile.DEFAULT.exists():
             ops.append(("continuar", "Continuar"))
-        ops.append(("novo", "Começar novo jogo"))
-        ops.append(("tela", "Jogar em janela" if self.game.tela_cheia else "Jogar em tela cheia"))
-        ops.append(("sair", "Sair"))
-        return ops
+        return ops + [("novo", "Começar novo jogo"), ("opcoes", "Opções"), ("sair", "Sair")]
+
+    def ir(self, pagina: str, em: str | None = None) -> None:
+        """Troca de página; em = a opção que fica marcada."""
+        self.pagina, self.certeza, self.i = pagina, None, 0
+        self.i = next((i for i, (op, _) in enumerate(self.opcoes()) if op == em), 0)
+
+    def voltar(self) -> None:
+        if self.pagina in VOLTA:
+            self.ir(VOLTA[self.pagina], em=self.pagina)
+        elif self.pausa:
+            self.game.pop()
 
     def rect(self, i: int) -> pygame.Rect:
-        r = pygame.Rect(0, 0, *BOTAO)
-        r.midtop = (MENU_X, LISTA_Y + VAO * i)
+        size, vao, y = (BOTAO_VIDEO, VAO_VIDEO, LISTA_VIDEO_Y) if self.pagina == "video" else (BOTAO, VAO, LISTA_Y)
+        r = pygame.Rect(0, 0, *size)
+        r.midtop = (MENU_X, y + vao * i)
         return r
 
     def mover(self, i: int) -> None:
@@ -56,8 +77,8 @@ class MenuScene(WindowScene):
                 self.mover(self.i + 1)
             elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_e, pygame.K_SPACE):
                 self.escolher()
-            elif ev.key == pygame.K_ESCAPE and self.pausa:
-                self.game.pop()
+            elif ev.key == pygame.K_ESCAPE:
+                self.voltar()
         elif ev.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
             pos = self.game.to_hud(ev.pos)
             hit = next((i for i in range(len(self.opcoes())) if self.rect(i).collidepoint(pos)), None)
@@ -79,8 +100,17 @@ class MenuScene(WindowScene):
                 self.continuar_save()
         elif op == "novo":
             self.game.novo_jogo()
+        elif op in ("opcoes", "video"):
+            self.ir(op)
+        elif op == "voltar":
+            self.voltar()
+        elif op == "musica":
+            self.game.music.toggle()
         elif op == "tela":
             self.game.alternar_tela()
+        elif op[0] == "res":
+            if op[1] != self.game.video.atual:
+                self.game.trocar_resolucao(op[1])
         elif op == "sair":
             self.game.running = False
 
@@ -95,15 +125,15 @@ class MenuScene(WindowScene):
         tw = pixfont.width("GrowGame", 4)
         ui.text(hud, "GrowGame", (MENU_X - tw // 2 + 3, y + 3), pygame.Color("#1c1410"), scale=4)
         ui.text(hud, "GrowGame", (MENU_X - tw // 2, y), GOLD, scale=4)
-        ui.text(hud, "um vaso, uma janela e um salário mínimo", (MENU_X, y + 48), CREAM, anchor="midtop")
+        ui.text(hud, SUBTITULO[self.pagina], (MENU_X, y + 48), CREAM, anchor="midtop")
         for i, (op, label) in enumerate(self.opcoes()):
             r = self.rect(i)
             on = i == self.i
             hud.blit(frame("papel" if on else "placa", r.w, r.h), r)
             txt = "Perder o que não salvou?" if self.certeza == op else label
             if on:
-                ui.ink(hud, txt, (r.centerx, r.y + 9), anchor="midtop")
+                ui.ink(hud, txt, (r.centerx, r.y + (r.h - 12) // 2), anchor="midtop")
             else:
-                ui.text(hud, txt, (r.centerx, r.y + 9), CREAM, anchor="midtop")
+                ui.text(hud, txt, (r.centerx, r.y + (r.h - 12) // 2), CREAM, anchor="midtop")
         ui.text(hud, "Setas ou mouse · E confirma · F11 tela cheia", (MENU_X, INTERNAL_H - 20), ui.SOFT,
                 anchor="midtop")

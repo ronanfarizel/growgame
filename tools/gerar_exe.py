@@ -43,7 +43,7 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
         "Se o Windows avisar \"O Windows protegeu o computador\": clique em \"Mais informações\" e depois em "
         "\"Executar assim mesmo\".\n\n"
         "Teclas: WASD anda · E interage · roda do mouse escolhe o alvo · Q olha a planta ou a janela de perto · "
-        "1-8 item na mão · F2 acelera o tempo · H ajuda · F5 salva · F9 carrega · M música · F11 tela cheia · Esc menu\n"
+        "1-8 item na mão · F2 acelera o tempo · H ajuda · F5 salva · F9 carrega · M música · F11 tela cheia · Esc menu (Opções > Vídeo: resolução)\n"
         + ("\nDemo: 7 dias de jogo.\n" if demo else ""), encoding="utf-8")
     if zip_it:
         z = shutil.make_archive(str(DIST / name), "zip", DIST, name)
