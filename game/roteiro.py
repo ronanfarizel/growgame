@@ -44,6 +44,12 @@ CENAS = {
 }
 PULO = {"demissao": (13, 0), "local": None}       # cena -> hora em que o relógio para depois dela
 
+FALAS_MESA = ["Deixa eu ver se sobrou alguma coisa...", "Nada. Nem uma pontinha."]
+FALAS_CORRE = ["Semana inteira carregando caixa, e na sexta não tem nada pra fumar.",
+               "Odeio fazer corre nessa cidade.",
+               "Vou chamar o Vitin, lá do atacadão. Ele deve conhecer alguém."]
+FALA_TIJOLINHO = "Agora sim! Sexta, finalmente relaxar."
+
 INSPECAO = {
     "janela": ["Aaah, que dia lindo...", "...acho que vai chover mais tarde."],
     "prensado": ["Não aguento mais fumar isso."],
@@ -96,9 +102,10 @@ def _comprou(w, item: str) -> bool:
 # id, título da missão, sub-linha, condição para passar
 ETAPAS = [
     ("intro", "", "", lambda w: has(w, "intro")),
-    ("marta", "", "", lambda w: has(w, "marta0")),
-    ("pc_vitin", "Hoje é sexta", "Relaxa no PC: chame o Vitin no DarkChat", lambda w: has(w, "vitin")),
+    ("chegada", "", "", lambda w: has(w, "chegada")),         # entra, joga a mochila, mesa vazia (game/chegada.py)
+    ("pc_vitin", "Hoje é sexta", "Ligue o PC e chame o Vitin no DarkChat", lambda w: has(w, "vitin")),
     ("pc_antonio", "Hoje é sexta", "Chame o Antonio no DarkChat", lambda w: has(w, "local")),
+    ("marta", "", "", lambda w: has(w, "marta0")),            # batem na porta: ele acha que já é o Antonio
     ("espera_antonio", "Hoje é sexta", "Espere o Antonio bater na porta", lambda w: w.antonio["etapa"] == 3),
     ("fumar", "Enfim sexta... Aproveite o momento", "Fume sua erva", lambda w: has(w, "janela0")),
     ("videos", "Enfim sexta... Aproveite o momento", "Volte pro PC: veja os vídeos de cultivo",
@@ -145,7 +152,7 @@ def new_state() -> dict:
 
 def done_state() -> dict:
     """Save antigo (antes do roteiro): já começa livre."""
-    return {"etapa": "livre", "flags": ["intro", "marta0"], "cenas": [], "falas": [], "nova": None}
+    return {"etapa": "livre", "flags": ["intro", "chegada", "marta0"], "cenas": [], "falas": [], "nova": None}
 
 
 def etapa(world) -> str:
@@ -193,9 +200,10 @@ def _enter(world, eid: str) -> None:
         world.pending_encounter = world.pending_encounter or "marta0"
     elif eid == "pc_vitin":
         contatos.show(world, "vitin")
-        fala(world, "Sexta, finalmente. Bora relaxar no PC.")
     elif eid == "pc_antonio":
         contatos.show(world, "antonio")
+    elif eid == "fumar":
+        fala(world, FALA_TIJOLINHO)
     elif eid == "cartao0":
         divida.open_card(world, "vaso", "terra")
     elif eid == "tesoura1":
@@ -217,6 +225,8 @@ def check(world) -> None:
     """Passa as etapas cumpridas (pode passar várias de uma vez) e solta os cartões do tutorial do cultivo."""
     r = world.roteiro
     _tutorial(world)
+    if r["etapa"] == "marta" and not has(world, "local"):      # save da ordem antiga (a Dona Marta vinha antes)
+        _enter(world, "pc_vitin")
     for _ in range(len(ETAPAS)):
         eid = r["etapa"]
         if eid == "livre" or not _BY_ID[eid][3](world):
@@ -317,11 +327,13 @@ def opcoes(world, cid: str) -> list[dict]:
     from game import atravessador
     e = etapa(world)
     if cid == "vitin" and e == "pc_vitin":
-        return [_opt("prensado", "Fala Vitin! Sabe quem tem um prensado aí? Quero relaxar no fim de semana")]
+        return [_opt("prensado", "Fala Vitin! Já chegou em casa? Tô sem nada aqui. Conhece alguém que arruma um prensado?")]
     if cid == "antonio":
         a = world.antonio
         if e == "pc_antonio" and not has(world, "tijolo"):
-            return [_opt("tijolo", "Fala Antonio! O Vitin passou teu contato. Tem um tijolinho aí?")]
+            return [_opt("tijolo", "Opa Antonio, beleza? Aqui é o Ronnie, trampo com o Vitin no atacadão")]
+        if e == "pc_antonio" and not has(world, "quero"):
+            return [_opt("quero", "Quero sim! Consegue trazer aqui em casa?")]
         if e == "pc_antonio":
             return [_opt("local", "Mandar localização")]
         if a["etapa"] == 0 and has(world, "local"):
@@ -348,22 +360,29 @@ def enviar(world, cid: str, key: str) -> str:
         return o["why"] if o else "Nada pra mandar agora."
     if cid == "vitin":
         contatos.eu(world, cid, o["label"])
-        contatos.ele(world, cid, "Fala, Ronnie! Sumido, hein.",
+        contatos.ele(world, cid, "Fala, Ronnie! Cheguei agora, tô moído também kkk",
+                     "Puts, fazer corre nessa cidade é osso mesmo.",
                      "Chama o Antonio, motoboy aqui da região. Gente fina, sempre tem.",
                      ["show", "antonio"],
-                     "Te passei o contato dele. Fala que é meu parceiro.",
+                     "Te passei o contato. Fala que tu trampa comigo no atacadão.",
                      ["fim", "vitin"])
         return "Mensagem enviada pro Vitin."
     if cid == "antonio":
         contatos.eu(world, cid, o["label"] if key != "local" else "[localização enviada]")
         if key == "tijolo":
-            contatos.ele(world, cid, "Salve, piá! Amigo do Vitin é amigo meu.",
-                         f"Tenho sim: *$ {TIJOLO_PRICE}* o tijolinho.",
-                         "Tô pertinho daí. Manda a localização.",
+            contatos.ele(world, cid, "Opa, e aí piá! Beleza, e tu?",
+                         "O Vitin comentou que tu ia chamar. Tá atrás de um prensadinho, né?",
+                         f"Tenho um tijolinho aqui comigo, sai por *$ {TIJOLO_PRICE}*. Quer?",
                          ["fim", "tijolo"])
             return "Mensagem enviada pro Antonio."
+        if key == "quero":
+            contatos.ele(world, cid, "Consigo, tô na rua fazendo entrega.",
+                         "Manda a localização aí, deixa eu ver se fica no meu caminho.",
+                         ["fim", "quero"])
+            return "Mensagem enviada pro Antonio."
         if key == "local":
-            contatos.ele(world, cid, "Fechou. Chego em 1 hora.", ["fim", "local"])
+            contatos.ele(world, cid, "Ah, é pertinho de onde eu tô! Posso ir sim.",
+                         "Só termino uma entrega aqui. Em 1 hora eu bato aí.", ["fim", "local"])
             return "Localização enviada."
         antonio.vindo(world)
         contatos.ele(world, cid, "Guardei pra tu. Chego em 1 hora.")
@@ -496,7 +515,7 @@ def missao(world):
     e = r["etapa"]
     _eid, titulo, sub, _ok = _BY_ID[e]
     O = guia.Objetivo
-    if e in ("intro", "marta"):                     # cartões de abertura e a Dona Marta na porta
+    if e in ("intro", "chegada", "marta"):          # abertura, a entrada no quarto e a Dona Marta na porta
         return O(e, "Bateram na porta" if e == "marta" else "Fim do expediente", espera=True)
     if e == "demissao":
         return O(e, "Segunda-feira: hora de ir trabalhar", espera=True)

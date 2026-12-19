@@ -3,7 +3,7 @@ Também mostra pensamentos e dicas por cima do quarto (cartão sem imagem, com o
 
 Cada cartão é (imagem, fala): imagem = nome em cenas/ ("intro_0", "elevador"), None = tela escura,
 "_" = por cima do quarto. E/Espaço/clique passa, Esc pula tudo.
-Cada cena pode ser animada: cenas/intro_<n>_0.png, _1.png... tocam em loop (só o Ronnie mexe). Sem quadros,
+Cada cena pode ser animada: cenas/<nome>_0.png, _1.png... no ritmo de game/cenas_anim.py. Sem quadros,
 usa a imagem parada cenas/intro_<n>.png; sem arte nenhuma, fica escuro e só a fala aparece.
 O tempo do jogo para enquanto ela está na tela.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import pixfont, ui
+from game import cenas_anim, pixfont, ui
 from game.config import ASSETS, INTERNAL_W, INTERNAL_H
 from game.hudart import keycap
 from game.scenes import Scene
@@ -24,7 +24,6 @@ FALAS = [
 ]
 FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja do PC."
 FADE = 0.35
-FRAME_SECONDS = 0.32          # cada quadro da animação da cena
 
 
 def load_scene(n: int | str | None) -> list[pygame.Surface]:
@@ -35,7 +34,8 @@ def load_scene(n: int | str | None) -> list[pygame.Surface]:
     base = ASSETS / "png" / "cenas"
     frames = []
     while (base / f"{name}_{len(frames)}.png").exists():
-        frames.append(pygame.image.load(str(base / f"{name}_{len(frames)}.png")).convert())
+        img = pygame.image.load(str(base / f"{name}_{len(frames)}.png"))
+        frames.append(img.convert_alpha() if img.get_flags() & pygame.SRCALPHA else img.convert())
     if not frames and (base / f"{name}.png").exists():
         frames.append(pygame.image.load(str(base / f"{name}.png")).convert())
     return frames
@@ -58,7 +58,7 @@ class HistoriaScene(Scene):
         super().__init__(game)
         self.gs = game_scene
         self.i = 0
-        self.t = 0.0
+        self.t = self.t_cena = 0.0             # tempo do cartão e da cena (a mesma cena segue no cartão seguinte)
         self.cards = cards if cards is not None else list(enumerate(FALAS))
         self.falas = [f for _img, f in self.cards]
         self.imgs = [load_scene(img) for img, _f in self.cards]
@@ -81,6 +81,8 @@ class HistoriaScene(Scene):
             return
         self.i += 1
         self.t = 0.0
+        if self.i < len(self.cards) and not self._mesma_cena():
+            self.t_cena = 0.0
         if self.i >= len(self.falas):
             self.finish()
 
@@ -91,14 +93,20 @@ class HistoriaScene(Scene):
         else:
             self.gs.story_done()
 
+    def _mesma_cena(self) -> bool:
+        """O cartão continua no mesmo lugar do anterior (onibus -> onibus_olhos): não apaga a tela nem recomeça."""
+        a, b = (str(self.cards[k][0]).split("_")[0] for k in (self.i - 1, self.i))
+        return a == b and a not in ("None", "")
+
     def update(self, dt: float) -> None:
         self.t += dt
+        self.t_cena += dt
 
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(self.falas) - 1)
         frames = self.imgs[i]
         if frames:
-            hud.blit(frames[int(self.t / FRAME_SECONDS) % len(frames)], (0, 0))
+            cenas_anim.desenhar(hud, self.cards[i][0], frames, self.t_cena)
         elif self.overlay:
             dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
             dim.fill((6, 8, 12, 120))
@@ -123,7 +131,7 @@ class HistoriaScene(Scene):
             ui.text(hud, f"{i + 1}/{len(self.falas)}", (r.right - k.get_width() - 14, r.bottom - 14), ui.SOFT,
                     anchor="topright")
             ui.text(hud, "Esc pula", (INTERNAL_W - 8, 6), ui.SOFT, anchor="topright")
-        if self.t < FADE and not self.overlay:                    # entra vindo do preto
+        if self.t < FADE and not self.overlay and not (0 < self.i < len(self.cards) and self._mesma_cena()):     # entra vindo do preto
             dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
             dark.fill((0, 0, 0, int(255 * (1 - self.t / FADE))))
             hud.blit(dark, (0, 0))

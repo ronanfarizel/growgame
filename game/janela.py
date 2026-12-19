@@ -110,8 +110,10 @@ def sun_strength(minutes: float) -> float:
 class WindowScene:
     overlay = False
 
-    def __init__(self, game, game_scene, falas: list[str] | None = None, on_done=None, fumaca: bool = False) -> None:
+    def __init__(self, game, game_scene, falas: list[str] | None = None, on_done=None, fumaca: bool = False,
+                 minutos: float | None = None) -> None:
         self.game, self.gs = game, game_scene
+        self.minutos = game_scene.world.clock.minutes if minutos is None else minutos     # hora da vista
         self.t = 0.0
         self.falas, self.fala_i, self.on_done, self.fumaca = list(falas or []), 0, on_done, fumaca
         self.puffs: list[list[float]] = []
@@ -119,14 +121,14 @@ class WindowScene:
         self.scene_img: pygame.Surface | None = None
         self.curtain: list[pygame.Surface] = []
         self.frames: list[pygame.Surface] = []
-        hour = load_hour(game_scene.world.clock.minutes)
+        hour = load_hour(self.minutos)
         if hour is not None:
             plate, layer = (pygame.transform.scale_by(i, SCREEN_H / i.get_height()) for i in hour)
             self.scene_img = plate
             self.curtain = sway_curtain(layer)
             self.bg = self._wall_from(hour[0], ART_X)
         else:
-            raw = load_frames(sun_strength(game_scene.world.clock.minutes) <= 0)
+            raw = load_frames(sun_strength(self.minutos) <= 0)
             self.frames = [pygame.transform.scale_by(f, SCREEN_H / f.get_height()) for f in raw]
             if self.frames:
                 self.bg = self._wall_from(raw[0])
@@ -199,7 +201,7 @@ class WindowScene:
 
     def _draw_scene(self, surf, hud) -> None:
         surf.blit(self.bg, (0, 0))
-        k = sun_strength(self.gs.world.clock.minutes)
+        k = sun_strength(self.minutos)
         if self.scene_img is not None:                              # a arte já tem a luz da hora
             surf.blit(self.scene_img, (ART_X, 0))
             surf.blit(self.curtain[int(self.t * FPS) % FRAMES], (ART_X, 0))

@@ -28,7 +28,7 @@ def test_comeco_o_guia_segue_o_roteiro():
     assert roteiro.etapa(w) == "intro"
     roteiro.cena_vista(w, "intro")
     w.pending_encounter = None
-    roteiro.flag(w, "marta0")
+    roteiro.flag(w, "chegada")
     o = guia.atual(w)
     assert o.id == "pc_vitin" and o.alvo == "pc" and o.app == "papo" and "vitin" in o.itens and o.titulo
 

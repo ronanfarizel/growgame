@@ -16,7 +16,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 
 ## Dona Marta (vizinha)
 - É uma senhora de uns 70 anos que mora no fim do corredor. Fuma cigarro, tem cabelo grisalho de senhora e está sempre de camisola e tem **muitos gatos**, tantos que chega a ser engraçado. É uma boa senhora.
-- No dia 0 ela bate na porta: sente o "cheirinho herbal" todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
+- No dia 0, quando o Ronnie está esperando o Antonio, ela bate na porta (ele acha que já é o tijolinho): sente o "cheirinho herbal" todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
 - **Ela nunca vem pedir de novo, porque o Ronnie nunca contou que vende.** Quando tem flor, é ele que vai até a porta dela oferecer (a partir do dia 3).
 - Pode virar **amiga ou inimiga**. Enquanto o Ronnie ajuda, ela vai se abrindo e contando mais da própria história. (O aprofundamento fica para depois da demo.)
 
@@ -27,7 +27,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 - Cobra **$ 30 fixos por corrida**, descontados do que o cliente paga (o Ronnie não adianta nada).
 
 ## Vitin
-- Amigo que passa o contato do Antonio no dia 0 e vira o **primeiro cliente** do DarkChat no dia 3 (5 g).
+- Amigo do Ronnie, trabalha com ele no atacadão. É quem passa o contato do Antonio no dia 0 e vira o **primeiro cliente** do DarkChat no dia 3 (5 g).
 
 ## Atravessador Sinistro
 - O Antonio apresenta no dia 1: um cara "meio sinistro", cheio de exigências.
@@ -39,7 +39,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 ## Roteiro dia a dia
 | Dia | O que acontece |
 |---|---|
-| **0 · Sexta** | Fim do expediente no atacadão, 3 horas de ônibus, o elevador. A Dona Marta bate na porta. No PC: Vitin, depois Antonio, que traz o tijolinho ($ 70). O Ronnie fuma na janela, vê as sementes, assiste aos vídeos de cultivo e decide plantar: vaso e terra **no cartão**. Dorme. |
+| **0 · Sexta** | Fim do expediente no atacadão, 3 horas de ônibus, o elevador. O Ronnie entra no quarto, joga a mochila na cama, procura algo na mesa e não tem nada: odeia fazer corre nessa cidade. No PC: Vitin, depois Antonio, que pede a localização antes de dizer que vem. Batem na porta e é a Dona Marta. Uma hora depois o Antonio traz o tijolinho ($ 70): "Agora sim! Sexta, finalmente relaxar." O Ronnie fuma na janela, vê as sementes, assiste aos vídeos de cultivo e decide plantar: vaso e terra **no cartão**. Dorme. |
 | **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Tutorial do cultivo em 5 cartões (fases, água, nutriente, luz e cor, tricomas). A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
 | **2 · Domingo** | Chega a tesoura. Primeira colheita (10 g verdes), vendida ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
 | **3 · Segunda** | Demitido do atacadão. Volta para casa às 13h: agora o grow paga as contas. Abre a Vitrine, o Vitin faz o primeiro pedido e a Dona Marta pode virar cliente. Missão: 2º vaso. |

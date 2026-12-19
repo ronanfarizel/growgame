@@ -4,6 +4,12 @@ Coisas que o Ronan decidiu e que um agente novo não adivinha. **Não mude nada 
 Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 
 ## Jogo
+- **O jogo abre num menu**: a janela com a cortina balançando, sem nada de "observar", e as opções à direita (novo jogo,
+  tela cheia). Esc no quarto volta para ele. (19/12)
+- **Ninguém aparece do nada no começo.** Primeiro o Ronnie entra, joga a mochila e vê que não tem nada para fumar; a
+  Dona Marta só bate depois. O pensamento "sexta, finalmente relaxar" vem quando o tijolinho chega. (19/12)
+- **Fora do trabalho o Ronnie não usa uniforme**: moletom, jeans e tênis, tudo escuro. (19/12)
+- **O Antonio pede a localização antes de dizer que está perto.** Conversa de gente, sem pular etapa. (19/12)
 - **O jogo é difícil e as coisas demoram a liberar.** Pouco dinheiro, pouca rep no começo, sem limite de pedidos
   abertos (a raridade vem da reputação). Na dúvida, mais lento e mais caro. (03/12, 17/12)
 - **Economia escassa, estilo tycoon, em que dá para sentir o progresso.** Começa com **$ 70**, exatamente o tijolinho.

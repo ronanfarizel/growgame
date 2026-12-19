@@ -360,7 +360,7 @@ HELP = [("WASD", "andar (ou setas)"), ("1-8", "trocar o item na mão"), ("Roda",
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
         ("F2", "acelerar o tempo"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
-        ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("Esc", "sair")]
+        ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("F11", "tela cheia"), ("Esc", "menu")]
 
 
 def draw_help(surf) -> None:

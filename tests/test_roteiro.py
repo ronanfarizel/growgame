@@ -68,18 +68,24 @@ def crescer(w):
 def dia0(w):
     assert roteiro.etapa(w) == "intro" and w.clock.text().startswith("Dia 0 · Sex 19")
     roteiro.cena_vista(w, "intro")
-    assert w.pending_encounter == "marta0"
-    porta(w)
-    assert roteiro.etapa(w) == "pc_vitin"
+    assert roteiro.etapa(w) == "chegada" and w.pending_encounter is None   # a Dona Marta não vem mais do nada
+    roteiro.flag(w, "chegada")
+    assert roteiro.etapa(w) == "pc_vitin" and not w.roteiro["falas"]
     manda(w, "vitin")
     assert contatos.get(w, "antonio")["on"]
     manda(w, "antonio")
+    assert not any("pertinho" in m[2] for m in contatos.get(w, "antonio")["chat"])   # antes ele pede o endereço
+    manda(w, "antonio", "quero")
+    assert "localização" in contatos.get(w, "antonio")["chat"][-1][2]
     manda(w, "antonio", "local")
+    assert any("pertinho" in m[2] for m in contatos.get(w, "antonio")["chat"])
+    assert w.pending_encounter == "marta0"                        # ele acha que já é o Antonio
+    porta(w)
     assert roteiro.etapa(w) == "espera_antonio"
     ate(w, lambda: w.pending_encounter == "antonio", 2)
     porta(w)
     assert w.inv.money == 0 and w.inv.prensado == 3
-    assert roteiro.etapa(w) == "fumar"
+    assert roteiro.etapa(w) == "fumar" and roteiro.FALA_TIJOLINHO in w.roteiro["falas"]
     w.crumble_prensado()
     roteiro.flag(w, "janela0")
     roteiro.flag(w, "videos")

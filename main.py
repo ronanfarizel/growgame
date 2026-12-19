@@ -22,6 +22,7 @@ class Game:
         from game import config
         pygame.display.set_caption(TITLE + (" (demo)" if config.DEMO else ""))
         self.window = pygame.display.set_mode((WORLD_W * SCALE, WORLD_H * SCALE))
+        self.tela_cheia = False
         self.canvas = pygame.Surface((WORLD_W, WORLD_H))                       # mundo
         self.hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)   # HUD, ampliado x2
         self.clock = pygame.time.Clock()
@@ -32,6 +33,40 @@ class Game:
         self.push(GameScene(self))
         if not headless:
             self.music.next()
+
+    # ---------- menu, partida nova e tela cheia ----------
+    def novo_jogo(self, world=None) -> None:
+        """Começa do zero (ou de um save): troca a cena do quarto e fecha o que estiver por cima."""
+        gs = self.scenes[0]
+        if world is not None or gs.t > 0:               # a cena recém-criada serve para a primeira partida
+            gs = GameScene(self, world)
+        self.scenes[:] = [gs]
+
+    def abrir_menu(self, pausa: bool = False) -> None:
+        from game.menu import MenuScene
+        self.push(MenuScene(self, self.scenes[0], pausa))
+
+    def alternar_tela(self) -> None:
+        """Janela <-> tela cheia. O jogo continua em 1280x720; a placa de vídeo amplia e mantém a proporção."""
+        size = (WORLD_W * SCALE, WORLD_H * SCALE)
+        cheia = not self.tela_cheia
+        flags = 0
+        if cheia:
+            dw, dh = pygame.display.get_desktop_sizes()[0]
+            exato = min(dw // size[0], dh // size[1])
+            # ampliação inteira = pixel nítido; quebrada (1920x1080 = 1,5x) = suaviza, senão o pixel fica torto
+            if exato >= 1 and (size[0] * exato == dw or size[1] * exato == dh):
+                os.environ.pop("PYGAME_FORCE_SCALE", None)
+            else:
+                os.environ["PYGAME_FORCE_SCALE"] = "photo"
+            flags = pygame.SCALED | pygame.FULLSCREEN
+        try:
+            self.window = pygame.display.set_mode(size, flags)
+            self.tela_cheia = cheia
+        except pygame.error as e:                        # a placa não aceitou: continua em janela
+            print(f"[tela] não deu para trocar: {e}")
+            self.window = pygame.display.set_mode(size)
+            self.tela_cheia = False
 
     # ---------- pilha de cenas ----------
     def push(self, scene: Scene) -> None:
@@ -59,6 +94,8 @@ class Game:
         for ev in events:
             if ev.type == pygame.QUIT:
                 self.running = False
+            elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_F11:
+                self.alternar_tela()
             elif ev.type == self.music_end:
                 self.music.handle(ev)
             else:
@@ -87,6 +124,7 @@ class Game:
         return path
 
     def run(self) -> None:
+        self.abrir_menu()
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000, 0.1)
             self.step(pygame.event.get(), dt)

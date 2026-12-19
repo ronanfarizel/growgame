@@ -16,7 +16,7 @@ from __future__ import annotations
 TYPING_MIN, TYPING_LETRA, TYPING_MAX = 1.2, 0.03, 4.0    # segundos: base + por letra, até o teto
 
 INFO = {
-    "vitin": {"nome": "Vitin", "cor": "#5a7a2a", "sub": "parceiro dos tempos do atacadão"},
+    "vitin": {"nome": "Vitin", "cor": "#5a7a2a", "sub": "parceiro do atacadão"},
     "antonio": {"nome": "Antonio", "cor": "#3a6a8c", "sub": "motoboy · leva o corre por $ 30 a corrida"},
     "atravessador": {"nome": "Atravessador Sinistro", "cor": "#55504a",
                      "sub": "compra tudo pela metade · 1 vez por dia"},

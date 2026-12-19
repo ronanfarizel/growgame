@@ -26,6 +26,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (rf"plants/{_G}_(?:sede|fome)", (64, 96), "planta vegetativa com sede / com fome (desenhada)"),
     (r"player/[snlo]_[0-3]", (64, 96), "personagem andando"),
     (r"player/idle_(?:s_[01]|n_0|l_0)", (64, 96), "personagem parado (idle_s_1 = respirando)"),
+    (r"player/moletom_(?:[snl]_[0-3]|idle_[snl]_0)", (64, 96), "chegando do trabalho, de moletom (tools/cenas_abertura.py)"),
     (r"player/fumar_[0-3]", (96, 96), "fumando: acende, traga, solta a fumaça, relaxa"),
     (r"player/(?:regar|adubar|plantar|colher|dichavar)_[0-3]", (96, 96), "ação com a ferramenta, de perfil p/ direita (2 ou 4 quadros)"),
     (r"player/(?:comemora|ansioso)_0", (96, 96), "reação: venda boa / bairro esquentou"),
@@ -64,7 +65,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/bud_mesa", (15, 16), "mesa de embalar: bud de 1 g"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
-    (r"cenas/(?:elevador|(?:atacadao|contas)_[01]|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[01]|olhos)|demissao_(?:gerente|envelope|abatido))", (640, 360),
+    (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
+    (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-3]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|abatido))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),
     (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "fim da demo (ainda sem uso no jogo)"),
 ]

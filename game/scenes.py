@@ -63,6 +63,7 @@ class GameScene(Scene):
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
         self.walk_t = 0.0
+        self.chegada = None                 # a entrada no quarto, no dia 0 (game/chegada.py)
         self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
         self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
         self._rnd = random.Random(7)
@@ -97,6 +98,7 @@ class GameScene(Scene):
     def set_world(self, world: World) -> None:
         self.world = world
         self.player = Player(world.player_pos)
+        self.camera.follow(self.player.x, self.player.y)     # já começa enquadrado (cenas abrem antes do 1º passo)
 
     @property
     def speed(self) -> int:
@@ -270,11 +272,14 @@ class GameScene(Scene):
             t += dt
             if t >= self.DOOR_STEP * (last + 1.5):        # aberta e um respiro: começa a conversa
                 self.door = ["aberta", 0.0, None]
-                self._open_dialog(enc)
+                if enc is not None:                       # None: é o próprio Ronnie chegando (game/chegada.py)
+                    self._open_dialog(enc)
             else:
                 self.door[1] = t
             return True
         if phase == "aberta":                             # a conversa acabou: fecha
+            if self.chegada is not None and self.chegada.segura_porta():
+                return False
             self.door = ["fechando", 0.0, None]
             roteiro.check(self.world)                     # a conversa pode ter cumprido a missão
             return False
@@ -294,7 +299,8 @@ class GameScene(Scene):
         return k if phase == "abrindo" else max(0, last - 1 - k)
 
     def busy(self) -> bool:
-        return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None
+        return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None \
+            or self.chegada is not None
 
     def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
         """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
@@ -418,7 +424,8 @@ class GameScene(Scene):
                 else:
                     self.say("Nenhum save encontrado")
             elif ev.key == pygame.K_ESCAPE:
-                self.game.running = False
+                self.held.clear()
+                self.game.abrir_menu(pausa=True)
         elif ev.type == pygame.KEYUP and ev.key in MOVE_KEYS:
             self.held.discard(MOVE_KEYS[ev.key])
         elif ev.type == pygame.MOUSEMOTION:
@@ -478,6 +485,10 @@ class GameScene(Scene):
             return
         if self.door is not None and self._door_step(dt):          # a porta abrindo ou fechando
             return
+        if roteiro.etapa(self.world) == "chegada" and self.chegada is None and not roteiro.cena_atual(self.world):
+            from game.chegada import Chegada
+            self.chegada = Chegada(self)
+            return
         if self._roteiro_step():                                   # cena, pensamento, dica ou pulo do roteiro
             return
         if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
@@ -491,7 +502,9 @@ class GameScene(Scene):
             else:
                 self._open_dialog(enc)
             return
-        if self.smoke_t >= 0:
+        if self.chegada is not None:
+            self.chegada.update(dt)
+        elif self.smoke_t >= 0:
             self.update_smoke(dt)
         elif self.walk_to is not None:
             self._walk_step(dt)
@@ -694,7 +707,17 @@ class GameScene(Scene):
             self.game.push(WindowScene(self.game, self, ["Ufa... pelo menos agora eu tenho mais um dia de descanso "
                                                          "na semana."], on_done=self.story_done, fumaca=True))
             return
-        step = min(d, self.WALK_SLOW * dt)
+        self.andar_para(tx, ty, self.WALK_SLOW, dt)
+
+    def andar_para(self, tx: float, ty: float, vel: float, dt: float) -> bool:
+        """Um passo do Ronnie andando sozinho até (tx, ty). True quando chegou."""
+        p = self.player
+        dx, dy = tx - p.x, ty - p.y
+        d = math.hypot(dx, dy)
+        if d < 0.06:
+            p.moving, p.anim_t = False, 0.0
+            return True
+        step = min(d, vel * dt)
         mx, my = dx / d * step, dy / d * step
         p.facing = max(SCREEN_DIRS, key=lambda k: SCREEN_DIRS[k][0] * dx + SCREEN_DIRS[k][1] * dy)
         p.moving = True
@@ -702,7 +725,8 @@ class GameScene(Scene):
             p.x += mx
         if not p._hits(p.x, p.y + my, 0.25, self.world.blocked):
             p.y += my
-        p.anim_t += dt * self.WALK_SLOW / PLAYER_SPEED
+        p.anim_t += dt * vel / PLAYER_SPEED
+        return False
 
     def story_done(self) -> None:
         self.world.stats["historia"] = True
@@ -761,12 +785,16 @@ class GameScene(Scene):
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
         if self.fan_img is not None:
             items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
-        if self.sit is None:
+        if self.sit is None and self._no_quarto():
             items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
         self._draw_puffs(surf)
+        if self.chegada is not None:
+            self.chegada.draw(surf)                                 # a mochila voando até a cama
         self._draw_light(surf)
+        if self.chegada is not None:                                # cena: sem teclas, guia nem barra
+            return
         # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
         for status, bx, by in self._bubbles:
             ui.draw_bubble(hud, status, bx // A, by // A, self.t)
@@ -805,6 +833,12 @@ class GameScene(Scene):
         if self.show_help:
             ui.draw_help(hud)
 
+    def _no_quarto(self) -> bool:
+        """Antes de abrir a porta, no dia 0, o Ronnie ainda está no corredor."""
+        if self.chegada is not None:
+            return self.chegada.visivel
+        return roteiro.etapa(self.world) not in ("intro", "chegada")
+
     def _foot(self, gx, gy):
         return self.camera.to_screen(gx, gy)
 
@@ -841,9 +875,10 @@ class GameScene(Scene):
         rect = self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
-        if self.world.clock.dia == 0 or roteiro.etapa(self.world) in ("intro", "marta", "pc_vitin"):
-            if self.mochila_img is not None:                       # a mochila jogada na cama (dia 0)
-                surf.blit(self.mochila_img, self.mochila_img.get_rect(center=(rect.centerx + 8 * A, rect.top + 34 * A)))
+        self.mochila_pos = (rect.centerx + 8 * A, rect.top + 34 * A)
+        if self.world.clock.dia == 0 and roteiro.etapa(self.world) != "intro" and self.mochila_img is not None \
+                and (self.chegada.mochila_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
+            surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))   # jogada na cama (dia 0)
 
     def _draw_desk(self, surf, _):
         rect = self._blit_furniture(surf, self.desk_img, *DESK_POS)
@@ -874,6 +909,8 @@ class GameScene(Scene):
             img = frames[min(len(frames) - 1, int(t / dur * len(frames)))]
             if flip:
                 img = pygame.transform.flip(img, True, False)
+        elif self.chegada is not None and self.chegada.de_moletom and self.sprites.moletom:
+            img = self.sprites.vestido(p.facing, p.frame if p.moving else None)
         elif p.moving:
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:

@@ -90,14 +90,16 @@ def test_dias_0_a_3_pela_tela():
     j = Jogo()
     w = j.w
     # ---- dia 0
-    j.ate(lambda: roteiro.etapa(w) == "pc_vitin")                 # cartões + Dona Marta na porta
-    assert roteiro.has(w, "marta0") and "DialogScene" in j.vistos and "HistoriaScene" in j.vistos
+    j.ate(lambda: roteiro.etapa(w) == "pc_vitin")                 # cartões + a entrada no quarto
+    assert "HistoriaScene" in j.vistos and "DialogScene" not in j.vistos and j.gs.chegada is None
     j.quarto()
     s = j.pc("papo", "vitin")
     j.manda(s, "vitin")
     j.manda(s, "antonio")
+    j.manda(s, "antonio", "quero")
     j.manda(s, "antonio", "local")
     j.fecha_pc()
+    j.ate(lambda: roteiro.has(w, "marta0"))                       # bate na porta, mas é a Dona Marta
     j.ate(lambda: roteiro.etapa(w) == "fumar")                    # "1 hora depois..." + Antonio na porta
     assert w.inv.prensado == 3 and w.inv.money == 0
     j.quarto()

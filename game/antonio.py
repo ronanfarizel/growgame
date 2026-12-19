@@ -56,7 +56,7 @@ def encounter(world):
         if "motoboy" not in seen:
             seen.append("motoboy")
         return [say("npc", "Tamo junto, piá! Vou nessa que tenho entrega. Bom fim de semana!", "rindo"),
-                say("eu", "(Enfim sexta... bora relaxar.)", "neutro", act="drink")]
+                say("eu", "Valeu, Antonio! Bom trampo aí.", "neutro")]
 
     def sem_grana(w):
         w.antonio["etapa"], w.antonio["chega"] = 0, None

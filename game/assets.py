@@ -187,6 +187,28 @@ class Sprites:
         self.smoke_custom = all(f is not None for f in drawn)
         self.smoke = drawn if self.smoke_custom else [animate.smoke_pose(base, bool(i)) for i in range(2)]
 
+        # vestido da rua (moletom, jeans e tênis), só na chegada do dia 0: moletom_<dir>_<n> e moletom_idle_<dir>_<n>
+        self.moletom: dict[tuple[str, int], pygame.Surface] = {}
+        self.moletom_idle: dict[str, pygame.Surface] = {}
+        for d in ("s", "n", "l"):
+            for f in range(FRAMES):
+                img = _load_png(PNG / "player" / f"moletom_{d}_{f}.png", exp)
+                if img is not None:
+                    self.moletom[(d, f)] = img
+            img = _load_png(PNG / "player" / f"moletom_idle_{d}_0.png", exp)
+            if img is not None:
+                self.moletom_idle[d] = img
+        if len(self.moletom) < 3 * FRAMES or len(self.moletom_idle) < 3:          # tudo ou nada
+            self.moletom, self.moletom_idle = {}, {}
+        for f in range(FRAMES if self.moletom else 0):
+            self.moletom[("o", f)] = pygame.transform.flip(self.moletom[("l", f)], True, False)
+        if self.moletom:
+            self.moletom_idle["o"] = pygame.transform.flip(self.moletom_idle["l"], True, False)
+
+    def vestido(self, d: str, frame: int | None) -> pygame.Surface:
+        """O Ronnie com a roupa da rua: andando (frame) ou parado (None)."""
+        return self.moletom_idle[d] if frame is None else self.moletom[(d, frame)]
+
     def idle(self, d: str, t: float) -> pygame.Surface:
         """Parado: respira (quadro 1 por ~0,5 s a cada ~1,6 s)."""
         frames = self.player_idle.get(d) or self.player_idle["s"]

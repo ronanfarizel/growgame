@@ -103,6 +103,7 @@ def marta0(world) -> Encounter:
         return [say("eu", "Cheirinho? Que cheirinho?", "desconfiado"), *resto(w)]
 
     return Encounter("marta0", NPCS["vizinha"]["nome"], "vizinha", [
+        say("eu", "(Já é o Antonio? Que rápido... Ué, não é ele não.)", "desconfiado"),
         say("npc", "Ei, vizinho! Oi, Ronnie, tudo bem?", "neutro"),
         say("npc", "Você fuma, né? Sinto um *cheirinho herbal* entrando pela minha janela todo começo de noite, "
                    "no mesmo horário.", "esperta"),
