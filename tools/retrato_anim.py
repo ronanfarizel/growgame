@@ -103,7 +103,7 @@ def remove_background(cell: pygame.Surface, tol: int) -> pygame.Surface:
 
 
 def build(src: Path, name: str, cut: float = 0.90, tol: int = 24, out_dir: Path | None = None,
-          margin: int = 8) -> tuple[Path, Path]:
+          margin: int = 8, scale: float = 1.0) -> tuple[Path, Path]:
     sheet = pygame.image.load(str(src))
     sw, sh = sheet.get_size()
     cw, ch = sw // COLS, sh // ROWS
@@ -121,7 +121,7 @@ def build(src: Path, name: str, cut: float = 0.90, tol: int = 24, out_dir: Path 
         box = r if box is None else box.union(r)
     if box is None or box.w == 0:
         raise SystemExit("Não sobrou nada depois de tirar o fundo: confira a folha ou a --tolerancia.")
-    k = min(SIZE[0] / box.w, SIZE[1] / box.h)
+    k = min(SIZE[0] / box.w, SIZE[1] / box.h) * scale
     tw, th = max(1, round(box.w * k)), max(1, round(box.h * k))
 
     out = pygame.Surface((SIZE[0] * COLS, SIZE[1] * ROWS), pygame.SRCALPHA)
@@ -150,9 +150,10 @@ def main() -> None:
     ap.add_argument("--corte", type=float, default=0.90, help="parte útil da célula, sem o rótulo de baixo")
     ap.add_argument("--margem", type=int, default=8, help="pixels cortados em volta de cada célula (divisórias)")
     ap.add_argument("--tolerancia", type=int, default=24, help="o quanto uma cor pode variar e ainda ser fundo")
+    ap.add_argument("--escala", type=float, default=1.0, help="menor que 1 = personagem menor no quadro (cabeça do tamanho dos outros)")
     a = ap.parse_args()
     pygame.init()
-    png, js = build(a.folha, a.nome, a.corte, a.tolerancia, margin=a.margem)
+    png, js = build(a.folha, a.nome, a.corte, a.tolerancia, margin=a.margem, scale=a.escala)
     print(f"OK:\n - {png}\n - {js}")
 
 

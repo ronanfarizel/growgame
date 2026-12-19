@@ -36,6 +36,7 @@ Pronta quando tudo isto estiver marcado:
   e entrando no quarto, a cidade passando na janela do ônibus, a mesa vazia (`tools/cenas_abertura.py`).
 - 19/12: Antonio, Atravessador e Galego olham para o Ronnie na conversa.
 - 19/12: menu Opções (música) > Vídeo (tela cheia e resolução), guardado em `saves/opcoes.json` (`game/video.py`).
+- 19/12: Atravessador redesenhado no traço dos outros (`retrato_anim.py --corte 1 --margem 4 --escala 0.85`).
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
 - 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
   Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.
