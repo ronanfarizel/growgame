@@ -19,15 +19,15 @@ from game.config import TIJOLO_PRICE, MOTOBOY_FEE
 # Cartões e cenas (a tela de jogo desenha; aqui só os textos)
 CENAS = {
     "intro": [
-        ("intro_0", "Sexta-feira, 18h. Fim de expediente no atacadão."),
-        (None, "3 horas de ônibus vermelhão todo dia não é fácil..."),
-        (None, "...nessas horas eu sinto saudade do metrô da minha antiga cidade."),
+        ("onibus", "Sexta-feira, 18h. Fim de expediente no atacadão."),
+        ("onibus", "3 horas de ônibus vermelhão todo dia não é fácil..."),
+        ("onibus_olhos", "...nessas horas eu sinto saudade do metrô da minha antiga cidade."),
         ("elevador", "Enfim, em casa."),
     ],
     "demissao": [
-        ("intro_0", "Segunda-feira, 7h. Mal bati o ponto e o gerente me chamou na salinha."),
-        (None, "\"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista.\""),
-        (None, "Demitido. Sem aviso, sem nada."),
+        ("demissao_gerente", "Segunda-feira, 7h. Mal bati o ponto e o gerente me chamou na salinha."),
+        ("demissao_envelope", "\"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista.\""),
+        ("demissao_abatido", "Demitido. Sem aviso, sem nada."),
         ("elevador", "Voltei pra casa no meio da tarde. Sem salário, agora é o grow que paga as contas."),
     ],
     "carta": [

@@ -110,12 +110,12 @@ CENARIOS = {"atual": None, "rico": _rico}
 
 
 class Bot:
-    def __init__(self, seed: int, cenario: str = "atual") -> None:
+    def __init__(self, seed: int, cenario: str = "atual", janela: bool = False) -> None:
         config.DEMO = True
         self.cenario = cenario
         self.rico = False
         from main import Game
-        self.g = Game(headless=True)
+        self.g = Game(headless=not janela)       # janela: tools/ver_bot.py
         self.gs = self.g.scenes[0]
         self.w = self.gs.world
         self.w.market.seed = seed

@@ -237,3 +237,11 @@ def test_tempo_acelera_so_na_espera_da_planta():
     w.roteiro["etapa"] = "crescer1"
     w.pending_encounter = "entrega"
     assert roteiro.acelera(w) == 1                    # alguém na porta: normal
+
+
+def test_cartoes_da_abertura_e_da_demissao_tem_arte():
+    from game.config import ASSETS
+    base = ASSETS / "png" / "cenas"
+    for cid in ("intro", "demissao"):
+        for img, _fala in roteiro.CENAS[cid]:
+            assert img and ((base / f"{img}.png").exists() or (base / f"{img}_0.png").exists()), (cid, img)
