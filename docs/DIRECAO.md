@@ -26,6 +26,8 @@ Regra do livro: qualquer espera sem decisão, de 1 segundo a 1 hora, quebra o fl
 Nem tudo calmo nem tudo correria.
 - **Medida:** o bot (`tools/bot_7dias.py`) já lista os "buracos", horas seguidas em que só dá para esperar. Em 21/12:
   dia 1 às 16h (4 h), dia 2 às 19h (4 h) e dia 3 às 7h (6 h, **com objetivo vazio**, conferir).
+  **Correção (21/12, noite):** essas horas correm com o relógio acelerado (x12 no roteiro, x6 depois), então 4 h
+  de jogo são ~7 s de verdade. O bot agora mede em segundos reais e só chama de buraco o que passa de 30 s: hoje, nenhum.
 - **"Sentir o futuro":** a emoção vem do que *pode* acontecer. Avisar que a colheita está chegando ("suas plantas ficam
   prontas de madrugada: durma pra colher cedo") transforma espera em plano. Ideia do Ronan (21/12), ainda não feita.
 - **Prateleira vazia:** quando todas as metas acabam antes do dia 7 (com a economia de 21/12 o bot termina tudo no dia
@@ -88,7 +90,7 @@ suspender o PC, e jogador de verdade (nenhum playtest com outra pessoa ainda).
 |---|---|---|
 | Loop e progressão | funciona | o bot fecha as 9 metas em todas as sementes; cartão quitado no dia 4–5 |
 | Aprender e se achar | funciona | objetivo sempre na tela, dica depois de 90 s parado, previsão "pronta ~HHh" |
-| Ritmo | precisa de trabalho | esperas de 4 h nos dias 1 e 2 (agora com previsão e "durma pra colher") |
+| Ritmo | funciona | as "esperas de 4 h" dos dias 1 e 2 correm em x12: duram ~7 s de verdade, com previsão na tela |
 | Arte | melhorou | lâmpadas refeitas no pixel do Ronnie; borda magenta tirada de 38 artes; paleta curta |
 | Legibilidade | melhorou | cor da luz no piso diz a lâmpada (HPS âmbar, LED rosada); siglas de cor no estoque |
 | Acessibilidade | melhorou | texto grande, efeitos liga/desliga, piscar ≤ 3/s; falta trocar teclas e texto do HUD |

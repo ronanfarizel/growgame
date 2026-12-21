@@ -179,6 +179,7 @@ class Bot:
         h = self.r.horas.setdefault(w.abs_hour, {"acao": [], "evento": [], "obj": "", "texto": "", "espera": True})
         h["obj"], h["texto"] = obj.id, obj.texto
         h["espera"] = h["espera"] and (obj.espera or obj.id in self.skip)
+        h["vel"] = min(h.get("vel", 99), roteiro.acelera(w))      # o relógio acelerado: quanto dura de verdade
         if obj.espera or obj.id in self.skip:
             if self.dormir_cedo():
                 return self.cama("dormiu")
@@ -448,8 +449,14 @@ def tira(r: Resultado, day: int) -> str:
     return "".join(out)
 
 
-def buracos(r: Resultado, minimo: int = 4) -> list[tuple[int, int, str]]:
-    """Trechos de dia (7h-23h) com pelo menos `minimo` horas seguidas sem ação nem evento: (início, horas, motivo)."""
+def segundos_reais(r: Resultado, start: int, n: int) -> float:
+    """Quanto um trecho de n horas do jogo dura de verdade, com o relógio acelerado (x12 no roteiro, x6 depois)."""
+    return sum(60 / (config.GAME_MINUTES_PER_SECOND * r.horas.get(t, {}).get("vel", 1)) for t in range(start, start + n))
+
+
+def buracos(r: Resultado, minimo: int = 4, real_min: float = 30.0) -> list[tuple[int, int, str]]:
+    """Trechos de dia (7h-23h) com pelo menos `minimo` horas seguidas sem ação nem evento e que duram pelo menos
+    `real_min` segundos de verdade (espera acelerada de 7 s não é buraco): (início, horas, motivo)."""
     out, start, why = [], None, ""
     last = max(r.horas) if r.horas else 0
     for t in range(24, last + 1):
@@ -458,7 +465,7 @@ def buracos(r: Resultado, minimo: int = 4) -> list[tuple[int, int, str]]:
         if idle and start is None:
             start, why = t, (h["texto"] if h else "")
         if not idle and start is not None:
-            if t - start >= minimo:
+            if t - start >= minimo and segundos_reais(r, start, t - start) >= real_min:
                 out.append((start, t - start, why))
             start = None
     return out
@@ -483,7 +490,8 @@ def resumo_texto(rs: list[Resultado]) -> str:
         for hh, txt in r.travou:
             lines.append(f"  TRAVOU dia {hh // 24} {hh % 24:02d}h: {txt}")
         for start, n, why in buracos(r):
-            lines.append(f"  buraco dia {start // 24} {start % 24:02d}h, {n} h: {why}")
+            lines.append(f"  buraco dia {start // 24} {start % 24:02d}h, {n} h (~{segundos_reais(r, start, n):.0f} s de "
+                         f"verdade): {why}")
     return "\n".join(lines)
 
 
