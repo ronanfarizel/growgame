@@ -96,6 +96,8 @@ class HistoriaScene(Scene):
         self.cards = cards if cards is not None else list(enumerate(FALAS))
         self.falas = [f for _img, f in self.cards]
         self.imgs = [load_scene(img) for img, _f in self.cards]
+        for (img, _f), frames in zip(self.cards, self.imgs):
+            cenas_anim.preparar(img, frames)
         self.on_done = on_done
         self.titulo = titulo
         self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento/dica: o quarto aparece atrás
@@ -140,7 +142,10 @@ class HistoriaScene(Scene):
         i = min(self.i, len(self.falas) - 1)
         frames = self.imgs[i]
         if frames:
-            cenas_anim.desenhar(hud, self.cards[i][0], frames, self.t_cena)
+            antes = None                     # mesmo lugar, imagem nova: passa de uma para a outra
+            if 0 < self.i < len(self.cards) and self._mesma_cena() and self.cards[i][0] != self.cards[i - 1][0]:
+                antes = (self.cards[i - 1][0], self.imgs[i - 1])
+            cenas_anim.desenhar(hud, self.cards[i][0], frames, self.t_cena, self.falas[i], self.t, antes)
         elif self.overlay:
             dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
             dim.fill((6, 8, 12, 120))

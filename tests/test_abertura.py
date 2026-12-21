@@ -152,6 +152,112 @@ def test_cidade_passa_atras_dos_vidros(jogo):
     assert jogo.scenes[0].sprites.moletom                                  # chega vestido da rua
 
 
+CENAS_COM_GENTE = ("demissao_gerente", "demissao_envelope", "demissao_abatido", "atacadao", "onibus", "onibus_olhos",
+                   "elevador", "contas", "sementes", "sementes_ideia")
+CENAS_SO_COM_POEIRA = ("carta_banco", "cama_desarrumada", "abertura_mesa_vazia")
+FALA_DO_CHEFE = '"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista."'
+
+
+def _cena(nome, frames, t, fala="", t_fala=9.0):
+    from game import cenas_anim
+    hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+    cenas_anim.desenhar(hud, nome, frames, t, fala, t_fala)
+    return hud
+
+
+def _onde_mudou(a, b) -> pygame.Mask:
+    m = pygame.mask.from_threshold(a, (0, 0, 0), (4, 4, 4, 255), b)
+    m.invert()
+    return m
+
+
+@pytest.mark.parametrize("nome", CENAS_COM_GENTE + CENAS_SO_COM_POEIRA)
+def test_cena_se_mexe_sem_estourar_o_tempo(jogo, nome):
+    import time
+    from game import cenas_anim, historia
+    frames = historia.load_scene(nome)
+    cenas_anim.preparar(nome, frames)
+    hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+    custos, vistas = [], set()
+    for i in range(240):
+        ini = time.perf_counter()
+        cenas_anim.desenhar(hud, nome, frames, i / 30, FALA_DO_CHEFE, i / 30)
+        custos.append(time.perf_counter() - ini)
+        if i % 6 == 0:
+            vistas.add(pygame.image.tobytes(hud, "RGB"))
+    assert len(vistas) > 4
+    assert sorted(custos)[len(custos) // 2] < 0.002        # a mediana: a máquina de teste pode engasgar num quadro
+
+
+@pytest.mark.parametrize("nome", CENAS_COM_GENTE + CENAS_SO_COM_POEIRA)
+def test_movimento_reduzido_so_pisca(jogo, nome, monkeypatch):
+    from game import cenas_anim, historia, ui
+    monkeypatch.setattr(ui, "MOVIMENTO", False)
+    frames = historia.load_scene(nome)
+    olhos = pygame.mask.Mask((640, 360))
+    for pessoa in cenas_anim.ELENCO.get(nome, []):
+        for x, y, w, h in list(pessoa["olhos"]) + list(pessoa.get("fechado", ())):
+            olhos.draw(pygame.mask.Mask((w + 2, h + 2), fill=True), (x - 1, y - 1))
+    base = _cena(nome, frames, 0.0, FALA_DO_CHEFE, 0.0)
+    fora = 0
+    for i in range(1, 160):
+        m = _onde_mudou(_cena(nome, frames, i / 20, FALA_DO_CHEFE, i / 20), base)
+        m.erase(olhos, (0, 0))
+        fora += m.count()
+    assert fora == 0
+
+
+def test_so_quem_fala_abre_a_boca(jogo):
+    from game import cenas_anim
+    from game.roteiro import CENAS
+    bocas = [cenas_anim.boca(FALA_DO_CHEFE, i / 60) for i in range(60 * 12)]
+    assert {"aberta", "redonda", "meia", "entre", "fechada"} <= set(bocas)
+    assert bocas[0] == "fechada" and set(bocas[60 * 8:]) == {"fechada"}          # começa depois da legenda e termina
+    trocas = sum(a != b for a, b in zip(bocas, bocas[1:]))
+    assert trocas < 12 * 8                                                       # sem metralhar
+    for img, fala in CENAS["demissao"]:
+        if img != "demissao_envelope":                                           # narração e pensamento
+            assert {cenas_anim.boca(fala, i / 20) for i in range(200)} == {"fechada"}
+    assert [("boca" in p) for p in cenas_anim.ELENCO["demissao_envelope"]] == [False, True]     # o chefe, não o Ronnie
+
+
+def test_chefe_fala_na_tela(jogo):
+    """Pela HistoriaScene de verdade: a boca do chefe muda no cartão dele e fica parada no da narração."""
+    from game import historia, roteiro
+    cena = historia.HistoriaScene(jogo, jogo.scenes[0], roteiro.CENAS["demissao"], on_done=lambda: None)
+    cena.t = cena.t_cena = 1.0
+    labios = pygame.Rect(496, 141, 14, 10)
+
+    def vermelho_escuro(segundos):
+        n = set()
+        for _ in range(int(segundos * 20)):
+            cena.update(0.05)
+            hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+            cena.draw(hud, hud)
+            boca = hud.subsurface(labios)
+            n.add(pygame.mask.from_threshold(boca, (69, 34, 30), (30, 25, 25, 255)).count() > 8)
+        return n
+    assert vermelho_escuro(3) == {False}
+    cena.next()
+    assert vermelho_escuro(4) == {False, True}
+
+
+def test_recorte_parado_e_igual_a_imagem(jogo, monkeypatch):
+    """Com tudo no lugar, as camadas juntas dão exatamente o desenho original (sem costura nem buraco)."""
+    from game import cenas_anim, historia, ui
+    monkeypatch.setattr(ui, "MOVIMENTO", False)
+    monkeypatch.setattr(cenas_anim, "palpebra", lambda *a: 0)
+    for nome in ("demissao_gerente", "demissao_envelope", "demissao_abatido", "sementes", "sementes_ideia"):
+        frames = historia.load_scene(nome)
+        assert _onde_mudou(_cena(nome, frames, 1.0), frames[0].convert_alpha()).count() == 0
+
+
+def test_lampada_nao_pisca_rapido():
+    from game import cenas_anim
+    apagou = [i / 60 for i in range(1, 60 * 60) if cenas_anim.falha(i / 60) and not cenas_anim.falha((i - 1) / 60)]
+    assert apagou and all(sum(a <= b < a + 1 for b in apagou) <= 3 for a in apagou)
+
+
 def test_visitante_olha_para_o_ronnie(jogo):
     from game import encounters
     from game.dialogo import DialogScene
