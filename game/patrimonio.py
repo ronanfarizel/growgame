@@ -14,7 +14,7 @@ def partes(world) -> list[tuple[str, float]]:
     inv, d = world.inv, world.divida
     n = len(world.pots)
     equip = (FIRST_POT_PRICE + POT_PRICE * (n - 1) if n else 0) \
-        + sum(LAMPS[i]["preco"] for i in range(1, world.lamp_level + 1)) \
+        + sum(LAMPS[p.lamp]["preco"] for p in world.pots) + LAMPS[1]["preco"] * world.stats.get("hps_guardada", 0) \
         + (TESOURA_PRICE if inv.tesoura else 0) + (VARAL_PRICE if inv.varal else 0)
     deve = 0 if d["paga"] else d["valor"] if d["fechou"] is not None else d["fatura"]
     out = [("Dinheiro", inv.money), ("Equipamento", equip), ("Estoque", fence_value(inv))]
@@ -30,7 +30,9 @@ LIVRES = [
     ("quatro_vasos", "Encher o canto: 4 vasos", lambda w: len(w.pots) >= len(POT_SLOTS)),
     ("site", "Fazer nome: descobrir o site das genéticas", lambda w: bool(w.stats.get("site_genes"))),
     ("varal", "Comprar o varal de cura", lambda w: w.inv.varal),
-    ("led", "Comprar a LED (flor roxa)", lambda w: w.lamp_level >= 2),
+    ("hps_todos", "Uma HPS para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 1),
+    ("led", "Comprar a 1ª LED (flor ★4)", lambda w: w.lamp_level >= 2),
+    ("led_todos", "Uma LED para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 2),
     ("encomendas", "Entregar 3 encomendas de genética", lambda w: w.stats.get("encomendas", 0) >= 3),
     ("p5", "Patrimônio de $ 5.000", lambda w: total(w) >= 5000),
     ("p10", "Patrimônio de $ 10.000", lambda w: total(w) >= 10000),

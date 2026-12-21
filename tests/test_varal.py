@@ -27,11 +27,11 @@ def test_varal_trancado_ate_colher_uma_azul():
     w = World()
     w.inv.money, w.inv.tesoura = 1000, True
     item = next(i for i in shop_items(w) if i["id"] == "varal")
-    assert not item["ok"] and "azul" in item["desc"]
+    assert not item["ok"] and "★3" in item["desc"]
     assert buy(w, "varal") == "Indisponível."
     w.pots[0].plant = Plant("rapida", stage="pronta")
     w.pots[0].plant.flower_light = {"1": 10}                 # floração na HPS: sai azul
-    assert "azul" in w.use_tool("mao", w.pots[0])
+    assert "★3" in w.use_tool("mao", w.pots[0])
     assert "entrega" in buy(w, "varal") and w.inv.money == 1000 - VARAL_PRICE == 700
     receive(w, "varal")
     assert w.inv.varal and not any(i["id"] == "varal" for i in shop_items(w))
@@ -53,7 +53,7 @@ def test_cada_lote_sobe_so_uma_cor_sem_perder_peso():
     _hours(w, CURE_DAYS[2] * 24 - 1)
     assert [h["stars"] for h in w.inv.harvest] == [2, 3, 4]
     msgs = _hours(w, 1)
-    assert [h["stars"] for h in w.inv.harvest] == [3, 3, 4] and any("virou azul" in m for m in msgs)
+    assert [h["stars"] for h in w.inv.harvest] == [3, 3, 4] and any("virou ★3" in m for m in msgs)
     _hours(w, CURE_DAYS[4] * 24)                              # tempo de sobra para tudo
     assert [h["stars"] for h in w.inv.harvest] == [3, 4, 5]   # só a roxa vira dourada
     assert [h["grams"] for h in w.inv.harvest] == [10.0, 4.0, 2.0]

@@ -124,7 +124,7 @@ def dia1(w):
 def dia2(w):
     ate(w, lambda: roteiro.has(w, "antonio_d2"), 3)
     pot = w.pots[0]
-    assert w.use_tool("mao", pot).startswith("Colheu 10 g ★ verde")
+    assert w.use_tool("mao", pot).startswith("Colheu 10 g ★2")
     roteiro.check(w)
     manda(w, "atravessador")
     ate(w, lambda: w.pending_encounter == "atravessador", 2)

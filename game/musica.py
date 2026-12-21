@@ -49,6 +49,8 @@ class Music:
     def _refill(self) -> None:
         self.queue = tracks(self.folder) or tracks(TRILHA)       # as do jogador primeiro; senão, a do jogo
         self.rnd.shuffle(self.queue)
+        if len(self.queue) > 1 and self.queue[0] == self.current:     # não repete a que acabou de tocar
+            self.queue.append(self.queue.pop(0))
 
     def next(self) -> str | None:
         """Toca a próxima da lista. Devolve o nome tocando, ou None se não houver música."""

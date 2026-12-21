@@ -10,7 +10,7 @@ from game import embalar, guia, patrimonio, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, LAMP_CENTER, WALL_H,
+from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
                          WINDOW_PIECE, PLAYER_SPEED)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
@@ -96,7 +96,8 @@ class GameScene(Scene):
         self.pick = None                  # alvo escolhido com a roda do mouse (um tile ou "fumar")
         self.guia_id: str | None = None   # objetivo do guia mostrado agora (game/guia.py)
         self.guia_flash = 0.0             # > 0: o objetivo acabou de mudar (o cartão pisca)
-        self.dinheiro_mostrado = self.world.inv.money    # o HUD sobe contando até o real
+        self.festa = False
+        self.dinheiro_mostrado = self.dinheiro_visto = self.world.inv.money    # o HUD sobe contando até o real
         self.dinheiro_pulso = 0.0
         self.travado_key = None           # objetivo (id, alvo) que o jogador ainda não cumpriu
         self.travado_t = 0.0              # segundos reais nele, só no quarto e só quando dá pra agir
@@ -104,7 +105,8 @@ class GameScene(Scene):
         guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
     def set_world(self, world: World) -> None:
-        self.dinheiro_mostrado, self.dinheiro_pulso = world.inv.money, 0.0     # save carregado: sem contar
+        self.dinheiro_mostrado, self.dinheiro_pulso, self.festa = world.inv.money, 0.0, False
+        self.dinheiro_visto = world.inv.money     # save carregado: sem contar
         self._fases = {(p.col, p.row): p.plant.stage for p in world.pots if p.plant}   # para notar a troca de fase
         self._colheitas_vistas = world.stats.get("colheitas", 0)
         self.brilhos: list[list[float]] = []                  # [gx, gy, idade, força] brilho de fase nova
@@ -422,11 +424,11 @@ class GameScene(Scene):
             elif ev.key == pygame.K_m:
                 on = self.game.music.toggle()
                 name = self.game.music.current
-                self.say(("Música: " + name.stem) if on and name else "Música ligada (pasta musica/ vazia)"
+                self.say(("Música: " + name.stem) if on and name else "Música ligada"
                          if on else "Música desligada")
             elif ev.key == pygame.K_n:
                 name = self.game.music.next()
-                self.say(f"Música: {name}" if name else "Sem música: ponha arquivos na pasta musica/")
+                self.say(f"Música: {name}" if name else "Música desligada (M liga)" if not self.game.music.on else "Sem música")
             elif ev.key == pygame.K_F2:
                 self.speed_i = (self.speed_i + 1) % len(SPEEDS)
                 self.say(f"Velocidade do tempo x{self.speed}")
@@ -478,9 +480,11 @@ class GameScene(Scene):
     def _dinheiro_step(self, dt: float) -> None:
         real = self.world.inv.money
         dif = real - self.dinheiro_mostrado
+        mudou = real - self.dinheiro_visto
+        if abs(mudou) >= 0.5:                                          # um pulso por mudança, com a cor dela
+            self.dinheiro_pulso = 0.4 if mudou > 0 else -0.4
+        self.dinheiro_visto = real
         if abs(dif) >= 0.5:
-            if abs(self.dinheiro_pulso) < 0.05:
-                self.dinheiro_pulso = 0.4 if dif > 0 else -0.4
             self.dinheiro_mostrado += dif * min(1.0, dt * 9)           # ~0,4 s até chegar
         else:
             self.dinheiro_mostrado = real
@@ -496,7 +500,7 @@ class GameScene(Scene):
         for b in self.brilhos:
             b[2] += dt
         self.brilhos = [b for b in self.brilhos if b[2] < 1.2]
-        agora = {}
+        agora, tocou = {}, False
         for p in self.world.pots:
             if not p.plant:
                 continue
@@ -507,14 +511,19 @@ class GameScene(Scene):
                 forte = 2.0 if st == "pronta" else 1.0
                 self.brilhos.append([p.col + 0.5, p.row + 0.5, 0.0, forte])
                 self.float_at(self.FASE_AVISO[st], p.col + 0.5, p.row + 0.5, 62)
-                sons.play("brota")
+                if not tocou:                                             # vários vasos juntos: um som só
+                    sons.play("brota")
+                    tocou = True
         self._fases = agora
         n = self.world.stats.get("colheitas", 0)
         if n > self._colheitas_vistas == 0:                               # a 1ª colheita da vida: comemora
+            self.festa = True
+        self._colheitas_vistas = n
+        if self.festa and self.action is None:                            # depois do gesto de colher
+            self.festa = False
             self.play("comemora", dur=1.4)
             sons.play("meta")
-            self.avisar("Primeira colheita! Agora é embalar e vender.", "meta")
-        self._colheitas_vistas = n
+            self.avisar("Primeira colheita! Agora é vender.", "meta")
 
     def _draw_brilhos(self, surf) -> None:
         cam = self.camera
@@ -889,10 +898,11 @@ class GameScene(Scene):
         self._bubbles.clear()
         items = []
         for p in w.pots:
-            items.append((depth(p.col + 0.5, p.row + 0.5), "pot", p))
-        if w.lamp_level >= 2:                                       # estrutura da LED: os 4 pés em volta dos vasos
-            for c, r in self.ESTRUTURA:
-                items.append((depth(c, r), "pe", (c, r)))
+            d = depth(p.col + 0.5, p.row + 0.5)
+            if p.lamp:
+                items.append((d - 0.01, "suporte", p))
+                items.append((d + 0.01, "lampada", p))
+            items.append((d, "pot", p))
         items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
         items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
@@ -1136,34 +1146,40 @@ class GameScene(Scene):
         self._draw_sun_floor(surf)
         if not (w.has_lamp and w.lamp_on):
             return
-        lx, ly = self.camera.to_screen(*LAMP_CENTER)
-        lvl = w.lamp_level
-        if lvl not in self.lights:
-            self.lights[lvl] = procedural.light_pool(lvl)
-        pool, drop = self.lights[lvl]
-        surf.blit(pool, (lx - pool.get_width() // 2, ly - drop), special_flags=pygame.BLEND_RGB_ADD)
+        for pot in w.pots:
+            if pot.lamp:
+                if pot.lamp not in self.lights:
+                    self.lights[pot.lamp] = procedural.light_pool(pot.lamp)
+                pool, drop = self.lights[pot.lamp]
+                x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
+                surf.blit(pool, (x - pool.get_width() // 2, y - drop), special_flags=pygame.BLEND_RGB_ADD)
 
-    # Estrutura pronta que segura a LED em cima dos vasos (pedido do Ronan, 21/12: nada de tenda)
-    ESTRUTURA = [(1, 1), (3, 1), (1, 3), (3, 3)]
-    ESTRUTURA_H = 150
+    # Uma estrutura, uma lâmpada, uma planta (pedido do Ronan, 21/12): dois pés e uma travessa por vaso, nada de tenda
+    SUPORTE_X, SUPORTE_H = 33, 150
 
-    def _draw_pe(self, surf, canto) -> None:
-        x, y = self.camera.to_screen(*canto)
-        h = self.ESTRUTURA_H
-        pygame.draw.rect(surf, (16, 16, 20), (x - 3, y - h, 6, h + 1))
-        pygame.draw.rect(surf, (52, 54, 62), (x - 2, y - h, 3, h))
-        pygame.draw.line(surf, (104, 108, 120), (x - 2, y - h), (x - 2, y - 2))
-        pygame.draw.rect(surf, (16, 16, 20), (x - 5, y - 2, 10, 4))                 # sapata
-        pygame.draw.rect(surf, (70, 72, 82), (x - 4, y - 2, 8, 2))
+    def _draw_suporte(self, surf, pot: Pot) -> None:
+        """Os pés da estrutura, atrás da planta."""
+        x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
+        for px in (x - self.SUPORTE_X, x + self.SUPORTE_X):
+            pygame.draw.rect(surf, (16, 16, 20), (px - 2, y - self.SUPORTE_H, 5, self.SUPORTE_H))
+            pygame.draw.rect(surf, (52, 54, 62), (px - 1, y - self.SUPORTE_H + 1, 3, self.SUPORTE_H - 1))
+            pygame.draw.line(surf, (104, 108, 120), (px - 1, y - self.SUPORTE_H + 1), (px - 1, y - 2))
+            pygame.draw.rect(surf, (16, 16, 20), (px - 6, y - 2, 13, 4))
+            pygame.draw.rect(surf, (70, 72, 82), (px - 5, y - 2, 11, 2))
 
-    def _draw_quadro(self, surf, frente: bool) -> None:
-        """As travessas de cima: as de trás ficam atrás da luminária, as da frente por cima."""
-        t = {c: self.camera.to_screen(*c) for c in self.ESTRUTURA}
-        pares = [((1, 3), (3, 3)), ((3, 1), (3, 3))] if frente else [((1, 1), (3, 1)), ((1, 1), (1, 3))]
-        for a, b in pares:
-            (x0, y0), (x1, y1) = t[a], t[b]
-            for dy, cor in ((-2, (16, 16, 20)), (-1, (104, 108, 120)), (0, (52, 54, 62)), (1, (52, 54, 62)), (2, (16, 16, 20))):
-                pygame.draw.line(surf, cor, (x0, y0 - self.ESTRUTURA_H + dy), (x1, y1 - self.ESTRUTURA_H + dy))
+    def _draw_lampada(self, surf, pot: Pot) -> None:
+        """A travessa e a luminária deste vaso, na frente da planta."""
+        x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
+        topo = y - self.SUPORTE_H
+        key = (pot.lamp, self.world.lamp_on)
+        if key not in self.lamps:
+            self.lamps[key] = procedural.lamp(*key)
+        w = self.SUPORTE_X * 2 + 9
+        pygame.draw.rect(surf, (16, 16, 20), (x - w // 2, topo - 3, w, 7))
+        pygame.draw.rect(surf, (52, 54, 62), (x - w // 2 + 1, topo - 2, w - 2, 5))
+        pygame.draw.line(surf, (104, 108, 120), (x - w // 2 + 1, topo - 2), (x + w // 2 - 1, topo - 2))
+        lamp = self.lamps[key]
+        surf.blit(lamp, lamp.get_rect(midtop=(x, topo + 2)))
 
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
@@ -1179,24 +1195,3 @@ class GameScene(Scene):
             surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
                       special_flags=pygame.BLEND_RGB_ADD)
         self._draw_sun_beam(surf)
-        if not w.has_lamp:
-            return
-        lx, ly = cam.to_screen(*LAMP_CENTER)
-        key = (w.lamp_level, on)
-        if key not in self.lamps:
-            self.lamps[key] = procedural.lamp(*key)
-        lamp = self.lamps[key]
-        top = cam.to_screen(0, 0)[1] - WALL_H               # altura do teto
-        lamp_y = ly - 96 * A
-        if w.lamp_level >= 2:                                # LED: presa na estrutura, sem cabo no teto
-            lamp_y = ly - self.ESTRUTURA_H - 4
-            self._draw_quadro(surf, False)
-            for dx in (-30, 30):                             # tirantes até as travessas de trás e da frente
-                pygame.draw.line(surf, (104, 108, 120), (lx + dx, ly - self.ESTRUTURA_H - abs(dx) // 2 + 2),
-                                 (lx + dx, lamp_y + 14))
-            surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
-            self._draw_quadro(surf, True)
-            return
-        pygame.draw.rect(surf, procedural.METAL_D, (lx - 2 * A, top, A, lamp_y + 4 * A - top))
-        pygame.draw.rect(surf, procedural.METAL[3], (lx - A, top, A, lamp_y + 4 * A - top))
-        surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))

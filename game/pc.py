@@ -9,7 +9,7 @@ import pygame
 
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
-                         TIER_INK, TIER_SIGLA)
+                         TIER_INK)
 from game.economy import shop_items, buy, item_name, SHOP_CATS, SITE_CATS
 from game import atravessador, contatos, cure, divida, guia, patrimonio, roteiro, sons
 from game.hudart import icon, hud_png
@@ -167,7 +167,7 @@ class PCScene(Scene):
         """Respostas rápidas da conversa aberta."""
         w = self.world
         if isinstance(self.detail, str):
-            return [{"kind": "opt", "choice": ("contato", op["key"]), "label": op["label"], "ok": op["ok"],
+            return [{"kind": "opt", "choice": ("contato", op["key"]), "label": op["curto"], "ok": op["ok"],
                      "why": op["why"]} for op in contatos.options(w, self.detail)]
         o = w.market.get(self.detail) if self.detail is not None else None
         if o is None:
@@ -494,7 +494,7 @@ class PCScene(Scene):
         _bevel(s, clock, sunken=True)
         _ink(s, f"{m // 60:02d}:{m % 60:02d}", (clock.centerx, clock.y + 2), INK, "midtop")
         if self.app:
-            tab = pygame.Rect(52, bar.y + 2, 90, 14)
+            tab = pygame.Rect(52, bar.y + 2, max(90, pixfont.width(self._title()) + 8), 14)
             _bevel(s, tab, sunken=True)
             _ink(s, self._title(), (tab.x + 4, tab.y + 2), INK)
 
@@ -555,7 +555,7 @@ class PCScene(Scene):
         if self.app == "banco":
             return "E: pagar · a fatura sobe 10% por dia"
         if self.app in ("loja", "genes"):
-            return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
+            return f"E: comprar · o Antonio entrega em {SHOP_DELIVERY_HOURS} h"
         if self.detail is not None:
             items = self.items()
             if not items:
@@ -593,7 +593,7 @@ class PCScene(Scene):
         x = _ink(s, f"Gaveta {inv.harvest_grams():.0f} g", (x, body.y + 15), MUTED).right + 4
         for tier in sorted({h["stars"] for h in inv.harvest}, reverse=True):     # quanto tem de cada cor
             g = sum(h["grams"] for h in inv.harvest if h["stars"] == tier)
-            x = _ink(s, f"{TIER_SIGLA[tier]} {g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
+            x = _ink(s, f"{g:.0f}{TIER_NAMES[tier]}", (x, body.y + 15), _tier_color(tier)).right + 4
         cur = sum(1 for h in inv.harvest if cure.curing(h)) if inv.varal else 0
         extra = f" · curando {cur}" if cur else ""
         _ink(s, f"· zip lock {inv.ziplock} · {tes}{extra} · Antonio $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)
@@ -671,12 +671,12 @@ class PCScene(Scene):
         _ink(s, o.buyer, (body.x + 26, body.y + 3), INK)
         tag, tc = _status_tag(o, now, False)
         _ink(s, tag, (body.x + 30 + pixfont.width(o.buyer), body.y + 3), tc)
-        _ink(s, f"{o.want_text()} · entrega até {orders.fmt_hour(o.deliver_by, now)}", (body.x + 26, body.y + 13),
+        _ink(s, f"{o.want_text()} · até {orders.fmt_hour(o.deliver_by, now)}", (body.x + 26, body.y + 13),
              MUTED)
         _ink(s, f"$ {o.total:.0f}", (body.right - 6, body.y + 3), GREEN, "topright")
         have = orders.stock_for(w.inv, o)
         if o.status in ("novo", "aceito"):
-            _ink(s, f"você tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
+            _ink(s, f"tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
                  "topright")
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 25), (body.right - 5, body.y + 25))
         self._draw_thread(s, body, o.chat)
@@ -792,7 +792,7 @@ class PCScene(Scene):
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            ic = self._shop_icon("lampada_led" if it["id"] == "lampada" and self.world.lamp_level >= 1 else it["id"])
+            ic = self._shop_icon(it["id"])
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y), fg, scale=2)
             preco = f"$ {it['preco']:.0f}"
@@ -846,7 +846,7 @@ class PCScene(Scene):
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
-            ic = self._shop_icon("lampada_led" if it["id"] == "lampada" and self.world.lamp_level >= 1 else it["id"])
+            ic = self._shop_icon(it["id"])
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
             _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)

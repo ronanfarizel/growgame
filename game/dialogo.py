@@ -255,7 +255,7 @@ class DialogScene(Scene):
             y += lh
         if not self.typing() and int(self.t * 2.5) % 2:
             cap = keycap("E")
-            hud.blit(cap, cap.get_rect(bottomleft=(box.x + 20, box.bottom - 6)))
+            hud.blit(cap, cap.get_rect(bottomright=(box.right - 16, box.bottom - 5)))       # não cobre a última linha
 
     def _img(self, side: str) -> pygame.Surface:
         a = self.anim.get(side)
@@ -300,18 +300,26 @@ class DialogScene(Scene):
     def _draw_choices(self, hud, choices) -> None:
         self.choice_rects = []
         box, tx, tw, _, esc = caixa()
+        y = box.y + 9
         for j, ch in enumerate(choices):
-            r = pygame.Rect(tx - 6, box.y + 9 + j * 16 * esc, tw * esc + 8, 14 * esc)
+            linhas = [ch["label"]] if esc == 1 else ui.wrap_px(ch["label"], (box.w - 70) // esc)[:2]
+            alt = 14 if esc == 1 else 23 * len(linhas) + 2
+            r = pygame.Rect(tx - 6, y, tw * esc + 8 if esc == 1 else box.w - 34, alt)
+            y += alt + 2 if esc == 1 else alt + 1
             self.choice_rects.append(r)
             sel = j == self.sel
             if sel:
                 pygame.draw.rect(hud, C("#4a3420"), r, border_radius=3)
                 ui.text(hud, ">", (r.x + 3, r.y + 3), GOLD, esc, outline=None)
             col = (GOLD if sel else CREAM) if ch["ok"] else C("#8a7a62")
-            ui.text(hud, ch["label"], (r.x + 13 * esc, r.y + 3), col, esc, outline=None)
-            if not ch["ok"]:
+            for i, ln in enumerate(linhas):
+                ui.text(hud, ln, (r.x + 13 * esc, r.y + 3 + 23 * i), col, esc, outline=None)
+            if not ch["ok"] and esc > 1:                     # Texto grande: o motivo da marcada vai embaixo da caixa
+                if sel:
+                    ui.text(hud, f"Não dá: {ch['why']}", (box.centerx, box.bottom + 5), C("#ff9a80"), esc, anchor="midtop")
+            elif not ch["ok"]:
                 ui.text(hud, ch["why"], (r.right - 4, r.y + 3), C("#d0806a"), esc, anchor="topright", outline=None)
-        if self.warn:
+        if self.warn and esc == 1:
             ui.text(hud, self.warn, (box.right - 22, box.bottom - 14), C("#ff9a80"), anchor="topright",
                     outline=None)
 

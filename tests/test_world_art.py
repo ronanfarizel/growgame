@@ -19,7 +19,7 @@ def test_cenario_sem_png_usa_codigo(tmp_path, monkeypatch):
         img, (ox, oy) = art
         assert 0 < ox < img.get_width() and 0 < oy < img.get_height()
     assert procedural.switch(True).get_size() == (40, 80)
-    assert procedural.lamp(2, True).get_size() == (128, 48)
+    assert procedural.lamp(2, True).get_size() == (64, 24)
     bg, origin = procedural.room_background()
     assert bg.get_width() > 600 and origin[1] > 0
 

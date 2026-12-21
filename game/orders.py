@@ -410,7 +410,7 @@ def nova_encomenda(world, now: int, rnd: random.Random) -> Order:
     gens = SITE_GENES * 2 + ["rapida"]
     if inv.prensado + inv.prensado_lacrado + inv.seeds.get("prensado", 0) > 0:
         gens.append("prensado")
-    gen, cor = rnd.choice(gens), LIGHT_TIER_CAP[world.lamp_level]         # a cor que a luz de hoje já dá
+    gen, cor = rnd.choice(gens), LIGHT_TIER_CAP[world.luz_garantida]      # a cor que qualquer vaso já dá
     o = Order(id=m.next_id, buyer=rnd.choice(BUYERS), grams=rnd.choice([5, 10, 10]), min_stars=cor, genetic=gen,
               price_g=round(gram_price(gen, cor) * ENCOMENDA_BONUS, 2), created=now,
               answer_by=now + ORDER_ANSWER_HOURS, deliver_by=(now // 24 + 2) * 24 + 20, encomenda=True)

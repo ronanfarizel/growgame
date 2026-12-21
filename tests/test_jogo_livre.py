@@ -6,7 +6,7 @@ import pytest
 
 from game import guia, orders, patrimonio, roteiro
 from game.config import ENCOMENDA_BONUS, GENETICS, LAMPS, SITE_GENES, SITE_VENDAS
-from game.economy import buy, gram_price, shop_items
+from game.economy import buy, gram_price, receive, shop_items
 from game.world import World
 
 
@@ -21,10 +21,60 @@ def test_patrimonio_soma_tudo_e_comprar_equipamento_nao_empobrece():
     w.inv.money = 1000
     antes = patrimonio.total(w)
     w.inv.money -= LAMPS[1]["preco"]
-    w.lamp_level = 1
+    w.instala_lampada(1)
     assert patrimonio.total(w) == pytest.approx(antes)
     w.divida.update(fechou=4, valor=100.0)
     assert patrimonio.total(w) == pytest.approx(antes - 100)
+
+
+def test_uma_lampada_para_cada_planta():
+    """Pedido do Ronan (21/12): é sempre um para um. A LED troca a HPS, que vai para um vaso sem lâmpada."""
+    w = _livre()
+    while len(w.pots) < 3:
+        w.add_pot()
+    ids = lambda: {i["id"]: i for i in shop_items(w, "grow")}
+    assert "lampada_led" not in ids()                                    # a LED aparece depois da 1ª HPS
+    w.inv.money = 10_000
+    for _ in range(3):
+        assert "Comprou" in buy(w, "lampada")
+    assert "lampada" in ids() and not ids()["lampada"]["ok"]            # 3 a caminho para 3 vasos
+    receive(w, "lampada")
+    assert sorted(p.lamp for p in w.pots) == [0, 0, 1] and w.luz_garantida == 0
+    receive(w, "lampada_led")
+    assert sorted(p.lamp for p in w.pots) == [0, 1, 2]                   # a HPS mudou de vaso
+    receive(w, "lampada"), receive(w, "lampada")
+    w.instala_lampada(2)
+    assert sorted(p.lamp for p in w.pots) == [1, 2, 2] and w.stats["hps_guardada"] == 1
+    antes = patrimonio.total(w)
+    w.add_pot()                                                          # o vaso novo já ganha a HPS guardada
+    assert w.pots[-1].lamp == 1 and w.stats["hps_guardada"] == 0
+    assert patrimonio.total(w) == pytest.approx(antes + 80)
+    assert [p.lamp for p in World.from_dict(w.to_dict()).pots] == [p.lamp for p in w.pots]
+    velho = w.to_dict()
+    velho["lamp_level"] = 1
+    assert all(p.lamp == 1 for p in World.from_dict(velho).pots)         # save de antes: uma lâmpada valia para todos
+
+
+def test_cor_da_colheita_vem_da_lampada_do_proprio_vaso():
+    from game.plant import Plant
+    w = _livre()
+    while len(w.pots) < 2:
+        w.add_pot()
+    w.pots[1].lamp = 2
+    for p in w.pots:
+        p.plant = Plant("rapida", stage="floracao")
+    for h in range(3):
+        w.tick_hour(w.abs_hour + h)
+    assert [p.plant.main_light() for p in w.pots] == [0, 2]
+
+
+def test_resposta_do_darkchat_cabe_no_botao():
+    from game import contatos, pixfont
+    w = World()
+    for etapa, cid in (("pc_vitin", "vitin"), ("pc_antonio", "antonio"), ("atrav_intro", "atravessador")):
+        w.roteiro["etapa"] = roteiro.INDEX[etapa] if hasattr(roteiro, "INDEX") else etapa
+        for op in roteiro.opcoes(w, cid):
+            assert pixfont.width(op["curto"]) <= 150 and len(op["label"]) >= len(op["curto"])
 
 
 def test_metas_livres_so_depois_das_da_semana():

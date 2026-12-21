@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from game import orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
                          LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
+from game.economy import LAMPADAS, lampadas_faltando
 from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
@@ -307,10 +308,11 @@ def _melhorar(world) -> Objetivo | None:
     if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
-    nxt = world.lamp_level + 1
-    if nxt in LAMPS and len(world.pots) >= 3 and not _pending(world, "lampada") and money >= LAMPS[nxt]["preco"] + RESERVA:
-        return Objetivo("lampada", f"Dá pra comprar a {LAMPS[nxt]['nome']}: mais luz, cor melhor (Loja, Grow)", "pc",
-                        app="loja", itens=("lampada",))
+    for item, nivel in LAMPADAS.items():                    # uma por vaso: primeiro HPS em todos, depois LED em todos
+        if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) == len(POT_SLOTS)) \
+                and money >= LAMPS[nivel]["preco"] + RESERVA:
+            return Objetivo("lampada", f"Dá pra pôr {LAMPS[nivel]['nome']} em mais um vaso: mais estrela (Loja, Grow)",
+                            "pc", app="loja", itens=(item,))
     if len(world.pots) + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
             and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE \
             and (len(world.pots) < 3 or world.lamp_level >= 1):      # com 3 vasos, junta pra HPS antes do 4º
@@ -396,7 +398,7 @@ METAS = [
     (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
     (6, "faturar", "Faturar $ 1.500 em vendas", lambda w: w.stats["faturado"] >= 1500),
     (7, "tres_vasos", "Ter 3 vasos", lambda w: len(w.pots) >= 3),
-    (7, "hps", "Comprar a lâmpada HPS (flor azul)", lambda w: w.lamp_level >= 1),
+    (7, "hps", "Comprar a lâmpada HPS (flor ★3)", lambda w: w.lamp_level >= 1),
 ]
 
 

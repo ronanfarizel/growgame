@@ -163,7 +163,7 @@ def vizinha(world, rnd: random.Random) -> Encounter:
         *abertura,
         {"choices": [
             choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),
-            choice(f"Dar um pouco pra senhora ({MARTA_GRAMS} g)", dar, not why, why),
+            choice(f"Dar {MARTA_GRAMS} g pra senhora", dar, not why, why),
             choice("Só passei pra dar um oi", so_oi),
         ]},
     ])

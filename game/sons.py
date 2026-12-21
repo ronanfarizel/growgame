@@ -90,11 +90,23 @@ def tom(mono: array.array, fator: float) -> array.array:
     return array.array("h", (mono[int(i * fator)] for i in range(int(len(mono) / fator))))
 
 
+_mono: dict = {}                 # o som base, antes de mudar o tom
+
+
+def aquecer() -> None:
+    """Gera todos os sons na abertura, em segundo plano: gerar na hora de tocar engasgava o quadro (~30 ms cada)."""
+    import threading
+    if _ready():
+        threading.Thread(target=lambda: [_sound(n, f) for n in SONS for f in TONS], daemon=True).start()
+
+
 def _sound(name: str, fator: float = 1.0) -> pygame.mixer.Sound | None:
     if (name, fator) not in _cache:
         try:
             freq, _fmt, chans = pygame.mixer.get_init()
-            mono = tom(build(name, freq), fator)
+            if name not in _mono:
+                _mono[name] = build(name, freq)
+            mono = tom(_mono[name], fator)
             data = array.array("h")
             for s in mono:
                 data.extend([s] * chans)

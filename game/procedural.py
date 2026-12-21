@@ -562,8 +562,13 @@ def _switch(on_12: bool) -> pygame.Surface:
 
 
 def lamp(level: int, on: bool) -> pygame.Surface:
-    img = world_png(f"lampada_{min(level, 2)}_{'on' if on else 'off'}", (128, 64))
-    return img if img is not None else _lamp(level, on)
+    """A luminária de UM vaso (64 de largura). Sem arte própria, reduz a grande de 128x64."""
+    nome = f"lampada_{min(level, 2)}_{'on' if on else 'off'}"
+    img = world_png("mini_" + nome, (64, 40))
+    if img is None:
+        img = world_png(nome, (128, 64)) or _lamp(level, on)
+        img = pygame.transform.scale(img, (64, img.get_height() * 64 // img.get_width()))
+    return img
 
 
 @_x2
@@ -594,8 +599,7 @@ def _lamp(level: int, on: bool) -> pygame.Surface:
 @_x2
 def light_pool(level: int) -> tuple[pygame.Surface, int]:
     """Cone e mancha de luz (para somar à tela). Devolve a superfície e a distância lâmpada->piso."""
-    rad = 150 if level >= 2 else 112
-    drop = 92
+    rad, drop = 40, 70                         # uma lâmpada por planta: a mancha cobre um vaso só
     # a cor da luz é a cor da flor que ela dá: HPS âmbar, LED roxo-rosado (legível sem ler o HUD)
     anel, cone = ((9, 4, 11), (5, 2, 6)) if level >= 2 else ((10, 7, 2), (5, 4, 1))
     w, h = rad * 2, drop + rad // 2 + 2
@@ -611,7 +615,7 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
         pygame.draw.ellipse(add, anel, add.get_rect())
         s.blit(add, rect, special_flags=pygame.BLEND_RGB_ADD)
     # cone suave da lâmpada até o piso
-    top_w = 26 if level >= 2 else 14
+    top_w = 14
     for y in range(8, drop):
         t = y / drop
         half = top_w + (rad * 0.8 - top_w) * t

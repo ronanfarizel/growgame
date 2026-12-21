@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, TIER_SIGLA, LIGHT_TIER_CAP, SITE_GENES
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP, SITE_GENES
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
@@ -105,7 +105,9 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     tier = LIGHT_TIER_CAP[world.lamp_level]
     if world.has_lamp:
         surf.blit(icon("lampada" if on else "lampada_off", 2), (147, 19))
-        text(surf, LAMPS[world.lamp_level]["nome"], (172, 11), CREAM)
+        n = sum(p.lamp == world.lamp_level for p in world.pots)
+        quantos = f" {n}/{len(world.pots)}" if n < len(world.pots) else ""
+        text(surf, LAMPS[world.lamp_level]["nome"] + quantos, (172, 11), CREAM)
     else:
         surf.blit(icon("sol" if on else "lua", 2), (147, 19))
         text(surf, "Luz da janela", (172, 11), CREAM)
@@ -117,7 +119,7 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
         text(surf, f"x{speed}", (318, 12), GOLD)
     # dinheiro e colheita
     money = f"{world.inv.money if mostrado is None else mostrado:.0f}"
-    w = 18 + 8 + pixfont.width(f"{world.inv.money:.0f}", 2) + 16
+    w = 18 + 8 + max(pixfont.width(f"{world.inv.money:.0f}", 2), pixfont.width(money, 2)) + 16
     x = INTERNAL_W - 6 - w
     surf.blit(frame("placa", w, 36), (x, 6))
     surf.blit(icon("moeda", 2), (x + 8, 15))
@@ -127,12 +129,11 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     global FIM_DOS_AVISOS
     FIM_DOS_AVISOS = 42
     g = world.inv.harvest_grams()
-    if g:                                           # gaveta: gramas de cada cor, com a sigla (Vd 10 · Az 4 g)
+    if g:                                           # gaveta: gramas de cada cor, com a estrela (10 ★2  4 ★3)
         parts = []
         for tier in sorted({h["stars"] for h in world.inv.harvest}, reverse=True):
             tg = sum(h["grams"] for h in world.inv.harvest if h["stars"] == tier)
-            parts.append((f"{TIER_SIGLA[tier]} {tg:.0f}", C(TIER_COLORS[tier])))
-        parts.append(("g", CREAM))
+            parts.append((f"{tg:.0f} {TIER_NAMES[tier]}", C(TIER_COLORS[tier])))
         tw = sum(pixfont.width(t) for t, _ in parts) + 4 * (len(parts) - 1)
         w2 = 9 + 6 + tw + 18
         x2 = INTERNAL_W - 6 - w2
@@ -449,7 +450,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     flash > 0: o objetivo acabou de mudar (a borda pisca em dourado)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
-    lines = wrap_px(obj.texto, (gw - 20) // esc)[:4]
+    lines = wrap_px(obj.texto, (gw - 20) // esc)[:4 if esc == 1 else 6]
     meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}" if meta[0] is not None else f"Próxima meta: {meta[1]}",
                          gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc

@@ -107,6 +107,15 @@ def _pending(world, item_id: str) -> bool:
     return any(d["item"] == item_id for d in world.market.deliveries)
 
 
+LAMPADAS = {"lampada": 1, "lampada_led": 2}      # item da Loja -> nível da luz
+
+
+def lampadas_faltando(world, item_id: str) -> int:
+    """Quantos vasos ainda pedem esta lâmpada, já descontando as que estão a caminho."""
+    return sum(p.lamp < LAMPADAS[item_id] for p in world.pots) \
+        - sum(d["item"] == item_id for d in world.market.deliveries)
+
+
 SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
 SITE_CATS = [("genes", "Genéticas")]            # o site (app próprio no PC), depois de SITE_VENDAS vendas
 
@@ -154,8 +163,8 @@ def _agricultura(world) -> list[dict]:
         coming = _pending(world, "varal")
         locked = not world.stats.get("colheu_azul")
         items.append({"id": "varal", "rotulo": "Varal de cura",
-                      "desc": "Libera depois de colher uma azul" if locked else "A caminho" if coming else
-                      "Cura a granel: sobe 1 cor (só a roxa vira dourada)",
+                      "desc": "Libera depois de colher uma ★3" if locked else "A caminho" if coming else
+                      "Cura a granel: sobe 1 estrela (até ★5)",
                       "preco": VARAL_PRICE, "ok": not (locked or coming)})
     for it in items:
         it["cat"] = "agricultura"
@@ -186,14 +195,16 @@ def _grow(world) -> list[dict]:
     items.append({"id": "super_solo", "rotulo": "Super solo premium",
                   "desc": f"Dura {SOIL_CYCLES['super']} colheitas (tem {inv.super_solo})",
                   "preco": SUPER_SOLO_PRICE, "ok": True})
-    nxt = world.lamp_level + 1
-    if nxt in LAMPS:
-        coming = _pending(world, "lampada")
-        from game.config import LIGHT_TIER_CAP
-        items.append({"id": "lampada", "rotulo": LAMPS[nxt]["nome"],
-                      "desc": "A caminho" if coming else
-                      f"Flor {TIER_NAMES[LIGHT_TIER_CAP[nxt]]} (hoje {TIER_NAMES[LIGHT_TIER_CAP[world.lamp_level]]})",
-                      "preco": LAMPS[nxt]["preco"], "ok": not coming})
+    from game.config import LIGHT_TIER_CAP
+    for item_id, nivel in LAMPADAS.items():               # uma lâmpada por vaso; a LED aparece depois da 1ª HPS
+        if world.lamp_level < nivel - 1 or (nivel == 1 and lampadas_faltando(world, "lampada") <= 0 and world.lamp_level):
+            continue
+        tem, falta = sum(p.lamp >= nivel for p in world.pots), lampadas_faltando(world, item_id)
+        items.append({"id": item_id, "rotulo": LAMPS[nivel]["nome"],
+                      "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}"
+                      if falta > 0 else "A caminho" if _pending(world, item_id) else
+                      "Todo vaso já tem" if world.pots else "Precisa de um vaso",
+                      "preco": LAMPS[nivel]["preco"], "ok": falta > 0})
     for it in items:
         it["cat"] = "grow"
     return items
@@ -204,7 +215,7 @@ def item_name(item_id: str) -> str:
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"adubo": "adubo comum", "adubo_premium": "adubo premium", "terra": "terra vegetal",
             "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
-            "vaso": "vaso (vazio)", "lampada": "lâmpada", "varal": "varal de cura"}.get(item_id, item_id)
+            "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura"}.get(item_id, item_id)
 
 
 def delivery_hour(now: int) -> int:
@@ -260,7 +271,7 @@ def receive(world, item_id: str) -> str:
         inv.varal = True
     elif item_id == "vaso":
         world.add_pot()
-    elif item_id == "lampada":
-        world.lamp_level = min(world.lamp_level + 1, max(LAMPS))
-        return f"Chegou e instalou: {LAMPS[world.lamp_level]['nome']}"
+    elif item_id in LAMPADAS:
+        world.instala_lampada(LAMPADAS[item_id])
+        return f"Chegou e instalou: {LAMPS[LAMPADAS[item_id]]['nome']} em um vaso"
     return f"Antonio entregou: {item_name(item_id)}"

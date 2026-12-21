@@ -6,7 +6,7 @@ import random
 from dataclasses import dataclass
 
 from game.clock import Clock, light_on
-from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, LAMPS, LAMP_CENTER, GENETICS, LAMP_HOURS,
+from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
@@ -24,17 +24,20 @@ class Pot:
     soil: str | None = None        # None = vaso vazio; "vegetal" ou "super"
     soil_cycles: int = 0           # colheitas que a terra ainda aguenta
     fert_cycles: int = 0           # plantas novas que já nascem com nutriente cheio (adubo na terra)
+    lamp: int = 0                  # a luz deste vaso: 0 janela, 1 HPS, 2 LED (sempre uma lâmpada para uma planta)
 
     def to_dict(self) -> dict:
         return {"col": self.col, "row": self.row, "plant": self.plant.to_dict() if self.plant else None,
-                "soil": self.soil, "soil_cycles": self.soil_cycles, "fert_cycles": self.fert_cycles}
+                "soil": self.soil, "soil_cycles": self.soil_cycles, "fert_cycles": self.fert_cycles,
+                "lamp": self.lamp}
 
     @classmethod
     def from_dict(cls, d: dict) -> "Pot":
         plant = Plant.from_dict(d["plant"]) if d.get("plant") else None
         if "soil" not in d:            # save antigo: o vaso já tinha terra
             return cls(d["col"], d["row"], plant, "vegetal", 1)
-        return cls(d["col"], d["row"], plant, d["soil"], d.get("soil_cycles", 0), d.get("fert_cycles", 0))
+        return cls(d["col"], d["row"], plant, d["soil"], d.get("soil_cycles", 0), d.get("fert_cycles", 0),
+                   d.get("lamp", 0))
 
 
 def new_stats() -> dict:
@@ -46,7 +49,6 @@ class World:
     def __init__(self) -> None:
         self.clock = Clock()
         self.inv = Inventory()
-        self.lamp_level = 0
         self.pots: list[Pot] = [Pot(*s) for s in POT_SLOTS[:START_POTS]]
         self.player_pos = list(PLAYER_START)
         self.market = Market()
@@ -98,6 +100,36 @@ class World:
         return [(p.col, p.row) for p in self.pots] + [DESK_POS, BED_TILES[0]]
 
     @property
+    def lamp_level(self) -> int:
+        """A melhor luz do quarto. Cada vaso tem a sua (Pot.lamp)."""
+        return max((p.lamp for p in self.pots), default=0)
+
+    @lamp_level.setter
+    def lamp_level(self, nivel: int) -> None:       # todos os vasos de uma vez (save antigo e testes)
+        for p in self.pots:
+            p.lamp = nivel
+
+    @property
+    def luz_garantida(self) -> int:
+        """A luz que qualquer vaso já dá: a cor que ele consegue entregar plantando em qualquer um."""
+        return min((p.lamp for p in self.pots), default=0)
+
+    def instala_lampada(self, nivel: int) -> None:
+        """Uma lâmpada, uma planta. A LED entra no vaso que já tinha HPS; a HPS vai para o vaso sem lâmpada, ou fica
+        guardada para o próximo vaso."""
+        alvos = [p for p in self.pots if p.lamp < nivel]
+        if not alvos:
+            return
+        pot = max(alvos, key=lambda p: p.lamp)
+        antiga, pot.lamp = pot.lamp, nivel
+        if antiga == 1:
+            sem = next((p for p in self.pots if p.lamp == 0), None)
+            if sem:
+                sem.lamp = 1
+            else:
+                self.stats["hps_guardada"] = self.stats.get("hps_guardada", 0) + 1
+
+    @property
     def has_lamp(self) -> bool:
         return self.lamp_level >= 1
 
@@ -105,7 +137,11 @@ class World:
         used = {(p.col, p.row) for p in self.pots}
         for slot in POT_SLOTS:
             if slot not in used:
-                self.pots.append(Pot(*slot))
+                pot = Pot(*slot)
+                if self.stats.get("hps_guardada"):          # tinha uma HPS sobrando de quando comprou LED
+                    self.stats["hps_guardada"] -= 1
+                    pot.lamp = 1
+                self.pots.append(pot)
                 return
 
     # ---------- luz e tempo ----------
@@ -119,21 +155,9 @@ class World:
         """Tem luz agora (lâmpada acesa ou, sem lâmpada, dia na janela). Só visual: a planta cresce pelo tempo."""
         return light_on(self.clock.hour, self.light_period)
 
-    @property
-    def light_source(self) -> int:
-        """De onde vem a luz das plantas: 0 janela, 1 HPS, 2 LED. Define a cor da colheita."""
-        return self.lamp_level
-
     def na_janela(self) -> bool:
         """Planta na luz da janela: mais suscetível a pragas (quando as pragas entrarem no jogo)."""
-        return self.lamp_level == 0
-
-    def light_power_at(self, c: int, r: int) -> float:
-        """Força da luz num tile, para o desenho do brilho da lâmpada."""
-        if self.lamp_level == 0:
-            return LAMPS[0]["potencia"]
-        dist = math.dist((c + 0.5, r + 0.5), LAMP_CENTER)
-        return LAMPS[self.lamp_level]["potencia"] * max(0.6, 1 - 0.1 * dist)
+        return self.luz_garantida == 0
 
     @property
     def parado(self) -> bool:
@@ -167,7 +191,7 @@ class World:
         can_die = now // 24 >= PLANT_DEATH_FROM_DAY
         for p in self.pots:
             if p.plant:
-                p.plant.tick_hour(self.light_source, can_die)
+                p.plant.tick_hour(p.lamp, can_die)
         self.events += cure.tick(self)
         self.events += divida.tick(self, now)
         self.events += antonio.tick(self, now)
@@ -282,7 +306,7 @@ class World:
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
                 when = " · passou do ponto" if ambar else ""
-                return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when}" + self._spend_soil(pot)
+                return f"Colheu {grams:.0f} g {TIER_NAMES[stars]}{when}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso" + self._spend_soil(pot)
@@ -303,7 +327,6 @@ class World:
             "versao": 4,
             "clock": self.clock.to_dict(),
             "inv": self.inv.to_dict(),
-            "lamp_level": self.lamp_level,
             "pots": [p.to_dict() for p in self.pots],
             "antonio": self.antonio,
             "contatos": self.contatos,
@@ -323,8 +346,9 @@ class World:
         w = cls()
         w.clock = Clock(**d["clock"])
         w.inv = Inventory(**d["inv"])
-        w.lamp_level = d["lamp_level"]
         w.pots = [Pot.from_dict(p) for p in d["pots"]]
+        if "lamp_level" in d:                 # save antigo: uma lâmpada valia para todos os vasos
+            w.lamp_level = d["lamp_level"]
         w.antonio = {**antonio.new_state(), **d.get("antonio", {"etapa": 3})}   # save antigo: já conhecia
         w.player_pos = list(d["player_pos"])
         if "market" in d:

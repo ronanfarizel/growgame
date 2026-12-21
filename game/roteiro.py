@@ -68,7 +68,7 @@ DICA_ATRAV = ("Atravessador Sinistro",
               "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
               "sempre por um terço do preço. É uma boa opção se você ainda não tem uma clientela grande.")
 DICA_VENDA = ("Cliente x Atravessador",
-              f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama verde, mas você ainda não tem clientela. "
+              f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama ★2, mas você ainda não tem clientela. "
               f"O Atravessador Sinistro paga $ {gram_price(None, 2) * ATRAVESSADOR:.0f} e leva tudo hoje.")
 
 
@@ -336,36 +336,38 @@ def inspecionar(world, alvo: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- DarkChat: o que o Ronnie pode mandar
-def _opt(key: str, label: str, ok: bool = True, why: str = "") -> dict:
-    return {"key": key, "label": label, "ok": ok, "why": why}
+def _opt(key: str, label: str, ok: bool = True, why: str = "", curto: str = "") -> dict:
+    """label é a mensagem que vai para a conversa; curto é o resumo que cabe no botão."""
+    return {"key": key, "label": label, "ok": ok, "why": why, "curto": curto or label}
 
 
 def opcoes(world, cid: str) -> list[dict]:
     from game import atravessador
     e = etapa(world)
     if cid == "vitin" and e == "pc_vitin":
-        return [_opt("prensado", "Fala Vitin! Já chegou em casa? Tô sem nada aqui. Conhece alguém que arruma um prensado?")]
+        return [_opt("prensado", "Fala Vitin! Já chegou em casa? Tô sem nada aqui. Conhece alguém que arruma um prensado?",
+                     curto="Pedir um contato")]
     if cid == "antonio":
         a = world.antonio
         if e == "pc_antonio" and not has(world, "tijolo"):
-            return [_opt("tijolo", "Opa Antonio, beleza? Aqui é o Ronnie, trampo com o Vitin no atacadão")]
+            return [_opt("tijolo", "Opa Antonio, beleza? Aqui é o Ronnie, trampo com o Vitin no atacadão", curto="Se apresentar")]
         if e == "pc_antonio" and not has(world, "quero"):
-            return [_opt("quero", "Quero sim! Consegue trazer aqui em casa?")]
+            return [_opt("quero", "Quero sim! Consegue trazer aqui em casa?", curto="Quero, traz aqui?")]
         if e == "pc_antonio":
             return [_opt("local", "Mandar localização")]
         if a["etapa"] == 0 and has(world, "local"):
             ok = world.inv.money >= TIJOLO_PRICE
             return [_opt("de_novo", "Antonio, agora tenho a grana. Ainda tem o tijolinho?", ok,
-                         "" if ok else "falta grana")]
+                         "" if ok else "falta grana", curto="Pedir o tijolinho")]
         return []
     if cid == "atravessador":
         if e == "atrav_intro":
-            return [_opt("oi", "Salve. O Antonio passou teu contato.")]
+            return [_opt("oi", "Salve. O Antonio passou teu contato.", curto="Se apresentar")]
         if has(world, "atrav"):
             vazio = not world.inv.harvest
             veio = atravessador.chamou_hoje(world)
             return [_opt("chamar", "Tenho mercadoria aqui. Cola?", not vazio and not veio,
-                         "gaveta vazia" if vazio else "ele já veio hoje" if veio else "")]
+                         "gaveta vazia" if vazio else "ele já veio hoje" if veio else "", curto="Chamar pra comprar")]
     return []
 
 
@@ -456,8 +458,8 @@ TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora
      "A terra não deu conta: sem nutriente ela só atrasa. Use adubo (vende na Loja)."),
     ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
      "Chegue no vaso e aperte Q. Tricoma leitoso, bem branco: tá quase. Âmbar: hora de colher."),
-    ("cor", lambda w: w.stats["colheitas"] > 0, "A cor da flor",
-     "Essa saiu verde, com a luz da janela. Lâmpada melhor dá cor melhor, e cor melhor vale mais."),
+    ("cor", lambda w: w.stats["colheitas"] > 0, "As estrelas da flor",
+     "Essa saiu ★2, com a luz da janela. Lâmpada melhor dá mais estrela, e mais estrela vale mais."),
     ("zip", lambda w: any(not h.get("emb") and h["genetic"] != "prensado" for h in w.inv.harvest), "Zip lock 1x1",
      "Cliente só compra embalado: 1 bud = 1 g = 1 saquinho. Embale na escrivaninha."),
 ]

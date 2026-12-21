@@ -63,7 +63,7 @@ class MenuScene(WindowScene):
             self.game.pop()
 
     def rect(self, i: int) -> pygame.Rect:
-        size, vao, y = (BOTAO_VIDEO, VAO_VIDEO, LISTA_VIDEO_Y) if self.pagina == "video" else (BOTAO, VAO, LISTA_Y)
+        size, vao, y = (BOTAO_VIDEO, VAO_VIDEO, LISTA_VIDEO_Y) if self.pagina in VOLTA else (BOTAO, VAO, LISTA_Y)
         r = pygame.Rect(0, 0, *size)
         r.midtop = (MENU_X, y + vao * i)
         return r

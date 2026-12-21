@@ -5,6 +5,8 @@ Escala 1 = texto normal; escala 2 = títulos (pixels dobrados, nítidos).
 """
 from __future__ import annotations
 
+import re
+
 import pygame
 
 TOP = 2            # linhas reservadas para acento de maiúscula
@@ -187,6 +189,9 @@ def _mask(text: str) -> pygame.Surface:
 _cache: dict[tuple, pygame.Surface] = {}
 
 
+ESTRELA = re.compile("★([1-5])")
+
+
 def render(text: str, color, scale: int = 1, outline=None, shadow=None) -> pygame.Surface:
     """Texto como Surface. outline: cor do contorno de 1 px; shadow: cor da sombra (1 px abaixo/direita)."""
     key = (text, tuple(pygame.Color(color)), scale,
@@ -209,6 +214,13 @@ def render(text: str, color, scale: int = 1, outline=None, shadow=None) -> pygam
     elif shadow:
         base.blit(tinted(shadow), (pad + 1, pad + 1))
     base.blit(tinted(color), (pad, pad))
+    for achou in ESTRELA.finditer(text):                    # "★3": a qualidade da flor sai na cor dela
+        from game.config import TIER_COLORS, TIER_INK
+        c = pygame.Color(color)
+        claro = c.r * 3 + c.g * 6 + c.b > 1300              # letra clara = fundo escuro
+        x0, x1 = width(text[:achou.start()]) if achou.start() else 0, width(text[:achou.end()])
+        area = pygame.Rect(x0, 0, min(x1 + 1, m.get_width()) - x0, m.get_height())
+        base.blit(tinted((TIER_COLORS if claro else TIER_INK)[int(achou[1])]), (pad + x0, pad), area)
     if scale > 1:
         base = pygame.transform.scale_by(base, scale)
     if len(_cache) > 2000:

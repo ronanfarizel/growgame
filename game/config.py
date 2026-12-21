@@ -106,9 +106,9 @@ POT_PRICE = 80
 RESCISAO = 105               # o que cai na demissão (dia 3): o 2º vaso ($ 80) com terra ($ 25)
 FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
 # Qualidade da flor em 5 cores (o campo "stars" dos lotes guarda o nível 1-5).
-TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "roxa", 5: "dourada"}
-# Sigla junto da cor onde só cabe um número: para quem é daltônico azul/roxa e vermelha/verde quase se confundem
-TIER_SIGLA = {1: "Vm", 2: "Vd", 3: "Az", 4: "Rx", 5: "Ou"}
+# Na tela ela é uma estrela (pedido do Ronan, 21/12), nunca o nome da cor: pixfont pinta "★3" com a cor do nível, e o
+# número serve a quem não distingue as cores.
+TIER_NAMES = {1: "★1", 2: "★2", 3: "★3", 4: "★4", 5: "★5"}
 TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc832"}   # sobre fundo escuro (HUD)
 TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC
 TIER_PRICE = {1: 18, 2: 30, 3: 48, 4: 68, 5: 98}   # $ por grama para o cliente (vezes o mult da genética)
@@ -165,7 +165,6 @@ ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esq
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
 POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # posições possíveis dos vasos (o 1º já vem, na luz da janela)
-LAMP_CENTER = (2.0, 2.0)
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
