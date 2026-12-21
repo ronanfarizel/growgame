@@ -890,6 +890,9 @@ class GameScene(Scene):
         items = []
         for p in w.pots:
             items.append((depth(p.col + 0.5, p.row + 0.5), "pot", p))
+        if w.lamp_level >= 2:                                       # estrutura da LED: os 4 pés em volta dos vasos
+            for c, r in self.ESTRUTURA:
+                items.append((depth(c, r), "pe", (c, r)))
         items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
         items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
@@ -1140,6 +1143,28 @@ class GameScene(Scene):
         pool, drop = self.lights[lvl]
         surf.blit(pool, (lx - pool.get_width() // 2, ly - drop), special_flags=pygame.BLEND_RGB_ADD)
 
+    # Estrutura pronta que segura a LED em cima dos vasos (pedido do Ronan, 21/12: nada de tenda)
+    ESTRUTURA = [(1, 1), (3, 1), (1, 3), (3, 3)]
+    ESTRUTURA_H = 150
+
+    def _draw_pe(self, surf, canto) -> None:
+        x, y = self.camera.to_screen(*canto)
+        h = self.ESTRUTURA_H
+        pygame.draw.rect(surf, (16, 16, 20), (x - 3, y - h, 6, h + 1))
+        pygame.draw.rect(surf, (52, 54, 62), (x - 2, y - h, 3, h))
+        pygame.draw.line(surf, (104, 108, 120), (x - 2, y - h), (x - 2, y - 2))
+        pygame.draw.rect(surf, (16, 16, 20), (x - 5, y - 2, 10, 4))                 # sapata
+        pygame.draw.rect(surf, (70, 72, 82), (x - 4, y - 2, 8, 2))
+
+    def _draw_quadro(self, surf, frente: bool) -> None:
+        """As travessas de cima: as de trás ficam atrás da luminária, as da frente por cima."""
+        t = {c: self.camera.to_screen(*c) for c in self.ESTRUTURA}
+        pares = [((1, 3), (3, 3)), ((3, 1), (3, 3))] if frente else [((1, 1), (3, 1)), ((1, 1), (1, 3))]
+        for a, b in pares:
+            (x0, y0), (x1, y1) = t[a], t[b]
+            for dy, cor in ((-2, (16, 16, 20)), (-1, (104, 108, 120)), (0, (52, 54, 62)), (1, (52, 54, 62)), (2, (16, 16, 20))):
+                pygame.draw.line(surf, cor, (x0, y0 - self.ESTRUTURA_H + dy), (x1, y1 - self.ESTRUTURA_H + dy))
+
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
         on = w.lamp_on
@@ -1163,6 +1188,15 @@ class GameScene(Scene):
         lamp = self.lamps[key]
         top = cam.to_screen(0, 0)[1] - WALL_H               # altura do teto
         lamp_y = ly - 96 * A
+        if w.lamp_level >= 2:                                # LED: presa na estrutura, sem cabo no teto
+            lamp_y = ly - self.ESTRUTURA_H - 4
+            self._draw_quadro(surf, False)
+            for dx in (-30, 30):                             # tirantes até as travessas de trás e da frente
+                pygame.draw.line(surf, (104, 108, 120), (lx + dx, ly - self.ESTRUTURA_H - abs(dx) // 2 + 2),
+                                 (lx + dx, lamp_y + 14))
+            surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
+            self._draw_quadro(surf, True)
+            return
         pygame.draw.rect(surf, procedural.METAL_D, (lx - 2 * A, top, A, lamp_y + 4 * A - top))
         pygame.draw.rect(surf, procedural.METAL[3], (lx - A, top, A, lamp_y + 4 * A - top))
         surf.blit(lamp, lamp.get_rect(midtop=(lx, lamp_y)))
