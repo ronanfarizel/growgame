@@ -31,6 +31,14 @@ PORTRAIT_BOTTOM = INTERNAL_H - 22
 BOX = pygame.Rect(150, 222, INTERNAL_W - 300, 84)
 SKEW = 10                                      # a caixa é um paralelogramo (inclinada)
 TEXT_X, TEXT_W, LINE_H = BOX.x + 22, BOX.w - 44, 13
+BOX_GRANDE = pygame.Rect(140, 168, INTERNAL_W - 280, 138)     # Opções > Texto grande
+
+
+def caixa() -> tuple[pygame.Rect, int, int, int, int]:
+    """(caixa, x do texto, largura do texto em px de escala 1, altura da linha, escala) conforme o tamanho do texto."""
+    if ui.TEXTO == 1:
+        return BOX, TEXT_X, TEXT_W, LINE_H, 1
+    return BOX_GRANDE, BOX_GRANDE.x + 22, (BOX_GRANDE.w - 44) // 2, 26, 2
 BOX_FILL = (20, 15, 12, 228)
 BOX_EDGE = C("#c29256")
 PLATE, PLATE_INK = C("#f1e2b0"), C("#2a1d12")
@@ -232,21 +240,22 @@ class DialogScene(Scene):
             return
         shown = int(self.step_t * CPS)
         thought = st["text"].startswith("(")
-        y = BOX.y + 12
-        for line in wrap(parse(st["text"]), TEXT_W):
-            x = TEXT_X
+        box, tx, tw, lh, esc = caixa()
+        y = box.y + 12
+        for line in wrap(parse(st["text"]), tw):
+            x = tx
             for word, hl in line:
                 if shown <= 0:
                     break
                 part = word[:shown]
                 col = GOLD if hl else MUTED if thought else CREAM
-                ui.text(hud, part, (x, y), col, outline=None)
-                x += pixfont.width(word + " ")
+                ui.text(hud, part, (x, y), col, esc, outline=None)
+                x += pixfont.width(word + " ") * esc
                 shown -= len(word) + 1
-            y += LINE_H
+            y += lh
         if not self.typing() and int(self.t * 2.5) % 2:
             cap = keycap("E")
-            hud.blit(cap, cap.get_rect(bottomleft=(BOX.x + 20, BOX.bottom - 6)))
+            hud.blit(cap, cap.get_rect(bottomleft=(box.x + 20, box.bottom - 6)))
 
     def _img(self, side: str) -> pygame.Surface:
         a = self.anim.get(side)
@@ -279,6 +288,7 @@ class DialogScene(Scene):
         hud.blit(plate, plate.get_rect(midtop=(cx, PORTRAIT_BOTTOM + 2)))
 
     def _box(self, hud) -> None:
+        BOX = caixa()[0]
         pts = [(BOX.x + SKEW, BOX.y), (BOX.right, BOX.y), (BOX.right - SKEW, BOX.bottom), (BOX.x, BOX.bottom)]
         layer = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
         pygame.draw.polygon(layer, BOX_FILL, pts)
@@ -289,19 +299,20 @@ class DialogScene(Scene):
 
     def _draw_choices(self, hud, choices) -> None:
         self.choice_rects = []
+        box, tx, tw, _, esc = caixa()
         for j, ch in enumerate(choices):
-            r = pygame.Rect(TEXT_X - 6, BOX.y + 9 + j * 16, TEXT_W + 8, 14)
+            r = pygame.Rect(tx - 6, box.y + 9 + j * 16 * esc, tw * esc + 8, 14 * esc)
             self.choice_rects.append(r)
             sel = j == self.sel
             if sel:
                 pygame.draw.rect(hud, C("#4a3420"), r, border_radius=3)
-                ui.text(hud, ">", (r.x + 3, r.y + 3), GOLD, outline=None)
+                ui.text(hud, ">", (r.x + 3, r.y + 3), GOLD, esc, outline=None)
             col = (GOLD if sel else CREAM) if ch["ok"] else C("#8a7a62")
-            ui.text(hud, ch["label"], (r.x + 13, r.y + 3), col, outline=None)
+            ui.text(hud, ch["label"], (r.x + 13 * esc, r.y + 3), col, esc, outline=None)
             if not ch["ok"]:
-                ui.text(hud, ch["why"], (r.right - 4, r.y + 3), C("#d0806a"), anchor="topright", outline=None)
+                ui.text(hud, ch["why"], (r.right - 4, r.y + 3), C("#d0806a"), esc, anchor="topright", outline=None)
         if self.warn:
-            ui.text(hud, self.warn, (BOX.right - 22, BOX.bottom - 14), C("#ff9a80"), anchor="topright",
+            ui.text(hud, self.warn, (box.right - 22, box.bottom - 14), C("#ff9a80"), anchor="topright",
                     outline=None)
 
     def _draw_knock(self, hud) -> None:

@@ -67,3 +67,25 @@ def test_jogador_travado_recebe_dica_no_maximo_3_vezes():
     for _ in range(400):
         gs._travado_step(espera, 0.5)
     assert gs.travado_pistas.get("crescendo", 0) == 0     # esperar não é estar travado
+
+
+def test_texto_grande_e_efeitos_nas_opcoes(tmp_path):
+    from main import Game
+    from game import sons, ui, video
+    g = Game(headless=True)
+    try:
+        g.video.texto_grande, g.video.efeitos = True, False
+        g.aplicar_acessibilidade()
+        assert ui.TEXTO == 2 and sons.muted
+        arq = tmp_path / "opcoes.json"
+        g.video.salvar(arq)
+        v = video.Video()
+        v.carregar(arq)
+        assert v.texto_grande and not v.efeitos
+        from game.historia import legenda
+        hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+        r = legenda(hud, "Sexta-feira, 18h. Fim de expediente no atacadão, e o ônibus ainda nem chegou.")
+        assert r.h >= 13 * 2 + 10 and r.right <= 640 and r.left >= 0
+    finally:
+        g.video.texto_grande, g.video.efeitos = False, True
+        g.aplicar_acessibilidade()

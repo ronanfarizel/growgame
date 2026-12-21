@@ -64,11 +64,12 @@ LEGENDA_W = 400          # largura máxima do texto da legenda (camada do HUD, 6
 def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Rect:
     """A fala como legenda de filme: centralizada embaixo, num fundo escuro translúcido do tamanho do texto,
     sem placa. O E (e o 1/4, se tiver) ficam pequenos à direita da última linha."""
-    lines = _wrap(fala, LEGENDA_W)
-    larg = max(pixfont.width(l) for l in lines) if lines else 0
+    s = ui.TEXTO
+    lines = _wrap(fala, (LEGENDA_W if s == 1 else 580) // s)
+    larg = max(pixfont.width(l) for l in lines) * s if lines else 0
     k = keycap("E")
     extra = k.get_width() + 6 + (pixfont.width(contador) + 6 if contador else 0)
-    h = 13 * len(lines) + 10
+    h = 13 * s * len(lines) + 10
     r = pygame.Rect(0, 0, larg + 24 + extra, h)
     r.midbottom = (INTERNAL_W // 2, INTERNAL_H - 16)
     fundo = pygame.Surface(r.size, pygame.SRCALPHA)
@@ -77,7 +78,7 @@ def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Re
     a = int(255 * alpha)
     cx = r.centerx - extra // 2
     for n, line in enumerate(lines):
-        ui.text(hud, line, (cx, r.y + 5 + 13 * n), ui.CREAM, anchor="midtop", alpha=a)
+        ui.text(hud, line, (cx, r.y + 5 + 13 * s * n), ui.CREAM, s, anchor="midtop", alpha=a)
     y = r.bottom - 5 - k.get_height()
     if contador:
         ui.text(hud, contador, (r.right - 8 - k.get_width() - 4, y + 1), ui.SOFT, anchor="topright", alpha=a)

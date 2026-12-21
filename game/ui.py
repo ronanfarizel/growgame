@@ -21,6 +21,10 @@ SOFT = C("#d8c49a")
 GREEN_INK = C("#2f6a22")
 
 
+# Opções > Texto grande: 2 dobra as legendas e as falas dos diálogos (acessibilidade)
+TEXTO = 1
+
+
 def text(surf, s: str, pos, color=CREAM, scale: int = 1, anchor: str = "topleft",
          outline=OUTLINE, shadow=None, alpha: int = 255) -> pygame.Rect:
     img = pixfont.render(s, color, scale, outline=outline, shadow=shadow)
@@ -439,7 +443,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) 
     h = 20 + 11 * len(lines) + 6 + 11 * len(meta_lines) + 6
     x, y = 6, GUIA_BOTTOM - h
     surf.blit(frame("placa", GUIA_W, h), (x, y))
-    if flash > 0 and int(flash * 8) % 2 == 0:
+    if flash > 0 and int(flash * 6) % 2 == 0:          # 3 piscadas por segundo, no máximo
         pygame.draw.rect(surf, GOLD, (x, y, GUIA_W, h), 2)
     label = "ESPERANDO" if obj.espera else "OBJETIVO"
     text(surf, label, (x + 9, y + 6), SOFT if obj.espera else GOLD)

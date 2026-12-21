@@ -36,7 +36,10 @@ class MenuScene(WindowScene):
     def opcoes(self) -> list[tuple]:
         """[(id, texto)] da página. Resolução vem como id ("res", (largura, altura))."""
         if self.pagina == "opcoes":
+            v = self.game.video
             return [("video", "Vídeo"), ("musica", f"Música: {'ligada' if self.game.music.on else 'desligada'}"),
+                    ("efeitos", f"Efeitos sonoros: {'ligados' if v.efeitos else 'desligados'}"),
+                    ("texto", f"Texto grande: {'sim' if v.texto_grande else 'não'}"),
                     ("voltar", "Voltar")]
         if self.pagina == "video":
             v = self.game.video
@@ -106,6 +109,14 @@ class MenuScene(WindowScene):
             self.voltar()
         elif op == "musica":
             self.game.music.toggle()
+        elif op in ("efeitos", "texto"):
+            v = self.game.video
+            if op == "efeitos":
+                v.efeitos = not v.efeitos
+            else:
+                v.texto_grande = not v.texto_grande
+            self.game.aplicar_acessibilidade()
+            v.salvar()
         elif op == "tela":
             self.game.alternar_tela()
         elif op[0] == "res":

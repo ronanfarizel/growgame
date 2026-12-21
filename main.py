@@ -27,6 +27,7 @@ class Game:
         if not headless:
             self.video.carregar()
         self.window = self.video.abrir()
+        self.aplicar_acessibilidade()
         self.canvas = pygame.Surface((WORLD_W, WORLD_H))                       # mundo
         self.hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)   # HUD, ampliado x2
         self.clock = pygame.time.Clock()
@@ -53,6 +54,12 @@ class Game:
     @property
     def tela_cheia(self) -> bool:
         return self.video.cheia
+
+    def aplicar_acessibilidade(self) -> None:
+        """Texto grande e efeitos sonoros, das Opções (valem já, sem reiniciar)."""
+        from game import sons, ui
+        ui.TEXTO = 2 if self.video.texto_grande else 1
+        sons.muted = not self.video.efeitos
 
     def alternar_tela(self) -> None:
         """Janela <-> tela cheia (menu e F11)."""
