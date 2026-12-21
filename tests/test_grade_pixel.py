@@ -50,3 +50,33 @@ def test_cena_sai_em_1280x720_com_pixel_2x2():
     out = gp.cena(img)
     assert out.get_size() == (1280, 720)
     assert out.get_at((0, 0)) == out.get_at((1, 1))
+
+
+def test_paleta_reduz_sem_mexer_na_transparencia():
+    import random
+    gp._init()
+    rnd = random.Random(1)
+    s = pygame.Surface((40, 30), pygame.SRCALPHA)
+    for y in range(30):
+        for x in range(40):
+            if x < 5:
+                continue                      # faixa transparente
+            base = (200, 60, 40) if x < 22 else (40, 90, 200)
+            s.set_at((x, y), (*[min(255, max(0, c + rnd.randint(-12, 12))) for c in base], 255))
+    out = gp.paleta(s, 4)
+    cores = {out.get_at((x, y))[:3] for y in range(30) for x in range(5, 40)}
+    assert len(cores) <= 4
+    assert all(out.get_at((x, y)).a == 0 for y in range(30) for x in range(5))
+    assert out.get_at((10, 10))[0] > 150 and out.get_at((30, 10))[2] > 150
+
+
+def test_sem_franja_tira_magenta_so_da_borda():
+    gp._init()
+    s = pygame.Surface((10, 10), pygame.SRCALPHA)
+    s.fill((60, 120, 60, 255), (2, 2, 6, 6))
+    for x in range(2, 8):
+        s.set_at((x, 2), (150, 20, 70, 255))      # franja na borda de cima
+    s.set_at((5, 5), (150, 20, 70, 255))          # magenta no meio: fica
+    out = gp.sem_franja(s)
+    assert not any(gp._franja(out.get_at((x, 2))) for x in range(2, 8) if out.get_at((x, 2)).a)
+    assert gp._franja(out.get_at((5, 5)))

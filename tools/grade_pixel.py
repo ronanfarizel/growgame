@@ -28,6 +28,7 @@ import pygame
 
 LADO = 2048                         # o lado maior da imagem que vai para o Gemini
 CASA_A, CASA_B = (206, 206, 206), (232, 232, 232)    # as duas cores do tabuleiro
+TOL_COR = 12                        # paleta: cor mais longe que isso da paleta continua como está
 MOLDURA = (255, 0, 255)             # borda da área de desenho (magenta, como nos briefings)
 TOL_FUNDO = 24                      # distância de cor até a casinha contar como "ainda é tabuleiro"
 
@@ -92,6 +93,113 @@ def ler(img: pygame.Surface, cols: int, rows: int, area: pygame.Rect | None = No
     return out
 
 
+def _corte_mediano(cores: dict, n: int) -> list[tuple[int, int, int]]:
+    """Paleta de n cores por corte mediano ponderado (cor -> quantos pixels)."""
+    caixas = [list(cores.items())]
+
+    def peso(cx):
+        faixa = max(max(c[k] for c, _ in cx) - min(c[k] for c, _ in cx) for k in range(3))
+        return faixa * sum(q for _, q in cx) if len(cx) > 1 else -1
+
+    while len(caixas) < n:
+        i = max(range(len(caixas)), key=lambda j: peso(caixas[j]))
+        cx = caixas[i]
+        if peso(cx) <= 0:
+            break
+        k = max(range(3), key=lambda k: max(c[k] for c, _ in cx) - min(c[k] for c, _ in cx))
+        cx.sort(key=lambda it: it[0][k])
+        metade, acc = sum(q for _, q in cx) / 2, 0
+        for corte, (_, q) in enumerate(cx):
+            acc += q
+            if acc >= metade:
+                break
+        corte = min(max(corte, 0), len(cx) - 2) + 1
+        caixas[i:i + 1] = [cx[:corte], cx[corte:]]
+    pal = []
+    for cx in caixas:
+        tot = sum(q for _, q in cx)
+        pal.append(tuple(round(sum(c[k] * q for c, q in cx) / tot) for k in range(3)))
+    return pal
+
+
+def _franja(c) -> bool:
+    """Tom magenta/vinho que sobra na borda quando o fundo magenta do Gemini é recortado."""
+    return c.r > 110 and c.g < 60 and c.b > c.g + 25 and c.r > c.g + 70
+
+
+def sem_franja(img: pygame.Surface, camadas: int = 2) -> pygame.Surface:
+    """Troca a franja magenta da borda pela cor dos vizinhos de dentro, escurecida como contorno."""
+    out = img.copy()
+    w, h = out.get_size()
+    for _ in range(camadas):
+        trocar = {}
+        for y in range(h):
+            for x in range(w):
+                c = out.get_at((x, y))
+                if c.a < 128 or not _franja(c):
+                    continue
+                viz4 = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+                if not any(not (0 <= a < w and 0 <= b < h) or out.get_at((a, b)).a < 128 for a, b in viz4):
+                    continue                     # só a borda: magenta no meio do desenho é de propósito
+                dentro = [out.get_at((a, b)) for a in (x - 1, x, x + 1) for b in (y - 1, y, y + 1)
+                          if 0 <= a < w and 0 <= b < h and (a, b) != (x, y)]
+                dentro = [d for d in dentro if d.a >= 128 and not _franja(d)]
+                if dentro:
+                    m = [sum(d[k] for d in dentro) / len(dentro) for k in range(3)]
+                    trocar[(x, y)] = (*(int(v * 0.55) for v in m), 255)
+                else:
+                    trocar[(x, y)] = (0, 0, 0, 0)
+        if not trocar:
+            break
+        for xy, c in trocar.items():
+            out.set_at(xy, c)
+    return out
+
+
+def paleta_comum(imgs: list[pygame.Surface], n: int = 32) -> list[tuple[int, int, int]]:
+    """Uma paleta só para vários quadros (animação): a cor não pisca de um quadro para o outro."""
+    cores: dict = {}
+    for img in imgs:
+        w, h = img.get_size()
+        for y in range(h):
+            for x in range(w):
+                c = img.get_at((x, y))
+                if c.a > 127:
+                    cores[c[:3]] = cores.get(c[:3], 0) + 1
+    return _corte_mediano(cores, n) if len(cores) > n else list(cores)
+
+
+def paleta(img: pygame.Surface, n: int = 32, pal: list | None = None) -> pygame.Surface:
+    """Reduz a arte a ~n cores (o guia pede ~32), sem mexer na transparência; um detalhe de cor que
+    a paleta não cobre (TOL_COR) fica como está, para não virar outra cor.
+    Tira o ruído de JPEG e os tons de borrão que a redução deixa. pal: usa uma paleta pronta."""
+    w, h = img.get_size()
+    cores: dict = {}
+    for y in range(h):
+        for x in range(w):
+            c = img.get_at((x, y))
+            if c.a > 127:
+                cores[c[:3]] = cores.get(c[:3], 0) + 1
+    if pal is None:
+        if len(cores) <= n:
+            return img.copy()
+        pal = _corte_mediano(cores, n)
+    def dist(p, c):
+        return 2 * (p[0] - c[0]) ** 2 + 4 * (p[1] - c[1]) ** 2 + 3 * (p[2] - c[2]) ** 2
+
+    perto = {}
+    for c in cores:
+        p = min(pal, key=lambda p: dist(p, c))
+        perto[c] = p if dist(p, c) <= (3 * TOL_COR) ** 2 else c     # cor que a paleta não cobre fica como está
+    out = img.copy()
+    for y in range(h):
+        for x in range(w):
+            c = img.get_at((x, y))
+            if c.a > 127:
+                out.set_at((x, y), (*perto[c[:3]], c.a))
+    return out
+
+
 def area_da_moldura(img: pygame.Surface, cols: int, rows: int, total_c: int, total_r: int) -> pygame.Rect:
     """Onde fica a área de desenho num tabuleiro de total_c x total_r casinhas (a moldura começa na casa 1)."""
     casa_w, casa_h = img.get_width() / total_c, img.get_height() / total_r
@@ -149,6 +257,9 @@ def main(argv=None) -> None:
     r.add_argument("--tabuleiro", nargs=2, type=int, metavar=("TOTAL_C", "TOTAL_R"),
                    help="a imagem é o tabuleiro inteiro: lê só a área da moldura (pela posição)")
     r.add_argument("--moldura", action="store_true", help="acha a moldura magenta na imagem e lê só dentro dela")
+    r.add_argument("--cores", type=int, default=32, help="paleta máxima do resultado (0 = não reduz)")
+    pl = sub.add_parser("paleta", help="reduz um PNG pronto a poucas cores")
+    pl.add_argument("entrada"); pl.add_argument("saida"); pl.add_argument("--cores", type=int, default=32)
     c = sub.add_parser("cena")
     c.add_argument("entrada"); c.add_argument("saida")
     a = ap.parse_args(argv)
@@ -167,8 +278,15 @@ def main(argv=None) -> None:
                 sys.exit("não achei a moldura magenta na imagem")
             print(f"moldura em {tuple(area)}: casinha de {area.w / a.cols:.1f} x {area.h / a.rows:.1f} px")
         out = ler(img, a.cols, a.rows, area)
+        if a.cores:
+            out = paleta(out, a.cores)
         pygame.image.save(out, a.saida)
         print(f"{a.saida}: {out.get_width()}x{out.get_height()} (1x)")
+    elif a.cmd == "paleta":
+        img = pygame.image.load(a.entrada).convert_alpha()
+        out = paleta(img, a.cores)
+        pygame.image.save(out, a.saida)
+        print(f"{a.saida}: {out.get_width()}x{out.get_height()}, até {a.cores} cores")
     else:
         out = cena(pygame.image.load(a.entrada).convert())
         pygame.image.save(out, a.saida)
