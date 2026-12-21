@@ -22,7 +22,7 @@ DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
 FRAMES = 4
 ACTION_SIZE = (96, 96)          # quadros de ação do Ronnie (o objeto na mão sobra para o lado)
 # ação -> quadros mínimos; usa até ACTION_MAX_FRAMES se houver (_0.._3, docs/BRIEFING_ACOES_4Q.md)
-ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1}
+ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1, "tirar_moletom": 4}
 ACTION_MAX_FRAMES = 4
 SMOKE_FRAMES = 4                # fumar: acende, traga, solta a fumaça, relaxa
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]

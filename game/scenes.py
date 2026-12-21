@@ -141,7 +141,9 @@ class GameScene(Scene):
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
         pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
-        return (["fumar"] if smoke else []) + marta + pack + tiles
+        olhar = ["olhar_prensado"] if roteiro.pode_inspecionar(self.world, "prensado") and (
+            smoke or (self.world.inv.prensado <= 0 and DESK_POS in tiles)) else []
+        return olhar + (["fumar"] if smoke else []) + marta + pack + tiles
 
     def selected(self):
         """O alvo atual: o tile sob o mouse (se der para usar), senão o escolhido na roda, senão o primeiro."""
@@ -188,6 +190,10 @@ class GameScene(Scene):
         if self.selected() == "marta":
             self.held.clear()
             roteiro.falar_marta(self.world)                # a porta abre e entra a conversa
+            return
+        if self.selected() == "olhar_prensado":
+            self.held.clear()
+            self.pensar(roteiro.inspecionar(self.world, "prensado"))
             return
         if self.selected() == "embalar":
             self.held.clear()
@@ -323,7 +329,7 @@ class GameScene(Scene):
             falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") else None
             self.game.push(WindowScene(self.game, self, falas))
             return
-        if self.tool_id == "prensado" and w.inv.prensado > 0 and roteiro.pode_inspecionar(w, "prensado"):
+        if "olhar_prensado" in self.options():          # Q também serve (E é o caminho que o guia ensina)
             self.pensar(roteiro.inspecionar(w, "prensado"))
             return
         t = self.target()
@@ -809,9 +815,11 @@ class GameScene(Scene):
                 extra = (("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "embalar") and not self.busy():
+        elif self.selected() in ("marta", "embalar", "olhar_prensado") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = "Falar com a Dona Marta" if self.selected() == "marta" else "Embalar"
+            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar",
+                     "olhar_prensado": "Olhar o prensado" if w.inv.prensado > 0 else "Olhar o saco do prensado"}[
+                self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
@@ -909,6 +917,8 @@ class GameScene(Scene):
             img = frames[min(len(frames) - 1, int(t / dur * len(frames)))]
             if flip:
                 img = pygame.transform.flip(img, True, False)
+        elif self.chegada is not None and self.chegada.quadro is not None:
+            img = self.sprites.actions["tirar_moletom"][self.chegada.quadro]
         elif self.chegada is not None and self.chegada.de_moletom and self.sprites.moletom:
             img = self.sprites.vestido(p.facing, p.frame if p.moving else None)
         elif p.moving:

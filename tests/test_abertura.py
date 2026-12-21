@@ -158,3 +158,45 @@ def test_visitante_olha_para_o_ronnie(jogo):
     gs = jogo.scenes[0]
     for quem, espelha in (("antonio", False), ("atravessador", False), ("porta", False), ("marta0", True)):
         assert DialogScene(jogo, gs, encounters.build(gs.world, quem)).espelha_visitante() == espelha
+
+
+@pytest.mark.parametrize("pedacos", [0, 2])
+def test_inspecionar_o_prensado_com_ou_sem_prensado(jogo, monkeypatch, pedacos):
+    """Quem fumou o tijolinho todo antes do dia 2 não pode ficar preso na missão "Inspecione sua casa"."""
+    from game.config import DESK_POS
+    gs, w = jogo.scenes[0], jogo.scenes[0].world
+    w.roteiro["etapa"] = "inspecionar"
+    roteiro.flag(w, "insp_janela")                       # só falta o prensado
+    gs.chegada = None
+    w.inv.prensado = pedacos
+    if pedacos:
+        gs.tool = "prensado"
+    else:
+        gs.player.x, gs.player.y = DESK_POS[0] + 1.5, DESK_POS[1] + 0.5     # do lado da escrivaninha
+    m = roteiro.missao(w)
+    assert m.alvo == ("mesa" if not pedacos else "prensado") and ("escrivaninha" in m.texto) == (not pedacos)
+    assert gs.options()[0] == "olhar_prensado"
+    gs.pick, gs.mouse_tile = "olhar_prensado", None
+    jogo.draw()                                          # a dica "Olhar o ..." aparece sem erro
+    gs.act()
+    assert roteiro.has(w, "insp_prensado") and "olhar_prensado" not in gs.options()
+    if not pedacos:
+        assert w.inv.prensado == 0
+
+
+@pytest.mark.comeco_real
+def test_loja_segura_o_dinheiro_da_missao(jogo):
+    """Gastar em adubo os $ 70 do tijolinho ou os $ 100 do dia 2 deixava a história sem saída."""
+    from game.economy import buy, shop_items
+    w = jogo.scenes[0].world
+    w.roteiro["etapa"] = "pc_antonio"
+    assert w.inv.money == 70 and buy(w, "adubo") == "Indisponível." and w.inv.money == 70
+    adubo = next(i for i in shop_items(w) if i["id"] == "adubo")
+    assert "tijolinho" in adubo["desc"]
+    w.roteiro["etapa"], w.inv.money = "comprar2", 100
+    assert buy(w, "adubo") == "Indisponível."
+    for item in ("terra", "semente:rapida", "ziplock"):
+        assert buy(w, item).startswith("Comprou")
+    assert w.inv.money == 5
+    w.roteiro["etapa"], w.inv.money = "livre", 100
+    assert buy(w, "adubo").startswith("Comprou")          # fora dessas missões, a Loja é livre

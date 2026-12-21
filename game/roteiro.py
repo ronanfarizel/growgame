@@ -56,6 +56,10 @@ INSPECAO = {
     "cama": ["Pra que vou arrumar a cama? Vou desarrumar de novo de noite...",
              "...e amanhã começa tudo de novo."],
 }
+# Fumou o tijolinho todo antes do dia 2: o que sobra é o saco vazio na escrivaninha (a missão não trava)
+INSPECAO_VAZIO = ["O saco do tijolinho, vazio.", "Melhor assim. Não aguento mais fumar isso."]
+COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "E na cama",
+                    "prensado": "prensado na mão (tecla 5) e E", "prensado_vazio": "E na escrivaninha"}
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
@@ -88,6 +92,21 @@ def _pronta(w) -> bool:
 
 def _vindo(w, item: str) -> bool:
     return any(d["item"] == item for d in w.market.deliveries)
+
+
+COMPRAS2 = ("terra", "semente:rapida", "ziplock")
+
+
+def reserva(w, precos: dict[str, int]) -> tuple[int, str, tuple[str, ...]]:
+    """Dinheiro que a Loja segura para a missão não travar: (valor, para quê, ids que a missão compra).
+    Sem isso, quem gasta os $ 70 antes do Antonio ou os $ 100 do dia 2 em adubo fica sem saída."""
+    e = w.roteiro["etapa"]
+    if e in IDS and IDS.index(e) < IDS.index("fumar"):
+        return TIJOLO_PRICE, "o tijolinho do Antonio", ()
+    if e == "comprar2":
+        falta = tuple(i for i in COMPRAS2 if not _comprou(w, i))
+        return sum(precos.get(i, 0) for i in falta), "terra, semente rápida e zip lock", falta
+    return 0, "", ()
 
 
 def _comprou(w, item: str) -> bool:
@@ -126,7 +145,7 @@ ETAPAS = [
     ("vender2", "Primeira grana", "Chame o Atravessador Sinistro e venda a colheita",
      lambda w: w.stats.get("atrav_vendas", 0) >= 1),
     ("comprar2", "De novo, agora com semente boa", "Compre terra, semente rápida e zip lock (Loja)",
-     lambda w: all(_comprou(w, i) for i in ("terra", "semente:rapida", "ziplock"))),
+     lambda w: all(_comprou(w, i) for i in COMPRAS2)),
     ("inspecionar", "Enquanto a entrega não chega", "Inspecione sua casa: janela, prensado e cama",
      lambda w: all(has(w, f"insp_{k}") for k in INSPECAO)),
     ("plantar2", "De novo, agora com semente boa", "Plante a semente rápida", lambda w: _tem_planta(w, "rapida")),
@@ -311,7 +330,7 @@ def pode_inspecionar(world, alvo: str) -> bool:
 
 def inspecionar(world, alvo: str) -> list[str]:
     """Inspeciona a janela, o prensado ou a cama (dia 2). Devolve as falas; o relógio anda INSPECAO_MIN."""
-    falas = INSPECAO[alvo]
+    falas = INSPECAO_VAZIO if alvo == "prensado" and world.inv.prensado <= 0 else INSPECAO[alvo]
     if pode_inspecionar(world, alvo):
         skip_minutes(world, INSPECAO_MIN)
         flag(world, f"insp_{alvo}")
@@ -549,7 +568,10 @@ def missao(world):
         return O(e, sub, "cama", titulo=titulo)
     if e == "inspecionar":
         falta = [k for k in INSPECAO if not has(world, f"insp_{k}")]
-        return O(e, f"{sub} (falta: {', '.join(falta)})", falta[0], titulo=titulo)
+        vazio = falta[0] == "prensado" and world.inv.prensado <= 0
+        como = COMO_INSPECIONAR["prensado_vazio" if vazio else falta[0]]
+        return O(e, f"{sub} (falta: {', '.join(falta)}). Agora: {falta[0]}, {como}", "mesa" if vazio else falta[0],
+                 titulo=titulo)
     if e in ("plantar1", "plantar2", "crescer1", "crescer2", "colher2", "colher3"):
         regra = guia._planta(world)
         if regra is not None:

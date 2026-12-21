@@ -117,6 +117,12 @@ def shop_items(world, cat: str | None = None) -> list[dict]:
     items = _agricultura(world) + _grow(world)
     for it in items:
         it["cartao"] = divida.on_card(world, it["id"])
+    from game import roteiro
+    guarda, para, da_missao = roteiro.reserva(world, {i["id"]: i["preco"] for i in items})
+    for it in items:                                # a Loja segura o dinheiro da missão (senão a história trava)
+        if guarda and it["ok"] and not it["cartao"] and it["id"] not in da_missao \
+                and world.inv.money - it["preco"] < guarda:
+            it["ok"], it["desc"] = False, f"Guarde $ {guarda} pra {para}"
     return items if cat is None else [i for i in items if i["cat"] == cat]
 
 

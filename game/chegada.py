@@ -1,7 +1,8 @@
 """Dia 0: o Ronnie chega do trabalho. Abre a porta, vai até a cama, joga a mochila, procura algo na mesa do PC e
 não acha nada. Roda dentro da cena do quarto (game/scenes.py), sem o jogador mexer; E ou clique passam as falas.
 
-Com a arte de moletom (player/moletom_*), ele entra vestido da rua e fica de regata quando larga a mochila.
+Com a arte de moletom (player/moletom_*), ele entra vestido da rua. Com player/tirar_moletom_*, vira para a câmera,
+joga a mochila na cama por cima do ombro e tira o moletom; sem ela, fica de regata quando larga a mochila.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ PASSO = 1.9                  # tiles por segundo: cansado, mas sem enrolar
 ANDAR_MAX = 8.0              # travou em algum móvel: segue a história assim mesmo
 VOO = 0.5                    # segundos da mochila no ar
 ARCO = 46 * A                # altura do arremesso
+TIRAR = (0.45, 0.55, 0.45, 0.6)  # segundos de cada quadro de tirar o moletom (o último: o moletom na mão)
 
 
 class Chegada:
@@ -26,6 +28,7 @@ class Chegada:
         self.fase, self.t = "porta", 0.0
         self.visivel = self.mochila_na_cama = False
         self.de_moletom = True
+        self.quadro: int | None = None          # quadro de tirar_moletom na tela (None = sprite normal)
         gs.held.clear()
         gs.player.x, gs.player.y = PORTA
         gs.player.facing, gs.player.moving = "l", False
@@ -50,14 +53,27 @@ class Chegada:
                 self._vai("ate_cama")
         elif self.fase == "ate_cama":
             if gs.andar_para(*CAMA, PASSO, dt) or self.t > ANDAR_MAX:
-                p.facing, p.moving = "n", False
-                self.de_moletom = False                  # larga a mochila e o moletom juntos
+                p.moving = False
+                if gs.sprites.actions.get("tirar_moletom") and gs.sprites.moletom:
+                    p.facing, self.quadro = "s", 0       # de frente: joga a mochila por cima do ombro
+                else:
+                    p.facing, self.de_moletom = "n", False   # sem a arte: larga a mochila e o moletom juntos
                 self._vai("jogar")
         elif self.fase == "jogar":
             if self.t >= VOO:
                 self.mochila_na_cama = True
                 sons.play("mochila")
+                self._vai("tirar" if self.quadro is not None else "respiro")
+        elif self.fase == "tirar":
+            q, resto = 0, self.t
+            while q < len(TIRAR) and resto >= TIRAR[q]:
+                resto -= TIRAR[q]
+                q += 1
+            if q >= len(TIRAR):
+                self.quadro, self.de_moletom = None, False
                 self._vai("respiro")
+            else:
+                self.quadro = q
         elif self.fase == "respiro":
             if self.t > 0.7:
                 self._vai("ate_mesa")

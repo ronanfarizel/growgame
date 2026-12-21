@@ -216,6 +216,11 @@ class Bot:
             return self.press(pygame.K_e)
         if obj.alvo == "cama":
             return self.cama(obj.id)
+        if obj.id == "inspecionar" and obj.alvo == "mesa":         # fumou o prensado todo: o saco na escrivaninha
+            self.near(*DESK_POS)
+            gs.pick, gs.mouse_tile = "olhar_prensado", None
+            self.act_note("olhou o saco vazio do prensado")
+            return self.press(pygame.K_e)
         if obj.alvo == "mesa":
             from game.embalar import EmbalarScene
             self.act_note("embalou")

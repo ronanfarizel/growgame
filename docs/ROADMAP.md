@@ -15,7 +15,6 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)
-- [ ] RONNIE_SENTADO v3 → `ronnie_sentado.png` (sprite de costas, pixel dos sprites; hoje é a montagem)
 - O briefing CENAS_PIXEL ficou sem uso: a abertura agora usa as cenas novas do roteiro.
 - Já entregue e sem uso no jogo: o Ronnie na janela, o fim da demo no elevador e o PC visto de costas.
 - Padrão de tudo: `docs/GUIA_DE_ESTILO_ARTE.md` (pacote `growgame_gemini_padrao.zip` com as referências)
@@ -37,6 +36,9 @@ Pronta quando tudo isto estiver marcado:
 - 19/12: Antonio, Atravessador e Galego olham para o Ronnie na conversa.
 - 19/12: menu Opções (música) > Vídeo (tela cheia e resolução), guardado em `saves/opcoes.json` (`game/video.py`).
 - 19/12: Atravessador redesenhado no traço dos outros (`retrato_anim.py --corte 1 --margem 4 --escala 0.85`).
+- 21/12: lote 1 do Ronnie (`tools/ronnie_lote1.py`): sentado no PC de verdade (sai a montagem), de moletom andando de costas e
+  tirando o moletom na chegada. Missão de inspecionar não trava sem prensado (saco vazio na escrivaninha); a Loja segura
+  o dinheiro do tijolinho e o das compras do dia 2.
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
 - 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
   Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.
