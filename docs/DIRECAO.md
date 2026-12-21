@@ -29,7 +29,7 @@ Nem tudo calmo nem tudo correria.
   **Correção (21/12, noite):** essas horas correm com o relógio acelerado (x12 no roteiro, x6 depois), então 4 h
   de jogo são ~7 s de verdade. O bot agora mede em segundos reais e só chama de buraco o que passa de 30 s: hoje, nenhum.
 - **"Sentir o futuro":** a emoção vem do que *pode* acontecer. Avisar que a colheita está chegando ("suas plantas ficam
-  prontas de madrugada: durma pra colher cedo") transforma espera em plano. Ideia do Ronan (21/12), ainda não feita.
+  prontas de madrugada: durma pra colher cedo") transforma espera em plano. Ideia do Ronan, feita em 21/12 (`guia._aviso_colheita` e a previsão "pronta ~HHh").
 - **Prateleira vazia:** quando todas as metas acabam antes do dia 7 (com a economia de 21/12 o bot termina tudo no dia
   5 ou 6), sobram dias sem objetivo. Precisa de uma meta a mais no fim (por exemplo a HPS, que agora cabe no bolso).
 - **Escolha que morre:** com o Atravessador pagando 1/3, ele só vale para dinheiro *agora* (pagar a fatura antes de
