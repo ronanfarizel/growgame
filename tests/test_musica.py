@@ -24,11 +24,23 @@ def test_so_arquivos_de_musica(tmp_path):
     assert [p.name for p in tracks(tmp_path)] == ["a.mp3", "b.wav"]
 
 
-def test_pasta_vazia_fica_muda_e_aparece_sozinha(tmp_path):
+def test_pasta_vazia_toca_a_trilha_do_jogo_e_aparece_sozinha(tmp_path):
+    from game import musica
     pygame.init()
     pasta = tmp_path / "musica"
     m = Music(pasta)
-    assert pasta.is_dir() and m.next() is None
+    assert pasta.is_dir()
+    assert {p.stem for p in tracks(musica.TRILHA)} >= {"quarto", "madrugada"}
+    if m.ok:
+        assert m.next() in ("quarto", "madrugada")
+
+
+def test_musica_do_jogador_ganha_da_trilha(tmp_path):
+    pygame.init()
+    _wav(tmp_path / "minha.wav")
+    m = Music(tmp_path, random.Random(1))
+    if m.ok:
+        assert m.next() == "minha"
 
 
 def test_toca_pula_arquivo_ruim_e_desliga(tmp_path):

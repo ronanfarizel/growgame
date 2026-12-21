@@ -30,6 +30,7 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
            "--name", name, "--distpath", str(DIST), "--workpath", str(BUILD / name), "--specpath", str(BUILD),
            "--add-data", f"{ROOT / 'assets' / 'png'};assets/png",
            "--add-data", f"{ROOT / 'assets' / 'txt'};assets/txt",
+           "--add-data", f"{ROOT / 'assets' / 'trilha'};assets/trilha",
            "--exclude-module", "pytest"]
     if demo:
         hook = BUILD / "hook_demo.py"

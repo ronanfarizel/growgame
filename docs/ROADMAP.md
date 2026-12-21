@@ -11,7 +11,7 @@ Pronta quando tudo isto estiver marcado:
 - [x] Corrida do Antonio: $ 30 fixos, descontados do pagamento do cliente (18/12).
 - [x] Efeitos sonoros (18/12).
 - [ ] Vídeo de cultivo de verdade, gravado pelo Ronan (`assets/video/cultivo`). Hoje é um provisório desenhado por código.
-- [ ] Uma música original.
+- [x] Uma música original: 2 faixas lo-fi compostas por código (`tools/compor_trilha.py`, `assets/trilha`), 21/12.
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
 ## Arte esperando o Gemini (briefing pronto em docs/)

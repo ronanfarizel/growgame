@@ -1,7 +1,8 @@
 """Música de fundo: toca os arquivos que o jogador puser na pasta musica/ (ao lado do jogo ou do .exe).
 
 A pasta fica fora do git e da demo: cada um põe as próprias músicas. Toca em ordem embaralhada e recomeça a
-lista no fim. M liga/desliga, N pula para a próxima. Sem placa de som ou sem arquivos, fica em silêncio.
+lista no fim. M liga/desliga, N pula para a próxima. Sem placa de som, fica em silêncio.
+Sem músicas do jogador, toca a trilha própria do jogo (assets/trilha, composta por tools/compor_trilha.py).
 """
 from __future__ import annotations
 
@@ -10,7 +11,9 @@ from pathlib import Path
 
 import pygame
 
-from game.config import MUSIC_DIR, MUSIC_VOLUME
+from game.config import ASSETS, MUSIC_DIR, MUSIC_VOLUME
+
+TRILHA = ASSETS / "trilha"             # a trilha original do jogo
 
 EXTS = {".mp3", ".ogg", ".wav", ".flac", ".opus"}
 END = pygame.USEREVENT + 7              # a música atual acabou
@@ -44,7 +47,7 @@ class Music:
             self.ok = False                          # sem placa de som: segue mudo
 
     def _refill(self) -> None:
-        self.queue = tracks(self.folder)
+        self.queue = tracks(self.folder) or tracks(TRILHA)       # as do jogador primeiro; senão, a do jogo
         self.rnd.shuffle(self.queue)
 
     def next(self) -> str | None:
