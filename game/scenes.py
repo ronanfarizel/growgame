@@ -188,8 +188,14 @@ class GameScene(Scene):
         return self.tool if self.tool in ui.visible_tool_ids(self.world) else "mao"
 
     def select_slot(self, i: int) -> None:
-        if 0 <= i < (len(ui.TOOLS) if self.world.stats.get("site_genes") else ui.BASE_SLOTS):
-            self.tool = ui.TOOLS[i][0]
+        ids = ui.barra(self.world, self.tool)
+        if not 0 <= i < len(ids):
+            return
+        resto = ui.do_site(self.world)[i - ui.BASE_SLOTS:] if i == len(ui.TECLAS) - 1 else []
+        if self.tool == ids[i] and len(resto) > 1:              # última tecla de novo: a próxima semente que sobrou
+            self.tool = resto[(resto.index(self.tool) + 1) % len(resto)]
+        else:
+            self.tool = ids[i]
 
     def smoke_aim(self) -> bool:
         """O alvo escolhido é fumar o prensado."""
@@ -409,7 +415,7 @@ class GameScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
-            elif ev.key < 128 and chr(ev.key) in ui.TECLAS[:len(ui.TOOLS)]:
+            elif ev.key < 128 and chr(ev.key) in ui.TECLAS:
                 self.select_slot(ui.TECLAS.index(chr(ev.key)))
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()

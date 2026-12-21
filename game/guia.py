@@ -20,8 +20,16 @@ from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
 SLOT = {"mao": 1, "regador": 2, "terra": 3, "adubo": 4, "prensado": 5,
-        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8,
-        **{f"semente:{g}": k for g, k in zip(SITE_GENES, "90-=")}}
+        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8}
+
+
+def tecla(world, item: str) -> str:
+    """Como pegar o item na barra: a tecla dele. As sementes do site só ocupam slot quando você tem."""
+    from game.ui import TECLAS, barra
+    ids = barra(world)
+    return f"tecla {TECLAS[ids.index(item)]}" if item in ids else f"tecla {TECLAS[-1]} até ela aparecer"
+
+
 RESERVA = 30           # o guia só sugere a lâmpada se sobrar isso
 
 
@@ -240,7 +248,7 @@ def _montar(world) -> Objetivo | None:
                 return Objetivo("comprar_genetica", f"Encomenda de {GENETICS[falta]['nome']}: compre a semente na "
                                 "Sementeca (PC)", "pc", app="genes", itens=(f"semente:{falta}",))
             if seed:
-                return Objetivo("plantar", f"Plante: semente na mão (tecla {SLOT[seed]}) e E no vaso", ("vaso", i))
+                return Objetivo("plantar", f"Plante: semente na mão ({tecla(world, seed)}) e E no vaso", ("vaso", i))
             if inv.prensado > 0:
                 return Objetivo("dichavar", f"Sem semente: dichave mais prensado (tecla {SLOT['prensado']} e E)",
                                 "eu")

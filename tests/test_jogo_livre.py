@@ -89,7 +89,7 @@ def test_metas_livres_so_depois_das_da_semana():
 
 def test_site_abre_com_vendas_e_vende_genetica():
     w = _livre()
-    assert shop_items(w, "genes") == [] and buy(w, "semente:limao") == "Indisponível."
+    assert shop_items(w, "genes") == [] and buy(w, "semente:og_kush") == "Indisponível."
     w.stats["vendas"] = SITE_VENDAS
     assert any("Sementeca" in m for m in orders.tick(w, w.abs_hour + 1))
     w.inv.money = 5000
@@ -120,12 +120,12 @@ def test_guia_manda_comprar_a_genetica_da_encomenda():
     del w.pots[1:]
     w.pots[0].soil = "vegetal"
     o = orders.nova_encomenda(w, w.abs_hour, random.Random(1))
-    o.genetic, o.status, o.slot = "roxinha", "aceito", w.abs_hour + 40
+    o.genetic, o.status, o.slot = "purple_haze", "aceito", w.abs_hour + 40
     obj = guia.atual(w)
-    assert obj.app == "genes" and obj.itens == ("semente:roxinha",)
-    w.inv.seeds["roxinha"] = 1
+    assert obj.app == "genes" and obj.itens == ("semente:purple_haze",)
+    w.inv.seeds["purple_haze"] = 1
     obj = guia.atual(w)
-    assert obj.id == "plantar" and guia.SLOT["semente:roxinha"] in obj.texto
+    assert obj.id == "plantar" and "(tecla 9)" in obj.texto
 
 
 def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
@@ -146,9 +146,9 @@ def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
         s.app = app
         g.draw()
     g.pop()
-    w.inv.seeds["nuvem"] = 2
+    w.inv.seeds.update({"green_crack": 1, "og_kush": 1, "sour_diesel": 1, "colombian_gold": 2, "purple_haze": 1})
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_EQUALS, unicode="=", mod=0)], 1 / 60)
-    assert gs.tool_id == "semente:nuvem"
+    assert gs.tool_id == "semente:purple_haze"
     g.draw()
 
 
@@ -163,3 +163,21 @@ def test_primeira_venda_nao_da_para_perder():
     assert w.stats["atrav_vendas"] == 1 and w.inv.money == 170 and not w.inv.harvest
     merge_lot(w.inv, {"genetic": "prensado", "stars": 2, "grams": 10.0})
     assert ops()[1]["label"] == "Deixa pra outro dia"                    # depois da 1ª, recusar volta a valer
+
+
+def test_barra_com_todas_as_sementes_do_site():
+    """São 7 genéticas e 4 teclas livres: a última tecla alterna entre as que sobram, e todas são alcançáveis."""
+    from game import ui
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    for gen in SITE_GENES:
+        gs.world.inv.seeds[gen] = 1
+    assert len(ui.barra(gs.world)) == len(ui.TECLAS)
+    vistas = set()
+    for i in (8, 9, 10, 11, 11, 11, 11):
+        gs.select_slot(i)
+        assert gs.tool_id in ui.barra(gs.world, gs.tool)
+        vistas.add(gs.tool_id)
+    assert vistas == {f"semente:{x}" for x in SITE_GENES}
+    assert "até ela" in guia.tecla(gs.world, f"semente:{SITE_GENES[-1]}")

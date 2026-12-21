@@ -61,15 +61,22 @@ GENETICS = {
                "mult": 1.0, "preco_semente": 50, "cor_bud": "b"},
     "lenta": {"nome": "Lenta", "veg_h": 6, "flor_h": 10, "gramas": 22,
               "mult": 1.3, "preco_semente": 90, "cor_bud": "v"},
-    # Só no site das genéticas (site = True). arte: usa os desenhos dessa outra genética até ter os próprios.
-    "limao": {"nome": "Limão Bravo", "veg_h": 3, "flor_h": 5, "gramas": 12,
-              "mult": 1.5, "preco_semente": 110, "cor_bud": "b", "site": True, "arte": "rapida"},
-    "manga": {"nome": "Manga Doida", "veg_h": 5, "flor_h": 8, "gramas": 18,
-              "mult": 1.6, "preco_semente": 160, "cor_bud": "b", "site": True, "arte": "lenta"},
-    "roxinha": {"nome": "Roxinha", "veg_h": 4, "flor_h": 7, "gramas": 14,
-                "mult": 1.9, "preco_semente": 180, "cor_bud": "v", "site": True, "arte": "lenta"},
-    "nuvem": {"nome": "Nuvem da Serra", "veg_h": 7, "flor_h": 13, "gramas": 28,
-              "mult": 1.7, "preco_semente": 260, "cor_bud": "v", "site": True, "arte": "lenta"},
+    # Só no site das genéticas (site = True): as lendárias de verdade, a pedido do Ronan (21/12). Os números são do jogo.
+    # arte: usa os desenhos dessa outra genética até ter os próprios.
+    "green_crack": {"nome": "Green Crack", "veg_h": 2, "flor_h": 5, "gramas": 12,
+        "mult": 1.4, "preco_semente": 100, "cor_bud": "b", "site": True, "arte": "rapida"},
+    "green_poison": {"nome": "Green Poison", "veg_h": 3, "flor_h": 5, "gramas": 13,
+        "mult": 1.5, "preco_semente": 120, "cor_bud": "b", "site": True, "arte": "rapida"},
+    "white_widow": {"nome": "White Widow", "veg_h": 4, "flor_h": 7, "gramas": 15,
+        "mult": 1.6, "preco_semente": 150, "cor_bud": "v", "site": True, "arte": "lenta"},
+    "og_kush": {"nome": "OG Kush", "veg_h": 4, "flor_h": 7, "gramas": 16,
+        "mult": 1.7, "preco_semente": 170, "cor_bud": "b", "site": True, "arte": "lenta"},
+    "sour_diesel": {"nome": "Sour Diesel", "veg_h": 5, "flor_h": 8, "gramas": 18,
+        "mult": 1.7, "preco_semente": 190, "cor_bud": "b", "site": True, "arte": "lenta"},
+    "purple_haze": {"nome": "Purple Haze", "veg_h": 5, "flor_h": 9, "gramas": 18,
+        "mult": 1.9, "preco_semente": 220, "cor_bud": "v", "site": True, "arte": "lenta"},
+    "colombian_gold": {"nome": "Colombian Gold", "veg_h": 7, "flor_h": 13, "gramas": 28,
+        "mult": 1.7, "preco_semente": 260, "cor_bud": "b", "site": True, "arte": "lenta"},
 }
 SITE_GENES = [g for g, i in GENETICS.items() if i.get("site")]
 SITE_VENDAS = 15              # vendas até alguém passar o link do site das genéticas

@@ -14,9 +14,25 @@ ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto s�
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", "Adubo"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta")]
-BASE_SLOTS = len(TOOLS)               # sempre na barra; as sementes do site só entram na barra quando ele abre
+BASE_SLOTS = len(TOOLS)               # sempre na barra; semente do site só ocupa slot enquanto você tem (barra())
 TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in SITE_GENES]
 TECLAS = "1234567890-="               # a tecla de cada slot
+
+
+def do_site(world) -> list[str]:
+    """As sementes do site que você tem, na ordem do site."""
+    return [tid for tid, _ in TOOLS[BASE_SLOTS:] if world.inv.seeds.get(tid.split(":")[1], 0) > 0]
+
+
+def barra(world, na_mao: str = "") -> list[str]:
+    """Os slots da barra: os fixos e as sementes do site que você tem. Se não couberem nas teclas, a última tecla (=)
+    alterna entre as que sobram; na_mao diz qual delas está no slot."""
+    fixos = [tid for tid, _ in TOOLS[:BASE_SLOTS]]
+    site, cabem = do_site(world), len(TECLAS) - BASE_SLOTS
+    if len(site) > cabem:
+        resto = site[cabem - 1:]
+        site = site[:cabem - 1] + [na_mao if na_mao in resto else resto[0]]
+    return fixos + site
 
 C = pygame.Color
 GOOD, WARN, BAD = C("#7fd06a"), C("#e8c34a"), C("#e0604a")
@@ -177,7 +193,7 @@ def visible_tool_ids(world) -> list[str]:
 
 def draw_hotbar(surf, selected_id: str, world) -> None:
     """Os 8 slots ficam sempre no lugar; o item só aparece no slot quando você tem."""
-    ids = [tid for tid, _ in TOOLS][:len(TOOLS) if world.stats.get("site_genes") else BASE_SLOTS]
+    ids = barra(world, selected_id)
     have = set(visible_tool_ids(world))
     names = dict(TOOLS)
     selected = ids.index(selected_id) if selected_id in ids else 0
