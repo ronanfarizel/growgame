@@ -87,7 +87,8 @@ class Resultado:
         falhas = []
         if self.jeito != "guia":                      # jogando errado de propósito: só não pode travar nem ficar no vermelho
             return ([f"dinheiro negativo ({self.dinheiro_min:.0f})"] if self.dinheiro_min < 0 else []) \
-                + ([] if self.metas else ["nenhuma meta"])
+                + ([] if len(self.metas) >= 5 else [f"metas {len(self.metas)}/{len(guia.METAS)}: a história parou"]) \
+                + (["travou"] if self.travou else [])
         feitos = self.pedidos.get("entregue", 0)
         total = sum(n for st, n in self.pedidos.items() if st not in ("novo", "aceito", "a_caminho"))
         if total and feitos / total < 0.9:

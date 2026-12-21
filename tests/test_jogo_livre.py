@@ -150,3 +150,16 @@ def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_EQUALS, unicode="=", mod=0)], 1 / 60)
     assert gs.tool_id == "semente:nuvem"
     g.draw()
+
+
+def test_primeira_venda_nao_da_para_perder():
+    """Recusar o Atravessador no dia 2 deixava um dia inteiro sem nada (achado pelos bots distraído, curioso e do contra)."""
+    from game import atravessador
+    from game.economy import merge_lot
+    w = World()
+    merge_lot(w.inv, {"genetic": "prensado", "stars": 2, "grams": 10.0})
+    ops = lambda: next(st["choices"] for st in atravessador.encounter(w).steps if "choices" in st)
+    ops()[1]["do"](w)
+    assert w.stats["atrav_vendas"] == 1 and w.inv.money == 170 and not w.inv.harvest
+    merge_lot(w.inv, {"genetic": "prensado", "stars": 2, "grams": 10.0})
+    assert ops()[1]["label"] == "Deixa pra outro dia"                    # depois da 1ª, recusar volta a valer

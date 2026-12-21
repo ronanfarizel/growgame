@@ -61,7 +61,11 @@ def encounter(world):
         w.stats["atrav_vendas"] = w.stats.get("atrav_vendas", 0) + 1
         saco = (say("npc", "Joga tudo no saco grande do tijolinho que coube. Tô levando.", "neutro")
                 if w.stats["atrav_vendas"] == 1 else say("npc", "Fechado. Amanhã, se quiser, me chama.", "neutro"))
-        return [saco, say("eu", "(Metade do preço... mas é dinheiro na mão.)", "sem_graca")]
+        return [saco, say("eu", "(Um terço do preço... mas é dinheiro na mão.)", "sem_graca")]
+
+    def chorar(w):                               # 1ª venda: recusar deixaria o dia 2 vazio, então ele pechincha e vende
+        return [say("npc", "Pagar mais? Quem mais tá na tua porta hoje?", "neutro"),
+                say("eu", "(...Ninguém.) Tá. Leva.", "sem_graca"), *vender(w)]
 
     def nao(w):
         return [say("npc", "Me fez vir até aqui à toa. Hoje não volto mais.", "sem_graca")]
@@ -72,7 +76,8 @@ def encounter(world):
         say("npc", f"Deixa eu ver... {grams:.0f} g. Pago {preco}." if inv.harvest else
                    "Cadê a mercadoria? Não tem nada aqui.", "neutro"),
         {"choices": [choice(f"Fechado: leva tudo (+$ {total:.0f})", vender, not why, why),
-                     choice("Deixa pra outro dia", nao)]},
+                     choice("Só isso? Paga mais.", chorar) if inv.harvest and not world.stats.get("atrav_vendas")
+                     else choice("Deixa pra outro dia", nao)]},
     ])
 
 
