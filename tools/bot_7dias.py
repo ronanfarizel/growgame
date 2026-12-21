@@ -237,6 +237,12 @@ class Bot:
             gs.pick, gs.mouse_tile = "olhar_prensado", None
             self.act_note("olhou o saco vazio do prensado")
             return self.press(pygame.K_e)
+        if obj.id == "oleo_fazer":
+            from game.config import DESK_POS as MESA
+            self.near(*MESA)
+            gs.pick, gs.mouse_tile = "oleo", None
+            self.act_note("fez óleo")
+            return self.press(pygame.K_e)
         if obj.alvo == "mesa":
             from game.embalar import EmbalarScene
             self.act_note("embalou")

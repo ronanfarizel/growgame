@@ -15,12 +15,12 @@ TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", 
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta")]
 BASE_SLOTS = len(TOOLS)               # sempre na barra; semente do site só ocupa slot enquanto você tem (barra())
-TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in SITE_GENES]
+TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in (*SITE_GENES, "santa_marta")]
 TECLAS = "1234567890-="               # a tecla de cada slot
 
 
 def do_site(world) -> list[str]:
-    """As sementes do site que você tem, na ordem do site."""
+    """As sementes do site (e a Santa Marta) que você tem, na ordem do site."""
     return [tid for tid, _ in TOOLS[BASE_SLOTS:] if world.inv.seeds.get(tid.split(":")[1], 0) > 0]
 
 

@@ -277,6 +277,8 @@ class World:
             if not pot.soil:
                 return "Vaso sem terra. Coloque terra antes."
             if self.inv.seeds.get(gen, 0) <= 0:
+                if GENETICS[gen].get("unica"):
+                    return "Essa só a Dona Marta tem."
                 if GENETICS[gen]["preco_semente"] is None:
                     return "Sem sementes. Dichave o prensado."
                 return f"Sem sementes {GENETICS[gen]['nome']}. Compre no PC."

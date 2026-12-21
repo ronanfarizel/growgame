@@ -767,6 +767,8 @@ class PCScene(Scene):
             return img
         if item_id.startswith("semente:"):
             return ui.tool_icon(item_id)
+        if item_id == "frasco":
+            return icon("gota", 2)
         if item_id.startswith("adubo"):
             return ui.tool_icon("adubo")
         if item_id in ("terra", "super_solo"):

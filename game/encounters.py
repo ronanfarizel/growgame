@@ -17,7 +17,7 @@ import random
 
 from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS,
-                         MARTA_AMBAR)
+                         MARTA_AMBAR, OLEO_GRAMS)
 from game.economy import gram_price
 
 NPCS = {
@@ -118,6 +118,9 @@ def _cheapest(inv):
 def vizinha(world, rnd: random.Random) -> Encounter:
     """O Ronnie vai até a porta da Dona Marta oferecer (ela nunca soube que ele vende: no dia 0 ele disse que
     estava sem). Ela leva MARTA_GRAMS para a dor nas costas, paga o preço da cor (o dobro pelo âmbar)."""
+    from game import oleo
+    if oleo.marta_quer(world):
+        return _marta_oleo(world)
     inv = world.inv
     have = inv.harvest_grams()
     pesada = sum(h["grams"] for h in inv.harvest if h.get("ambar")) >= MARTA_GRAMS   # tem flor âmbar
@@ -127,11 +130,21 @@ def vizinha(world, rnd: random.Random) -> Encounter:
     why = "falta produto" if have < MARTA_GRAMS else ""
     primeira = not world.stats.get("marta_cliente")
 
+    def pedir_oleo():
+        """Na 1ª vez ela conta do óleo: começa a missão."""
+        if oleo.estado(world)["pediu"]:
+            return []
+        oleo.estado(world)["pediu"] = True
+        world.events.append(f"Missão nova: óleo pra Dona Marta. Compre um frasco e use {OLEO_GRAMS} g.")
+        return [say("npc", "Só que fumar toda hora, na minha idade... Bom mesmo era o *óleo* que eu tomava.", "neutro"),
+                say("eu", "(Óleo... será que eu consigo fazer isso?)", "desconfiado")]
+
     def dar(w):
         _take_grams(inv, MARTA_GRAMS, pesada)
         world.stats["marta_cliente"] = True
         return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
-                say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta")]
+                say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta"),
+                *pedir_oleo()]
 
     def vender(w):
         _take_grams(inv, MARTA_GRAMS, pesada)
@@ -139,7 +152,8 @@ def vizinha(world, rnd: random.Random) -> Encounter:
         world.note_sale(MARTA_GRAMS, price)
         world.stats["marta_cliente"] = True
         return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
-                say("npc", "Mas vale. Toma aqui, contadinho. Quando tiver mais, bate aqui.", "esperta")]
+                say("npc", "Mas vale. Toma aqui, contadinho. Quando tiver mais, bate aqui.", "esperta"),
+                *pedir_oleo()]
 
     def so_oi(w):
         return [say("npc", "Ah, que menino educado. Vai com Deus, Ronnie.", "neutro")]
@@ -166,6 +180,42 @@ def vizinha(world, rnd: random.Random) -> Encounter:
             choice(f"Dar {MARTA_GRAMS} g pra senhora", dar, not why, why),
             choice("Só passei pra dar um oi", so_oi),
         ]},
+    ])
+
+
+def _marta_oleo(world) -> Encounter:
+    """O Ronnie leva o frasco. Ela paga bem mais do que pela flor, e para de fumar."""
+    from game import oleo
+    valor = oleo.estado(world)["valor"]
+    primeiro = not oleo.so_oleo(world)
+
+    premio = [
+        say("npc", "E toma. Meu falecido trouxe essa semente de viagem e eu guardei a vida toda.", "neutro"),
+        say("npc", "É a *Santa Marta*, minha xará. Não vende em lugar nenhum. A cada óleo eu te dou *uma*.", "esperta"),
+        say("eu", "(Uma genética que só eu tenho...)", "neutro"),
+    ] if primeiro else [say("npc", "E a sua semente de *Santa Marta*, que eu não esqueço.", "neutro")]
+
+    def vender(w):
+        oleo.entregar(w)
+        return [say("npc", "Vale cada centavo, meu filho. Chega de fumaça nessa idade.", "neutro"),
+                say("npc", "Esse dura uns dois dias. Depois *bate aqui* de novo.", "esperta"),
+                *premio]
+
+    def presente(w):
+        oleo.entregar(w, presente=True)
+        return [say("npc", "De graça? Ai, Ronnie... Eu vou falar bem de você pro prédio todo.", "neutro"),
+                say("eu", "(Pro prédio todo talvez não, Dona Marta.)", "sem_graca"),
+                *premio]
+
+    abertura = [
+        say("eu", "Dona Marta, trouxe uma coisa. Pra senhora não precisar ficar fumando toda hora.", "neutro"),
+        say("npc", "Isso aí é... *óleo*? Foi você que fez? Menino, eu tomava igualzinho pra coluna!", "esperta"),
+    ] if primeiro else [
+        say("npc", "Chegou o meu óleo! Essa noite a coluna já tava reclamando.", "neutro"),
+    ]
+    return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
+        *abertura,
+        {"choices": [choice(f"Vender o frasco (+$ {valor:.0f})", vender), choice("É presente", presente)]},
     ])
 
 

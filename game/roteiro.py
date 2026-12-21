@@ -429,12 +429,14 @@ def enviar(world, cid: str, key: str) -> str:
 
 
 def pode_falar_marta(world) -> bool:
-    """Ir até a porta falar com a Dona Marta: depois de conhecê-la, de dia, 1 vez por dia, com flor na gaveta."""
+    """Ir até a porta falar com a Dona Marta: depois de conhecê-la, de dia, 1 vez por dia, com flor na gaveta ou óleo pronto."""
+    from game import oleo
     from game.config import ENC_HOURS, MARTA_GRAMS
     return (has(world, "marta0") and (livre(world) or etapa(world) in ABERTAS)
             and ENC_HOURS[0] <= world.clock.hour < ENC_HOURS[1]
             and world.stats.get("marta_dia") != world.clock.dia
-            and world.inv.harvest_grams() >= MARTA_GRAMS and not world.pending_encounter)
+            and (oleo.marta_quer(world) or not oleo.so_oleo(world) and world.inv.harvest_grams() >= MARTA_GRAMS)
+            and not world.pending_encounter)
 
 
 def falar_marta(world) -> bool:

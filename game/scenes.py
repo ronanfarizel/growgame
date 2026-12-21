@@ -6,11 +6,11 @@ import random
 
 import pygame
 
-from game import embalar, guia, patrimonio, procedural, roteiro, sons, ui
+from game import embalar, guia, oleo, patrimonio, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, WALL_H,
+from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, OLEO_GRAMS, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
                          WINDOW_PIECE, PLAYER_SPEED)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
@@ -154,6 +154,7 @@ class GameScene(Scene):
         near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
         pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
+        pack += ["oleo"] if DESK_POS in tiles and oleo.pode_fazer(self.world)[0] else []
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
         olhar = ["olhar_prensado"] if roteiro.pode_inspecionar(self.world, "prensado") and (
             smoke or (self.world.inv.prensado <= 0 and DESK_POS in tiles)) else []
@@ -214,6 +215,11 @@ class GameScene(Scene):
         if self.selected() == "olhar_prensado":
             self.held.clear()
             self.pensar(roteiro.inspecionar(self.world, "prensado"))
+            return
+        if self.selected() == "oleo":
+            self.held.clear()
+            from game.historia import TransicaoScene
+            self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world))))
             return
         if self.selected() == "embalar":
             self.held.clear()
@@ -940,9 +946,9 @@ class GameScene(Scene):
                 extra = (("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "embalar", "olhar_prensado") and not self.busy():
+        elif self.selected() in ("marta", "embalar", "oleo", "olhar_prensado") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar",
+            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)",
                      "olhar_prensado": "Olhar o prensado" if w.inv.prensado > 0 else "Olhar o saco do prensado"}[
                 self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)

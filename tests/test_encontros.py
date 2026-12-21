@@ -164,3 +164,63 @@ def test_porta_abre_antes_da_conversa_e_fecha_depois():
     for _ in range(60):
         g.step([], 1 / 60)
     assert gs.door is None and gs.door_frame() == 0
+
+
+def test_oleo_da_dona_marta():
+    """5 g viram 1 frasco só para ela; vale o dobro da flor e ela para de comprar flor (pedido do Ronan, 21/12)."""
+    from game import encounters, guia, oleo, roteiro
+    from game.config import OLEO_DIAS
+    from game import economy
+    from game.economy import gram_price
+    w = World()
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = 4, 12 * 60
+    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2}]
+    assert not oleo.pode_fazer(w)[0]                             # ela ainda não pediu
+    fala = lambda i: next(st for st in encounters.vizinha(w, None).steps if "choices" in st)["choices"][i]
+    fala(0)["do"](w)
+    assert oleo.estado(w)["pediu"] and w.inv.harvest_grams() == 8
+    w.inv.money = 500
+    assert guia.atual(w).id == "oleo_frasco" and not oleo.pode_fazer(w)[0]
+    assert any(i["id"] == "frasco" for i in economy.shop_items(w))
+    economy.receive(w, "frasco")
+    assert guia.atual(w).id == "oleo_fazer"
+    oleo.fazer(w)
+    assert w.inv.oleo == 1 and w.inv.harvest_grams() == 3
+    assert not oleo.pode_fazer(w)[0]                             # um frasco por vez
+    assert roteiro.pode_falar_marta(w) and guia.atual(w).id == "oleo_levar"
+    antes = w.inv.money
+    fala(0)["do"](w)
+    assert w.inv.money == antes + 5 * gram_price("rapida", 2) * 2 and w.inv.oleo == 0
+    assert w.inv.seeds["santa_marta"] == 1                       # o prêmio que não se compra
+    assert all("santa_marta" not in i["id"] for i in economy.shop_items(w))
+    w.clock.day += 1
+    assert not roteiro.pode_falar_marta(w)                       # ainda tem óleo, e flor ela não quer mais
+    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2}]
+    w.clock.day += OLEO_DIAS - 1
+    w.inv.frasco = 1
+    oleo.fazer(w)
+    assert roteiro.pode_falar_marta(w)
+    assert World.from_dict(w.to_dict()).inv.oleo == 1
+
+
+def test_fazer_oleo_na_escrivaninha_pela_tela():
+    from game import oleo, roteiro
+    from game.config import DESK_POS
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.show_help, gs.chegada = False, None
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    oleo.estado(w)["pediu"] = True
+    w.inv.frasco = 1
+    w.inv.harvest = [{"genetic": "rapida", "grams": 5.0, "stars": 2}]
+    gs.player.x, gs.player.y = DESK_POS[0] + 1.5, DESK_POS[1] - 0.5
+    assert "oleo" in gs.options()
+    gs.pick, gs.mouse_tile = "oleo", None
+    g.draw()
+    gs.act()
+    for _ in range(400):
+        g.step([], 1 / 60)
+    assert w.inv.oleo == 1 and g.scenes[-1] is gs

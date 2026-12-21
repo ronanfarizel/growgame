@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from game import orders
+from game import oleo, orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
                          LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game.economy import LAMPADAS, lampadas_faltando
@@ -98,7 +98,7 @@ def atual(world) -> Objetivo:
         if obj is not None:
             return obj
     meta = roteiro.missao(world) if roteiro.etapa(world) in roteiro.ABERTAS else None
-    for regra in (_planta, _pedidos, _divida, _embalar):          # o que não pode esperar vem antes da meta
+    for regra in (_planta, _pedidos, _divida, oleo.objetivo, _embalar):          # o que não pode esperar vem antes da meta
         obj = regra(world)
         if obj is not None:
             return obj

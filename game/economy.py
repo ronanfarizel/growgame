@@ -13,7 +13,7 @@ from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, 
                          START_TERRA, ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, TIER_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
-                         CURE_DAYS, DELIVERY_HOURS, TIER_NAMES)
+                         CURE_DAYS, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
 
 
 @dataclass
@@ -30,6 +30,8 @@ class Inventory:
     prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saco grande
     tesoura: bool = False
     varal: bool = False
+    frasco: int = 0                                 # frascos vazios
+    oleo: int = 0                                   # frascos de óleo da Dona Marta (game/oleo.py)
 
     def harvest_grams(self) -> float:
         return sum(h["grams"] for h in self.harvest)
@@ -166,6 +168,9 @@ def _agricultura(world) -> list[dict]:
                       "desc": "Libera depois de colher uma ★3" if locked else "A caminho" if coming else
                       "Cura a granel: sobe 1 estrela (até ★5)",
                       "preco": VARAL_PRICE, "ok": not (locked or coming)})
+    if (world.stats.get("oleo") or {}).get("pediu"):                            # aparece quando a Dona Marta pede
+        items.append({"id": "frasco", "rotulo": "Frasco", "preco": FRASCO_PRICE, "ok": True,
+                      "desc": f"Com {OLEO_GRAMS} g vira o óleo da Dona Marta" + (f" (tem {inv.frasco})" if inv.frasco else "")})
     for it in items:
         it["cat"] = "agricultura"
     return items
@@ -215,7 +220,7 @@ def item_name(item_id: str) -> str:
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"adubo": "adubo comum", "adubo_premium": "adubo premium", "terra": "terra vegetal",
             "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
-            "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura"}.get(item_id, item_id)
+            "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
 
 
 def delivery_hour(now: int) -> int:
@@ -269,6 +274,8 @@ def receive(world, item_id: str) -> str:
         inv.tesoura = True
     elif item_id == "varal":
         inv.varal = True
+    elif item_id == "frasco":
+        inv.frasco += 1
     elif item_id == "vaso":
         world.add_pot()
     elif item_id in LAMPADAS:
