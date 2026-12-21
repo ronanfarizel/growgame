@@ -1,6 +1,7 @@
-"""Tela de inspeção (etapa 2): a planta grande, balançando, e uma lupa que mostra a folha ou o bud de perto.
+"""Tela de inspeção (etapa 2): a planta grande, balançando, e uma lupa: no vegetativo ela mostra a folha; na
+flora, a flor (pedido do Ronan, 21/12). Problema na folha durante a flora aparece na dica.
 
-Teclas: A/D, setas, Tab ou clique na lupa = trocar folha/bud. Q, Esc ou E = voltar.
+Q, Esc, E ou clique = voltar.
 O tempo do jogo fica parado enquanto você olha.
 """
 from __future__ import annotations
@@ -12,7 +13,7 @@ import pygame
 
 from game import animate, diagnose, inspect_art as art, ui
 from game.config import INTERNAL_W, INTERNAL_H
-from game.hudart import frame, keycap, GOLD, CREAM
+from game.hudart import frame, keycap, CREAM
 from game.scenes import Scene
 
 C = pygame.Color
@@ -37,8 +38,7 @@ class InspectScene(Scene):
         self.pot = pot
         self.plant = pot.plant
         self.t = 0.0
-        self.mode = "folha"            # com flor, _build abre no bud: é nele que se vê o ponto
-        self.swap_t = 1.0            # tempo desde a última troca folha/bud (para o "flash")
+        self.mode = "folha"            # _build decide pela fase: folha ou bud
         self.glints: list[list[float]] = []
         self._rnd = random.Random(3)
         self.bg = pygame.transform.scale_by(art.background(), 2)
@@ -62,11 +62,9 @@ class InspectScene(Scene):
         self.bud_state = diagnose.bud_state(p)
         lupa = art.lupa()
         self.lens_c, self.lens_r = art.lens_geometry(lupa)
-        self.content = {"folha": self._lens_content(art.leaf(self.leaf_state, gen))}
-        if self.bud_state:
-            self.content["bud"] = self._lens_content(art.bud(self.bud_state, gen))
-        if self.bud_state and self.leaf_state == "saudavel":        # folha com problema: ela vem primeiro
-            self.mode = "bud"
+        self.mode = "bud" if self.bud_state else "folha"
+        self.content = self._lens_content(art.bud(self.bud_state, gen) if self.bud_state
+                                          else art.leaf(self.leaf_state, gen))
         self.lupa = pygame.transform.scale_by(lupa, LENS_SCALE)
         self.glare = None if art.lupa_has_glare() else \
             pygame.transform.scale_by(art.glare(self.lens_c, self.lens_r), LENS_SCALE)
@@ -91,24 +89,12 @@ class InspectScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e):
                 self.game.pop()
-            elif ev.key in (pygame.K_a, pygame.K_d, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_TAB,
-                            pygame.K_1, pygame.K_2):
-                self.toggle()
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            pos = self.game.to_world(ev.pos)
-            if self.lens_rect.collidepoint(pos):
-                self.toggle()
-            else:
+            if not self.lens_rect.collidepoint(self.game.to_world(ev.pos)):
                 self.game.pop()
-
-    def toggle(self) -> None:
-        self.mode = "bud" if self.mode == "folha" else "folha"
-        self.swap_t = 0.0
-        self.glints.clear()
 
     def update(self, dt: float) -> None:
         self.t += dt
-        self.swap_t += dt
         if self.mode == "bud" and self.bud_state and self.t > ENTER_SECONDS:     # brilho da resina
             if self._rnd.random() < dt * (14 if self.bud_state in ("leitoso", "ambar") else 6):
                 a = self._rnd.uniform(0, math.tau)
@@ -148,11 +134,7 @@ class InspectScene(Scene):
         tx, ty = self.target_point(pr)
         self._dotted(surf, (tx, ty), (cx, cy), self.lens_r * LENS_SCALE + 4)
         pygame.draw.circle(surf, CREAM, (tx, ty), 6, 2)
-        content = self.content.get(self.mode)
-        if content is not None:
-            surf.blit(content, self.lens_rect)
-        else:
-            pygame.draw.circle(surf, (30, 36, 32), (cx, cy), self.lens_r * LENS_SCALE)
+        surf.blit(self.content, self.lens_rect)
         for gx, gy, age in self.glints:
             a = 1 - age / 0.5
             r = 2 + int(4 * a)
@@ -162,11 +144,6 @@ class InspectScene(Scene):
         if self.glare is not None:
             surf.blit(self.glare, self.lens_rect)
         surf.blit(self.lupa, self.lens_rect)
-        if self.swap_t < 0.18:                                     # flash ao trocar
-            flash = pygame.Surface((self.lens_r * 2 * LENS_SCALE,) * 2, pygame.SRCALPHA)
-            pygame.draw.circle(flash, (255, 255, 255, int(200 * (1 - self.swap_t / 0.18))),
-                               flash.get_rect().center, self.lens_r * LENS_SCALE)
-            surf.blit(flash, flash.get_rect(center=(cx, cy)))
         self._draw_hud(hud)
 
     @staticmethod
@@ -190,7 +167,7 @@ class InspectScene(Scene):
         r = pygame.Rect(0, 0, 300, 92)
         r.bottomright = (INTERNAL_W - 10, INTERNAL_H - 26)
         hud.blit(frame("papel", r.w, r.h), r)
-        lens_name = "Folha" if self.mode == "folha" else "Bud"
+        lens_name = "folha" if self.mode == "folha" else "flor"
         ui.ink(hud, f"Na lupa: {lens_name}", (r.x + 12, r.y + 10), scale=1)
         text = diagnose.LEAF_TEXT[self.leaf_state] if self.mode == "folha" else diagnose.BUD_TEXT[self.bud_state]
         for i, line in enumerate(_wrap(text, r.w - 24)):
@@ -199,16 +176,12 @@ class InspectScene(Scene):
         ui.ink(hud, diagnose.advice(p), (r.x + 46, r.bottom - 22), ui.GREEN_INK)
         # teclas
         x, y = 12, INTERNAL_H - 20
-        for key, desc in (("A", None), ("D", "folha ou bud"), ("Q", "voltar")):
+        for key, desc in (("Q", "voltar"),):
             k = keycap(key)
             hud.blit(k, (x, y))
             x += k.get_width() + 3
-            if desc:
-                ui.text(hud, desc, (x + 2, y + 1), CREAM)
-                x += ui.pixfont.width(desc) + 14
-        if self.mode == "bud" and not self.bud_state:
-            ui.text(hud, "Sem flor ainda", (self.lens_center()[0] // 2, self.lens_center()[1] // 2),
-                    GOLD, anchor="center")
+            ui.text(hud, desc, (x + 2, y + 1), CREAM)
+            x += ui.pixfont.width(desc) + 14
 
 
 def _wrap(text: str, width: int) -> list[str]:

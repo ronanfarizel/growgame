@@ -106,8 +106,8 @@ POT_PRICE = 80
 RESCISAO = 105               # o que cai na demissão (dia 3): o 2º vaso ($ 80) com terra ($ 25)
 FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
 # Qualidade da flor em 5 cores (o campo "stars" dos lotes guarda o nível 1-5).
-# Na tela ela é uma estrela (pedido do Ronan, 21/12), nunca o nome da cor: pixfont pinta "★3" com a cor do nível, e o
-# número serve a quem não distingue as cores.
+# Na tela ela é só uma estrela na cor do nível (pedido do Ronan, 21/12), sem nome nem número: vermelha, verde, azul, roxa
+# e dourada. O "3" de "★3" nunca aparece: diz ao pixfont a cor.
 TIER_NAMES = {1: "★1", 2: "★2", 3: "★3", 4: "★4", 5: "★5"}
 TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc832"}   # sobre fundo escuro (HUD)
 TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC

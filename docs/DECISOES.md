@@ -48,8 +48,9 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
   [HISTORIA.md](HISTORIA.md).
 
 - **É sempre uma lâmpada para uma planta**, cada uma com a sua estrutura. Nada de tenda nem de mecânica de cheiro. (21/12)
-- **Na tela a qualidade é uma estrela colorida com número (★1 a ★5)**, nunca o nome da cor. Neste documento, vermelha a
-  dourada são ★1 a ★5. (21/12)
+- **Na tela a qualidade é só uma estrela colorida**, sem número nem nome: vermelha, verde, azul, roxa, dourada. Luz melhor
+  e varal sobem um nível por vez. (21/12)
+- **Na lupa, folha no vegetativo e flor na flora.** Com flor, a folha não aparece mais. (21/12)
 - **Tricoma leitoso é transição; âmbar é a hora de colher.** (21/12)
 - **Dica de tutorial só na hora da ação**, uma vez, sem explicar antes. A vista da janela não tem painel. (21/12)
 - **No DarkChat o botão mostra um resumo**; a mensagem inteira aparece na conversa. (21/12)

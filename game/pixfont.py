@@ -162,9 +162,19 @@ def _build() -> dict[str, list[str]]:
 GLYPHS = _build()
 
 
+ESTRELA = re.compile("★([1-5])")                          # nos textos do jogo, "★3" é a estrela do nível 3
+_NIVEL = {chr(0xE000 + n): n for n in range(1, 6)}          # por dentro, cada nível é uma letra: só a estrela aparece
+GLYPHS.update({c: GLYPHS["★"] for c in _NIVEL})
+
+
+def _estrelas(text: str) -> str:
+    return ESTRELA.sub(lambda m: chr(0xE000 + int(m[1])), text) if "★" in text else text
+
+
 def width(text: str, scale: int = 1) -> int:
     if not text:
         return 0
+    text = _estrelas(text)
     return (sum(len(GLYPHS.get(c, GLYPHS["?"])[0]) for c in text) + SPACING * (len(text) - 1)) * scale
 
 
@@ -189,15 +199,13 @@ def _mask(text: str) -> pygame.Surface:
 _cache: dict[tuple, pygame.Surface] = {}
 
 
-ESTRELA = re.compile("★([1-5])")
-
-
 def render(text: str, color, scale: int = 1, outline=None, shadow=None) -> pygame.Surface:
     """Texto como Surface. outline: cor do contorno de 1 px; shadow: cor da sombra (1 px abaixo/direita)."""
     key = (text, tuple(pygame.Color(color)), scale,
            tuple(pygame.Color(outline)) if outline else None, tuple(pygame.Color(shadow)) if shadow else None)
     if key in _cache:
         return _cache[key]
+    text = _estrelas(text)
     m = _mask(text)
     pad = 1 if (outline or shadow) else 0
     base = pygame.Surface((m.get_width() + pad * 2, m.get_height() + pad * 2), pygame.SRCALPHA)
@@ -214,13 +222,14 @@ def render(text: str, color, scale: int = 1, outline=None, shadow=None) -> pygam
     elif shadow:
         base.blit(tinted(shadow), (pad + 1, pad + 1))
     base.blit(tinted(color), (pad, pad))
-    for achou in ESTRELA.finditer(text):                    # "★3": a qualidade da flor sai na cor dela
-        from game.config import TIER_COLORS, TIER_INK
-        c = pygame.Color(color)
-        claro = c.r * 3 + c.g * 6 + c.b > 1300              # letra clara = fundo escuro
-        x0, x1 = width(text[:achou.start()]) if achou.start() else 0, width(text[:achou.end()])
-        area = pygame.Rect(x0, 0, min(x1 + 1, m.get_width()) - x0, m.get_height())
-        base.blit(tinted((TIER_COLORS if claro else TIER_INK)[int(achou[1])]), (pad + x0, pad), area)
+    for i, ch in enumerate(text):                           # a estrela sai na cor do nível, sem número
+        if ch in _NIVEL:
+            from game.config import TIER_COLORS, TIER_INK
+            c = pygame.Color(color)
+            claro = c.r * 3 + c.g * 6 + c.b > 1300          # letra clara = fundo escuro
+            x0, x1 = width(text[:i]), width(text[:i + 1])
+            area = pygame.Rect(x0, 0, min(x1 + 1, m.get_width()) - x0, m.get_height())
+            base.blit(tinted((TIER_COLORS if claro else TIER_INK)[_NIVEL[ch]]), (pad + x0, pad), area)
     if scale > 1:
         base = pygame.transform.scale_by(base, scale)
     if len(_cache) > 2000:

@@ -129,7 +129,7 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     global FIM_DOS_AVISOS
     FIM_DOS_AVISOS = 42
     g = world.inv.harvest_grams()
-    if g:                                           # gaveta: gramas de cada cor, com a estrela (10 ★2  4 ★3)
+    if g:                                           # gaveta: gramas de cada cor, com a estrela da cor
         parts = []
         for tier in sorted({h["stars"] for h in world.inv.harvest}, reverse=True):
             tg = sum(h["grams"] for h in world.inv.harvest if h["stars"] == tier)
