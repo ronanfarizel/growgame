@@ -9,7 +9,7 @@ import pygame
 
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
-                         TIER_INK)
+                         TIER_INK, TIER_SIGLA)
 from game.economy import shop_items, buy, item_name, SHOP_CATS
 from game import atravessador, contatos, cure, divida, guia, roteiro, sons
 from game.hudart import icon, hud_png
@@ -590,7 +590,7 @@ class PCScene(Scene):
         x = _ink(s, f"Gaveta {inv.harvest_grams():.0f} g", (x, body.y + 15), MUTED).right + 4
         for tier in sorted({h["stars"] for h in inv.harvest}, reverse=True):     # quanto tem de cada cor
             g = sum(h["grams"] for h in inv.harvest if h["stars"] == tier)
-            x = _ink(s, f"★{g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
+            x = _ink(s, f"{TIER_SIGLA[tier]} {g:.0f}", (x, body.y + 15), _tier_color(tier)).right + 4
         cur = sum(1 for h in inv.harvest if cure.curing(h)) if inv.varal else 0
         extra = f" · curando {cur}" if cur else ""
         _ink(s, f"· zip lock {inv.ziplock} · {tes}{extra} · Antonio $ {MOTOBOY_FEE}", (x, body.y + 15), MUTED)

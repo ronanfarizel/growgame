@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, TIER_SIGLA, LIGHT_TIER_CAP
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
@@ -114,11 +114,11 @@ def draw_top(surf, world, speed: int) -> None:
     global FIM_DOS_AVISOS
     FIM_DOS_AVISOS = 42
     g = world.inv.harvest_grams()
-    if g:                                           # gaveta: gramas de cada cor (vermelha, verde, azul, dourada)
+    if g:                                           # gaveta: gramas de cada cor, com a sigla (Vd 10 · Az 4 g)
         parts = []
         for tier in sorted({h["stars"] for h in world.inv.harvest}, reverse=True):
             tg = sum(h["grams"] for h in world.inv.harvest if h["stars"] == tier)
-            parts.append((f"★{tg:.0f}", C(TIER_COLORS[tier])))
+            parts.append((f"{TIER_SIGLA[tier]} {tg:.0f}", C(TIER_COLORS[tier])))
         parts.append(("g", CREAM))
         tw = sum(pixfont.width(t) for t, _ in parts) + 4 * (len(parts) - 1)
         w2 = 9 + 6 + tw + 18

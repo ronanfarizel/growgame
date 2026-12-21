@@ -1,0 +1,136 @@
+"""Arte do Gemini na grade de pixel do jogo, sem borrão.
+
+O Gemini ignora tamanho escrito no texto ("64x64 pixels"), mas respeita uma grade que ele vê. Então:
+
+1. `tabuleiro`: faz a imagem para anexar no Gemini. Um tabuleiro de casinhas cinza em que cada casinha é 1 pixel do
+   jogo, com uma moldura onde ele deve desenhar e, opcional, um sprite nosso ao lado como exemplo de estilo.
+   No prompt: "redesenhe esta imagem: dentro da moldura, desenhe <X> em pixel art, uma cor chapada por casinha;
+   mantenha o tabuleiro e o exemplo".
+2. `ler`: lê a imagem que voltou casinha por casinha (a mediana do miolo de cada casa) e devolve um PNG 1x limpo.
+   As casinhas que continuaram com a cor do tabuleiro viram transparentes.
+3. `cena`: para cena de tela cheia (16:9), que não cabe em tabuleiro: recorta em 16:9, lê em 640x360 casinhas do
+   mesmo jeito e amplia 2x sem suavizar (1280x720), como pede o guia de estilo. Substitui o smoothscale, que borrava.
+
+Ideia do tabuleiro tirada do projeto público pixelbanana (MIT); o código aqui é nosso, sem numpy.
+
+    .venv\\Scripts\\python tools\\grade_pixel.py tabuleiro <saida.png> <colunas> <linhas> [--exemplo sprite.png]
+    .venv\\Scripts\\python tools\\grade_pixel.py ler <gemini.png> <saida.png> <colunas> <linhas> [--moldura]
+    .venv\\Scripts\\python tools\\grade_pixel.py cena <gemini.jpeg> <saida.png>
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+import pygame
+
+LADO = 2048                         # o lado maior da imagem que vai para o Gemini
+CASA_A, CASA_B = (206, 206, 206), (232, 232, 232)    # as duas cores do tabuleiro
+MOLDURA = (255, 0, 255)             # borda da área de desenho (magenta, como nos briefings)
+TOL_FUNDO = 24                      # distância de cor até a casinha contar como "ainda é tabuleiro"
+
+
+def _init() -> None:
+    if not pygame.display.get_init():
+        pygame.display.init()
+        pygame.display.set_mode((1, 1))
+
+
+def tabuleiro(cols: int, rows: int, exemplo: pygame.Surface | None = None) -> pygame.Surface:
+    """Tabuleiro de cols x rows casinhas para a área de desenho; com exemplo, ele vai ao lado, na mesma escala."""
+    ex_cols = exemplo.get_width() + 2 if exemplo is not None else 0
+    tot_c, tot_r = cols + 2 + ex_cols, max(rows, exemplo.get_height() if exemplo is not None else 0) + 2
+    casa = max(2, LADO // max(tot_c, tot_r))
+    s = pygame.Surface((tot_c * casa, tot_r * casa))
+    for y in range(tot_r):
+        for x in range(tot_c):
+            s.fill(CASA_A if (x + y) % 2 else CASA_B, (x * casa, y * casa, casa, casa))
+    pygame.draw.rect(s, MOLDURA, (casa - 2, casa - 2, cols * casa + 4, rows * casa + 4), 2)
+    if exemplo is not None:
+        x0 = (cols + 2) * casa
+        for y in range(exemplo.get_height()):
+            for x in range(exemplo.get_width()):
+                c = exemplo.get_at((x, y))
+                if c.a > 127:
+                    s.fill(c[:3], (x0 + x * casa, (y + 1) * casa, casa, casa))
+    return s
+
+
+def _mediana(img: pygame.Surface, x0: float, y0: float, w: float, h: float) -> tuple[int, int, int]:
+    """Mediana de cada canal no miolo (metade central) de uma casinha: aguenta o ruído do JPEG e a borda torta."""
+    xs = range(int(x0 + w * 0.25), max(int(x0 + w * 0.25) + 1, int(x0 + w * 0.75)))
+    ys = range(int(y0 + h * 0.25), max(int(y0 + h * 0.25) + 1, int(y0 + h * 0.75)))
+    px = [img.get_at((x, y)) for y in ys for x in xs]
+    m = len(px) // 2
+    return tuple(sorted(p[k] for p in px)[m] for k in range(3))
+
+
+def _e_fundo(c) -> bool:
+    return min(sum((a - b) ** 2 for a, b in zip(c, f)) for f in (CASA_A, CASA_B)) <= TOL_FUNDO ** 2
+
+
+def ler(img: pygame.Surface, cols: int, rows: int, area: pygame.Rect | None = None, fundo: bool = True) -> pygame.Surface:
+    """Lê cols x rows casinhas da área (a imagem inteira se None). fundo=True apaga as casinhas de tabuleiro."""
+    area = area or img.get_rect()
+    w, h = area.w / cols, area.h / rows
+    out = pygame.Surface((cols, rows), pygame.SRCALPHA)
+    for j in range(rows):
+        for i in range(cols):
+            c = _mediana(img, area.x + i * w, area.y + j * h, w, h)
+            out.set_at((i, j), (0, 0, 0, 0) if fundo and _e_fundo(c) else (*c, 255))
+    return out
+
+
+def area_da_moldura(img: pygame.Surface, cols: int, rows: int, total_c: int, total_r: int) -> pygame.Rect:
+    """Onde fica a área de desenho num tabuleiro de total_c x total_r casinhas (a moldura começa na casa 1)."""
+    casa_w, casa_h = img.get_width() / total_c, img.get_height() / total_r
+    return pygame.Rect(round(casa_w), round(casa_h), round(cols * casa_w), round(rows * casa_h))
+
+
+def cena(img: pygame.Surface, larg: int = 640, alt: int = 360, zoom: int = 2) -> pygame.Surface:
+    """Cena de tela cheia: recorta em 16:9, lê larg x alt casinhas e amplia zoom vezes sem suavizar."""
+    w, h = img.get_size()
+    if w * alt > h * larg:
+        nw = round(h * larg / alt)
+        img = img.subsurface(((w - nw) // 2, 0, nw, h))
+    else:
+        nh = round(w * alt / larg)
+        img = img.subsurface((0, (h - nh) // 2, w, nh))
+    return pygame.transform.scale_by(ler(img, larg, alt, fundo=False), zoom)
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("tabuleiro")
+    t.add_argument("saida"); t.add_argument("cols", type=int); t.add_argument("rows", type=int)
+    t.add_argument("--exemplo")
+    r = sub.add_parser("ler")
+    r.add_argument("entrada"); r.add_argument("saida"); r.add_argument("cols", type=int); r.add_argument("rows", type=int)
+    r.add_argument("--tabuleiro", nargs=2, type=int, metavar=("TOTAL_C", "TOTAL_R"),
+                   help="a imagem é o tabuleiro inteiro: lê só a área da moldura")
+    c = sub.add_parser("cena")
+    c.add_argument("entrada"); c.add_argument("saida")
+    a = ap.parse_args(argv)
+    _init()
+    if a.cmd == "tabuleiro":
+        ex = pygame.image.load(a.exemplo).convert_alpha() if a.exemplo else None
+        s = tabuleiro(a.cols, a.rows, ex)
+        pygame.image.save(s, a.saida)
+        print(f"{a.saida}: {s.get_width()}x{s.get_height()}, área de desenho {a.cols}x{a.rows} casinhas")
+    elif a.cmd == "ler":
+        img = pygame.image.load(a.entrada).convert()
+        area = area_da_moldura(img, a.cols, a.rows, *a.tabuleiro) if a.tabuleiro else None
+        out = ler(img, a.cols, a.rows, area)
+        pygame.image.save(out, a.saida)
+        print(f"{a.saida}: {out.get_width()}x{out.get_height()} (1x)")
+    else:
+        out = cena(pygame.image.load(a.entrada).convert())
+        pygame.image.save(out, a.saida)
+        print(f"{a.saida}: {out.get_width()}x{out.get_height()} (640x360 ampliada 2x)")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

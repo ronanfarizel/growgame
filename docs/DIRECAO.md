@@ -1,0 +1,72 @@
+# Direção do jogo: pilares, ritmo, dicas e a checklist da demo
+
+O que vale guardar de quatro skills públicas de game design, já adaptado ao GrowGame (21/12/2026). Elas não foram
+instaladas: este arquivo é o resumo útil, para ninguém precisar carregá-las de novo.
+- *experience-engine* (resumo do livro *Designing Games*, de Tynan Sylvester, o criador do RimWorld);
+- *gamedev-craft* (`audit` e `onboarding`);
+- *gamedev-accessibility*.
+
+As decisões do Ronan continuam em [DECISOES.md](DECISOES.md) e ganham de tudo aqui. **Os pilares abaixo são uma
+proposta**: só viram decisão quando ele aprovar.
+
+## 1. Pilares (proposta)
+Toda ideia nova responde a pelo menos um. Se não responde a nenhum, vai para o fim do ROADMAP.
+1. **Corre que cresce devagar.** Começa sem nada ($ 70, um vaso de barro) e dá para sentir cada degrau: mais vaso,
+   luz melhor, cor melhor. Nunca um salto de graça.
+2. **Mão na massa.** Os rituais são físicos e curtos: dichavar, regar, olhar o tricoma na lupa, embalar com o mouse.
+3. **Gente do bairro.** Cada pessoa tem cara, jeito e pedido próprio: Vitin, Antonio, Dona Marta, o Atravessador.
+4. **Risco com humor.** Calor, reputação e quem bate na porta dão frio na barriga, mas o tom é de comédia, nunca sombrio.
+
+**Loop de base** (o que o jogo precisa sustentar sem a história): plantar → cuidar → colher → embalar → anunciar →
+pedido → Antonio entrega → dinheiro → mais vaso ou luz melhor.
+
+## 2. Ritmo: onde o jogador fica sem decidir nada
+Regra do livro: qualquer espera sem decisão, de 1 segundo a 1 hora, quebra o fluxo. A intensidade tem que variar.
+Nem tudo calmo nem tudo correria.
+- **Medida:** o bot (`tools/bot_7dias.py`) já lista os "buracos", horas seguidas em que só dá para esperar. Em 21/12:
+  dia 1 às 16h (4 h), dia 2 às 19h (4 h) e dia 3 às 7h (6 h, **com objetivo vazio**, conferir).
+- **"Sentir o futuro":** a emoção vem do que *pode* acontecer. Avisar que a colheita está chegando ("suas plantas ficam
+  prontas de madrugada: durma pra colher cedo") transforma espera em plano. Ideia do Ronan (21/12), ainda não feita.
+- **Prateleira vazia:** quando todas as metas acabam antes do dia 7 (com a economia de 21/12 o bot termina tudo no dia
+  5 ou 6), sobram dias sem objetivo. Precisa de uma meta a mais no fim (por exemplo a HPS, que agora cabe no bolso).
+- **Escolha que morre:** com o Atravessador pagando 1/3, ele só vale para dinheiro *agora* (pagar a fatura antes de
+  subir 10%, comprar terra para não parar um vaso). Se o bot nunca chamar o Atravessador depois do dia 2, a escolha
+  morreu: aí é preciso uma razão nova para ela.
+- **Equilíbrio não é tudo igual.** Vale ter picos (um pedido grande que paga muito, uma colheita dourada) e vales.
+
+## 3. Dicas e tutorial (regras para `game/guia.py` e `game/roteiro.py`)
+Do *gamedev-craft-onboarding*, adaptado:
+1. **Uma lição por vez**, aparecendo depois de ~1 s de calma, e fechando sozinha quando o jogador faz a ação.
+2. **Nunca ensinar o que o jogador já fez.** Se ele já regou, a dica de regar não aparece.
+3. **Nada de dica no meio de diálogo, cena ou minijogo.** Ela espera na fila e é conferida de novo antes de aparecer.
+4. **Perceber quem travou:** sem progresso no objetivo por ~2 min reais (descontando conversa, cena e o tempo em que o
+   relógio corre acelerado), mostrar uma pista pequena. Se continuar travado, a pista fica mais explícita (a seta
+   amarela, o nome da tecla).
+5. **Limitar repetição:** uma dica ignorada por ~20 s sai de cena e volta mais tarde, no máximo umas 3 vezes.
+6. **Mostrar a tecla que está valendo**, desenhada (o `keycap`), nunca só escrita.
+7. **Falha tem que ser de mecânica antes de virar texto:** se o jogador fez a coisa certa e não funcionou (clique no
+   lugar errado, colisão), corrige-se a mecânica, não se escreve mais dica.
+
+Hoje o jogo já faz 1, 6 e em parte 2. **Falta o 4 (perceber quem travou)**: só o bot percebe.
+
+## 4. Checklist da demo (rodar antes de cada `demo-vN`)
+**Automático:** `pytest`, `tools/checar_arte.py` (0 erros), `tools/bot_7dias.py --sementes 5` (ACEITE ok em todas) e o
+bot bagunceiro (sem travar).
+
+**Na mão, como um jogador:**
+- [ ] Abrir pela primeira vez, sem save, numa pasta nova (o `.zip` da demo, não a pasta de desenvolvimento).
+- [ ] O primeiro minuto: dá para saber o que fazer sem ler nada fora do jogo?
+- [ ] Errar de propósito: gastar o dinheiro todo em outra coisa, esquecer de regar, recusar pedido. O jogo segue?
+- [ ] Salvar (F5), fechar, abrir e carregar (F9) no meio de um dia e no meio do roteiro.
+- [ ] Esc no meio de cena, de diálogo e do minijogo.
+- [ ] Janela e tela cheia; uma resolução pequena (1366×768).
+- [ ] Jogar até o fim do dia 7 e ver o fim da demo.
+- [ ] Anotar o que foi testado e o que ficou de fora.
+
+## 5. Acessibilidade
+- **Cor nunca sozinha.** Simulação em 21/12 (deuteranopia, ~5% dos homens): azul e roxa ficam praticamente iguais
+  (diferença 5 numa escala em que menos de ~10 não se distingue), vermelha e verde quase iguais (14). Por isso todo lugar
+  que mostra a cor da qualidade escreve o nome ("flor verde") ou a sigla (`TIER_SIGLA`: Vm, Vd, Az, Rx, Ou).
+- **Texto:** a legenda das falas tem fundo escuro só do tamanho do texto. Falta opção de texto maior.
+- **Movimento:** o jogo quase não treme a tela; se algum efeito novo tremer ou piscar, precisa de opção para desligar.
+- **Teclas:** hoje são fixas (E, Q, Esc, números). Trocar teclas fica para depois da demo.

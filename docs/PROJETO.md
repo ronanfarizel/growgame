@@ -32,7 +32,7 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
 - **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. Adubo (comum $ 20, premium $ 50 para 3 ciclos)
   faz crescer 1,25x mais rápido. Sede e falta de nutriente só atrasam.
 - **Rendimento fixo:** prensado 10 g, rápida 10 g, lenta 22 g. Só colhe com a **tesoura de poda** ($ 35).
-- **Qualidade em 5 cores** ($ por grama): vermelha 12, verde 20, azul 32, roxa 45, dourada 65. A luz da floração decide:
+- **Qualidade em 5 cores** ($ por grama): vermelha 18, verde 30, azul 48, roxa 68, dourada 98. A luz da floração decide:
   janela = verde, HPS ($ 250) = azul, LED ($ 900) = roxa. A lenta paga 1,3x.
 - **Varal de cura:** item da Loja ($ 300), trancado até a 1ª colheita azul. Cada lote sobe uma cor só; dourada só sai de
   uma roxa.
@@ -40,7 +40,7 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
 - **Vender:**
   - **DarkChat:** anuncie na **Vitrine**; chegam pedidos de 5 g ou mais, só do que está anunciado e embalado. O Antonio
     entrega em 1 h e fica com $ 30. Reputação traz mais pedidos; calor acima de 60 pode dar blitz.
-  - **Atravessador Sinistro:** 1 vez por dia, leva tudo pela metade do preço.
+  - **Atravessador Sinistro:** 1 vez por dia, leva tudo por um terço do preço (verde: $ 10 a grama).
   - **Dona Marta:** o Ronnie vai até a porta e oferece 2 g (1 vez por dia). Paga em dobro pela flor âmbar.
 - **Loja (Correio Verde, PC):** abas Agricultura e Grow. O Antonio entrega em 4 h, das 8h às 21h.
 - **Cartão e Banco:** vaso, terra e tesoura do começo vão para a fatura. No dia 4 chega a carta do banco; a dívida sobe

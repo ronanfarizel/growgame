@@ -33,7 +33,9 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
   a fatura; a carta chega no dia 4 e a dívida sobe 10% por dia até quitar. (18/12)
 - **Antonio cobra $ 30 fixos por corrida**, descontados do que o cliente paga. **Pedido do DarkChat: no mínimo 5 g**, e
   só do que está anunciado e embalado (1 bud = 1 g = 1 zip lock). (18/12)
-- **O Atravessador paga metade e só vem uma vez por dia.** (18/12)
+- **O Atravessador paga um terço do preço do cliente e só vem uma vez por dia.** (18/12; era metade até 21/12)
+- **Na demissão (dia 3) cai uma rescisão de $ 105**, exatamente o 2º vaso com terra; a fatura do cartão se paga com as
+  vendas. O cliente paga mais (verde $ 30/g) para o jogo não ficar lento. O 1º cliente é sempre o Vitin. (21/12)
 - **A Dona Marta nunca vem pedir**: o Ronnie nunca contou que vende. É ele que vai até a porta oferecer. (19/12)
 - **O jogo guia o jogador pelos diálogos dos dias 0 a 3**, e o tempo corre mais rápido quando só dá para esperar, para
   não ficar massante. (19/12)

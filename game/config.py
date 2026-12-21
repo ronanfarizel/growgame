@@ -93,6 +93,8 @@ RESCISAO = 105               # o que cai na demissão (dia 3): o 2º vaso ($ 80)
 FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
 # Qualidade da flor em 5 cores (o campo "stars" dos lotes guarda o nível 1-5).
 TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "roxa", 5: "dourada"}
+# Sigla junto da cor onde só cabe um número: para quem é daltônico azul/roxa e vermelha/verde quase se confundem
+TIER_SIGLA = {1: "Vm", 2: "Vd", 3: "Az", 4: "Rx", 5: "Ou"}
 TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc832"}   # sobre fundo escuro (HUD)
 TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC
 TIER_PRICE = {1: 18, 2: 30, 3: 48, 4: 68, 5: 98}   # $ por grama para o cliente (vezes o mult da genética)

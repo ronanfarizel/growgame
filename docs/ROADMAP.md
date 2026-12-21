@@ -74,3 +74,8 @@ Pronta quando tudo isto estiver marcado:
 - 21/12: economia mais rápida. Rescisão de $ 105 na demissão (2º vaso + terra); preço do cliente +50% (verde $ 30/g);
   atravessador paga 1/3 (verde continua $ 10/g); meta de faturar subiu para $ 1.500. Pensamentos e falas viram legenda
   centralizada com fundo translúcido (`historia.legenda`).
+- 21/12: `docs/DIRECAO.md` (pilares propostos, ritmo, regras de dica, checklist da demo, acessibilidade), resumo de
+  skills públicas de game design. Sigla junto da cor da qualidade no estoque (Vm, Vd, Az, Rx, Ou) por causa de daltonismo.
+  `tools/grade_pixel.py`: tabuleiro para o Gemini desenhar na grade do jogo e leitura casinha por casinha.
+- A fazer (de DIRECAO.md): perceber jogador travado e dar pista; aviso "plantas prontas de madrugada, durma pra colher";
+  uma meta a mais no fim da demo (a HPS cabe no bolso com a economia nova); conferir o buraco do dia 3 às 7h.
