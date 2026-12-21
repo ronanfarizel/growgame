@@ -83,6 +83,9 @@ class EmbalarScene:
         self.mexeu_t = 9.0
         self.inicio = None
         self.na_caixa = 0
+        self.voos: list[list] = []                # saquinhos voando até a caixa: [x0, y0, idade]
+        self.pulo_t = 9.0                         # o bud acabou de cair no saquinho (pulinho)
+        self.seguidos = 0                         # saquinhos seguidos em menos de 4 s
         self.avisos: list[list] = []              # [texto, cor, idade]
         base = ASSETS / "png" / "embalar"
         insp = ASSETS / "png" / "inspecao"
@@ -134,12 +137,19 @@ class EmbalarScene:
         roteiro.check(self.world)
         return ok
 
-    def _jogou_na_caixa(self) -> None:
+    def _jogou_na_caixa(self, de=None) -> None:
         from game import ui
         self.saco, self.fase, self.zip = None, "pegar", 0.0
+        self.voos.append([*(de or self.SACO), 0.0])
+        self.na_caixa -= 1                           # conta quando pousar (o _pack soma 1)
         if not self._pack():
+            self.voos.pop()
+            self.na_caixa += 1
             return
         tempo = self.t - (self.inicio or self.t)
+        self.seguidos = self.seguidos + 1 if tempo < 4.0 else 0
+        if self.seguidos >= 3:
+            self._aviso(f"{self.seguidos} seguidos!", ui.GOLD)
         self.inicio = None
         st = self.world.stats
         recorde = st.get("embalar_recorde")
@@ -233,10 +243,10 @@ class EmbalarScene:
             self.saco, self.fase, self.inicio, self.mexeu_t = False, "encher", self.t, 0.0
             sons.play("bip")
         elif d == "saco_pronto" and self._perto(m, self.CAIXA, 160):
-            self._jogou_na_caixa()
+            self._jogou_na_caixa(m)
         elif d == "bud":
             if self.saco is False and self._saco_rect().collidepoint(m):
-                self.saco, self.fase, self.mexeu_t = True, "fechar", 0.0
+                self.saco, self.fase, self.mexeu_t, self.pulo_t = True, "fechar", 0.0, 0.0
                 sons.play("pedaco")
                 sons.play("bip")
             elif self.saco is False and self._perto(m, self.BALANCA, 170):
@@ -244,9 +254,20 @@ class EmbalarScene:
             elif self.saco is None and self._perto(m, self.BALANCA, 170):
                 self._aviso("Primeiro o saquinho na balança.")
 
+    VOO = 0.35
+
     def update(self, dt: float) -> None:
         self.t += dt
         self.mexeu_t += dt
+        self.pulo_t += dt
+        for v in self.voos:
+            v[2] += dt
+        pousou = sum(1 for v in self.voos if v[2] >= self.VOO)
+        if pousou:
+            from game import sons
+            self.na_caixa += pousou
+            sons.play("mochila")
+            self.voos = [v for v in self.voos if v[2] < self.VOO]
         for a in self.avisos:
             a[2] += dt
         self.avisos = [a for a in self.avisos if a[2] < 1.8]
@@ -362,11 +383,22 @@ class EmbalarScene:
         for k in range(min(self.na_caixa, 8)):
             if mini is not None:
                 im = pg.transform.scale_by(mini, 74 / max(1, mini.get_width()))
-                surf.blit(im, im.get_rect(center=(self.CAIXA[0] - 66 + (k % 4) * 44,
-                                                  self.CAIXA[1] - 10 + (k // 4) * 40)))
+                surf.blit(im, im.get_rect(center=(self.CAIXA[0] - 50 + (k % 4) * 44,
+                                                  self.CAIXA[1] + 4 + (k // 4) * 40)))
         if self.saco is not None and self.drag != "saco_pronto":
-            self._desenha_saco(surf, self.SACO, bool(self.saco), self.fase == "pronto",
+            pulo = round(10 * max(0.0, 1 - self.pulo_t / 0.25) * (1 if self.pulo_t < 0.12 else -0.5))
+            self._desenha_saco(surf, (self.SACO[0], self.SACO[1] - pulo), bool(self.saco), self.fase == "pronto",
                                1.0 if self.fase == "pronto" else self.zip)
+        mini = self.img["saco_fechado"] or self.velho_fechado
+        for x0, y0, idade in self.voos:                  # voando em arco até a caixa, encolhendo
+            k = min(1.0, idade / self.VOO)
+            alvo = (self.CAIXA[0] - 50 + (self.na_caixa % 4) * 44, self.CAIXA[1] + 4 + (self.na_caixa // 4 % 2) * 40)
+            x = x0 + (alvo[0] - x0) * k
+            y = y0 + (alvo[1] - y0) * k - 90 * 4 * k * (1 - k)
+            if mini is not None:
+                esc = (1 - k) * 1.0 + k * (74 / max(1, mini.get_width()))
+                im = pg.transform.scale_by(mini, esc)
+                surf.blit(im, im.get_rect(center=(round(x), round(y))))
         if self.drag == "saco_vazio":
             self._desenha_saco(surf, self.mouse, False, False)
         elif self.drag == "saco_pronto":

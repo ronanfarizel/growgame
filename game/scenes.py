@@ -831,7 +831,8 @@ class GameScene(Scene):
         elif self.near_window() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
-        ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)))
+        ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)),
+                         self.banner if self.banner_t > 0 and self.game.scenes[-1] is self else "")
         ui.draw_top(hud, w, self.speed)
         self._draw_guia(hud)
         from game import demo

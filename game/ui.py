@@ -345,10 +345,18 @@ def floater_color(msg: str) -> pygame.Color:
 OCUPADO: list[pygame.Rect] = []        # dicas [E] já desenhadas neste quadro (draw_prompt); a cena limpa a cada quadro
 
 
-def draw_floaters(surf, floaters: list[Floater], to_hud) -> None:
+def banner_rect(msg: str) -> pygame.Rect | None:
+    """Onde o aviso do topo (draw_banner) fica, para os textos que sobem não passarem por trás dele."""
+    if not msg:
+        return None
+    return pygame.Rect(0, 0, pixfont.width(msg) + 24, 22).move(INTERNAL_W // 2 - (pixfont.width(msg) + 24) // 2, 56)
+
+
+def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> None:
     """to_hud(gx, gy) -> posição na camada do HUD. Um texto não cai em cima de outro nem da dica [E]:
-    sobe até achar lugar (o mais novo fica por cima da pilha)."""
+    sobe até achar lugar (o mais novo fica por cima da pilha). Se bater no aviso do topo, fica logo abaixo dele."""
     usados = list(OCUPADO)
+    topo = banner_rect(banner)
     for f in sorted(floaters, key=lambda f: -f.age):
         x, y = to_hud(f.gx, f.gy)
         p = f.age / f.life
@@ -356,11 +364,18 @@ def draw_floaters(surf, floaters: list[Floater], to_hud) -> None:
         rise = int(26 * (1 - (1 - p) ** 2))
         r = pygame.Rect(0, 0, pixfont.width(f.text) + 6, 13)
         r.midbottom = (x, y - f.lift - rise)
-        for _ in range(12):
+        for _ in range(12):                              # empilha para cima
             bate = next((u for u in usados if u.colliderect(r)), None)
             if bate is None:
                 break
             r.bottom = bate.top - 1
+        if topo is not None and r.top < topo.bottom + 1 and r.bottom > topo.top - 30:   # bateu no aviso: desce
+            r.top = topo.bottom + 1
+            for _ in range(12):
+                bate = next((u for u in usados if u.colliderect(r)), None)
+                if bate is None:
+                    break
+                r.top = bate.bottom + 1
         usados.append(r)
         text(surf, f.text, (r.centerx, r.bottom), f.color, anchor="midbottom", alpha=max(0, alpha))
 
