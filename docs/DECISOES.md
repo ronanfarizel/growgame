@@ -47,6 +47,13 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - O jogador se chama **Ronnie** ("Ronnie The Dealer"). Personagens, roteiro e ideias para depois:
   [HISTORIA.md](HISTORIA.md).
 
+- **É sempre uma lâmpada para uma planta**, cada uma com a sua estrutura. Nada de tenda nem de mecânica de cheiro. (21/12)
+- **Na tela a qualidade é uma estrela colorida com número (★1 a ★5)**, nunca o nome da cor. Neste documento, vermelha a
+  dourada são ★1 a ★5. (21/12)
+- **Tricoma leitoso é transição; âmbar é a hora de colher.** (21/12)
+- **Dica de tutorial só na hora da ação**, uma vez, sem explicar antes. A vista da janela não tem painel. (21/12)
+- **No DarkChat o botão mostra um resumo**; a mensagem inteira aparece na conversa. (21/12)
+
 ## Arte
 - **O Ronnie tem que ser sempre o mesmo.** O boneco de moletom do Gemini não parecia ele; ficou com a cabeça do sprite do
   jogo. Roupa nova não muda rosto, cabelo nem barba. (19/12)

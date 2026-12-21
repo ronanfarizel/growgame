@@ -47,5 +47,6 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 | **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. |
 
 ## Depois da demo (ideias do Ronan, ainda não fazer)
-- **Gancho do fim da demo:** o último objetivo é **"Compre um grow"**. Daí entram a tenda e os equipamentos.
+- **Depois da demo o jogo é livre:** aumentar o patrimônio, com genéticas novas, encomendas e uma lâmpada por planta. A
+  ideia antiga de "Compre um grow" com tenda foi trocada pelo Ronan em 21/12.
 - **Corredor jogável** até a porta da Dona Marta. Por enquanto é só uma opção na porta do quarto.

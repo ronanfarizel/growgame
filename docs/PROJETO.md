@@ -41,7 +41,7 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
   - **DarkChat:** anuncie na **Vitrine**; chegam pedidos de 5 g ou mais, só do que está anunciado e embalado. O Antonio
     entrega em 1 h e fica com $ 30. Reputação traz mais pedidos; calor acima de 60 pode dar blitz.
   - **Atravessador Sinistro:** 1 vez por dia, leva tudo por um terço do preço (verde: $ 10 a grama).
-  - **Dona Marta:** o Ronnie vai até a porta e oferece 2 g (1 vez por dia). Paga em dobro pela flor âmbar.
+  - **Dona Marta:** o Ronnie vai até a porta e oferece 2 g (1 vez por dia). Paga em dobro pela flor que passou do ponto.
 - **Loja (Correio Verde, PC):** abas Agricultura e Grow. O Antonio entrega em 4 h, das 8h às 21h.
 - **Cartão e Banco:** vaso, terra e tesoura do começo vão para a fatura. No dia 4 chega a carta do banco; a dívida sobe
   10% por dia até ser paga no app Banco.

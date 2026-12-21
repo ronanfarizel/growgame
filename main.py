@@ -38,6 +38,8 @@ class Game:
         self.push(GameScene(self))
         if not headless:
             self.music.next()
+            from game import sons
+            sons.aquecer()
 
     # ---------- menu, partida nova e tela cheia ----------
     def novo_jogo(self, world=None) -> None:

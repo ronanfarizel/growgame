@@ -120,7 +120,21 @@ do dia 3 em diante; os dias 1 e 4 são os mais calmos (8 e 7 horas paradas, que 
 | 3 | Lâmpadas HPS → LED → **Quantum Bar** | ele, na chamada de 21/12: "não vou mencionar por hora", guardar | depois da demo |
 | 4 | Corredor jogável até a Dona Marta | ele, 19/12: "quero adicionar o corredor depois" | depois da demo |
 | 5 | Pragas | ele, 18/12: "menos nas pragas por enquanto" | depois da demo |
-| 6 | "Compre um grow" como gancho | ele, 19/12: "ainda não fazer" | depois da demo |
+| 6 | "Compre um grow" com tenda | trocado por ele em 21/12: sem tenda, uma estrutura por planta | feito |
 | 7 | Playtest com alguém que nunca jogou | ROADMAP | precisa de uma pessoa |
 | 8 | Vídeo de cultivo de verdade | ROADMAP (ele grava) | precisa do Ronan |
 
+### Jogo livre e fila (21/12, à noite)
+Prioridade dele: **fechar a demo**, uns 30 minutos, redonda e sem ficar chata. O que está abaixo pode esperar.
+
+| Item | Estado |
+|---|---|
+| Patrimônio e metas livres depois da história | feito (`game/patrimonio.py`, app Banco) |
+| Site das genéticas, que aparece depois de 15 vendas, e encomendas de uma genética específica | feito |
+| Uma lâmpada e uma estrutura para cada planta ("o jogo tem que obrigar a gente a gastar dinheiro") | feito |
+| Alguém próprio para entregar, no lugar do Antonio | fila |
+| Mudar para uma casa maior | fila |
+| Sentir as horas do dia passando | em estudo na revisão dos 7 dias |
+
+O bot (`tools/bot_7dias.py --jeito todos`) joga de cinco jeitos: guia, distraído, do contra, apressado e curioso. Mude
+`--inicio` para partidas novas; o mesmo número repete a partida, para reproduzir um defeito.

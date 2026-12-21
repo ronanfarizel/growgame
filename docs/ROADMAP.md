@@ -20,7 +20,9 @@ Pronta quando tudo isto estiver marcado:
 - Padrão de tudo: `docs/GUIA_DE_ESTILO_ARTE.md` (pacote `growgame_gemini_padrao.zip` com as referências)
 
 ## Depois da demo
-- [ ] Gancho do fim: último objetivo "Compre um grow", que abre a tenda e os equipamentos. *Ideia do Ronan (19/12): ainda não fazer.*
+- [x] ~~"Compre um grow" com tenda~~: o Ronan trocou a ideia (21/12). Sem tenda: uma estrutura com lâmpada para cada planta.
+- [ ] Alguém seu para entregar, no lugar do Antonio. *Ideia do Ronan (21/12), para o jogo livre.*
+- [ ] Mudar para uma casa maior quando a clientela crescer. *Ideia do Ronan (21/12), para o jogo livre.*
 - [ ] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.*
 - [x] HPS como objetivo (meta do dia 6, feita em 21/12).
 - [ ] Terceira lâmpada, a **Quantum Bar** (HPS → LED → Quantum Bar). *Ideia do Ronan (21/12), para depois.*
