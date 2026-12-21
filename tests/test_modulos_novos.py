@@ -148,3 +148,54 @@ def test_atravessador_contador_uma_vez_por_dia():
 
 def test_pedido_minimo_e_taxa_descontada():
     assert ORDER_MIN_GRAMS == 5 and MOTOBOY_FEE == 30
+
+
+def test_minijogo_de_embalar_com_o_mouse():
+    """Saquinho na balança, pedaços até 1,0 g (passar e tirar um), zíper, caixa: embala 1 g."""
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    import pygame
+    from main import Game
+    from game.config import WORLD_W, WORLD_H
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.inv.harvest = [{"genetic": "prensado", "grams": 3.0, "stars": 2}]
+    w.inv.ziplock = 5
+    cena = embalar.EmbalarScene(g, gs)
+    g.push(cena)
+    ww, wh = g.window.get_size()
+
+    def tela(p):
+        return int(p[0] * ww / WORLD_W) + 1, int(p[1] * wh / WORLD_H) + 1
+
+    def arrasta(a, b, passos=4):
+        evs = [pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=tela(a))]
+        for k in range(1, passos + 1):
+            p = (a[0] + (b[0] - a[0]) * k / passos, a[1] + (b[1] - a[1]) * k / passos)
+            evs.append(pygame.event.Event(pygame.MOUSEMOTION, pos=tela(p), rel=(0, 0), buttons=(1, 0, 0)))
+        evs.append(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=tela(b)))
+        g.step(evs, 1 / 60)
+
+    arrasta(cena.PILHA, cena.BALANCA)
+    assert cena.fase == "encher" and cena.peso() == 0
+    # passa do ponto de propósito: o maior pedaço até estourar
+    while cena.peso() <= embalar.META:
+        i = max(range(len(cena.pote)), key=lambda k: cena.pote[k])
+        arrasta(cena._pote_pos(i), cena.SACO)
+    assert cena.peso() > embalar.META and cena.fase == "encher"
+    while cena.peso() > embalar.META:                      # tira de volta pro pote
+        arrasta(cena._saco_pos(len(cena.saco) - 1), cena.POTE)
+    while cena.peso() < embalar.META:
+        falta = embalar.META - cena.peso()
+        i = max((k for k in range(len(cena.pote)) if cena.pote[k] <= falta), key=lambda k: cena.pote[k])
+        arrasta(cena._pote_pos(i), cena.SACO)
+    assert cena.peso() == embalar.META and cena.fase == "fechar"
+    a, b, y = cena._boca()
+    arrasta((a, y), (b + 10, y), passos=8)
+    assert cena.fase == "pronto"
+    arrasta(cena.SACO, cena.CAIXA)
+    g.draw()
+    assert w.inv.packed_grams() == 1 and w.inv.ziplock == 4 and cena.fase == "pegar"
+    assert cena.tirou is False and w.stats.get("embalar_recorde") is not None
