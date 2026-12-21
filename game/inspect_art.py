@@ -52,7 +52,7 @@ def _arte(gen: str) -> str:
 
 def _named(kind: str, state: str, gen: str, size) -> pygame.Surface | None:
     """Procura <gen>_<kind>_<state>, depois <kind>_<state> (ex.: lenta_bud_leitoso, bud_leitoso)."""
-    img = _png(f"{_arte(gen)}_{kind}_{state}", size)
+    img = _png(f"{gen}_{kind}_{state}", size) or _png(f"{_arte(gen)}_{kind}_{state}", size)
     return img if img is not None else _png(f"{kind}_{state}", size)
 
 

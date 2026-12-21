@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import re
 
-GENS = ["prensado", "rapida", "lenta"]
+SITE = ["green_crack", "green_poison", "white_widow", "og_kush", "sour_diesel", "purple_haze", "colombian_gold", "santa_marta"]
+GENS = ["prensado", "rapida", "lenta"] + SITE
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
 LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "fungo", "mofo"]   # pragas: ainda sem mecânica
@@ -16,7 +17,7 @@ HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "l
              "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
              "ziplock", "tesoura", "varal", "terra"] + ["loja_" + i for i in (
                  "semente_rapida", "semente_lenta", "adubo", "adubo_premium", "ziplock", "tesoura", "varal",
-                 "terra", "super_solo", "vaso", "lampada", "lampada_led")]
+                 "terra", "super_solo", "vaso", "lampada", "lampada_led", "frasco")] + ["semente_" + g for g in SITE]
 
 _G = "(?:" + "|".join(["default"] + GENS) + ")"
 
@@ -63,7 +64,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/janela_hora_(?:madrugada|amanhecer|manha|meio_dia|tarde|por_do_sol|anoitecer|noite)(?:_cortina)?",
      (331, 347), "janela de perto por horário (cena sem a cortina, e a cortina sozinha)"),
     (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
-    (r"pc/app_(?:papo|feira|loja|videos|banco|desligar)", (24, 24), "ícone da área de trabalho"),
+    (r"pc/app_(?:papo|feira|loja|genes|videos|banco|desligar)", (24, 24), "ícone da área de trabalho"),
     (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),
     (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
@@ -78,7 +79,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
     (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
-    (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-3]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|abatido))", (640, 360),
+    (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-5]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|meio|abatido(?:_[01]|_meio)))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),
     (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "fim da demo: quem bateu, pelo olho mágico (game/demo.py)"),
 ]

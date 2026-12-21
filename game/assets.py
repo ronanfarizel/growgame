@@ -11,6 +11,8 @@ Se o artista desenhar os quadros 2 e 3 de andar, eles são usados como estão.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import pygame
 
 from game import animate, sprites_gen
@@ -95,6 +97,11 @@ class Sprites:
         self._load_player()
 
     # ---------- plantas ----------
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def _plant_propria(gen: str, phase: str) -> bool:
+        return (PNG / "plants" / f"{gen}_{phase}.png").exists()
+
     def _custom_plant(self, gen: str, phase: str) -> pygame.Surface | None:
         exp = (SPRITE_W, SPRITE_H)
         for name in (f"{gen}_{phase}.png", f"default_{phase}.png"):
@@ -107,7 +114,8 @@ class Sprites:
         return None
 
     def plant(self, gen: str, phase: str, frame: int = 0, mood: str = "ok") -> pygame.Surface:
-        gen = GENETICS.get(gen, {}).get("arte", gen)          # genética do site sem desenho próprio
+        if not self._plant_propria(gen, phase):               # genética do site sem desenho próprio nesta fase
+            gen = GENETICS.get(gen, {}).get("arte", gen)
         sway = SWAYS[frame % len(SWAYS)]
         key = (gen, phase, sway, mood)
         if key not in self._plant_cache:
