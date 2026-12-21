@@ -7,7 +7,7 @@ Python puro (sem pygame). O contato vem do Antonio (dia 1). Estado em world.atra
 from __future__ import annotations
 
 from game import contatos
-from game.config import ATRAVESSADOR, ATRAVESSADOR_HOURS
+from game.config import ATRAVESSADOR_HOURS
 from game.economy import fence_value, sell
 
 ID = "atravessador"
@@ -76,4 +76,4 @@ def encounter(world):
     ])
 
 
-PRECO_TXT = f"paga {int(ATRAVESSADOR * 100)}% do preço"
+PRECO_TXT = "paga um terço do preço"

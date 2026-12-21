@@ -58,6 +58,34 @@ def _wrap(text: str, width: int) -> list[str]:
     return lines + ([cur] if cur else [])
 
 
+LEGENDA_W = 400          # largura máxima do texto da legenda (camada do HUD, 640 de largura)
+
+
+def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Rect:
+    """A fala como legenda de filme: centralizada embaixo, num fundo escuro translúcido do tamanho do texto,
+    sem placa. O E (e o 1/4, se tiver) ficam pequenos à direita da última linha."""
+    lines = _wrap(fala, LEGENDA_W)
+    larg = max(pixfont.width(l) for l in lines) if lines else 0
+    k = keycap("E")
+    extra = k.get_width() + 6 + (pixfont.width(contador) + 6 if contador else 0)
+    h = 13 * len(lines) + 10
+    r = pygame.Rect(0, 0, larg + 24 + extra, h)
+    r.midbottom = (INTERNAL_W // 2, INTERNAL_H - 16)
+    fundo = pygame.Surface(r.size, pygame.SRCALPHA)
+    pygame.draw.rect(fundo, (6, 6, 10, int(165 * alpha)), fundo.get_rect(), border_radius=6)
+    hud.blit(fundo, r)
+    a = int(255 * alpha)
+    cx = r.centerx - extra // 2
+    for n, line in enumerate(lines):
+        ui.text(hud, line, (cx, r.y + 5 + 13 * n), ui.CREAM, anchor="midtop", alpha=a)
+    y = r.bottom - 5 - k.get_height()
+    if contador:
+        ui.text(hud, contador, (r.right - 8 - k.get_width() - 4, y + 1), ui.SOFT, anchor="topright", alpha=a)
+    k.set_alpha(a)
+    hud.blit(k, (r.right - 8 - k.get_width(), y))
+    return r
+
+
 class HistoriaScene(Scene):
     def __init__(self, game, game_scene, cards: list | None = None, on_done=None, titulo: str = "") -> None:
         super().__init__(game)
@@ -123,18 +151,9 @@ class HistoriaScene(Scene):
             r0 = pygame.Rect((INTERNAL_W - tw) // 2, 40, tw, 30)
             hud.blit(ui.frame("placa", r0.w, r0.h), r0)
             ui.text(hud, self.titulo, (r0.centerx, r0.y + 7), ui.GOLD, scale=2, anchor="midtop")
-        # fala do Ronnie numa placa embaixo
-        lines = _wrap(self.falas[i], INTERNAL_W - 90)
-        h = 16 + 13 * len(lines)
-        r = pygame.Rect(24, INTERNAL_H - h - 12, INTERNAL_W - 48, h)
-        hud.blit(ui.frame("placa", r.w, r.h), r)
-        for k, line in enumerate(lines):
-            ui.text(hud, line, (r.x + 12, r.y + 8 + 13 * k), ui.CREAM)
-        k = keycap("E")
-        hud.blit(k, (r.right - k.get_width() - 8, r.bottom - k.get_height() - 5))
+        legenda(hud, self.falas[i], min(1.0, self.t / 0.25),
+                f"{i + 1}/{len(self.falas)}" if len(self.falas) > 1 else "")
         if len(self.falas) > 1:
-            ui.text(hud, f"{i + 1}/{len(self.falas)}", (r.right - k.get_width() - 14, r.bottom - 14), ui.SOFT,
-                    anchor="topright")
             ui.text(hud, "Esc pula", (INTERNAL_W - 8, 6), ui.SOFT, anchor="topright")
         if self.t < FADE and not self.overlay and not (0 < self.i < len(self.cards) and self._mesma_cena()):     # entra vindo do preto
             dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)

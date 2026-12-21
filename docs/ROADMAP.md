@@ -71,3 +71,6 @@ Pronta quando tudo isto estiver marcado:
   plantas do Gemini; história da demo (HISTORIA.md); demo de 7 dias e gerador do .exe.
 - 03/12: protótipo, quarto com PC de tubo, DarkChat (pedidos, motoboy, reputação, calor), Loja pelo correio,
   encontros no quarto com cena de diálogo, modo inspeção (Q) com lupa e diagnóstico, conferidor de arte.
+- 21/12: economia mais rápida. Rescisão de $ 105 na demissão (2º vaso + terra); preço do cliente +50% (verde $ 30/g);
+  atravessador paga 1/3 (verde continua $ 10/g); meta de faturar subiu para $ 1.500. Pensamentos e falas viram legenda
+  centralizada com fundo translúcido (`historia.legenda`).

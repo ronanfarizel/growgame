@@ -336,7 +336,7 @@ METAS = [
     (3, "dois_vasos", "Ter 2 vasos", lambda w: len(w.pots) >= 2),
     (4, "vendas", "Fazer 3 vendas para clientes", lambda w: w.stats["vendas"] >= 3),
     (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
-    (6, "faturar", "Faturar $ 400 em vendas", lambda w: w.stats["faturado"] >= 400),
+    (6, "faturar", "Faturar $ 1.500 em vendas", lambda w: w.stats["faturado"] >= 1500),
     (7, "tres_vasos", "Ter 3 vasos", lambda w: len(w.pots) >= 3),
 ]
 

@@ -161,8 +161,11 @@ def test_dias_0_a_3():
     dia2(w)
     ate(w, lambda: bool(roteiro.cena_atual(w)), 1)
     assert roteiro.cena_atual(w) == "demissao"
+    antes = w.inv.money
     roteiro.cena_vista(w, "demissao")
     assert w.clock.hour == 13 and roteiro.etapa(w) == "vaso2"
+    from game.config import RESCISAO, POT_PRICE, TERRA_PRICE
+    assert RESCISAO == POT_PRICE + TERRA_PRICE and w.inv.money == antes + RESCISAO   # a rescisão paga o 2º vaso com terra
     # o Vitin pede 5 g (o 1º pedido é roteirizado)
     ate(w, lambda: any(o.buyer == "Vitin" for o in w.market.orders), 2)
     # a carta do banco no dia 4

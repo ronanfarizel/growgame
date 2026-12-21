@@ -6,7 +6,8 @@ from game import orders
 from game.clock import Clock
 from game.config import (MOTOBOY_FEE, SHOP_DELIVERY_HOURS, ZIPLOCK_PACK, REP_START, REP_DELIVERED, REP_FAILED,
                          ATRAVESSADOR, ORDER_MIN_GRAMS)
-from game.economy import buy, sell, lot_value
+from game.economy import buy, sell, lot_value, gram_price
+import pytest
 from game.orders import Order, answer, slots, tick, dispatch_now, cancel
 from game.world import World
 
@@ -198,10 +199,11 @@ def test_lampada_e_tesoura_a_caminho_nao_compram_de_novo():
     assert w.lamp_level == 1 and w.inv.tesoura
 
 
-def test_atravessador_paga_metade():
+def test_atravessador_paga_um_terco():
     w = _world()
     expected = lot_value(w.inv.harvest[0], w.clock.day) * ATRAVESSADOR
-    assert ATRAVESSADOR == 0.5
+    assert ATRAVESSADOR == pytest.approx(1 / 3)
+    assert round(gram_price("prensado", 2) * ATRAVESSADOR, 2) == 10          # verde: $ 10 a grama (roteiro do dia 2)
     money = w.inv.money
     assert "Atravessador" in sell(w)
     assert abs(w.inv.money - money - expected) < 0.01

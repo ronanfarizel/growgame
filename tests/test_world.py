@@ -134,7 +134,7 @@ def test_luz_muda_a_cor_e_nao_as_gramas():
 
 
 def test_preco_fixo_por_cor_e_genetica():
-    assert gram_price("prensado", 2) == TIER_PRICE[2] == 20
+    assert gram_price("prensado", 2) == TIER_PRICE[2] == 30
     assert gram_price("lenta", 3) == pytest.approx(TIER_PRICE[3] * GENETICS["lenta"]["mult"])
 
 

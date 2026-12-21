@@ -274,7 +274,12 @@ def cena_vista(world, cid: str) -> None:
     if cid == "demissao":
         h, m = PULO["demissao"]
         skip_to(world, world.clock.day * 24 + h, m)
-        fala(world, "Sem salário... Preciso aumentar a produção. Um 2º vaso já ajuda.")
+        from game.config import RESCISAO
+        world.inv.money += RESCISAO
+        world.stats["rescisao"] = RESCISAO
+        world.events.append(f"A rescisão caiu na conta: $ {RESCISAO}")
+        fala(world, f"Pelo menos caiu a rescisão: $ {RESCISAO}. Dá certinho pro 2º vaso com terra.",
+             "A fatura do cartão eu pago com o que vender.")
     flag(world, cid)
 
 

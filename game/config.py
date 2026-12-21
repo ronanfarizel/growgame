@@ -89,12 +89,13 @@ SOIL_NUTRIENTS = {"vegetal": 1.0, "super": 1.0}     # nutriente que a terra sozi
 ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 20, 50, 3
 ADUBO_SPEED = 1.25
 POT_PRICE = 80
+RESCISAO = 105               # o que cai na demissão (dia 3): o 2º vaso ($ 80) com terra ($ 25)
 FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
 # Qualidade da flor em 5 cores (o campo "stars" dos lotes guarda o nível 1-5).
 TIER_NAMES = {1: "vermelha", 2: "verde", 3: "azul", 4: "roxa", 5: "dourada"}
 TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc832"}   # sobre fundo escuro (HUD)
 TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC
-TIER_PRICE = {1: 12, 2: 20, 3: 32, 4: 45, 5: 65}   # $ por grama para o cliente (vezes o mult da genética)
+TIER_PRICE = {1: 18, 2: 30, 3: 48, 4: 68, 5: 98}   # $ por grama para o cliente (vezes o mult da genética)
 TOP_TIER = 5
 LIGHT_TIER_CAP = {0: 2, 1: 3, 2: 4}      # luz que mais iluminou a floração -> cor (janela verde, HPS azul, LED roxa)
 # Mandar abaixo da cor pedida: chance de o comprador aceitar, pela diferença de níveis
@@ -118,7 +119,7 @@ START_ZIPLOCK = 0
 MOTOBOY_FEE = 30                          # cada corrida do Antonio: valor fixo
 MOTOBOY_PAGA = "ronnie"                   # "ronnie": sai do que o cliente paga; "cliente": o cliente paga por fora
 MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pagar)
-ATRAVESSADOR = 0.5                        # o Atravessador Sinistro paga metade do preço (game/atravessador.py)
+ATRAVESSADOR = 1 / 3                      # o Atravessador Sinistro paga um terço do preço (verde: $ 10 a grama)
 ATRAVESSADOR_HOURS = 1                    # chamou: ele chega em 1 h
 ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes do comprador desistir
 ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
