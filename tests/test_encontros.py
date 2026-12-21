@@ -167,9 +167,9 @@ def test_porta_abre_antes_da_conversa_e_fecha_depois():
 
 
 def test_oleo_da_dona_marta():
-    """5 g viram 1 frasco só para ela; vale o dobro da flor e ela para de comprar flor (pedido do Ronan, 21/12)."""
+    """5 g viram 1 frasco só para ela; vale mais que a flor e ela para de comprar flor (pedido do Ronan, 21/12)."""
     from game import encounters, guia, oleo, roteiro
-    from game.config import OLEO_DIAS
+    from game.config import OLEO_DIAS, OLEO_PRICE
     from game import economy
     from game.economy import gram_price
     w = World()
@@ -191,7 +191,7 @@ def test_oleo_da_dona_marta():
     assert roteiro.pode_falar_marta(w) and guia.atual(w).id == "oleo_levar"
     antes = w.inv.money
     fala(0)["do"](w)
-    assert w.inv.money == antes + 5 * gram_price("rapida", 2) * 2 and w.inv.oleo == 0
+    assert w.inv.money == antes + OLEO_PRICE and w.inv.oleo == 0
     assert w.inv.seeds["santa_marta"] == 1                       # o prêmio que não se compra
     assert all("santa_marta" not in i["id"] for i in economy.shop_items(w))
     w.clock.day += 1

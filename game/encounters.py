@@ -17,7 +17,7 @@ import random
 
 from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS,
-                         MARTA_AMBAR, OLEO_GRAMS)
+                         MARTA_AMBAR, OLEO_GRAMS, OLEO_PRICE)
 from game.economy import gram_price
 
 NPCS = {
@@ -186,7 +186,6 @@ def vizinha(world, rnd: random.Random) -> Encounter:
 def _marta_oleo(world) -> Encounter:
     """O Ronnie leva o frasco. Ela paga bem mais do que pela flor, e para de fumar."""
     from game import oleo
-    valor = oleo.estado(world)["valor"]
     primeiro = not oleo.so_oleo(world)
 
     premio = [
@@ -215,7 +214,7 @@ def _marta_oleo(world) -> Encounter:
     ]
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
         *abertura,
-        {"choices": [choice(f"Vender o frasco (+$ {valor:.0f})", vender), choice("É presente", presente)]},
+        {"choices": [choice(f"Vender o frasco (+$ {OLEO_PRICE})", vender), choice("É presente", presente)]},
     ])
 
 

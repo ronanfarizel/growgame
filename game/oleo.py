@@ -3,16 +3,16 @@
 Python puro (sem pygame). A missão, simples de propósito: ela pede (depois da 1ª flor) -> comprar o frasco na Loja -> 5 g na
 escrivaninha enchem o frasco na hora -> levar até a porta. É só para ela; depois do 1º frasco ela só quer óleo, um a cada OLEO_DIAS dias.
 O prêmio: a cada entrega ela dá uma semente de Santa Marta, que não vende em lugar nenhum.
-Estado em world.stats["oleo"]: pediu, valor (do frasco), vendidos, dia (da entrega).
+Estado em world.stats["oleo"]: pediu, vendidos, dia (da entrega).
 """
 from __future__ import annotations
 
-from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_MULT
+from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_PRICE
 from game.economy import _pending, lot_price
 
 
 def estado(world) -> dict:
-    return world.stats.setdefault("oleo", {"pediu": False, "valor": 0.0, "vendidos": 0, "dia": -99})
+    return world.stats.setdefault("oleo", {"pediu": False, "vendidos": 0, "dia": -99})
 
 
 def _livres(world) -> float:
@@ -34,20 +34,18 @@ def pode_fazer(world) -> tuple[bool, str]:
 
 
 def fazer(world) -> str:
-    """Usa OLEO_GRAMS (a granel e de menos estrela primeiro) e faz 1 frasco."""
+    """Usa OLEO_GRAMS (a flor mais barata primeiro) e faz 1 frasco."""
     ok, why = pode_fazer(world)
     if not ok:
         return why
-    inv, falta, valor = world.inv, float(OLEO_GRAMS), 0.0
-    for lot in sorted(inv.harvest, key=lambda h: (bool(h.get("emb")), h["stars"], h["grams"])):
+    inv, falta = world.inv, float(OLEO_GRAMS)
+    for lot in sorted(inv.harvest, key=lambda h: (lot_price(h), bool(h.get("emb")))):
         usa = min(falta, lot["grams"])
         lot["grams"] = round(lot["grams"] - usa, 1)
-        valor += usa * lot_price(lot)
         falta -= usa
         if falta <= 0:
             break
     inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
-    estado(world)["valor"] = round(valor * OLEO_MULT)
     inv.frasco -= 1
     inv.oleo += 1
     return "Óleo pronto: leve pra Dona Marta (porta)"
@@ -72,9 +70,9 @@ def entregar(world, presente: bool = False) -> float:
     if presente:
         world.market.rep = min(100, world.market.rep + 5)
         return 0.0
-    world.inv.money += st["valor"]
-    world.note_sale(OLEO_GRAMS, st["valor"])
-    return st["valor"]
+    world.inv.money += OLEO_PRICE
+    world.note_sale(OLEO_GRAMS, OLEO_PRICE)
+    return OLEO_PRICE
 
 
 def objetivo(world):
