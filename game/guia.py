@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from game import orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
-                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS)
+                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR)
 from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
@@ -297,10 +297,46 @@ def _melhorar(world) -> Objetivo | None:
     return None
 
 
+def previsao(world) -> tuple[int, int] | None:
+    """(vaso, hora absoluta) da próxima planta a ficar pronta; None se nenhuma está crescendo."""
+    import math
+    cres = [(i, p.plant.horas_ate_pronta()) for i, p in enumerate(world.pots)
+            if p.plant and p.plant.alive and not p.plant.harvestable]
+    if not cres:
+        return None
+    i, h = min(cres, key=lambda ih: ih[1])
+    return i, world.abs_hour + max(1, math.ceil(h))
+
+
+def quando(world) -> str:
+    """" · pronta ~21h" para juntar no texto de espera (vazio se não tem planta crescendo)."""
+    pv = previsao(world)
+    if pv is None:
+        return ""
+    dia = "" if pv[1] // 24 == world.clock.day else " de amanhã"
+    return f" · pronta ~{pv[1] % 24:02d}h{dia}"
+
+
+def _aviso_colheita(world) -> Objetivo | None:
+    """Já pode dormir e a planta fica pronta durante a noite: dormir vira o plano ("amanhã é dia de colheita")."""
+    from game import roteiro
+    pv = previsao(world)
+    if pv is None or any(p.plant and p.plant.harvestable for p in world.pots) or not roteiro.pode_dormir(world)[0]:
+        return None
+    acorda = (world.clock.day + (1 if world.clock.hour >= 12 else 0)) * 24 + WAKE_HOUR
+    if pv[1] > acorda:
+        return None
+    return Objetivo("durma_colher", f"A planta fica pronta de madrugada (~{pv[1] % 24:02d}h): durma pra colher cedo",
+                    "cama")
+
+
 def _esperar(world) -> Objetivo:
     """Nada urgente: diz o que está para acontecer."""
     m, inv = world.market, world.inv
     hour = world.clock.hour
+    aviso = _aviso_colheita(world)
+    if aviso is not None:
+        return aviso
     if m.deliveries:
         d = min(m.deliveries, key=lambda d: d["arrive"])
         from game.economy import item_name
@@ -311,7 +347,7 @@ def _esperar(world) -> Objetivo:
         if pl.trichomes():
             return Objetivo("tricomas", "Florindo: olhe o bud de perto (Q). Colha quando o tricoma ficar leitoso",
                             ("vaso", i), espera=True)
-        return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}: espere crescer (Q olha de perto)",
+        return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}{quando(world)} (Q olha de perto)",
                         ("vaso", i), espera=True)
     if inv.harvest:
         if ORDER_HOURS[0] <= hour <= ORDER_HOURS[1]:
@@ -338,6 +374,7 @@ METAS = [
     (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
     (6, "faturar", "Faturar $ 1.500 em vendas", lambda w: w.stats["faturado"] >= 1500),
     (7, "tres_vasos", "Ter 3 vasos", lambda w: len(w.pots) >= 3),
+    (7, "hps", "Comprar a lâmpada HPS (flor azul)", lambda w: w.lamp_level >= 1),
 ]
 
 

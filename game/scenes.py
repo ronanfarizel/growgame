@@ -96,6 +96,9 @@ class GameScene(Scene):
         self.pick = None                  # alvo escolhido com a roda do mouse (um tile ou "fumar")
         self.guia_id: str | None = None   # objetivo do guia mostrado agora (game/guia.py)
         self.guia_flash = 0.0             # > 0: o objetivo acabou de mudar (o cartão pisca)
+        self.travado_key = None           # objetivo (id, alvo) que o jogador ainda não cumpriu
+        self.travado_t = 0.0              # segundos reais nele, só no quarto e só quando dá pra agir
+        self.travado_pistas: dict[str, int] = {}   # dicas já dadas por objetivo (no máximo TRAVADO_MAX)
         guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
     def set_world(self, world: World) -> None:
@@ -607,6 +610,30 @@ class GameScene(Scene):
                 self.guia_flash = 1.2
             self.guia_id = obj.id
         self.guia_flash = max(0.0, self.guia_flash - dt)
+        self._travado_step(obj, dt)
+
+    TRAVADO_1, TRAVADO_2, TRAVADO_MAX = 45.0, 90.0, 3
+
+    def _travado_step(self, obj, dt: float) -> None:
+        """Jogador parado no mesmo objetivo (que dá pra fazer agora): primeiro o cartão pisca com um bip,
+        depois vem a dica escrita. Nunca em conversa, cena ou PC, e no máximo TRAVADO_MAX vezes por objetivo."""
+        key = (obj.id, str(obj.alvo))
+        if key != self.travado_key:
+            self.travado_key, self.travado_t = key, 0.0
+            return
+        if obj.espera or self.busy() or self.game.scenes[-1] is not self or self.world.stats.get("guia_off"):
+            return
+        antes, self.travado_t = self.travado_t, self.travado_t + dt
+        if self.travado_pistas.get(obj.id, 0) >= self.TRAVADO_MAX:
+            return
+        if antes < self.TRAVADO_1 <= self.travado_t:
+            self.guia_flash = 1.5
+            sons.play("bip")
+        elif antes < self.TRAVADO_2 <= self.travado_t:
+            self.travado_pistas[obj.id] = self.travado_pistas.get(obj.id, 0) + 1
+            self.avisar(f"Dica: {obj.texto}", "evento")
+            sons.play("bip")
+            self.travado_t = self.TRAVADO_1          # se continuar travado, a próxima dica vem em 45 s
 
     def guide_point(self, obj) -> tuple[int, int] | None:
         """Onde a seta do guia aponta (pixels do HUD), ou None."""

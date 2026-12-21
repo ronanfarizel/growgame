@@ -597,7 +597,13 @@ def missao(world):
                 if p.plant is None and p.soil and world.inv.seeds.get(gen, 0) > 0:
                     return O("plantar", f"Plante a semente (tecla {guia.SLOT['semente:' + gen]}) e E no vaso",
                              ("vaso", i), itens=("semente:" + gen,), titulo=titulo)
-        return O(e, sub, espera=e.startswith("crescer"), titulo=titulo)
+        if e.startswith("crescer"):
+            aviso = guia._aviso_colheita(world)
+            if aviso is not None:
+                aviso.titulo = titulo
+                return aviso
+            return O(e, sub + guia.quando(world), espera=True, titulo=titulo)
+        return O(e, sub, titulo=titulo)
     if e == "embalar2":
         return O(e, sub, "mesa", titulo=titulo)
     return O(e, sub, titulo=titulo)

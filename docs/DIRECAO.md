@@ -47,7 +47,7 @@ Do *gamedev-craft-onboarding*, adaptado:
 7. **Falha tem que ser de mecânica antes de virar texto:** se o jogador fez a coisa certa e não funcionou (clique no
    lugar errado, colisão), corrige-se a mecânica, não se escreve mais dica.
 
-Hoje o jogo já faz 1, 6 e em parte 2. **Falta o 4 (perceber quem travou)**: só o bot percebe.
+Hoje o jogo faz 1, 4 (45 s pisca, 90 s dica escrita), 5 (no máximo 3 dicas), 6 e em parte 2.
 
 ## 4. Checklist da demo (rodar antes de cada `demo-vN`)
 **Automático:** `pytest`, `tools/checar_arte.py` (0 erros), `tools/bot_7dias.py --sementes 5` (ACEITE ok em todas) e o

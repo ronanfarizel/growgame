@@ -71,6 +71,17 @@ class Plant:
         g = self.gen
         return FIXED_HOURS["semente"] + FIXED_HOURS["muda"] + g["veg_h"] + FIXED_HOURS["pre_floracao"] + g["flor_h"]
 
+    def horas_ate_pronta(self) -> float:
+        """Horas de jogo até ficar pronta, no ritmo de agora (adubo acelera; sede e fome não entram na conta)."""
+        ordem = ["semente", "muda", "vegetativo", "pre_floracao", "floracao"]
+        if self.stage not in ordem:
+            return 0.0
+        dur = {"vegetativo": self.gen["veg_h"], "floracao": self.gen["flor_h"]}
+        i = ordem.index(self.stage)
+        left = self.stage_hours() - self.hours_in_stage
+        left += sum(dur.get(st, FIXED_HOURS.get(st, 0)) for st in ordem[i + 1:])
+        return max(0.0, left) / (ADUBO_SPEED if self.adubada else 1.0)
+
     def nutrient_rate(self) -> float:
         """Nutriente gasto por hora nas fases que comem (a terra dá o de um ciclo)."""
         return CYCLE_NUTRIENTS / (self.gen["veg_h"] + FIXED_HOURS["pre_floracao"] + self.gen["flor_h"])

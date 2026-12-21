@@ -39,7 +39,8 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **A Dona Marta nunca vem pedir**: o Ronnie nunca contou que vende. É ele que vai até a porta oferecer. (19/12)
 - **O jogo guia o jogador pelos diálogos dos dias 0 a 3**, e o tempo corre mais rápido quando só dá para esperar, para
   não ficar massante. (19/12)
-- **As metas da demo acabam em "Ter 3 vasos"**; a HPS fica para depois, porque o dinheiro não chega. (19/12)
+- **As metas da demo acabam em "Ter 3 vasos" e "Comprar a lâmpada HPS".** Em 19/12 a HPS saiu porque o dinheiro não
+  chegava; com a economia de 21/12 ela cabe no bolso no dia 5 ou 6 e fecha a semana com um degrau a mais. (19/12, 21/12)
 - **O app de mensagens se chama DarkChat** (antes Papo, antes Feira). (17/12)
 - **Encontros presenciais** (gente que bate na porta) são cena de diálogo com retratos, estilo Dave the Diver; o
   DarkChat é texto. A porta abre antes da conversa. (03/12, 17/12)

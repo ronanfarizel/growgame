@@ -454,7 +454,7 @@ def buracos(r: Resultado, minimo: int = 4) -> list[tuple[int, int, str]]:
     last = max(r.horas) if r.horas else 0
     for t in range(24, last + 1):
         h = r.horas.get(t)
-        idle = (not h or (not h["acao"] and not h["evento"])) and t % 24 not in NIGHT
+        idle = h is not None and not h["acao"] and not h["evento"] and t % 24 not in NIGHT   # sem registro = pulo de cena
         if idle and start is None:
             start, why = t, (h["texto"] if h else "")
         if not idle and start is not None:

@@ -66,7 +66,8 @@ def test_metas():
     assert guia.check_metas(w) == ["Pegar o tijolinho com o Antonio"]
     assert guia.check_metas(w) == []                 # não comemora duas vezes
     assert guia.meta_atual(w)[0] == 1
-    assert [d for d, *_ in guia.METAS] == list(range(8))
+    dias = [d for d, *_ in guia.METAS]
+    assert dias == sorted(dias) and set(dias) == set(range(8))      # em ordem, toda dia tem meta (o 7 tem duas)
 
 
 def test_antonio_bate_na_porta_uma_vez():

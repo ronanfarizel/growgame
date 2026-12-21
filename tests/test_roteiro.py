@@ -314,7 +314,7 @@ def test_meta_do_3o_vaso_no_lugar_da_hps():
     from game.config import POT_PRICE, POT_SLOTS, TERRA_PRICE
     from game.world import Pot
     ids = [m[1] for m in guia.METAS]
-    assert ids[-1] == "tres_vasos" and "lampada" not in ids
+    assert ids[-2:] == ["tres_vasos", "hps"] and "lampada" not in ids     # a HPS voltou como última meta (21/12)
     w = World()
     w.roteiro = roteiro.done_state()
     w.stats["colheitas"], w.inv.tesoura = 1, True
