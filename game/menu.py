@@ -40,6 +40,7 @@ class MenuScene(WindowScene):
             return [("video", "Vídeo"), ("musica", f"Música: {'ligada' if self.game.music.on else 'desligada'}"),
                     ("efeitos", f"Efeitos sonoros: {'ligados' if v.efeitos else 'desligados'}"),
                     ("texto", f"Texto grande: {'sim' if v.texto_grande else 'não'}"),
+                    ("movimento", f"Movimento reduzido: {'sim' if v.movimento_reduzido else 'não'}"),
                     ("voltar", "Voltar")]
         if self.pagina == "video":
             v = self.game.video
@@ -109,12 +110,14 @@ class MenuScene(WindowScene):
             self.voltar()
         elif op == "musica":
             self.game.music.toggle()
-        elif op in ("efeitos", "texto"):
+        elif op in ("efeitos", "texto", "movimento"):
             v = self.game.video
             if op == "efeitos":
                 v.efeitos = not v.efeitos
-            else:
+            elif op == "texto":
                 v.texto_grande = not v.texto_grande
+            else:
+                v.movimento_reduzido = not v.movimento_reduzido
             self.game.aplicar_acessibilidade()
             v.salvar()
         elif op == "tela":

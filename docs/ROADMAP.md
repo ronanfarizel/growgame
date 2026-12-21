@@ -87,3 +87,7 @@ Pronta quando tudo isto estiver marcado:
   `docs/DIRECAO.md` §6. Feito: `tools/limpar_arte.py` (tira a borda magenta e reduz a paleta, quadros da mesma animação
   dividem a paleta), HPS e LED refeitas no tabuleiro de 128x64 (pixel do Ronnie), luz no piso com a cor da lâmpada,
   Opções > Texto grande e Efeitos sonoros. A folha antiga do Ronnie de moletom (`player.png`) saiu.
+- 21/12 (noite): revisão de sensação em `docs/SENSACAO.md` (skill juice-scan). Feitos: sons em 3 tons sem repetir,
+  dinheiro do HUD subindo contando (claro quando entra, vermelho-claro quando sai), Opções > Movimento reduzido, Texto
+  grande também no objetivo e no DarkChat. Para depois: brilho quando a planta muda de fase; a 1ª colheita como momento
+  marcante.

@@ -75,7 +75,8 @@ bot bagunceiro (sem travar).
 - **Som:** **Opções > Efeitos sonoros** liga e desliga os efeitos sem mexer na música. Nenhum aviso importante depende
   só de som (todo `sons.play` de alerta vem com banner ou texto).
 - **Piscar:** o cartão do objetivo pisca no máximo 3 vezes por segundo (limite para fotossensibilidade).
-- **Movimento:** o jogo quase não treme a tela; se algum efeito novo tremer ou piscar, precisa de opção para desligar.
+- **Movimento:** o jogo quase não treme a tela. **Opções > Movimento reduzido** (21/12) tira o "TOC" tremendo da porta,
+  o balanço da seta do objetivo e o pulo do dinheiro. Efeito novo que treme ou balança tem que ler `ui.MOVIMENTO`.
 - **Teclas:** hoje são fixas (E, Q, Esc, números). Trocar teclas fica para depois da demo.
 
 ## 6. Auditoria de 21/12 (skill gamedev-craft-audit)

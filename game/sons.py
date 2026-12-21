@@ -13,7 +13,9 @@ import random
 import pygame
 
 VOLUME = 0.35
-_cache: dict[str, pygame.mixer.Sound | None] = {}
+_cache: dict[tuple[str, float], pygame.mixer.Sound | None] = {}
+TONS = (0.94, 1.0, 1.06)        # cada som toca num destes tons, nunca o mesmo duas vezes seguidas (cansa menos)
+_ultimo_tom: dict[str, float] = {}
 _ok: bool | None = None
 muted = False
 
@@ -80,24 +82,37 @@ def build(name: str, rate: int = 22050) -> array.array:
     return out
 
 
-def _sound(name: str) -> pygame.mixer.Sound | None:
-    if name not in _cache:
+def tom(mono: array.array, fator: float) -> array.array:
+    """Mesmo som mais agudo (fator > 1) ou mais grave, lendo as amostras em outra velocidade."""
+    if fator == 1.0:
+        return mono
+    return array.array("h", (mono[int(i * fator)] for i in range(int(len(mono) / fator))))
+
+
+def _sound(name: str, fator: float = 1.0) -> pygame.mixer.Sound | None:
+    if (name, fator) not in _cache:
         try:
             freq, _fmt, chans = pygame.mixer.get_init()
-            mono = build(name, freq)
+            mono = tom(build(name, freq), fator)
             data = array.array("h")
             for s in mono:
                 data.extend([s] * chans)
-            _cache[name] = pygame.mixer.Sound(buffer=data.tobytes())
+            _cache[(name, fator)] = pygame.mixer.Sound(buffer=data.tobytes())
         except (pygame.error, TypeError, ValueError):
-            _cache[name] = None
-    return _cache[name]
+            _cache[(name, fator)] = None
+    return _cache[(name, fator)]
+
+
+def escolher_tom(name: str) -> float:
+    fator = random.choice([t for t in TONS if t != _ultimo_tom.get(name)])
+    _ultimo_tom[name] = fator
+    return fator
 
 
 def play(name: str) -> None:
     if muted or name not in SONS or not _ready():
         return
-    snd = _sound(name)
+    snd = _sound(name, escolher_tom(name))
     if snd is not None:
         snd.play()
 

@@ -60,6 +60,7 @@ class Game:
         from game import sons, ui
         ui.TEXTO = 2 if self.video.texto_grande else 1
         sons.muted = not self.video.efeitos
+        ui.MOVIMENTO = not self.video.movimento_reduzido
 
     def alternar_tela(self) -> None:
         """Janela <-> tela cheia (menu e F11)."""

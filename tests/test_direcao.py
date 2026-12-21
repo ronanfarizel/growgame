@@ -89,3 +89,34 @@ def test_texto_grande_e_efeitos_nas_opcoes(tmp_path):
     finally:
         g.video.texto_grande, g.video.efeitos = False, True
         g.aplicar_acessibilidade()
+
+
+def test_dinheiro_sobe_contando_e_movimento_reduzido():
+    from main import Game
+    from game import ui
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.chegada = None
+    antes = gs.world.inv.money
+    gs.world.inv.money += 100
+    gs._dinheiro_step(1 / 60)
+    assert antes < gs.dinheiro_mostrado < antes + 100 and gs.dinheiro_pulso > 0
+    for _ in range(60):
+        gs._dinheiro_step(1 / 60)
+    assert gs.dinheiro_mostrado == gs.world.inv.money and gs.dinheiro_pulso == 0
+    g.video.movimento_reduzido = True
+    g.aplicar_acessibilidade()
+    try:
+        assert ui.MOVIMENTO is False
+        g.draw()
+    finally:
+        g.video.movimento_reduzido = False
+        g.aplicar_acessibilidade()
+
+
+def test_som_varia_o_tom_sem_repetir():
+    from game import sons
+    tons = [sons.escolher_tom("zip") for _ in range(20)]
+    assert all(a != b for a, b in zip(tons, tons[1:])) and set(tons) <= set(sons.TONS)
+    base = sons.build("zip", 8000)
+    assert len(sons.tom(base, 1.06)) < len(base) < len(sons.tom(base, 0.94))

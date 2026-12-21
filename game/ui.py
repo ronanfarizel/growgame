@@ -23,6 +23,8 @@ GREEN_INK = C("#2f6a22")
 
 # Opções > Texto grande: 2 dobra as legendas e as falas dos diálogos (acessibilidade)
 TEXTO = 1
+# Opções > Movimento reduzido: tira tremores e balanços (o "TOC" da porta, a seta do objetivo, o pulo do dinheiro)
+MOVIMENTO = True
 
 
 def text(surf, s: str, pos, color=CREAM, scale: int = 1, anchor: str = "topleft",
@@ -83,7 +85,9 @@ def level_color(v: float) -> pygame.Color:
 
 
 # ---------------------------------------------------------------- barra do topo
-def draw_top(surf, world, speed: int) -> None:
+def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: float = 0.0) -> None:
+    """mostrado: o dinheiro que o HUD está mostrando (sobe contando até o real); pulso > 0: entrou dinheiro
+    (fica claro), < 0: saiu (fica vermelho-claro). O módulo do pulso cai de 0,4 até 0."""
     # relógio
     surf.blit(frame("placa", 128, 44), (6, 6))
     surf.blit(hudart.clock_face(world.clock.minutes), (13, 14))
@@ -109,12 +113,14 @@ def draw_top(surf, world, speed: int) -> None:
         surf.blit(icon("relampago"), (305, 15))
         text(surf, f"x{speed}", (318, 12), GOLD)
     # dinheiro e colheita
-    money = f"{world.inv.money:.0f}"
-    w = 18 + 8 + pixfont.width(money, 2) + 16
+    money = f"{world.inv.money if mostrado is None else mostrado:.0f}"
+    w = 18 + 8 + pixfont.width(f"{world.inv.money:.0f}", 2) + 16
     x = INTERNAL_W - 6 - w
     surf.blit(frame("placa", w, 36), (x, 6))
     surf.blit(icon("moeda", 2), (x + 8, 15))
-    text(surf, money, (x + 32, 13), GOLD, scale=2)
+    cor = GOLD if not pulso else C("#fff3b0") if pulso > 0 else C("#ff9a80")
+    pulo = -1 if pulso > 0.2 and MOVIMENTO else 0
+    text(surf, money, (x + 32, 13 + pulo), cor, scale=2)
     global FIM_DOS_AVISOS
     FIM_DOS_AVISOS = 42
     g = world.inv.harvest_grams()
@@ -465,7 +471,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) 
 
 def draw_guide_arrow(surf, x: int, y: int, t: float) -> None:
     """Seta dourada balançando, apontando para baixo em (x, y) (ponta)."""
-    y = int(y - 3 * abs(math.sin(t * 5)))
+    y = int(y - 3 * abs(math.sin(t * 5))) if MOVIMENTO else y - 2
     pts = [(x - 7, y - 9), (x + 7, y - 9), (x, y)]
     pygame.draw.polygon(surf, OUTLINE, [(x - 9, y - 10), (x + 9, y - 10), (x, y + 2)])
     pygame.draw.polygon(surf, GOLD, pts)

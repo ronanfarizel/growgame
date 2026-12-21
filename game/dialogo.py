@@ -319,7 +319,7 @@ class DialogScene(Scene):
         p = self.t / KNOCK_SECONDS
         for j in range(2):
             if p > 0.15 + j * 0.3:
-                shake = int(math.sin(self.t * 60) * 2) if p < 0.27 + j * 0.3 else 0
+                shake = int(math.sin(self.t * 60) * 2) if p < 0.27 + j * 0.3 and ui.MOVIMENTO else 0
                 ui.text(hud, "TOC", (INTERNAL_W // 2 - 50 + j * 100 + shake, INTERNAL_H // 2 - 20), CREAM, 3,
                         anchor="midtop")
         ui.text(hud, "Alguém na porta...", (INTERNAL_W // 2, INTERNAL_H // 2 + 22), MUTED, anchor="midtop")

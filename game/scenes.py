@@ -96,12 +96,15 @@ class GameScene(Scene):
         self.pick = None                  # alvo escolhido com a roda do mouse (um tile ou "fumar")
         self.guia_id: str | None = None   # objetivo do guia mostrado agora (game/guia.py)
         self.guia_flash = 0.0             # > 0: o objetivo acabou de mudar (o cartão pisca)
+        self.dinheiro_mostrado = self.world.inv.money    # o HUD sobe contando até o real
+        self.dinheiro_pulso = 0.0
         self.travado_key = None           # objetivo (id, alvo) que o jogador ainda não cumpriu
         self.travado_t = 0.0              # segundos reais nele, só no quarto e só quando dá pra agir
         self.travado_pistas: dict[str, int] = {}   # dicas já dadas por objetivo (no máximo TRAVADO_MAX)
         guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
     def set_world(self, world: World) -> None:
+        self.dinheiro_mostrado, self.dinheiro_pulso = world.inv.money, 0.0     # save carregado: sem contar
         self.world = world
         self.player = Player(world.player_pos)
         self.camera.follow(self.player.x, self.player.y)     # já começa enquadrado (cenas abrem antes do 1º passo)
@@ -469,8 +472,22 @@ class GameScene(Scene):
         if free:
             p.x, p.y = min(free, key=lambda s: math.dist(s, (p.x, p.y)))
 
+    def _dinheiro_step(self, dt: float) -> None:
+        real = self.world.inv.money
+        dif = real - self.dinheiro_mostrado
+        if abs(dif) >= 0.5:
+            if abs(self.dinheiro_pulso) < 0.05:
+                self.dinheiro_pulso = 0.4 if dif > 0 else -0.4
+            self.dinheiro_mostrado += dif * min(1.0, dt * 9)           # ~0,4 s até chegar
+        else:
+            self.dinheiro_mostrado = real
+        if self.dinheiro_pulso:
+            s = 1 if self.dinheiro_pulso > 0 else -1
+            self.dinheiro_pulso = s * max(0.0, abs(self.dinheiro_pulso) - dt)
+
     def update(self, dt: float) -> None:
         self.t += dt
+        self._dinheiro_step(dt)
         pots = len(self.world.pots)
         self.world.update(dt, self.speed)
         if len(self.world.pots) > pots:
@@ -860,7 +877,7 @@ class GameScene(Scene):
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)),
                          self.banner if self.banner_t > 0 and self.game.scenes[-1] is self else "")
-        ui.draw_top(hud, w, self.speed)
+        ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso)
         self._draw_guia(hud)
         from game import demo
         if demo.active():
