@@ -76,7 +76,7 @@ def tool_icon(tool: str) -> pygame.Surface:
         if tool.startswith("semente:"):
             gen = tool.split(":", 1)[1]
             bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
-            png = SEED_PNG.get(gen, "")
+            png = SEED_PNG.get(gen, f"semente_{gen}")         # sem desenho próprio: cai no gerado por código
         img = hud_png(png) if png else None
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]

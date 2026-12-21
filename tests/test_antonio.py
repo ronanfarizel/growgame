@@ -118,3 +118,20 @@ def test_pechinchar_no_dia_0_termina_em_compra():
     assert not any("sem grana" in o for o in opcoes)
     _pick(enc.steps, "Faz por")["do"](w)
     assert w.antonio["etapa"] == 3 and w.inv.money == 0 and w.inv.prensado > 0
+
+
+def test_plantar_outra_semente_no_dia_2_nao_trava():
+    """Bot distraído (semente 1500): plantou a do prensado no lugar da rápida e a história parou."""
+    from game import roteiro
+    from game.plant import Plant
+    from game.world import World
+    w = World()
+    feito = next(e for e in roteiro.ETAPAS if e[0] == "plantar2")[3]
+    w.stats["colheitas"] = 1
+    for p in w.pots:
+        p.plant = None
+    assert not feito(w)
+    if not w.pots:
+        w.add_pot()
+    w.pots[0].plant = Plant("prensado")
+    assert feito(w)

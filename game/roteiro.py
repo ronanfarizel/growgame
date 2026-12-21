@@ -143,7 +143,8 @@ ETAPAS = [
      lambda w: all(_comprou(w, i) for i in COMPRAS2)),
     ("inspecionar", "Enquanto a entrega não chega", "Inspecione sua casa: janela, prensado e cama",
      lambda w: all(has(w, f"insp_{k}") for k in INSPECAO)),
-    ("plantar2", "De novo, agora com semente boa", "Plante a semente rápida", lambda w: _tem_planta(w, "rapida")),
+    ("plantar2", "De novo, agora com semente boa", "Plante a semente rápida", 
+     lambda w: _tem_planta(w) or w.stats.get("colheitas", 0) >= 2),   # plantou outra semente: a história segue
     ("crescer2", "De novo, agora com semente boa", "Cuide da planta até ela ficar pronta",
      lambda w: _pronta(w) or w.stats.get("colheitas", 0) >= 2),
     ("colher3", "Colheita da rápida", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
