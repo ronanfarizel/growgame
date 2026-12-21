@@ -146,6 +146,7 @@ class Bot:
         self.tries: dict[str, int] = {}
         self.last_sig = ""
         self.skip: set[str] = set()
+        self.skip_dia = 0
         self.looked: set[int] = set()
         self.pc_job = None
         self.fuca = 0
@@ -195,6 +196,9 @@ class Bot:
         h["obj"], h["texto"] = obj.id, obj.texto
         h["espera"] = h["espera"] and (obj.espera or obj.id in self.skip)
         h["vel"] = min(h.get("vel", 99), roteiro.acelera(w))      # o relógio acelerado: quanto dura de verdade
+        if self.w.clock.dia != self.skip_dia:    # dia novo: tenta de novo o que não deu ontem
+            self.skip_dia = self.w.clock.dia
+            self.skip.clear()
         if obj.espera or obj.id in self.skip:
             if self.dormir_cedo():
                 return self.cama("dormiu")
@@ -356,6 +360,9 @@ class Bot:
                 self.act_note(f"DarkChat {cid}: {opts[0]['label']}")
                 contatos.send(w, cid, opts[0]["key"])
                 self.pc_wait = ("contato", cid)
+                return []
+            if contatos.typing(w, cid):          # ele ainda está digitando: espera, como uma pessoa
+                self.pc_job, self.pc_wait = obj, ("contato", cid)
                 return []
         elif obj.id in ("pedido", "desmarcar"):
             o = w.market.get(obj.itens[0][1])

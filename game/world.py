@@ -13,7 +13,7 @@ from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, GENETICS, LAMP_HOURS,
 from game import antonio, atravessador, contatos, cure, divida, encounters, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
-from game.plant import Plant
+from game.plant import LOW, Plant
 
 
 @dataclass
@@ -248,7 +248,7 @@ class World:
             return "Essa planta morreu. Use a mão para tirar."
         if pl is None and pot.fert_cycles > 0:
             return "A terra já está adubada."
-        if pl is not None and pl.adubada:
+        if pl is not None and pl.adubada and pl.nutrients >= LOW:      # genética longa gasta tudo: pode repor
             return "Essa planta já está adubada neste ciclo."
         if pl is not None and pl.harvestable:
             return "Já está pronta: não precisa mais de adubo."

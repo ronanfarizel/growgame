@@ -181,3 +181,17 @@ def test_barra_com_todas_as_sementes_do_site():
         vistas.add(gs.tool_id)
     assert vistas == {f"semente:{x}" for x in SITE_GENES}
     assert "até ela" in guia.tecla(gs.world, f"semente:{SITE_GENES[-1]}")
+
+
+def test_adubar_de_novo_quando_o_nutriente_acaba():
+    """Genética longa gasta o adubo antes do fim: o guia pedia mais e o jogo recusava (bot curioso, semente 5)."""
+    from game.plant import Plant
+    w = World()
+    w.add_pot()
+    pot = w.pots[-1]
+    pot.soil = "terra"
+    pot.plant = Plant("colombian_gold", stage="floracao", adubada=True, nutrients=0.9)
+    w.inv.fert = 1
+    assert "já está adubada" in w._fertilize(pot) and w.inv.fert == 1
+    pot.plant.nutrients = 0.05
+    assert w._fertilize(pot).startswith("Adubou") and w.inv.fert == 0 and pot.plant.nutrients > 0.5
