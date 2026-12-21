@@ -3,7 +3,7 @@
 Ordem de busca:
 - Plantas: assets/png/plants/<genetica>_<fase>.png -> assets/png/plants/default_<fase>.png
            -> assets/txt/plant_<fase>.txt -> arte gerada por código (sprites_gen.py, ampliada x2)
-- Personagem: assets/png/player/<dir>_<quadro>.png -> assets/png/player.png (folha 4 colunas)
+- Personagem: assets/png/player/<dir>_<quadro>.png (oeste = leste espelhado). A folha antiga player.png saiu em 21/12.
               -> assets/txt/player_<dir>_<quadro>.txt -> arte gerada por código (ampliada x2)
 
 Movimento: arte parada ganha balanço, sede/fome (plantas), passos e respiração (personagem) em animate.py.

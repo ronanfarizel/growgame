@@ -14,7 +14,7 @@ O Gemini ignora tamanho escrito no texto ("64x64 pixels"), mas respeita uma grad
 Ideia do tabuleiro tirada do projeto público pixelbanana (MIT); o código aqui é nosso, sem numpy.
 
     .venv\\Scripts\\python tools\\grade_pixel.py tabuleiro <saida.png> <colunas> <linhas> [--exemplo sprite.png]
-    .venv\\Scripts\\python tools\\grade_pixel.py ler <gemini.png> <saida.png> <colunas> <linhas> [--moldura]
+    .venv\\Scripts\\python tools\\grade_pixel.py ler <gemini.png> <saida.png> <colunas> <linhas> --moldura
     .venv\\Scripts\\python tools\\grade_pixel.py cena <gemini.jpeg> <saida.png>
 """
 from __future__ import annotations
@@ -89,6 +89,34 @@ def area_da_moldura(img: pygame.Surface, cols: int, rows: int, total_c: int, tot
     return pygame.Rect(round(casa_w), round(casa_h), round(cols * casa_w), round(rows * casa_h))
 
 
+def achar_moldura(img: pygame.Surface) -> pygame.Rect | None:
+    """Acha a moldura magenta na imagem que voltou (o Gemini pode mudar o tamanho ou a proporção da imagem toda):
+    devolve a área de dentro dela, ou None se não achou."""
+    w, h = img.get_size()
+    passo = max(1, min(w, h) // 600)
+    xs, ys = [], []
+    for y in range(0, h, passo):
+        for x in range(0, w, passo):
+            r, g, b, *_ = img.get_at((x, y))
+            if r > 200 and b > 200 and g < 90:
+                xs.append(x)
+                ys.append(y)
+    if len(xs) < 40:
+        return None
+    xs.sort(); ys.sort()
+    k = len(xs) // 200                                    # ignora uns pixels soltos fora da moldura
+    x0, x1, y0, y1 = xs[k], xs[-1 - k], ys[k], ys[-1 - k]
+    esp = 0                                               # espessura da borda: anda da esquerda até sair do magenta
+    meio = (y0 + y1) // 2
+    while x0 + esp < x1:
+        r, g, b, *_ = img.get_at((x0 + esp, meio))
+        if not (r > 200 and b > 200 and g < 90):
+            break
+        esp += 1
+    esp = max(esp, 1)
+    return pygame.Rect(x0 + esp, y0 + esp, x1 - x0 + 1 - 2 * esp, y1 - y0 + 1 - 2 * esp)
+
+
 def cena(img: pygame.Surface, larg: int = 640, alt: int = 360, zoom: int = 2) -> pygame.Surface:
     """Cena de tela cheia: recorta em 16:9, lê larg x alt casinhas e amplia zoom vezes sem suavizar."""
     w, h = img.get_size()
@@ -110,7 +138,8 @@ def main(argv=None) -> None:
     r = sub.add_parser("ler")
     r.add_argument("entrada"); r.add_argument("saida"); r.add_argument("cols", type=int); r.add_argument("rows", type=int)
     r.add_argument("--tabuleiro", nargs=2, type=int, metavar=("TOTAL_C", "TOTAL_R"),
-                   help="a imagem é o tabuleiro inteiro: lê só a área da moldura")
+                   help="a imagem é o tabuleiro inteiro: lê só a área da moldura (pela posição)")
+    r.add_argument("--moldura", action="store_true", help="acha a moldura magenta na imagem e lê só dentro dela")
     c = sub.add_parser("cena")
     c.add_argument("entrada"); c.add_argument("saida")
     a = ap.parse_args(argv)
@@ -123,6 +152,11 @@ def main(argv=None) -> None:
     elif a.cmd == "ler":
         img = pygame.image.load(a.entrada).convert()
         area = area_da_moldura(img, a.cols, a.rows, *a.tabuleiro) if a.tabuleiro else None
+        if a.moldura:
+            area = achar_moldura(img)
+            if area is None:
+                sys.exit("não achei a moldura magenta na imagem")
+            print(f"moldura em {tuple(area)}: casinha de {area.w / a.cols:.1f} x {area.h / a.rows:.1f} px")
         out = ler(img, a.cols, a.rows, area)
         pygame.image.save(out, a.saida)
         print(f"{a.saida}: {out.get_width()}x{out.get_height()} (1x)")
