@@ -58,6 +58,10 @@ def encounter(world):
         return [say("npc", "Tamo junto, piá! Vou nessa que tenho entrega. Bom fim de semana!", "rindo"),
                 say("eu", "Valeu, Antonio! Bom trampo aí.", "neutro")]
 
+    def chorar(w):                    # dizer não aqui travaria a história: ele pechincha, não cola e compra
+        return [say("npc", "Hahaha! Nem se eu quisesse, piá. Já é preço de amigo do Vitin.", "rindo"),
+                say("eu", "(Valeu a tentativa.) Tá, toma aí.", "sem_graca"), *fechou(w)]
+
     def sem_grana(w):
         w.antonio["etapa"], w.antonio["chega"] = 0, None
         return [say("npc", "Suave. Quando tiver, me chama no *DarkChat* que eu guardo pra tu.", "neutro")]
@@ -66,7 +70,8 @@ def encounter(world):
         say("npc", "Salve, piá! Tu que é o Ronnie, amigo do Vitin? Tá aqui o *tijolinho*: *$ "
                    f"{TIJOLO_PRICE}*.", "rindo"),
         {"choices": [choice(f"Valeu, Antonio! Toma os $ {TIJOLO_PRICE}", fechou, not falta, falta),
-                     choice("Tô sem grana agora", sem_grana)]},
+                     choice("Tô sem grana agora", sem_grana) if falta
+                     else choice(f"Faz por $ {TIJOLO_PRICE - 20}?", chorar)]},
     ])
 
 
