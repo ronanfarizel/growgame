@@ -596,6 +596,8 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
     """Cone e mancha de luz (para somar à tela). Devolve a superfície e a distância lâmpada->piso."""
     rad = 150 if level >= 2 else 112
     drop = 92
+    # a cor da luz é a cor da flor que ela dá: HPS âmbar, LED roxo-rosado (legível sem ler o HUD)
+    anel, cone = ((9, 4, 11), (5, 2, 6)) if level >= 2 else ((10, 7, 2), (5, 4, 1))
     w, h = rad * 2, drop + rad // 2 + 2
     s = pygame.Surface((w, h))
     cx = rad
@@ -606,7 +608,7 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
         rect = pygame.Rect(0, 0, int(rad * 2 * f), int(rad * f))
         rect.center = (cx, drop)
         add = pygame.Surface(rect.size)
-        pygame.draw.ellipse(add, (9, 8, 3), add.get_rect())
+        pygame.draw.ellipse(add, anel, add.get_rect())
         s.blit(add, rect, special_flags=pygame.BLEND_RGB_ADD)
     # cone suave da lâmpada até o piso
     top_w = 26 if level >= 2 else 14
@@ -614,7 +616,7 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
         t = y / drop
         half = top_w + (rad * 0.8 - top_w) * t
         add = pygame.Surface((int(half * 2), 1))
-        add.fill((5, 4, 1) if (y % 2) else (4, 4, 1))
+        add.fill(cone if (y % 2) else tuple(max(0, c - 1) for c in cone))
         s.blit(add, (cx - half, y), special_flags=pygame.BLEND_RGB_ADD)
     return s, drop
 
