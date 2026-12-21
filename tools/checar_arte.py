@@ -73,7 +73,7 @@ def check(root: Path) -> tuple[list[str], list[str], list[tuple[str, pygame.Surf
         if len(soft) > w * h * 0.02 and len(set(soft)) > MAX_ALPHA_LEVELS:
             warns.append(f"{rel}: {len(soft)} pixels semitransparentes em {len(set(soft))} níveis "
                          f"(borda borrada? pixel art usa alfa 0, 255 ou até {MAX_ALPHA_LEVELS} níveis fixos)")
-        if not rel.startswith(("pc/monitor", "inspecao/fundo", "inspecao/janela", "cenas/")) and min(corners) == 255:   # quadros inteiros
+        if not rel.startswith(("pc/monitor", "inspecao/fundo", "inspecao/janela", "cenas/", "embalar/fundo")) and min(corners) == 255:   # quadros inteiros
             warns.append(f"{rel}: os 4 cantos são opacos (o fundo deveria ser transparente)")
         ok.append((rel, img))
     return errors, warns, ok

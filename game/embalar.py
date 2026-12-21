@@ -59,13 +59,15 @@ class EmbalarScene:
     4) jogue o saquinho fechado na caixa.
     E faz um saquinho inteiro de uma vez (atalho, e o bot usa). Esc/Q volta."""
     overlay = False
-    POTE = (250, 400)
-    PILHA = (250, 625)
-    BALANCA = (640, 430)
-    SACO = (640, 360)                 # centro do saquinho em cima da balança
+    POTE = (230, 330)
+    PILHA = (230, 572)
+    BALANCA = (640, 470)
+    SACO = (640, 360)                 # centro do saquinho em cima do prato (a arte da balança acerta, abaixo)
     VISOR = (640, 560)
-    CAIXA = (1040, 430)
-    BUD_R = 44
+    LCD = (0.367, 0.646)              # onde fica o visor na arte da balança (fração da largura e da altura)
+    PRATO = (0.60, 0.30)              # onde o saquinho pousa (fração; y é a base do saquinho)
+    CAIXA = (1040, 460)
+    BUD_R = 40
 
     def __init__(self, game, game_scene) -> None:
         import pygame
@@ -95,7 +97,14 @@ class EmbalarScene:
         self.fundo = arte(base, "fundo")
         self.img = {n: arte(base, n) for n in ("pote", "pilha", "saco_vazio", "saco_cheio", "saco_fechado",
                                                "balanca", "caixa")}
-        self.bud = arte(insp, "bud_mesa")
+        self.bud = arte(base, "bud") or arte(insp, "bud_mesa")
+        bal, saco = self.img["balanca"], self.img["saco_vazio"]
+        if bal is not None:
+            w, h = bal.get_size()
+            x0, y0 = self.BALANCA[0] - w // 2, self.BALANCA[1] - h // 2
+            self.VISOR = (x0 + round(w * self.LCD[0]), y0 + round(h * self.LCD[1]))
+            hs = saco.get_height() if saco is not None else 230
+            self.SACO = (x0 + round(w * self.PRATO[0]), y0 + round(h * self.PRATO[1]) - hs // 2)
         self.velho_aberto, self.velho_fechado = arte(insp, "saco_aberto", 4), arte(insp, "saco_fechado", 4)
 
     @property
@@ -148,14 +157,20 @@ class EmbalarScene:
     def _perto(self, a, b, r) -> bool:
         return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= r * r
 
+    def _clica_pote(self, m) -> bool:
+        if self.img["pote"] is not None:
+            return self.img["pote"].get_rect(center=self.POTE).collidepoint(m)
+        return any(self._perto(m, self._pote_pos(i), self.BUD_R) for i in range(min(POTE_N, self.buds_no_pote())))
+
     def _saco_rect(self, centro=None):
-        r = self.pg.Rect(0, 0, 210, 230)
+        img = self.img["saco_vazio"]
+        r = self.pg.Rect(0, 0, *(img.get_size() if img is not None else (210, 230)))
         r.center = centro or self.SACO
         return r
 
     def _boca(self) -> tuple[int, int, int]:
         r = self._saco_rect()
-        return r.left + 18, r.right - 18, r.top + 26
+        return r.left + 18, r.right - 18, r.top + (40 if self.img["saco_vazio"] is not None else 26)
 
     # ---------- entrada
     def handle(self, ev) -> None:
@@ -198,8 +213,7 @@ class EmbalarScene:
         if self.fase == "pronto" and self._saco_rect().collidepoint(m):
             self.drag = "saco_pronto"
             return
-        if self.buds_no_pote() and any(self._perto(m, self._pote_pos(i), self.BUD_R)
-                                       for i in range(min(POTE_N, self.buds_no_pote()))):
+        if self.buds_no_pote() and self._clica_pote(m):
             self.drag = "bud"
             sons.play("pedaco")
             return
@@ -286,10 +300,19 @@ class EmbalarScene:
             if cheio and not fechado:
                 self._desenha_bud(surf, (r.centerx, r.centery + 25), 40)
         if not fechado:                                     # o zíper: vermelho onde já fechou
-            a, b, y = r.left + 18, r.right - 18, r.top + 26
-            pg.draw.line(surf, (120, 40, 40), (a, y), (b, y), 6)
-            if zip_k > 0:
-                pg.draw.line(surf, (235, 70, 70), (a, y), (a + int((b - a) * zip_k), y), 9)
+            arte = img is not None
+            a, b, y = r.left + 18, r.right - 18, r.top + (40 if arte else 26)
+            if not arte:
+                pg.draw.line(surf, (120, 40, 40), (a, y), (b, y), 6)
+            if zip_k > 0:                                   # o puxador correndo pela boca
+                x = a + int((b - a) * zip_k)
+                pg.draw.line(surf, (150, 30, 30), (a, y), (x, y), 6)
+                pg.draw.rect(surf, (60, 60, 70), (x - 7, y - 12, 14, 24), border_radius=3)
+                pg.draw.rect(surf, (200, 200, 210), (x - 4, y - 9, 8, 18), border_radius=2)
+            elif cheio and self.fase == "fechar" and centro == self.SACO:   # chama: puxe daqui
+                k = int(self.t * 3) % 2
+                pg.draw.polygon(surf, (255, 230, 120), [(a - 22 + 6 * k, y - 10), (a - 6 + 6 * k, y),
+                                                       (a - 22 + 6 * k, y + 10)])
 
     def _blit(self, surf, nome, centro) -> bool:
         img = self.img[nome]
@@ -303,11 +326,17 @@ class EmbalarScene:
         from game.config import INTERNAL_W, INTERNAL_H
         pg = self.pg
         self._desenha_fundo(surf)
-        if not self._blit(surf, "pote", self.POTE):
+        if self.img["pote"] is not None:                   # pote da arte: os buds já estão desenhados nele
+            pote = self.img["pote"]
+            if not self.buds_no_pote():
+                pote = pote.copy()
+                pote.set_alpha(90)
+            surf.blit(pote, pote.get_rect(center=self.POTE))
+        else:
             pg.draw.circle(surf, (200, 225, 230), self.POTE, 140)
             pg.draw.circle(surf, (150, 180, 190), self.POTE, 140, 6)
-        for i in range(min(POTE_N, self.buds_no_pote())):
-            self._desenha_bud(surf, self._pote_pos(i))
+            for i in range(min(POTE_N, self.buds_no_pote())):
+                self._desenha_bud(surf, self._pote_pos(i))
         n = self.world.inv.ziplock - (1 if self.saco is not None or self.drag == "saco_vazio" else 0)
         if n > 0 and not self._blit(surf, "pilha", self.PILHA):
             for k in range(min(n, 5)):
@@ -333,8 +362,8 @@ class EmbalarScene:
         for k in range(min(self.na_caixa, 8)):
             if mini is not None:
                 im = pg.transform.scale_by(mini, 74 / max(1, mini.get_width()))
-                surf.blit(im, im.get_rect(center=(self.CAIXA[0] - 80 + (k % 4) * 52,
-                                                  self.CAIXA[1] - 30 + (k // 4) * 60)))
+                surf.blit(im, im.get_rect(center=(self.CAIXA[0] - 66 + (k % 4) * 44,
+                                                  self.CAIXA[1] - 10 + (k // 4) * 40)))
         if self.saco is not None and self.drag != "saco_pronto":
             self._desenha_saco(surf, self.SACO, bool(self.saco), self.fase == "pronto",
                                1.0 if self.fase == "pronto" else self.zip)
@@ -345,6 +374,9 @@ class EmbalarScene:
         elif self.drag == "bud":
             self._desenha_bud(surf, self.mouse)
         # HUD
+        if self.img["pote"] is not None:
+            ui.text(hud, f"{self.buds_no_pote()} bud{'s' if self.buds_no_pote() != 1 else ''}",
+                    (self.POTE[0] // 2, (self.POTE[1] + 132) // 2), ui.CREAM, anchor="midtop")
         ui.text(hud, self.visor(), (self.VISOR[0] // 2, self.VISOR[1] // 2 - 8), (40, 52, 40), scale=2,
                 anchor="midtop")
         inv = self.world.inv
