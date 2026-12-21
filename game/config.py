@@ -99,7 +99,7 @@ WINDOW_PHOTOPERIOD = 12       # dia lá fora: 12 h (só visual)
 START_MONEY = 70              # o que sobrou do mês: exatamente o tijolinho
 START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
 START_FERT = 0
-START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 1-2 sementes
+START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 2 ou 3 sementes
 START_TERRA = 0               # sem terra e sem vaso: o vaso e a terra vêm no cartão (história do dia 0)
 START_POTS = 0
 SMOKE_SECONDS = 4.0           # duração da animação de fumar
@@ -167,8 +167,6 @@ BUYERS = ["Magrão", "Tia Cida", "DJ Brisa", "Careca", "Dona Neide", "Rasta", "P
 ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
 ENC_VIZINHA_HEAT = 35                     # a vizinha só sente o cheiro com o calor a partir daqui
 ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN = 0.12, 48    # chance por hora; horas até ela poder voltar
-MARTA_GRAMS = 2                           # o que a Dona Marta leva para a dor nas costas
-MARTA_AMBAR = 2.0                         # flor colhida passada do ponto (efeito pesado): ela paga o dobro
 # Óleo da Dona Marta (game/oleo.py): 5 g viram 1 frasco, que ela compra por OLEO_PRICE, seja qual for a flor
 FRASCO_PRICE, OLEO_GRAMS, OLEO_PRICE, OLEO_DIAS = 15, 5, 200, 2
 ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação

@@ -32,7 +32,7 @@ def test_varal_trancado_ate_colher_uma_azul():
     w.pots[0].plant = Plant("rapida", stage="pronta")
     w.pots[0].plant.flower_light = {"1": 10}                 # floração na HPS: sai azul
     assert "★3" in w.use_tool("mao", w.pots[0])
-    assert "entrega" in buy(w, "varal") and w.inv.money == 1000 - VARAL_PRICE == 700
+    assert "chega" in buy(w, "varal") and w.inv.money == 1000 - VARAL_PRICE == 700
     receive(w, "varal")
     assert w.inv.varal and not any(i["id"] == "varal" for i in shop_items(w))
 

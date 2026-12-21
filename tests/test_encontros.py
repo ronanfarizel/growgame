@@ -28,49 +28,34 @@ def _hours(w, n):
         w.update(HORA, speed=1)
 
 
-def test_marta_nao_vem_pedir_e_o_ronnie_vai_ate_a_porta():
-    """Ela nunca soube que ele vende: não bate sozinha. Ele vai até a porta, 1 vez por dia, de dia, com flor."""
-    from game import roteiro
-    from game.config import MARTA_GRAMS
+def test_o_ronnie_so_procura_a_dona_marta_com_o_oleo_pronto():
+    """Ela não bate sozinha nem compra flor. Ele lembra do óleo, faz, e só então vai até a porta contar."""
+    from game import oleo, roteiro
+    from game.config import OLEO_PRICE
     w = World()
     w.roteiro["flags"].append("marta0")
     w.roteiro["etapa"] = "livre"
-    for now in range(3 * 24, 8 * 24):
-        w.pending_encounter = None
-        roteiro.tick(w, now)
-        assert w.pending_encounter != "vizinha"
-    w.clock.day, w.clock.minutes = 4, 10 * 60
-    assert not roteiro.pode_falar_marta(w)                      # gaveta vazia
-    w.inv.harvest = [{"genetic": "rapida", "grams": float(MARTA_GRAMS), "stars": 2}]
-    assert roteiro.falar_marta(w) and w.pending_encounter == "vizinha"
-    w.pending_encounter = None
-    assert not roteiro.pode_falar_marta(w)                      # já foi hoje
-    w.clock.day, w.clock.minutes = 5, 23 * 60
+    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2}]
+    w.clock.day, w.clock.minutes = 3, 10 * 60
+    roteiro.tick(w, 3 * 24 + 10)
+    assert not oleo.estado(w)["pediu"] and not roteiro.pode_falar_marta(w)      # flor na gaveta não basta
+    w.clock.day = 4
+    roteiro.tick(w, 4 * 24 + 10)
+    assert oleo.estado(w)["pediu"] and "óleo" in w.roteiro["falas"][-1]         # a ideia é dele
+    assert w.pending_encounter != "vizinha" and not roteiro.pode_falar_marta(w)
+    w.inv.frasco = 1
+    oleo.fazer(w)
+    w.clock.minutes = 23 * 60
     assert not roteiro.pode_falar_marta(w)                      # de noite não
     w.clock.minutes = 10 * 60
-    assert roteiro.pode_falar_marta(w)
-
-
-def test_dona_marta_vende_pelo_preco_da_cor():
-    from game.config import MARTA_GRAMS
-    from game.economy import gram_price
-    w = World()
-    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2}]
+    assert roteiro.falar_marta(w) and w.pending_encounter == "vizinha"
     enc = encounters.vizinha(w, random.Random(1))
-    assert enc.name == "Dona Marta"
+    assert enc.name == "Dona Marta" and "Lembra daquele dia" in enc.steps[0]["text"]
     money = w.inv.money
-    _run(enc, [0])                                # vender
-    assert w.inv.money == money + MARTA_GRAMS * gram_price("rapida", 2)
-    assert w.inv.harvest_grams() == 10 - MARTA_GRAMS
-    _run(encounters.vizinha(w, random.Random(1)), [1])      # dar
-    assert w.inv.harvest_grams() == 10 - 2 * MARTA_GRAMS
-    w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2, "ambar": True}]
-    money = w.inv.money
-    _run(encounters.vizinha(w, random.Random(1)), [0])      # âmbar: paga o dobro
-    assert w.inv.money == money + 2 * MARTA_GRAMS * gram_price("rapida", 2)
-    w.inv.harvest.clear()
-    enc = encounters.vizinha(w, random.Random(1))
-    assert not enc.steps[-1]["choices"][0]["ok"] and not enc.steps[-1]["choices"][1]["ok"]
+    next(st for st in enc.steps if "choices" in st)["choices"][0]["do"](w)
+    assert w.inv.money == money + OLEO_PRICE and w.stats["marta_cliente"]
+    w.pending_encounter = None
+    assert not roteiro.pode_falar_marta(w)                      # já foi hoje
 
 
 def test_comprador_na_porta_vende_na_mao_e_esquenta():
@@ -119,7 +104,7 @@ def test_poses_dos_roteiros_existem():
         for picks in ([0], [1], [2]):
             w.inv.harvest = [{"genetic": "rapida", "grams": 20.0, "stars": 2}]
             enc = encounters.build(w, kind)
-            if picks[0] >= len(enc.steps[-1]["choices"]):
+            if picks[0] >= len(enc.steps[-1].get("choices", [0])):
                 continue
             steps, i = list(enc.steps), 0
             while i < len(steps):
@@ -138,7 +123,7 @@ def test_destaque_no_dialogo():
     assert plain("é o meu *chá de ervas*. Pode") == "é o meu chá de ervas. Pode"
 
 
-def test_porta_abre_antes_da_conversa_e_fecha_depois():
+def test_porta_abre_antes_da_conversa_e_fecha_depois(monkeypatch):
     import os
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     from main import Game
@@ -148,10 +133,18 @@ def test_porta_abre_antes_da_conversa_e_fecha_depois():
         return
     g = Game(headless=True)
     gs = g.scenes[0]
+    from game import sons
+    tocou = []
+    monkeypatch.setattr(sons, "play", tocou.append)
     gs.world.clock.minutes = 12 * 60
     gs.world.pending_encounter = "vizinha"
     g.step([], 1 / 60)
-    assert gs.door is not None and gs.door[0] == "abrindo"
+    assert gs.door is not None and gs.door[0] == "batendo"
+    while gs.door[0] == "batendo":                   # TOC TOC com a porta ainda fechada, um som por batida
+        assert gs.door_frame() == 0
+        g.draw()
+        g.step([], 1 / 60)
+    assert tocou == ["porta", "porta", "trinco"] and gs.door[0] == "abrindo"
     assert not isinstance(g.scenes[-1], DialogScene)
     seen = set()
     for _ in range(120):
@@ -164,6 +157,10 @@ def test_porta_abre_antes_da_conversa_e_fecha_depois():
     for _ in range(60):
         g.step([], 1 / 60)
     assert gs.door is None and gs.door_frame() == 0
+    tocou.clear()                                    # o Ronnie que foi até a porta: ninguém bate
+    gs.world.pending_encounter, gs.ele_abriu = "gato", True
+    g.step([], 1 / 60)
+    assert gs.door[0] == "abrindo" and tocou == ["trinco"]
 
 
 def test_oleo_da_dona_marta():
@@ -176,17 +173,16 @@ def test_oleo_da_dona_marta():
     w.roteiro = roteiro.done_state()
     w.clock.day, w.clock.minutes = 4, 12 * 60
     w.inv.harvest = [{"genetic": "rapida", "grams": 10.0, "stars": 2}]
-    assert not oleo.pode_fazer(w)[0]                             # ela ainda não pediu
+    assert not oleo.pode_fazer(w)[0]                             # ainda não teve a ideia
+    assert oleo.ideia(w) and oleo.ideia(w) is None
     fala = lambda i: next(st for st in encounters.vizinha(w, None).steps if "choices" in st)["choices"][i]
-    fala(0)["do"](w)
-    assert oleo.estado(w)["pediu"] and w.inv.harvest_grams() == 8
     w.inv.money = 500
     assert guia.atual(w).id == "oleo_frasco" and not oleo.pode_fazer(w)[0]
     assert any(i["id"] == "frasco" for i in economy.shop_items(w))
     economy.receive(w, "frasco")
     assert guia.atual(w).id == "oleo_fazer"
     oleo.fazer(w)
-    assert w.inv.oleo == 1 and w.inv.harvest_grams() == 3
+    assert w.inv.oleo == 1 and w.inv.harvest_grams() == 5
     assert not oleo.pode_fazer(w)[0]                             # um frasco por vez
     assert roteiro.pode_falar_marta(w) and guia.atual(w).id == "oleo_levar"
     antes = w.inv.money

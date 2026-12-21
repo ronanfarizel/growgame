@@ -21,7 +21,8 @@ from game.retratos import portrait, animated, SIZE
 from game.scenes import Scene
 
 C = pygame.Color
-KNOCK_SECONDS = 0.9
+KNOCK_SECONDS = 1.1
+TOCS = (0.12, 0.40)           # segundos de cada batida: o "TOC" aparece junto com o som
 SLIDE_SECONDS = 0.35
 CPS = 45                                       # letras por segundo
 # Retratos animados que já vieram olhando para a esquerda (para o Ronnie); os outros são espelhados
@@ -118,7 +119,7 @@ class DialogScene(Scene):
             self.anim[st["who"]].play(st["act"])
 
     def started(self) -> bool:
-        return self.t >= KNOCK_SECONDS + SLIDE_SECONDS
+        return self.t >= SLIDE_SECONDS
 
     def text_len(self) -> int:
         st = self.step
@@ -155,7 +156,7 @@ class DialogScene(Scene):
 
     def advance(self) -> None:
         if not self.started():
-            self.t = KNOCK_SECONDS + SLIDE_SECONDS
+            self.t = SLIDE_SECONDS
             return
         st = self.step
         if st is None:
@@ -218,10 +219,7 @@ class DialogScene(Scene):
             a = min(1.0, (y - 200) / 90)
             pygame.draw.line(dim, (8, 6, 12, int((150 + 100 * a) * fade)), (0, y), (INTERNAL_W, y))
         hud.blit(dim, (0, 0))
-        if self.t < KNOCK_SECONDS:
-            self._draw_knock(hud)
-            return
-        k = _ease((self.t - KNOCK_SECONDS) / SLIDE_SECONDS)
+        k = _ease(self.t / SLIDE_SECONDS)
         st = self.step
         choosing = bool(st and "choices" in st)
         speaker = "eu" if choosing else (st.get("who") if st else None)
@@ -323,11 +321,12 @@ class DialogScene(Scene):
             ui.text(hud, self.warn, (box.right - 22, box.bottom - 14), C("#ff9a80"), anchor="topright",
                     outline=None)
 
-    def _draw_knock(self, hud) -> None:
-        p = self.t / KNOCK_SECONDS
-        for j in range(2):
-            if p > 0.15 + j * 0.3:
-                shake = int(math.sin(self.t * 60) * 2) if p < 0.27 + j * 0.3 and ui.MOVIMENTO else 0
-                ui.text(hud, "TOC", (INTERNAL_W // 2 - 50 + j * 100 + shake, INTERNAL_H // 2 - 20), CREAM, 3,
-                        anchor="midtop")
-        ui.text(hud, "Alguém na porta...", (INTERNAL_W // 2, INTERNAL_H // 2 + 22), MUTED, anchor="midtop")
+
+def draw_knock(hud, t: float) -> None:
+    """"TOC TOC" no quarto, antes de a porta abrir (GameScene, fase "batendo")."""
+    for j, quando in enumerate(TOCS):
+        if t >= quando:
+            shake = int(math.sin(t * 60) * 2) if t < quando + 0.12 and ui.MOVIMENTO else 0
+            ui.text(hud, "TOC", (INTERNAL_W // 2 - 50 + j * 100 + shake, INTERNAL_H // 2 - 20), CREAM, 3,
+                    anchor="midtop")
+    ui.text(hud, "Alguém na porta...", (INTERNAL_W // 2, INTERNAL_H // 2 + 22), CREAM, anchor="midtop")

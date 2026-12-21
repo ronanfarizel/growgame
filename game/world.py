@@ -13,7 +13,7 @@ from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, GENETICS, LAMP_HOURS,
 from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
-from game.plant import LOW, Plant
+from game.plant import LOW, SECA, Plant
 
 
 @dataclass
@@ -203,15 +203,18 @@ class World:
 
     # ---------- ações ----------
     def crumble_prensado(self, rnd: random.Random | None = None) -> tuple[int, str]:
-        """Dichava um pedaço do prensado (e fuma o resto): solta 1-2 sementes. Devolve (sementes, mensagem)."""
+        """Dichava um pedaço do prensado (e fuma o resto): solta 2 ou 3 sementes. Devolve (sementes, mensagem)."""
         if self.inv.prensado <= 0:
             return 0, "Acabou o prensado."
         rnd = rnd or random.Random(self.clock.day * 100 + self.inv.prensado)
-        n = 2 if self.inv.prensado == 1 and self.inv.seeds.get("prensado", 0) == 0 else rnd.choice((1, 1, 2))
+        n = rnd.choice((2, 3))
         self.inv.prensado -= 1
         self.inv.seeds["prensado"] = self.inv.seeds.get("prensado", 0) + n
         if self.inv.prensado_lacrado > 0:            # abriu o tijolinho: o saco grande fica (as 10 g da 1ª colheita)
             self.inv.prensado_lacrado -= 1
+        if roteiro.etapa(self) == "fumar" and "saco" not in self.stats:
+            self.stats["saco"] = "vazio"             # item único: leva a 1ª colheita para o Atravessador
+            self.events.append("O tijolinho veio num saco zip lock grande. Vou guardar.")
         return n, f"+{n} semente{'s' if n > 1 else ''} do prensado"
 
     def _spend_soil(self, pot: Pot) -> str:
@@ -230,7 +233,7 @@ class World:
             return f"O vaso já tem terra ({pot.soil_cycles} colheita{'s' if pot.soil_cycles > 1 else ''})."
         if inv.super_solo > 0:
             inv.super_solo -= 1
-            kind, name = "super", "super solo premium"
+            kind, name = "super", "super solo"
         elif inv.terra > 0:
             inv.terra -= 1
             kind, name = "vegetal", "terra vegetal"
@@ -244,7 +247,7 @@ class World:
         if not pot.soil:
             return "Vaso sem terra. Coloque terra antes."
         if inv.fert_premium <= 0 and inv.fert <= 0:
-            return "Sem adubo. Compre no PC (Agricultura)."
+            return "Sem adubo. Compre húmus ou bokashi no PC (Agricultura)."
         if pl is not None and not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
         if pl is None and pot.fert_cycles > 0:
@@ -287,11 +290,15 @@ class World:
             adubada = pot.fert_cycles > 0
             if adubada:
                 pot.fert_cycles -= 1
-            pot.plant = Plant(gen, nutrients=SOIL_NUTRIENTS[pot.soil], adubada=adubada)
+            pot.plant = Plant(gen, water=SECA, nutrients=SOIL_NUTRIENTS[pot.soil], adubada=adubada)
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
             return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
-        if tool == "mao":
+        if tool == "saco":
+            return "Saco grande: guarde pra colheita."
+        if tool == "tesoura" and not pl.alive:
+            return "Essa planta morreu. Use a mão para tirar."
+        if tool in ("mao", "tesoura"):
             if pl.harvestable:
                 if not self.inv.tesoura:
                     return "Precisa da tesoura de poda (Loja)."
@@ -299,7 +306,7 @@ class World:
                 grams, stars = pl.harvest()
                 lot = {"genetic": pl.genetic, "grams": grams, "stars": stars}
                 if ambar:
-                    lot["ambar"] = True               # efeito pesado: a Dona Marta paga mais (game/encounters.py)
+                    lot["ambar"] = True               # passou do ponto: efeito mais pesado
                 self.inv.harvest.append(lot)
                 self.stats["colheitas"] += 1
                 if self.stats["colheitas"] == 1 and roteiro.livre(self):   # no roteiro o aviso é no dia 3
@@ -321,7 +328,7 @@ class World:
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
         if tool == "regador":
-            return "Regou." if pl.give_water() else "Ainda tá úmida: só pede água na vega e na flora."
+            return "Regou." if pl.give_water() else "A terra ainda tá molhada."
         return ""
 
     # ---------- save ----------

@@ -25,7 +25,8 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Na demo a planta não morre**; a regra de morte volta no dia 8. (18/12)
 - **Plantar e colher em menos de 1 dia de jogo** (prensado 12 h, rápida 10 h, lenta 20 h). (17/12, 18/12)
 - **Rega só na mudança de fase**, 2 vezes por ciclo. **Vaso vem vazio**: terra vegetal (1 colheita) ou super solo (3).
-  Adubo faz crescer mais rápido; o premium dura 3 ciclos. (17/12, 18/12)
+  Adubo faz crescer mais rápido; o bokashi dura 3 ciclos. (17/12, 18/12)
+  Nada de "adubo comum" e "adubo premium" na Loja: nomes de verdade, húmus de minhoca e bokashi. (Ronan, 21/12)
 - **Loja em categorias**: Agricultura e Grow. (17/12)
 - **O dia só vira quando o Ronnie dorme.** Acordado, o relógio para às 5h, e a madrugada ainda conta como o dia
   anterior. (18/12)

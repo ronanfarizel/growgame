@@ -125,7 +125,7 @@ def test_guia_manda_comprar_a_genetica_da_encomenda():
     assert obj.app == "genes" and obj.itens == ("semente:purple_haze",)
     w.inv.seeds["purple_haze"] = 1
     obj = guia.atual(w)
-    assert obj.id == "plantar" and "(tecla 9)" in obj.texto
+    assert obj.id == "plantar" and "(tecla 0)" in obj.texto
 
 
 def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
@@ -147,7 +147,10 @@ def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
         g.draw()
     g.pop()
     w.inv.seeds.update({"green_crack": 1, "og_kush": 1, "sour_diesel": 1, "colombian_gold": 2, "purple_haze": 1})
-    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_EQUALS, unicode="=", mod=0)], 1 / 60)
+    for _ in range(5):                                       # a última tecla alterna até chegar nela
+        g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_EQUALS, unicode="=", mod=0)], 1 / 60)
+        if gs.tool_id == "semente:purple_haze":
+            break
     assert gs.tool_id == "semente:purple_haze"
     g.draw()
 
@@ -166,7 +169,7 @@ def test_primeira_venda_nao_da_para_perder():
 
 
 def test_barra_com_todas_as_sementes_do_site():
-    """São 7 genéticas e 4 teclas livres: a última tecla alterna entre as que sobram, e todas são alcançáveis."""
+    """São mais genéticas que teclas livres: a última tecla alterna entre as que sobram, e todas são alcançáveis."""
     from game import ui
     from main import Game
     g = Game(headless=True)
@@ -175,7 +178,7 @@ def test_barra_com_todas_as_sementes_do_site():
         gs.world.inv.seeds[gen] = 1
     assert len(ui.barra(gs.world)) == len(ui.TECLAS)
     vistas = set()
-    for i in (8, 9, 10, 11, 11, 11, 11):
+    for i in (9, 10, *[11] * 8):
         gs.select_slot(i)
         assert gs.tool_id in ui.barra(gs.world, gs.tool)
         vistas.add(gs.tool_id)

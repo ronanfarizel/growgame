@@ -32,10 +32,13 @@ CENAS = {
         ("sementes_ideia", FALA_VIDEO),
     ],
     "demissao": [
-        ("demissao_gerente", "Segunda-feira, 7h. Mal bati o ponto e o gerente me chamou na salinha."),
+        ("cama_desarrumada", "Segunda-feira, 4h50. O despertador não tem pena de ninguém."),
+        ("onibus", "Uma hora e meia de pé no vermelhão. Domingo já parece que foi mês passado."),
+        ("atacadao", "Mais uma semana de palete, fila e crachá. Pelo menos em casa tem planta crescendo."),
+        ("demissao_gerente", "7h. Mal bati o ponto e o gerente me chamou na salinha."),
         ("demissao_envelope", "\"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista.\""),
         ("demissao_abatido", "Demitido. Sem aviso, sem nada."),
-        ("elevador", "Voltei pra casa no meio da tarde. Sem salário, agora é o grow que paga as contas."),
+        ("elevador", "Voltei pra casa no meio da tarde. Sem salário. Agora eu vou precisar cair firme nisso."),
     ],
     "carta": [
         ("carta_banco", "Uma carta do banco por baixo da porta."),
@@ -59,8 +62,8 @@ INSPECAO = {
 }
 # Fumou o tijolinho todo antes do dia 2: o que sobra é o saco vazio na escrivaninha (a missão não trava)
 INSPECAO_VAZIO = ["O saco do tijolinho, vazio.", "Melhor assim. Não aguento mais fumar isso."]
-COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na cama e aperte E",
-                    "prensado": "prensado na mão (tecla 5) e E", "prensado_vazio": "saco do prensado: E na escrivaninha"}
+COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na cama e aperte Q",
+                    "prensado": "prensado na mão (tecla 5) e Q", "prensado_vazio": "saco do prensado: Q na escrivaninha"}
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
@@ -119,7 +122,7 @@ ETAPAS = [
     ("marta", "", "", lambda w: has(w, "marta0")),            # batem na porta: ele acha que já é o Antonio
     ("espera_antonio", "Hoje é sexta", "Espere o Antonio bater na porta", lambda w: w.antonio["etapa"] == 3),
     ("fumar", "Enfim sexta... Aproveite o momento", "Fume sua erva", lambda w: has(w, "janela0")),
-    ("videos", "Enfim sexta... Aproveite o momento", "Volte pro PC: veja os vídeos de cultivo",
+    ("videos", "Enfim sexta... Aproveite o momento", "Vá se distrair no PC: veja uns vídeos",
      lambda w: has(w, "videos")),
     ("cartao0", "Vou plantar!", "Compre o vaso e a terra no cartão (Loja)",
      lambda w: _comprou(w, "vaso") and _comprou(w, "terra")),
@@ -223,6 +226,9 @@ def _enter(world, eid: str) -> None:
         fala(world, FALA_TESOURA)
     elif eid == "vender2":
         world.stats.setdefault("dicas", []).append(list(DICA_VENDA))
+    elif eid == "dormir2":                             # a noite de domingo: respira antes da segunda
+        fala(world, "Tudo embaladinho. Olhando assim, até parece um negócio de verdade.")
+        fala(world, "Amanhã é segunda. O despertador toca às 4h50. Melhor dormir.")
     elif eid == "demissao":
         r["cenas"].append("demissao")
     elif eid == "vaso2":
@@ -423,13 +429,13 @@ def enviar(world, cid: str, key: str) -> str:
 
 
 def pode_falar_marta(world) -> bool:
-    """Ir até a porta falar com a Dona Marta: depois de conhecê-la, de dia, 1 vez por dia, com flor na gaveta ou óleo pronto."""
+    """Ir até a porta falar com a Dona Marta: só com o óleo pronto, de dia (Ronan, 21/12)."""
     from game import oleo
-    from game.config import ENC_HOURS, MARTA_GRAMS
+    from game.config import ENC_HOURS
     return (has(world, "marta0") and (livre(world) or etapa(world) in ABERTAS)
             and ENC_HOURS[0] <= world.clock.hour < ENC_HOURS[1]
             and world.stats.get("marta_dia") != world.clock.dia
-            and (oleo.marta_quer(world) or not oleo.so_oleo(world) and world.inv.harvest_grams() >= MARTA_GRAMS)
+            and oleo.marta_quer(world)
             and not world.pending_encounter)
 
 
@@ -448,8 +454,10 @@ def _alguma(world, cond) -> bool:
 
 
 TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora em que a ação aparece (Ronan, 21/12)
+    ("tempo", lambda w: etapa(w) == "crescer1" and _alguma(w, lambda p: not p.thirsty), "Dá pra acelerar o tempo",
+     "Agora é esperar ela crescer. Segure T e as horas voam. Se ela precisar de algo, o tempo volta ao normal."),
     ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
-     "A gota em cima do vaso é sede. Regador na mão e E no vaso."),
+     "Terra seca não brota. Regador na mão e E no vaso. A água baixa aos poucos: olhe a barra no painel da planta."),
     ("nutriente", lambda w: _alguma(w, lambda p: p.hungry), "Falta nutriente",
      "A terra não deu conta: sem nutriente ela só atrasa. Use adubo (vende na Loja)."),
     ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
@@ -476,6 +484,7 @@ def _tutorial(world) -> None:
 
 
 ACELERA = 12          # quando só dá para esperar, o tempo corre 12x
+ACELERA_T = 3          # segurando T na espera: 3x mais rápido ainda
 ACELERA_CHAMADO = 6   # alguém chamou e a conversa é opcional (game/momentos.py): corre menos, dá tempo de ver
 RITMO_LIVRE = 2       # depois da história o relógio anda 2x mesmo com tarefa: ler, comprar e embalar já param o tempo
 
@@ -513,6 +522,11 @@ def tick(world, now: int) -> list[str]:
             and world.inv.packed_grams() >= 5 and 9 <= hour <= 20:
         _pedido_vitin(world, now)
         msgs.append("Mensagem nova do Vitin no DarkChat: quer 5 g.")
+    if livre(world) and has(world, "marta0") and 9 <= hour <= 20:
+        from game import oleo
+        pensou = oleo.ideia(world)
+        if pensou:
+            fala(world, pensou)
     check(world)
     return msgs
 
@@ -556,7 +570,8 @@ def missao(world):
     if e == "fumar":
         return O(e, f"{sub}: pegue o prensado (tecla {guia.SLOT['prensado']}) e aperte E", "eu", titulo=titulo)
     if e == "videos":
-        return O(e, sub, "pc", app="videos", titulo=titulo)
+        from game import videos
+        return O(e, "Veja o vídeo que o site recomendou" if videos.vistos(world) else sub, "pc", app="videos", titulo=titulo)
     if e == "vaso2":
         from game.config import POT_PRICE, TERRA_PRICE
         precisa = POT_PRICE + TERRA_PRICE + guia.reserva(world)
@@ -577,6 +592,10 @@ def missao(world):
         return O(e, f"Inspecione sua casa ({len(INSPECAO) - len(falta) + 1} de {len(INSPECAO)}): {como}",
                  "mesa" if vazio else falta[0], titulo=titulo)
     if e in ("plantar1", "plantar2", "crescer1", "crescer2", "colher2", "colher3"):
+        if e == "colher2" and not has(world, "ponto1"):    # antes da 1ª colheita ele aprende a ver o ponto
+            for i, p in enumerate(world.pots):
+                if p.plant and p.plant.harvestable:
+                    return O("lupa", "Veja se ela tá no ponto: chegue no vaso e aperte Q", ("vaso", i), titulo=titulo)
         regra = guia._planta(world)
         if regra is not None:
             regra.titulo = titulo

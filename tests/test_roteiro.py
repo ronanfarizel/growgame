@@ -222,8 +222,8 @@ def test_tutorial_so_na_hora_da_acao():
     w.stats["dicas"] = []
     w.use_tool("semente:prensado", pot)
     roteiro.check(w)
-    assert w.stats["dicas"] == []                             # plantou: nada de explicar o ciclo inteiro
-    ordem = []
+    ordem = [d[0] for d in w.stats["dicas"]]                 # terra seca: só a da água, nada de explicar o ciclo inteiro
+    w.stats["dicas"] = []
     for _ in range(30):
         if pot.plant.thirsty:
             pot.plant.give_water()
@@ -231,7 +231,7 @@ def test_tutorial_so_na_hora_da_acao():
         roteiro.check(w)
         ordem += [d[0] for d in w.stats["dicas"]]
         w.stats["dicas"] = []
-    assert ordem == ["Ela tá com sede", "Olhe a flor de perto"]
+    assert ordem == ["Ela tá com sede", "Dá pra acelerar o tempo", "Olhe a flor de perto"]
 
 
 def test_tempo_acelera_so_na_espera_da_planta():

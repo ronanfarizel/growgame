@@ -1,7 +1,8 @@
 """O óleo da Dona Marta (ideia do Ronan, 21/12): ela para de fumar toda hora, e o frasco vale mais que a flor.
 
-Python puro (sem pygame). A missão, simples de propósito: ela pede (depois da 1ª flor) -> comprar o frasco na Loja -> 5 g na
-escrivaninha enchem o frasco na hora -> levar até a porta. É só para ela; depois do 1º frasco ela só quer óleo, um a cada OLEO_DIAS dias.
+Python puro (sem pygame). A missão, simples de propósito: ele lembra da dor nas costas dela (ideia()) -> comprar o frasco na Loja -> 5 g na
+escrivaninha enchem o frasco na hora -> só com o óleo pronto ele bate na porta dela.
+É só para ela: um frasco a cada OLEO_DIAS dias. Flor ela não compra.
 O prêmio: a cada entrega ela dá uma semente de Santa Marta, que não vende em lugar nenhum.
 Estado em world.stats["oleo"]: pediu, vendidos, dia (da entrega).
 """
@@ -9,6 +10,9 @@ from __future__ import annotations
 
 from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_PRICE
 from game.economy import _pending, lot_price
+
+
+IDEIA_DIA = 4
 
 
 def estado(world) -> dict:
@@ -20,10 +24,19 @@ def _livres(world) -> float:
     return world.inv.harvest_grams() - sum(o.grams for o in world.market.orders if o.status in ("novo", "aceito"))
 
 
+def ideia(world) -> str | None:
+    """Do dia 4 em diante, com flor sobrando, o Ronnie lembra do óleo que ela tomava: começa a missão. Devolve o pensamento."""
+    if estado(world)["pediu"] or world.clock.dia < IDEIA_DIA or _livres(world) < OLEO_GRAMS:
+        return None
+    estado(world)["pediu"] = True
+    world.events.append(f"Missão nova: óleo pra Dona Marta. Compre um frasco e use {OLEO_GRAMS} g.")
+    return "A Dona Marta falou daquele óleo pra dor nas costas... Será que eu consigo fazer isso?"
+
+
 def pode_fazer(world) -> tuple[bool, str]:
     st = world.stats.get("oleo") or {}
     if not st.get("pediu"):
-        return False, "Ninguém pediu óleo"
+        return False, "Ainda não pensei nisso"
     if world.inv.oleo:
         return False, "O óleo já tá pronto"
     if not world.inv.frasco:

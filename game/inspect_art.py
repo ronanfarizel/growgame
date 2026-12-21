@@ -83,6 +83,19 @@ def leaf(state: str, gen: str = "default") -> pygame.Surface:
     return img if img is not None else _leaf_code(state)
 
 
+def muda(state: str, gen: str = "default") -> pygame.Surface:
+    """Plântula na lupa: folha_muda_<estado>.png, folha_muda.png ou, sem arte, a própria mudinha da tela ampliada."""
+    img = _png(f"folha_muda_{state}", LENS_ART) or _png("folha_muda", LENS_ART)
+    if img is not None:
+        return img
+    planta = plant_png(gen, "muda")
+    if planta is None:
+        return _leaf_code(state)
+    bb = planta.get_bounding_rect()
+    corte = planta.subsurface((bb.centerx - 40, bb.top - 8 if bb.top >= 8 else 0, 80, 80))
+    return pygame.transform.scale_by(corte, 2)
+
+
 def _leaf_code(state: str) -> pygame.Surface:
     """Folha de 7 folíolos serrilhados saindo de um pecíolo, com nervura central clara."""
     s = pygame.Surface(LENS_ART, pygame.SRCALPHA)

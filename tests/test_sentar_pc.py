@@ -92,7 +92,10 @@ def test_barra_slots_fixos_item_so_quando_tem():
     w = gs.world
     w.inv.seeds = {k: 0 for k in w.inv.seeds}
     w.inv.fert = w.inv.fert_premium = w.inv.terra = w.inv.super_solo = w.inv.prensado = 0
+    w.inv.tesoura = False
     assert ui.visible_tool_ids(w) == ["mao", "regador"]
+    w.inv.tesoura = True                                       # a tesoura aparece na barra, na tecla 9
+    assert ui.visible_tool_ids(w) == ["mao", "regador", "tesoura"] and ui.barra(w)[8] == "tesoura"
     gs.select_slot(7)                                           # 8: semente lenta, slot vazio
     assert gs.tool == "semente:lenta" and gs.tool_id == "mao"
     w.inv.seeds["lenta"] = 1

@@ -1,17 +1,20 @@
 """PC de tubo do quarto: liga, mostra a área de trabalho e abre o DarkChat (contatos e compradores), a Loja,
-a Vitrine, os Vídeos de cultivo e o Banco (a fatura do cartão).
+a Vitrine, o TuboVídeos (game/videos.py) e o Banco (a fatura do cartão).
 
 Tudo é desenhado numa "tela" 420x252 que depois ganha linhas de varredura e entra na moldura do monitor.
 """
 from __future__ import annotations
 
+import math
+import random
+
 import pygame
 
 from game import orders, pixfont, ui
-from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
+from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
-from game.economy import shop_items, buy, item_name, SHOP_CATS, SITE_CATS
-from game import atravessador, contatos, cure, divida, guia, momentos, patrimonio, roteiro, sons
+from game.economy import shop_items, buy, SHOP_CATS, SITE_CATS
+from game import atravessador, contatos, cure, divida, guia, momentos, patrimonio, roteiro, sons, videos
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -45,6 +48,7 @@ VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar 
     ("colher", "5. Colha com tesoura de poda e embale: 1 bud, 1 grama."),
 ]
 VIDEO_SECONDS = 3.0
+ENTREGA_TXT = f"Entrega em até {SHOP_DELIVERY_HOURS} h. Comprou de noite, chega às {DELIVERY_HOURS[0]}h da manhã."
 BOOT_LINES = ["TuboBIOS v1.3  (c) 1998", "Memória ... 640K OK", "Disquete ... nenhum",
               "Iniciando TuboOS 98", "Conectando na discada ... ok"]
 
@@ -138,6 +142,8 @@ class PCScene(Scene):
         self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou do contato)
         self.type_t = 0.0                        # relógio da digitação dos contatos (contatos.segundos)
         self.video_t = 0.0
+        self.video: str | None = None            # vídeo tocando (None = a lista do TuboVídeos)
+        self.puffs: list[list[float]] = []       # fumaça do baseado, subindo na frente do monitor
         self.cat = SHOP_CATS[0][0]              # aba da Loja
         self.tab_rects: list[pygame.Rect] = []
         self.loja_topo = 0              # Texto grande: 1º item visível da Loja
@@ -211,7 +217,7 @@ class PCScene(Scene):
         if self.app == "banco":
             return self.bank_rows()
         if self.app == "videos":
-            return [{"kind": "video"}]
+            return [{"kind": "video", "id": v.id, "v": v} for v in videos.lista(self.world)] if self.video is None else [{"kind": "tocando"}]
         if self.app == "genes":
             return shop_items(self.world, "genes")
         return shop_items(self.world, self.cat) if self.app == "loja" else []
@@ -306,6 +312,8 @@ class PCScene(Scene):
             self.game.pop()
         elif self.detail is not None:
             self.detail, self.sel = None, 0
+        elif self.app == "videos" and self.video is not None:
+            self.video, self.sel = None, 0
         else:
             self.app, self.msg = None, ""
 
@@ -315,7 +323,7 @@ class PCScene(Scene):
             if app == "desligar":
                 self.game.pop()
             else:
-                self.app, self.sel, self.msg = app, 0, ""
+                self.app, self.sel, self.msg, self.video = app, 0, "", None
             return
         items = self.items()
         if not items:
@@ -337,7 +345,12 @@ class PCScene(Scene):
                 return
             self.msg = divida.pay(w, it["valor"])
         elif self.app == "videos":
-            self.video_t = (int(self.video_t / VIDEO_SECONDS) + 1) * VIDEO_SECONDS   # E pula para a próxima parte
+            if self.video is None:
+                self.video, self.video_t, self.sel = it["id"], 0.0, 0
+            elif self.video == videos.CULTIVO:
+                self.video_t = (int(self.video_t / VIDEO_SECONDS) + 1) * VIDEO_SECONDS   # E pula para a próxima parte
+            else:
+                self.video_t = videos.POR_ID[self.video].segundos
             return
         elif it["kind"] == "contato":
             self.detail, self.sel, self.msg = it["cid"], 0, ""
@@ -392,9 +405,37 @@ class PCScene(Scene):
                     contatos.get(w, cid)["lido"] = len(contatos.get(w, cid)["chat"])
             roteiro.check(w)
         if self.app == "videos" and not self.booting():
-            self.video_t += dt
-            if self.video_t >= VIDEO_SECONDS * len(VIDEO) and not roteiro.has(w, "videos"):
-                roteiro.flag(w, "videos")
+            self._video_step(dt)
+        if roteiro.etapa(w) == "videos" and not self.booting():      # sexta à noite, ainda com o baseado na mão
+            if random.random() < dt * 4:
+                self.puffs.append([INTERNAL_W / 2 + random.uniform(-9, 9), INTERNAL_H - 6, 0.0,
+                                   random.uniform(2.6, 4.2), random.uniform(3, 6)])
+        for p in self.puffs:
+            p[2] += dt
+            p[1] -= 26 * dt
+            p[0] += math.sin(p[2] * 2 + p[4]) * 8 * dt
+        self.puffs = [p for p in self.puffs if p[2] < p[3]]
+
+    def _video_step(self, dt: float) -> None:
+        if self.video is None:
+            return
+        self.video_t += dt
+        cultivo = self.video == videos.CULTIVO
+        if self.video_t < (VIDEO_SECONDS * len(VIDEO) if cultivo else videos.POR_ID[self.video].segundos):
+            return
+        videos.viu(self.world, self.video)
+        self.video, self.sel = None, 0                   # volta para a lista: agora com o recomendado no topo
+        if cultivo and not roteiro.has(self.world, "videos"):
+            self.app = None
+            self.gs.pensar(videos.FALAS_IDEIA, on_done=self._teve_a_ideia)
+
+    def _teve_a_ideia(self) -> None:
+        """A cena das sementes entra ali mesmo, por cima do PC: a Loja só é pedida depois de ele decidir."""
+        from game.historia import HistoriaScene
+        w = self.world
+        roteiro.flag(w, "videos")
+        self.game.push(HistoriaScene(self.game, self.gs, roteiro.cartoes(w, "ideia"),
+                                     on_done=lambda: roteiro.cena_vista(w, "ideia")))
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:
@@ -419,10 +460,19 @@ class PCScene(Scene):
             obj = guia.atual(self.world)
             label = "Esperando: " if obj.espera else "Objetivo: "
             ui.text(hud, label + obj.texto, (INTERNAL_W // 2, 1), ui.GOLD, anchor="midtop")
+        for x, y, age, life, r in self.puffs:            # em blocos de pixel, abrindo e clareando até sumir
+            rr = int(r + age * 3.5) // 2 * 2
+            puff = pygame.Surface((rr * 2, rr * 2), pygame.SRCALPHA)
+            cor = (222, 222, 214, int(105 * (1 - age / life)))
+            pygame.draw.rect(puff, cor, (0, rr // 2, rr * 2, rr))
+            pygame.draw.rect(puff, cor, (rr // 2, 0, rr, rr * 2))
+            hud.blit(puff, (int(x) - rr, int(y) - rr))
 
     # ---------- guia: destaca no PC o que o objetivo pede ----------
     def _wanted(self, it: dict, obj, first_ok: list) -> bool:
         kind = it.get("kind")
+        if kind == "video":
+            return it["id"] == videos.CULTIVO
         if self.app == "loja":
             return it.get("id") in obj.itens
         if self.app == "vitrine":
@@ -469,11 +519,16 @@ class PCScene(Scene):
         if int(self.t * 4) % 2:
             pygame.draw.rect(s, PHOSPHOR, (10, 12 + min(n, len(BOOT_LINES)) * 13, 6, 8))
 
+    _fundo: pygame.Surface | None = None
+
     def _draw_desktop(self, s) -> None:
-        s.fill(DESK_BG)
-        for y in range(0, SCREEN_H, 2):
-            for x in range((y // 2) % 2, SCREEN_W, 4):
-                s.set_at((x, y), DESK_BG2)
+        if self._fundo is None:                            # o pontilhado é sempre igual: desenha uma vez só
+            self._fundo = pygame.Surface((SCREEN_W, SCREEN_H))
+            self._fundo.fill(DESK_BG)
+            for y in range(0, SCREEN_H, 2):
+                for x in range((y // 2) % 2, SCREEN_W, 4):
+                    self._fundo.set_at((x, y), DESK_BG2)
+        s.blit(self._fundo, (0, 0))
         _ink(s, "TuboOS 98", (SCREEN_W - 8, SCREEN_H - 32), C("#2b8a83"), "bottomright", 2)
         self.icon_rects = []
         for i, (app, label, ic) in enumerate(self.apps()):
@@ -518,7 +573,7 @@ class PCScene(Scene):
         if self.app == "papo" and self.detail is not None:
             o = self.world.market.get(self.detail)
             return f"DarkChat · {o.buyer}" if o else "DarkChat"
-        return {"papo": "DarkChat", "loja": "Correio Verde", "genes": "Sementeca", "vitrine": "Vitrine", "videos": "Vídeos",
+        return {"papo": "DarkChat", "loja": "Correio Verde", "genes": "Sementeca", "vitrine": "Vitrine", "videos": "TuboVídeos",
                 "banco": "Banco Popular"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
@@ -545,7 +600,7 @@ class PCScene(Scene):
         elif self.app == "vitrine":
             self._draw_vitrine(s, body)
         elif self.app == "videos":
-            self._draw_video(s, body)
+            (self._draw_feed if self.video is None else self._draw_video)(s, body)
         elif self.app == "banco":
             self._draw_banco(s, body)
         else:
@@ -558,11 +613,11 @@ class PCScene(Scene):
         if self.app == "vitrine":
             return "E: anunciar / tirar · só pedem o que está anunciado"
         if self.app == "videos":
-            return "E: pular para a próxima parte"
+            return "E: assistir" if self.video is None else "E: pular · Esc: voltar aos vídeos"
         if self.app == "banco":
             return "E: pagar · a fatura sobe 10% por dia"
         if self.app in ("loja", "genes"):
-            return f"E: comprar · o Antonio entrega em {SHOP_DELIVERY_HOURS} h"
+            return "E: comprar" if ui.TEXTO == 1 else ENTREGA_TXT
         if self.detail is not None:
             items = self.items()
             if not items:
@@ -820,13 +875,6 @@ class PCScene(Scene):
         if 0 <= self.sel < len(items):
             for j, ln in enumerate(_wrap(items[self.sel]["desc"], (body.w - 28) // 2)[:2]):
                 _ink(s, ln, (body.x + 6, y + 2 + j * 19), INK, scale=2)
-        dels = sorted(self.world.market.deliveries, key=lambda d: d["arrive"])
-        if dels:                                                       # no lugar da dica das abas
-            txt = f"Chega {dels[0]['arrive'] % 24:02d}h: {item_name(dels[0]['item'])}"
-            mais = f" +{len(dels) - 1}" if len(dels) > 1 else ""
-            r = pygame.Rect(self.tab_rects[-1].right + 4, body.y + 2, body.right - self.tab_rects[-1].right - 6, 16)
-            pygame.draw.rect(s, s.get_at((body.right - 3, body.y + 10)), r)
-            _ink(s, txt + mais, (body.right - 6, body.y + 5), INK, "topright")
 
     def _draw_loja(self, s, body) -> None:
         # abas
@@ -866,13 +914,10 @@ class PCScene(Scene):
             cara = it["preco"] > self.world.inv.money
             pc = (C("#ffb0a0") if sel else RED) if cara else fg
             _ink(s, f"$ {it['preco']:.0f}", (row.right - 4, row.y + 6), pc, "topright")
-        dels = sorted(self.world.market.deliveries, key=lambda d: d["arrive"])
-        if dels:
-            y = body.bottom - 13
+        y = body.bottom - 13                             # uma regra só para tudo, em vez da lista do que vem (Ronan, 21/12)
+        if not self.rows or self.rows[-1].bottom < y - 3:
             pygame.draw.line(s, WIN_LO, (body.x + 4, y - 3), (body.right - 5, y - 3))
-            txt = " · ".join(f"{item_name(d['item'])} {d['arrive'] % 24:02d}h" for d in dels[:3])
-            more = f" +{len(dels) - 3}" if len(dels) > 3 else ""
-            _ink(s, f"A caminho: {txt}{more}", (body.x + 6, y), MUTED)
+            _ink(s, ENTREGA_TXT, (body.x + 6, y), MUTED)
 
     def _draw_vitrine(self, s, body) -> None:
         _ink(s, "O DarkChat só pede o que estiver anunciado aqui.",
@@ -898,9 +943,38 @@ class PCScene(Scene):
             _ink(s, tag, (row.right - 6, row.y + 6), (C("#9ff09a") if sel else GREEN) if it["on"]
                  else (C("#c8c8e8") if sel else MUTED), "topright")
 
+    def _draw_feed(self, s, body) -> None:
+        """TuboVídeos: a lista, com miniatura. O recomendado aparece no topo depois da primeira bobagem."""
+        items, h = self.items(), 44
+        self.rows = []
+        for i, it in enumerate(items):
+            v, row = it["v"], self._row(s, body, i, h, body.y + 3)
+            self.rows.append(row)
+            sel = i == self.sel
+            mini = pygame.Rect(row.x + 4, row.y + 3, 66, 37)
+            if v.id == videos.CULTIVO:
+                videos.desenhar(s, mini, v.id, 0.0)
+            else:
+                videos.desenhar(s, mini, v.id, self.t % 3 if sel else 1.0)
+            pygame.draw.rect(s, C("#1e1c18"), mini, 1)
+            _ink(s, v.titulo, (mini.right + 8, row.y + 8), C("#ffffff") if sel else INK)
+            _ink(s, v.canal, (mini.right + 8, row.y + 22), C("#c8c8e8") if sel else MUTED)
+            if v.id in videos.vistos(self.world):
+                _ink(s, "visto", (row.right - 6, row.y + 8), C("#c8c8e8") if sel else MUTED, "topright")
+
     def _draw_video(self, s, body) -> None:
-        """Vídeo de cultivo: os quadros de assets/video/cultivo (se existirem) ou o provisório desenhado aqui."""
+        """O vídeo tocando. O de cultivo usa os quadros de assets/video/cultivo (se existirem) ou o provisório daqui."""
         self.rows = [pygame.Rect(body.x, body.y, body.w, body.h)]
+        if self.video != videos.CULTIVO:
+            v = videos.POR_ID[self.video]
+            tela = pygame.Rect(body.x + 4, body.y + 4, body.w - 8, body.h - 30)
+            videos.desenhar(s, tela, v.id, self.video_t)
+            bar = pygame.Rect(tela.x, tela.bottom + 3, tela.w, 4)
+            pygame.draw.rect(s, C("#b9b3a5"), bar)
+            pygame.draw.rect(s, C("#c0392b"), (bar.x, bar.y, int(bar.w * min(1.0, self.video_t / v.segundos)), bar.h))
+            _ink(s, f"({v.pensa})" if self.video_t > v.segundos * 0.45 else v.titulo, (body.centerx, bar.bottom + 4),
+                 INK, "midtop")
+            return
         n = min(int(self.video_t / VIDEO_SECONDS), len(VIDEO) - 1)
         part, legenda = VIDEO[n]
         tela = pygame.Rect(body.x + 4, body.y + 4, body.w - 8, body.h - 30)

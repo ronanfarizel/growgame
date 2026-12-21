@@ -377,8 +377,9 @@ def toggle_ad(world, genetic: str, tier: int) -> str:
 
 
 def vitrine_open(world) -> bool:
-    """O app aparece no PC depois da primeira colheita."""
-    return world.stats.get("colheitas", 0) > 0
+    """O app aparece no PC depois da primeira colheita; na história, só no dia 3 (no dia 2 quem compra é o Atravessador)."""
+    from game import roteiro
+    return world.stats.get("colheitas", 0) > 0 and (roteiro.livre(world) or roteiro.has(world, "demissao"))
 
 
 def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = None,

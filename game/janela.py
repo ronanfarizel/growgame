@@ -5,7 +5,8 @@ Arte, na ordem de preferência:
    da hora (fundindo com o horário vizinho) e a cortina balançando por código em 12 quadros;
 2. inspecao/janela_00..11.png (12 quadros prontos da cortina; janela_noite_* de noite);
 3. a janela desenhada por código.
-Q, Esc, E ou clique = voltar. O tempo fica parado.
+A janela fica no centro. Depois das falas a caixa some e dá para ficar olhando o quanto quiser (pássaros de dia, um avião
+de noite); Q, Esc, E ou clique = voltar. O tempo fica parado.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from game.hudart import frame, keycap, CREAM
 C = pygame.Color
 FRAMES = 12
 FPS = 6                          # 12 quadros a 6 por segundo: a cortina vai e volta em 2 s
-SCREEN_H = 720                   # a arte enche a altura da tela, encostada à esquerda
+SCREEN_H = 720                   # a arte enche a altura da tela, no centro
 WIN = pygame.Rect(180, 40, 640, 480)     # vão da janela (de onde sai o feixe de sol; e a janela provisória)
 
 
@@ -42,7 +43,9 @@ def load_frames(night: bool = False) -> list[pygame.Surface]:
 # Horários da arte e a hora (do dia) em que cada um vale inteiro; entre dois, a cena funde.
 HOURS = [("madrugada", 2.5), ("amanhecer", 6.0), ("manha", 8.5), ("meio_dia", 12.0), ("tarde", 15.5),
          ("por_do_sol", 18.0), ("anoitecer", 20.0), ("noite", 22.5)]
-ART_X = 40                       # onde a arte de horário fica na tela (x)
+CEU = pygame.Rect(178, 96, 336, 210)     # o céu livre entre a cortina e a folha aberta (px da tela, a partir da arte)
+PASSA_S, PASSA_CADA = 11.0, 19.0         # quanto um pássaro ou avião leva para cruzar o céu, e de quanto em quanto tempo
+SAIR_DEPOIS = 0.8                        # quem está apertando E nas falas não sai da janela sem querer
 SWAY_PX, TIE_F = 7, 0.5          # balanço máximo da ponta da cortina (px na tela) e altura da abraçadeira
 
 
@@ -62,26 +65,21 @@ def _hora(name: str, part: str = "") -> pygame.Surface | None:
 
 
 def load_hour(minutes: float) -> tuple[pygame.Surface, pygame.Surface] | None:
-    """Cena e cortina da hora, já fundidas com o horário vizinho. None se a arte não estiver completa."""
+    """Cena e cortina da hora. None se a arte não estiver completa. Vale a pintura do horário mais perto, sempre
+    nítida; só o tom caminha para o do vizinho (fundir as duas pinturas deixava a vista turva)."""
     if any(_hora(n) is None or _hora(n, "_cortina") is None for n, _ in HOURS):
         return None
     a, b, wb = hour_mix(minutes / 60)
-    out = []
-    for part in ("", "_cortina"):
-        img = _hora(a, part).convert_alpha()
-        if wb > 0.01:
-            top = _hora(b, part).convert_alpha()
-            top.set_alpha(round(255 * wb))
-            if part:                                   # cortina: funde só a cor, sem somar transparência
-                base = img.copy()
-                base.blit(top, (0, 0))
-                mask = pygame.mask.from_surface(img, 1)
-                img = mask.to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0))
-                img.blit(base, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-            else:
-                img.blit(top, (0, 0))
-        out.append(img)
-    return out[0], out[1]
+    perto, outro, peso = (a, b, wb) if wb < 0.5 else (b, a, 1 - wb)
+    cena, cortina = _hora(perto).convert_alpha(), _hora(perto, "_cortina").convert_alpha()
+    de, para = pygame.transform.average_color(cena)[:3], pygame.transform.average_color(_hora(outro).convert_alpha())[:3]
+    tom = [d + (p - d) * peso * 0.6 for d, p in zip(de, para)]
+    escurece = [min(255, round(255 * t / max(1, d))) for t, d in zip(tom, de)]
+    clareia = [max(0, round(t - d)) for t, d in zip(tom, de)]
+    for img in (cena, cortina):
+        img.fill(escurece, special_flags=pygame.BLEND_RGB_MULT)
+        img.fill(clareia, special_flags=pygame.BLEND_RGB_ADD)
+    return cena, cortina
 
 
 def sway_curtain(layer: pygame.Surface) -> list[pygame.Surface]:
@@ -116,6 +114,8 @@ class WindowScene:
         self.minutos = game_scene.world.clock.minutes if minutos is None else minutos     # hora da vista
         self.t = 0.0
         self.falas, self.fala_i, self.on_done, self.fumaca = list(falas or []), 0, on_done, fumaca
+        self.livre_t = 0.0 if self.falas else SAIR_DEPOIS       # segundos desde que a caixa de fala sumiu
+        self.art_x = 0
         self.puffs: list[list[float]] = []
         self.bg = pygame.transform.scale_by(art.background(), 2)
         self.scene_img: pygame.Surface | None = None
@@ -126,49 +126,55 @@ class WindowScene:
             plate, layer = (pygame.transform.scale_by(i, SCREEN_H / i.get_height()) for i in hour)
             self.scene_img = plate
             self.curtain = sway_curtain(layer)
-            self.bg = self._wall_from(hour[0], ART_X)
+            self.art_x = (INTERNAL_W * 2 - plate.get_width()) // 2
+            self.bg = self._wall_from(hour[0], self.art_x)
         else:
             raw = load_frames(sun_strength(self.minutos) <= 0)
             self.frames = [pygame.transform.scale_by(f, SCREEN_H / f.get_height()) for f in raw]
             if self.frames:
-                self.bg = self._wall_from(raw[0])
+                self.art_x = (INTERNAL_W * 2 - self.frames[0].get_width()) // 2
+                self.bg = self._wall_from(raw[0], self.art_x)
 
-    def _wall_from(self, art_frame: pygame.Surface, x_art: int = 0) -> pygame.Surface:
-        """Fundo à direita da arte: a cor da parede da borda, linha a linha, com mediana vertical larga (some
-        o varão e o peitoril que encostam na borda) e um leve escurecer para longe da janela."""
+    def _wall_from(self, art_frame: pygame.Surface, x_art: int) -> pygame.Surface:
+        """Parede dos dois lados da arte: sai da cor da borda e se acalma num tom só, escurecendo para os cantos."""
         w, h = art_frame.get_size()
         k = SCREEN_H / h
-        col = [art_frame.get_at((w - 3, y)) for y in range(h)]
-        half = max(8, h // 6)
-        rows = []
-        for y in range(h):
-            win = sorted(col[max(0, y - half):y + half + 1], key=lambda c: c.r + c.g + c.b)
-            rows.append(win[len(win) // 2])
-        lcol = [art_frame.get_at((2, y)) for y in range(h)]
-        lrows = []
-        for y in range(h):
-            win = sorted(lcol[max(0, y - half):y + half + 1], key=lambda c: c.r + c.g + c.b)
-            lrows.append(win[len(win) // 2])
         out = pygame.Surface((INTERNAL_W * 2, SCREEN_H))
-        x0 = x_art + round(w * k) - 2
-        for y in range(SCREEN_H):
-            c = rows[min(h - 1, int(y / k))]
-            pygame.draw.line(out, c, (x0, y), (out.get_width(), y))
-            if x_art > 0:
-                pygame.draw.line(out, lrows[min(h - 1, int(y / k))], (0, y), (x_art + 2, y))
-        shade = pygame.Surface((out.get_width() - x0, SCREEN_H), pygame.SRCALPHA)
-        for x in range(shade.get_width()):
-            pygame.draw.line(shade, (0, 0, 0, min(70, x // 6)), (x, 0), (x, SCREEN_H))
-        out.blit(shade, (x0, 0))
+        half = max(8, h // 6)
+        x_dir = x_art + round(w * k) - 2
+        for coluna, x0, passo in ((2, x_art + 1, -1), (w - 3, x_dir, 1)):
+            col = [art_frame.get_at((coluna, y))[:3] for y in range(h)]
+            borda = []                                       # mediana vertical: some o varão e o peitoril da borda
+            for y in range(h):
+                win = sorted(col[max(0, y - half):y + half + 1], key=sum)
+                borda.append(win[len(win) // 2])
+            tira = pygame.Surface((1, h))
+            for y, c in enumerate(borda):
+                tira.set_at((0, y), c)
+            lisa = pygame.transform.smoothscale(pygame.transform.smoothscale(tira, (1, 3)), (1, SCREEN_H))
+            tira = pygame.transform.smoothscale(tira, (1, SCREEN_H))
+            largura = x0 + 1 if passo < 0 else out.get_width() - x0
+            for d in range(largura):
+                x = x0 + passo * d
+                out.blit(tira, (x, 0))
+                lisa.set_alpha(min(255, d * 3))
+                out.blit(lisa, (x, 0))
+                f = 255 - min(70, d // 4)
+                out.fill((f, f, f), (x, 0, 1, SCREEN_H), special_flags=pygame.BLEND_RGB_MULT)
         return out
 
     def handle(self, ev) -> None:
         if (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE)) \
                 or (ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1):
-            if self.falas and self.fala_i < len(self.falas) - 1 and getattr(ev, "key", None) != pygame.K_ESCAPE:
-                self.fala_i += 1
+            sair = getattr(ev, "key", None) in (pygame.K_ESCAPE, pygame.K_q)
+            if self.falando() and not sair:
+                self.fala_i += 1                          # depois da última, a caixa some e ele fica olhando
                 return
-            self.close()
+            if sair or self.livre_t >= SAIR_DEPOIS:
+                self.close()
+
+    def falando(self) -> bool:
+        return self.fala_i < len(self.falas)
 
     def close(self) -> None:
         self.game.pop()
@@ -177,10 +183,12 @@ class WindowScene:
 
     def update(self, dt: float) -> None:
         self.t += dt
+        if not self.falando():
+            self.livre_t += dt
         if self.fumaca:                                  # fumaça saindo pela janela (o baseado na mão)
             import random
             if random.random() < dt * 5:
-                self.puffs.append([INTERNAL_W * 2 * 0.62 + random.uniform(-20, 20), INTERNAL_H * 2 * 0.86,
+                self.puffs.append([INTERNAL_W + random.uniform(-20, 20), INTERNAL_H * 2 * 0.90,
                                    0.0, random.uniform(2.5, 4.0), random.uniform(6, 12)])
             for p in self.puffs:
                 p[2] += dt
@@ -203,13 +211,14 @@ class WindowScene:
         surf.blit(self.bg, (0, 0))
         k = sun_strength(self.minutos)
         if self.scene_img is not None:                              # a arte já tem a luz da hora
-            surf.blit(self.scene_img, (ART_X, 0))
-            surf.blit(self.curtain[int(self.t * FPS) % FRAMES], (ART_X, 0))
+            surf.blit(self.scene_img, (self.art_x, 0))
+            self._draw_passando(surf, k > 0)
+            surf.blit(self.curtain[int(self.t * FPS) % FRAMES], (self.art_x, 0))
             self._draw_hud(hud, k)
             return
         if self.frames:
             img = self.frames[int(self.t * FPS) % FRAMES]
-            surf.blit(img, (0, 0))
+            surf.blit(img, (self.art_x, 0))
         else:
             self._draw_code(surf, k)
         if k > 0:                                                   # o sol entrando no quarto
@@ -219,6 +228,31 @@ class WindowScene:
                                  (WIN.right + 160, INTERNAL_H * 2), (WIN.x + 260, INTERNAL_H * 2)])
             surf.blit(beam, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         self._draw_hud(hud, k)
+
+    def _draw_passando(self, surf, dia: bool) -> None:
+        """De tempos em tempos algo cruza o céu: três pássaros de dia, um avião piscando de noite."""
+        p = ((self.t + PASSA_CADA - 3.0) % PASSA_CADA) / PASSA_S       # o primeiro aparece aos 3 s
+        if p >= 1:
+            return
+        volta = int((self.t + PASSA_CADA - 3.0) // PASSA_CADA)
+        ceu = CEU.move(self.art_x, 0)
+        surf.set_clip(ceu)
+        x = ceu.x + p * (ceu.w + 90) - 45
+        y = ceu.y + 40 + (volta * 53) % 80 - p * 24
+        if dia:
+            for i, (dx, dy) in enumerate(((0, 0), (-22, 9), (-27, -11))):
+                asa = int((self.t * 5 + i * 0.7) % 2)            # asas para cima e para baixo
+                cx, cy = int(x + dx) // 2 * 2, int(y + dy) // 2 * 2
+                for ox, oy in ((-4, -2), (-2, 0), (0, 0), (2, 0), (4, -2)) if asa else ((-4, 2), (-2, 0), (0, 0), (2, 0), (4, 2)):
+                    surf.fill(C("#3a4450"), (cx + ox, cy + oy, 2, 2))
+        else:
+            cx, cy = int(x) // 2 * 2, int(y) // 2 * 2
+            surf.fill(C("#8f98b0"), (cx - 2, cy, 6, 2))
+            if self.t % 1.2 < 0.18:
+                surf.fill(C("#ffffff"), (cx + 4, cy - 2, 4, 4))
+            if (self.t + 0.6) % 1.2 < 0.18:
+                surf.fill(C("#ff5a4a"), (cx - 4, cy, 4, 4))
+        surf.set_clip(None)
 
     def _draw_code(self, surf, k: float) -> None:
         """Janela provisória: céu, duas folhas de vidro, peitoril e a cortina vinho balançando."""
@@ -272,12 +306,12 @@ class WindowScene:
 
     def _draw_hud(self, hud, k: float) -> None:
         """Só a vista: a hora se vê no céu. Sem painel de explicação (Ronan, 21/12)."""
-        if self.falas:                                          # pensamento do Ronnie na janela
-            fala = self.falas[min(self.fala_i, len(self.falas) - 1)]
+        if self.falando():                                      # pensamento do Ronnie na janela
+            fala = self.falas[self.fala_i]
             from game.historia import _wrap
             linhas = _wrap(fala, INTERNAL_W - 350)                # sem passar por cima da tecla E
             fh = max(44, 20 + 13 * len(linhas))
-            fr = pygame.Rect(24, INTERNAL_H - 34 - fh, INTERNAL_W - 300, fh)
+            fr = pygame.Rect(150, INTERNAL_H - 24 - fh, INTERNAL_W - 300, fh)
             hud.blit(frame("placa", fr.w, fr.h), fr)
             for i, linha in enumerate(linhas):
                 ui.text(hud, linha, (fr.x + 12, fr.y + 10 + 13 * i), CREAM)

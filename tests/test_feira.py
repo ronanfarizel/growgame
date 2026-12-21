@@ -172,12 +172,17 @@ def test_vitrine_so_depois_de_colher():
     assert not orders.vitrine_open(w)
     w.stats["colheitas"] = 1
     assert orders.vitrine_open(w)
+    from game import roteiro                                 # na história só no dia 3: antes confundia com o Atravessador
+    w.roteiro = roteiro.new_state()
+    assert not orders.vitrine_open(w)
+    roteiro.flag(w, "demissao")
+    assert orders.vitrine_open(w)
 
 
 def test_loja_entrega_em_4_horas_e_o_antonio_bate():
     w = _world()
     msg = buy(w, "ziplock")
-    assert "entrega às 12:00" in msg and w.inv.ziplock == 5
+    assert "chega às 12:00" in msg and w.inv.ziplock == 5
     _pass_hours(w, SHOP_DELIVERY_HOURS - 1)
     assert w.inv.ziplock == 5
     w.update(HORA, speed=1)

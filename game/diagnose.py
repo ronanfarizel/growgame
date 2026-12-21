@@ -57,7 +57,7 @@ def advice(p: Plant) -> str:
     if leaf == "morta":
         return "Tire a planta do vaso com a mão."
     if p.harvestable:
-        return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: efeito pesado, a Dona Marta gosta. Colha."
+        return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: o efeito fica mais pesado. Colha."
     tips = {"encharcada": "Pare de regar até secar.", "queimada": "Pare o adubo por um tempo.",
             "sede": "Regue agora.", "fome": "Adube agora."}
     if leaf in tips:

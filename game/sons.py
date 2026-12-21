@@ -45,7 +45,8 @@ def _wave(kind: str, phase: float, rnd: random.Random) -> float:
 
 # nota: (frequência inicial, frequência final, segundos, forma, volume, decaimento); freq 0 = pausa
 SONS = {
-    "porta": [(95, 70, 0.09, "sen", 1.0, 30), (0, 0, 0.13, "sen", 0, 0), (95, 70, 0.09, "sen", 1.0, 30)],
+    # uma batida de nó de dedo na madeira: estalo seco + corpo médio (grave puro some em caixa de notebook)
+    "porta": [(0, 0, 0.007, "ruido", 1.0, 20), (430, 230, 0.05, "tri", 1.0, 34), (190, 120, 0.09, "sen", 0.8, 28)],
     "trinco": [(0, 0, 0.03, "ruido", 0.5, 50), (0, 0, 0.08, "sen", 0, 0), (140, 90, 0.10, "sen", 0.6, 20)],
     "mochila": [(90, 50, 0.16, "sen", 0.9, 16), (0, 0, 0.10, "ruido", 0.3, 30)],
     "rega": [(0, 0, 0.55, "ruido", 0.35, 4)],

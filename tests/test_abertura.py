@@ -296,11 +296,10 @@ def test_inspecionar_o_prensado_com_ou_sem_prensado(jogo, monkeypatch, pedacos):
         gs.player.x, gs.player.y = DESK_POS[0] + 1.5, DESK_POS[1] + 0.5     # do lado da escrivaninha
     m = roteiro.missao(w)
     assert m.alvo == ("mesa" if not pedacos else "prensado") and ("escrivaninha" in m.texto) == (not pedacos)
-    assert gs.options()[0] == "olhar_prensado"
-    gs.pick, gs.mouse_tile = "olhar_prensado", None
-    jogo.draw()                                          # a dica "Olhar o ..." aparece sem erro
-    gs.act()
-    assert roteiro.has(w, "insp_prensado") and "olhar_prensado" not in gs.options()
+    assert gs.para_olhar() == "prensado"
+    jogo.draw()                                          # a dica [Q] inspecionar aparece sem erro
+    gs.inspect()
+    assert roteiro.has(w, "insp_prensado") and gs.para_olhar() is None
     if not pedacos:
         assert w.inv.prensado == 0
 

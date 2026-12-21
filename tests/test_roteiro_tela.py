@@ -10,7 +10,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
-from game import contatos, roteiro  # noqa: E402
+from game import contatos, guia, roteiro  # noqa: E402
 from game.config import BED_TILES, SMOKE_SECONDS  # noqa: E402
 from game.economy import buy  # noqa: E402
 
@@ -110,7 +110,16 @@ def test_dias_0_a_3_pela_tela():
     assert "WindowScene" in j.vistos
     j.quarto()
     s = j.pc("videos")
-    j.ate(lambda: roteiro.etapa(w) == "cartao0", 40, apertar=False)
+    assert "distrair" in guia.atual(w).texto and [i["id"] for i in s.items()] == ["gato", "piscina", "chuva"]
+    j.quadro([E])                                                 # escolhe uma bobagem
+    assert s.video == "gato"
+    j.ate(lambda: s.video is None, 20, apertar=False)
+    assert s.items()[0]["id"] == "cultivo" and s.puffs            # o site recomenda; e ele segue fumando
+    j.quadro([E])
+    j.ate(lambda: j.g.scenes[-1] is not s, 30, apertar=False)      # "Uau. Peraí..."
+    assert not roteiro.has(w, "videos")                           # a Loja só é pedida depois da ideia
+    j.ate(lambda: roteiro.has(w, "ideia"), 60)
+    assert roteiro.etapa(w) == "cartao0" and j.g.scenes[-1] is s
     s.app = "loja"
     buy(w, "vaso")
     buy(w, "terra")
@@ -140,8 +149,11 @@ def test_dias_0_a_3_pela_tela():
     # ---- dia 2
     j.ate(lambda: roteiro.has(w, "antonio_d2"), 300)
     j.quarto()
+    j.usa((pot.col, pot.row), "mao")                              # a 1ª vez abre a lupa: "Âmbar. Esse é o ponto."
+    assert roteiro.has(w, "ponto1") and w.inv.harvest_grams() == 0
     j.usa((pot.col, pot.row), "mao")
-    assert w.inv.harvest_grams() == 10
+    assert w.inv.harvest_grams() == 10 and j.gs.tool == "tesoura"
+    j.ate(lambda: w.stats.get("saco") == "cheio", 20)             # ele ensaca sozinho no saco do tijolinho
     s = j.pc("papo", "atravessador")
     j.manda(s, "atravessador")
     j.fecha_pc()

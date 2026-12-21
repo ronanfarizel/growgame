@@ -332,7 +332,10 @@ DIAS = ["Sexta", "Sábado", "Domingo", "Segunda", "Terça", "Quarta", "Quinta"]
 
 
 def bom_dia(world) -> str:
-    """O que aparece ao acordar: "Domingo, 8h"."""
+    """O que aparece ao acordar: "Domingo, 8h". No dia da demissão, a madrugada de quem vai pegar ônibus."""
+    from game import roteiro
+    if roteiro.etapa(world) == "demissao":
+        return "Segunda, 4h50"
     return f"{DIAS[world.clock.dia % 7]}, {world.clock.hour}h"
 
 

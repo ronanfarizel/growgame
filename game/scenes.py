@@ -48,7 +48,8 @@ class GameScene(Scene):
         self.bg, self.bg_origin = procedural.room_background()
         self.bg_night = procedural.room_background(night=True)[0]      # a janela com céu de noite
         self.door_imgs = procedural.door_frames()     # porta fechada → aberta ([] sem a arte)
-        self.door: list | None = None                 # [fase ("abrindo"|"aberta"|"fechando"), segundos, encontro]
+        self.door: list | None = None                 # [fase ("batendo"|"abrindo"|"aberta"|"fechando"), segundos, encontro]
+        self.ele_abriu = False                        # foi o Ronnie que quis ir até a porta: ninguém bateu
         self.pot_img = procedural.pot()
         self.pot_empty = procedural.pot_empty(self.pot_img)
         self.bed_img = procedural.bed()
@@ -119,7 +120,14 @@ class GameScene(Scene):
     @property
     def speed(self) -> int:
         ocupado = self.door is not None or self.busy()         # porta abrindo ou gesto: tempo normal
-        return max(SPEEDS[self.speed_i], 1 if ocupado else roteiro.acelera(self.world))
+        corre = 1 if ocupado else roteiro.acelera(self.world)
+        if corre > roteiro.RITMO_LIVRE and self.segurando_t():
+            corre *= roteiro.ACELERA_T
+        return max(SPEEDS[self.speed_i], corre)
+
+    @staticmethod
+    def segurando_t() -> bool:
+        return bool(pygame.key.get_pressed()[pygame.K_t])
 
     AVISO_VELHO = 6.0        # segundos que um aviso espera na fila antes de perder a graça
 
@@ -160,9 +168,27 @@ class GameScene(Scene):
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
         if self.near_door() and momentos.na_porta(self.world) and not self.world.pending_encounter:
             marta = ["abrir_porta"] + marta
-        olhar = ["olhar_prensado"] if roteiro.pode_inspecionar(self.world, "prensado") and (
-            smoke or (self.world.inv.prensado <= 0 and DESK_POS in tiles)) else []
-        return olhar + (["fumar"] if smoke else []) + marta + pack + tiles
+        return (["fumar"] if smoke else []) + marta + pack + tiles
+
+    MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
+
+    def opcoes_da_mesa(self) -> list[tuple]:
+        """[(opção, texto)] na escrivaninha quando o alvo é ela: embalar, óleo ou o PC. Vazia longe dela."""
+        if self.busy() or self.selected() not in (*self.MESA, DESK_POS):
+            return []
+        return [(o, "Ligar o PC" if o == DESK_POS else self.MESA[o]) for o in self.options()
+                if o == DESK_POS or o in self.MESA]
+
+    def para_olhar(self) -> str | None:
+        """O que o Q inspeciona daqui na missão do dia 2: "prensado" (na mão, ou o saco vazio na mesa) ou "cama"."""
+        p, w = self.player, self.world
+        perto = lambda t: p.dist_to_tile(*t) <= REACH
+        if roteiro.pode_inspecionar(w, "prensado") and (
+                self.tool_id == "prensado" if w.inv.prensado > 0 else perto(DESK_POS)):
+            return "prensado"
+        if roteiro.pode_inspecionar(w, "cama") and perto(BED_TILES[0]):
+            return "cama"
+        return None
 
     def selected(self):
         """O alvo atual: o tile sob o mouse (se der para usar), senão o escolhido na roda, senão o primeiro."""
@@ -207,6 +233,8 @@ class GameScene(Scene):
         return self.selected() == "fumar"
 
     def act(self) -> None:
+        if self.door is not None and self.door[0] in ("batendo", "abrindo"):   # alguém já está entrando
+            return
         if self.busy():
             return
         if self.smoke_aim():
@@ -215,14 +243,11 @@ class GameScene(Scene):
         if self.selected() == "marta":
             self.held.clear()
             roteiro.falar_marta(self.world)                # a porta abre e entra a conversa
+            self.ele_abriu = bool(self.world.pending_encounter)
             return
         if self.selected() == "abrir_porta":
             self.held.clear()
-            momentos.abrir_porta(self.world)
-            return
-        if self.selected() == "olhar_prensado":
-            self.held.clear()
-            self.pensar(roteiro.inspecionar(self.world, "prensado"))
+            self.ele_abriu = momentos.abrir_porta(self.world)
             return
         if self.selected() == "oleo":
             self.held.clear()
@@ -249,10 +274,6 @@ class GameScene(Scene):
         elif obj == "cama":
             self.held.clear()
             w = self.world
-            if roteiro.pode_inspecionar(w, "cama"):
-                falas = roteiro.inspecionar(w, "cama")
-                self.pensar(falas, img="cama_desarrumada")
-                return
             ok, why = roteiro.pode_dormir(w)
             if not ok:
                 self.float_at(why, cx, cy, 46)
@@ -265,10 +286,18 @@ class GameScene(Scene):
                 if self.world.clock.day == dia and self.world.clock.hour > 8:
                     self.say(msg)                              # não dormiu: diz por quê
                 noite.texto = momentos.bom_dia(self.world)
+                self.acordou_t = self.t
             noite = TransicaoScene(self.game, "Zzz...", acorda)
-            noite.SECONDS = 2.6                                # dá para ler o dia que nasceu
+            noite.SECONDS = 4.0 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)
         elif isinstance(obj, Pot):
+            pronta = obj.plant is not None and obj.plant.harvestable and self.world.inv.tesoura
+            if pronta and self.tool_id == "mao":
+                self.tool = "tesoura"                          # a mão pega a tesoura sozinha
+            if pronta and self.tool_id == "tesoura" and roteiro.etapa(self.world) == "colher2" \
+                    and not roteiro.has(self.world, "ponto1"):
+                self._olhar_planta(obj)                        # 1ª colheita: antes de cortar, vê o ponto na lupa
+                return
             msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
             sons.play(sons.for_message(msg))
@@ -277,6 +306,8 @@ class GameScene(Scene):
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
 
+    RESPIRO = 2.5                                     # segundos no quarto entre acordar e a cena da demissão
+    acordou_t = -99.0
     SIT_SECONDS = 0.45                                # sentado antes de a tela do PC abrir
     STAND_SECONDS = 0.35                              # ainda sentado depois de fechar o PC
 
@@ -317,6 +348,16 @@ class GameScene(Scene):
         """Anda a porta. True enquanto ela segura o jogo (abrindo antes da conversa)."""
         phase, t, enc = self.door
         last = len(self.door_imgs) - 1
+        if phase == "batendo":                           # TOC TOC, cada um com o seu som, e só depois a porta abre
+            from game.dialogo import KNOCK_SECONDS, TOCS
+            for quando in TOCS:
+                if t < quando <= t + dt:
+                    sons.play("porta")
+            self.door[1] = t + dt
+            if self.door[1] >= KNOCK_SECONDS:
+                self.door = ["abrindo", 0.0, enc]
+                sons.play("trinco")
+            return True
         if phase == "abrindo":
             t += dt
             if t >= self.DOOR_STEP * (last + 1.5):        # aberta e um respiro: começa a conversa
@@ -344,6 +385,8 @@ class GameScene(Scene):
         last = len(self.door_imgs) - 1
         if phase == "aberta":
             return last
+        if phase == "batendo":
+            return 0
         k = min(last, int(t / self.DOOR_STEP))
         return k if phase == "abrindo" else max(0, last - 1 - k)
 
@@ -366,15 +409,17 @@ class GameScene(Scene):
         if self.busy():
             return
         w = self.world
+        olhar = self.para_olhar()
+        if olhar is not None and not (self.near_window() and roteiro.pode_inspecionar(w, "janela")):
+            self.held.clear()
+            self.pensar(roteiro.inspecionar(w, olhar), img="cama_desarrumada" if olhar == "cama" else "_")
+            return
         if self.near_window():                    # encostado na janela: Q é a janela (o vaso se olha de outro lado)
             from game.janela import WindowScene
             self.held.clear()
             falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") \
                 else momentos.olhar_janela(w)
             self.game.push(WindowScene(self.game, self, falas))
-            return
-        if "olhar_prensado" in self.options():          # Q também serve (E é o caminho que o guia ensina)
-            self.pensar(roteiro.inspecionar(w, "prensado"))
             return
         t = self.target()
         obj = self.world.object_at(*t) if t else None
@@ -386,11 +431,18 @@ class GameScene(Scene):
         if obj is None:
             self.float_at("Chegue perto de uma planta ou da janela", self.player.x, self.player.y, 52)
             return
+        self._olhar_planta(obj)
+
+    def _olhar_planta(self, pot) -> None:
         from game.inspecao import InspectScene
+        w, depois = self.world, None
         self.held.clear()
-        if obj.plant.stage == "floracao":
+        if pot.plant.stage == "floracao":
             roteiro.flag(w, "lupa1")                       # o tutorial do dia 1 pede uma olhada na lupa
-        self.game.push(InspectScene(self.game, self, obj))
+        if pot.plant.harvestable and roteiro.etapa(w) == "colher2" and not roteiro.has(w, "ponto1"):
+            roteiro.flag(w, "ponto1")
+            depois = lambda: self.pensar(["Âmbar. Esse é o ponto. Agora é cortar."])
+        self.game.push(InspectScene(self.game, self, pot, depois))
 
     WINDOW_NEAR = 1.0                                 # até onde (em tiles, a partir da parede) dá para olhar a janela
     DOOR_NEAR = 1.2                                   # até onde dá para usar a porta (parede da esquerda)
@@ -412,8 +464,6 @@ class GameScene(Scene):
         if obj == "pc":
             return "Ligar o PC"
         if obj == "cama":
-            if roteiro.pode_inspecionar(self.world, "cama"):
-                return "Olhar a cama"
             return "Dormir" if roteiro.pode_dormir(self.world)[0] else "Cama"
         if not isinstance(obj, Pot):
             return ""
@@ -426,7 +476,11 @@ class GameScene(Scene):
             return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
         if pl is None:
             return "Adubar a terra" if tool == "adubo" else "Vaso vazio: escolha uma semente"
-        if tool == "mao":
+        if tool == "saco":
+            return "Saco grande: guarde pra colheita"
+        if tool == "tesoura" and not pl.alive:
+            return "Planta morta: use a mão"
+        if tool in ("mao", "tesoura"):
             if pl.harvestable:
                 return "Colher" if self.world.inv.tesoura else "Pronta: precisa de tesoura"
             return "Limpar vaso" if not pl.alive else "Ainda crescendo"
@@ -624,11 +678,11 @@ class GameScene(Scene):
             enc = encounters.build(self.world, self.world.pending_encounter)
             self.world.pending_encounter = None
             self.held.clear()
-            sons.play("porta")
-            if self.door_imgs:
-                self.door = ["abrindo", 0.0, enc]
-            else:
-                self._open_dialog(enc)
+            self.limpar_avisos()
+            self.door = ["abrindo" if self.ele_abriu else "batendo", 0.0, enc]
+            if self.ele_abriu:
+                sons.play("trinco")
+            self.ele_abriu = False
             return
         if self.chegada is not None:
             self.chegada.update(dt)
@@ -685,7 +739,18 @@ class GameScene(Scene):
         if nova:
             self.avisar(f"Missão nova: {nova[0]} · {nova[1]}", "missao")
             sons.play("meta")
+        if w.stats.get("saco") == "vazio" and w.inv.harvest_grams() > 0:      # 1ª colheita: ele ensaca sozinho
+            from game.historia import TransicaoScene
+
+            def ensaca() -> None:
+                w.stats["saco"] = "cheio"
+                self.say("Coube tudo no saco do tijolinho. Agora é chamar o Atravessador.")
+            self.held.clear()
+            self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca))
+            return True
         cid = roteiro.cena_atual(w)
+        if cid == "demissao" and self.t - self.acordou_t < self.RESPIRO:      # acorda, vê o quarto, e só então a cena
+            return False
         if cid:
             from game.historia import HistoriaScene
             self.held.clear()
@@ -787,7 +852,8 @@ class GameScene(Scene):
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
                      self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else "")
         if not obj.espera or obj.alvo:
-            pt = None if self.busy() else self.guide_point(obj)
+            na_mesa = obj.alvo in ("pc", "mesa") and len(self.opcoes_da_mesa()) > 1      # o menu da mesa já mostra
+            pt = None if self.busy() or na_mesa else self.guide_point(obj)
             if pt and not obj.espera:
                 ui.draw_guide_arrow(hud, pt[0], pt[1], self.t)
 
@@ -952,6 +1018,9 @@ class GameScene(Scene):
         if self.chegada is not None:
             self.chegada.draw(surf)                                 # a mochila voando até a cama
         self._draw_light(surf)
+        if self.door is not None and self.door[0] == "batendo":
+            from game.dialogo import draw_knock
+            draw_knock(hud, self.door[1])
         if self.chegada is not None:                                # cena: sem teclas, guia nem barra
             return
         # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
@@ -960,24 +1029,27 @@ class GameScene(Scene):
         ui.OCUPADO.clear()
         n_opts = len(self.options()) if not self.busy() else 0
         roda = (self.options().index(self.selected()) + 1, n_opts) if n_opts > 1 else None
-        if t and t in self._anchors:
+        mesa = self.opcoes_da_mesa()
+        if len(mesa) > 1:                             # na escrivaninha: as opções aparecem todas, a roda troca
+            ax, ay = self._anchors.get(DESK_POS, (0, 0))
+            ui.draw_opcoes(hud, [nome for _, nome in mesa], [o for o, _ in mesa].index(self.selected()), ax // A, ay // A - 4)
+        elif t and t in self._anchors:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
             if label:
                 bubble = any(b[1] == ax for b in self._bubbles)
                 obj = w.object_at(*t)
-                extra = (("Q", "janela") if self.near_window()
+                extra = (("Q", "inspecionar") if self.para_olhar() else ("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "abrir_porta", "embalar", "oleo", "olhar_prensado") and not self.busy():
+        elif self.selected() in ("marta", "abrir_porta", "embalar", "oleo") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar", "abrir_porta": "Abrir a porta", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)",
-                     "olhar_prensado": "Olhar o prensado" if w.inv.prensado > 0 else "Olhar o saco do prensado"}[
-                self.selected()]
+            label = {"marta": "Falar com a Dona Marta", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54, roda=roda)
+            ui.draw_prompt(hud, "Dichavar e fumar", px // A, py // A - 54, ("Q", "inspecionar") if self.para_olhar() else None,
+                           roda=roda)
         elif self.near_window() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")

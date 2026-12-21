@@ -32,8 +32,9 @@ def _ease(t: float) -> float:
 class InspectScene(Scene):
     overlay = False
 
-    def __init__(self, game, game_scene, pot) -> None:
+    def __init__(self, game, game_scene, pot, on_done=None) -> None:
         super().__init__(game)
+        self.on_done = on_done
         self.gs = game_scene
         self.pot = pot
         self.plant = pot.plant
@@ -63,7 +64,9 @@ class InspectScene(Scene):
         lupa = art.lupa()
         self.lens_c, self.lens_r = art.lens_geometry(lupa)
         self.mode = "bud" if self.bud_state else "folha"
+        self.novinha = p.stage in ("semente", "muda")          # plântula: ainda não tem folha de 7 pontas
         self.content = self._lens_content(art.bud(self.bud_state, gen) if self.bud_state
+                                          else art.muda(self.leaf_state, gen) if self.novinha
                                           else art.leaf(self.leaf_state, gen))
         self.lupa = pygame.transform.scale_by(lupa, LENS_SCALE)
         self.glare = None if art.lupa_has_glare() else \
@@ -88,10 +91,15 @@ class InspectScene(Scene):
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e):
-                self.game.pop()
+                self.close()
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             if not self.lens_rect.collidepoint(self.game.to_world(ev.pos)):
-                self.game.pop()
+                self.close()
+
+    def close(self) -> None:
+        self.game.pop()
+        if self.on_done:
+            self.on_done()
 
     def update(self, dt: float) -> None:
         self.t += dt
@@ -117,6 +125,8 @@ class InspectScene(Scene):
         bb = img.get_bounding_rect()
         if self.mode == "bud":
             return plant_rect.x + bb.centerx, plant_rect.y + bb.top + 30
+        if self.novinha:
+            return plant_rect.x + bb.centerx, plant_rect.y + bb.top + 12
         return plant_rect.x + bb.left + bb.w // 4, plant_rect.y + bb.top + bb.h // 2
 
     def draw(self, surf, hud) -> None:
@@ -167,10 +177,20 @@ class InspectScene(Scene):
         r = pygame.Rect(0, 0, 300, 92)
         r.bottomright = (INTERNAL_W - 10, INTERNAL_H - 26)
         hud.blit(frame("papel", r.w, r.h), r)
-        lens_name = "folha" if self.mode == "folha" else "flor"
+        lens_name = "flor" if self.mode == "bud" else "plântula" if self.novinha else "folha"
+        if self.mode == "bud":
+            self._regua(hud, r)
         ui.ink(hud, f"Na lupa: {lens_name}", (r.x + 12, r.y + 10), scale=1)
         text = diagnose.LEAF_TEXT[self.leaf_state] if self.mode == "folha" else diagnose.BUD_TEXT[self.bud_state]
-        for i, line in enumerate(_wrap(text, r.w - 24)):
+        sede = p.alive and p.thirsty
+        ui.ink(hud, "Água", (r.right - 104, r.y + 10), C("#a0402a") if sede else ui.INK_MUTED)
+        ui.bar(hud, r.right - 74, r.y + 12, 62, p.water, ui.level_color(p.water))
+        if sede:                                               # a gota em cima da planta, como no quarto
+            topo = self.plant_frames[0].get_bounding_rect().top
+            alto = PLANT_POS[1] - self.plant_frames[0].get_height() + topo
+            ui.draw_bubble(hud, "sede", PLANT_POS[0] // 2, max(66, alto // 2 - 2), self.t)
+            text = "Ela tá com sede: folhas caídas e sem brilho. " + (text if self.mode == "bud" else "")
+        for i, line in enumerate(_wrap(text, r.w - 24)[:4]):
             ui.ink(hud, line, (r.x + 12, r.y + 26 + i * 12), ui.INK_MUTED)
         ui.ink(hud, "Dica:", (r.x + 12, r.bottom - 22), C("#7a4a1a"))
         ui.ink(hud, diagnose.advice(p), (r.x + 46, r.bottom - 22), ui.GREEN_INK)
@@ -182,6 +202,20 @@ class InspectScene(Scene):
             x += k.get_width() + 3
             ui.text(hud, desc, (x + 2, y + 1), CREAM)
             x += ui.pixfont.width(desc) + 14
+
+
+    PONTOS = (("Transparente: cedo", ("cedo", "transparente"), "#d8f0f4"), ("Leitoso: quase", ("leitoso",), "#f6f2e6"),
+              ("Âmbar: colha!", ("ambar",), "#e3a046"))
+
+    def _regua(self, hud, painel) -> None:
+        """Os três pontos do tricoma em cima do painel, com o de agora aceso: ensina quando colher."""
+        hud.blit(frame("placa", painel.w, 24), (painel.x, painel.y - 27))
+        x = painel.x + 10
+        for nome, estados, cor in self.PONTOS:
+            aceso = self.bud_state in estados
+            pygame.draw.rect(hud, C(cor) if aceso else C("#6a5a46"), (x, painel.y - 19, 7, 7))
+            ui.text(hud, nome, (x + 11, painel.y - 21), C(cor) if aceso else C("#8f7f68"))
+            x += 11 + ui.pixfont.width(nome) + 9
 
 
 def _wrap(text: str, width: int) -> list[str]:

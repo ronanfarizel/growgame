@@ -20,7 +20,7 @@ from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
 SLOT = {"mao": 1, "regador": 2, "terra": 3, "adubo": 4, "prensado": 5,
-        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8}
+        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8, "tesoura": 9}
 
 
 def tecla(world, item: str) -> str:
@@ -109,8 +109,6 @@ def opcional(world) -> Objetivo | None:
         if m.tipo == "banco":
             return Objetivo("op_banco", m.convite, "pc", app="banco", itens=("chorar",))
         return Objetivo(f"op_{m.id}", m.convite, "porta")
-    if roteiro.pode_falar_marta(world) and world.stats.get("marta_cliente"):
-        return Objetivo("op_marta", "dê um pulo na Dona Marta (porta)", "porta")
     if momentos.vista(world) and not momentos.olhou_hoje(world) and not roteiro.pode_inspecionar(world, "janela"):
         return Objetivo("op_janela", "olhe a janela (Q)", "janela")
     return None
@@ -206,7 +204,7 @@ def _planta(world) -> Objetivo | None:
                 return Objetivo("tesoura", "A planta tá pronta: compre a tesoura de poda na Loja", "pc", app="loja",
                                 itens=("tesoura",))
             what = "passou do ponto" if pl.stage == "passou" else "tá pronta"
-            return Objetivo("colher", f"A planta {what}: tesoura (tecla {SLOT['mao']}) e E", ("vaso", i))
+            return Objetivo("colher", f"A planta {what}: tesoura (tecla {SLOT['tesoura']}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and pl.alive and pl.thirsty:
@@ -358,9 +356,6 @@ def _vender(world) -> Objetivo | None:
     if orders.vitrine_open(world) and fora:
         return Objetivo("vitrine", "Anuncie o embalado na Vitrine do PC: só assim chegam pedidos", "pc",
                         app="vitrine", itens=("produtos",))
-    from game import roteiro
-    if roteiro.pode_falar_marta(world) and not world.stats.get("marta_cliente"):
-        return Objetivo("marta", "A Dona Marta queria pra dor nas costas: vá até a porta e ofereça", "porta")
     growing = any(p.plant and p.plant.alive for p in world.pots)
     can_plant = any(p.plant is None and p.soil for p in world.pots) and (_seed_tool(inv) or inv.prensado)
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \

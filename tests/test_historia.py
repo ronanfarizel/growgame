@@ -38,7 +38,14 @@ def test_primeiro_baseado_anda_ate_a_janela_e_relaxa():
     assert isinstance(top, WindowScene) and top.fumaca and "descanso" in top.falas[0]
     assert gs.near_window() and (gs.player.x, gs.player.y) != start
     g.step([], 1.0)
-    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)], 1 / 60)
+    e = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e)
+    g.step([e], 1 / 60)                                 # a caixa some, mas ele fica olhando a paisagem
+    g.step([e], 1 / 60)                                 # apertou E de novo sem querer: não sai
+    for _ in range(600):
+        g.step([], 1 / 60)
+    g.draw()
+    assert g.scenes[-1] is top and not top.falando() and not roteiro.has(gs.world, "janela0")
+    g.step([e], 1 / 60)                                 # sai quando quiser
     assert roteiro.has(gs.world, "janela0") and roteiro.etapa(gs.world) == "videos"
 
 
@@ -74,7 +81,7 @@ def test_cartoes_do_roteiro_e_pensamento():
     w.clock.day, w.clock.minutes = 3, 7 * 60
     g.step([], 1 / 60)
     top = g.scenes[-1]
-    assert isinstance(top, HistoriaScene) and "gerente" in top.falas[0] and not top.overlay
+    assert isinstance(top, HistoriaScene) and "despertador" in top.falas[0] and any("gerente" in f for f in top.falas) and not top.overlay
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)], 1 / 60)
     assert w.clock.hour == 13 and roteiro.has(w, "demissao")
     for _ in range(5):                                  # o pensamento depois da demissão (por cima do quarto)

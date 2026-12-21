@@ -16,8 +16,7 @@ from __future__ import annotations
 import random
 
 from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
-                         ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, MARTA_GRAMS,
-                         MARTA_AMBAR, OLEO_GRAMS, OLEO_PRICE)
+                         ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, OLEO_GRAMS, OLEO_PRICE)
 from game.economy import gram_price
 
 NPCS = {
@@ -66,10 +65,10 @@ def motoboy(world) -> Encounter:
     ])
 
 
-def _take_grams(inv, grams: float, ambar_first: bool = False) -> None:
-    """Tira da gaveta gastando primeiro os lotes de menor qualidade (com ambar_first, os âmbar antes)."""
+def _take_grams(inv, grams: float) -> None:
+    """Tira da gaveta gastando primeiro os lotes de menor qualidade."""
     need = float(grams)
-    for lot in sorted(inv.harvest, key=lambda h: (not (ambar_first and h.get("ambar")), h["stars"], h["grams"])):
+    for lot in sorted(inv.harvest, key=lambda h: (h["stars"], h["grams"])):
         use = min(need, lot["grams"])
         lot["grams"] = round(lot["grams"] - use, 1)
         need -= use
@@ -111,88 +110,24 @@ def marta0(world) -> Encounter:
     ])
 
 
-MARTA_OI = ["Oi, Ronnie! Veio ver a velha?", "Entra, menino. Cuidado com o gato. Com os gatos.",
-            "Olha ele! Hoje os gatos até saíram do sofá pra você."]
-
-
 def _cheapest(inv):
     return min(inv.harvest, key=lambda h: (h["stars"], h["grams"])) if inv.harvest else None
 
 
 def vizinha(world, rnd: random.Random) -> Encounter:
-    """O Ronnie vai até a porta da Dona Marta oferecer (ela nunca soube que ele vende: no dia 0 ele disse que
-    estava sem). Ela leva MARTA_GRAMS para a dor nas costas, paga o preço da cor (o dobro pelo âmbar)."""
+    """O Ronnie bate na porta da Dona Marta. Ele só vai com o óleo pronto (roteiro.pode_falar_marta)."""
     from game import oleo
     if oleo.marta_quer(world):
         return _marta_oleo(world)
-    inv = world.inv
-    have = inv.harvest_grams()
-    pesada = sum(h["grams"] for h in inv.harvest if h.get("ambar")) >= MARTA_GRAMS   # tem flor âmbar
-    lot = _cheapest(inv)
-    price = round(MARTA_GRAMS * (gram_price(lot["genetic"], lot["stars"]) if lot else 0)
-                  * (MARTA_AMBAR if pesada else 1), 2)
-    from game import orders
-    why = "falta produto" if have < MARTA_GRAMS else "já é de cliente" if orders.nao_prometido(world) < MARTA_GRAMS else ""
-    primeira = not world.stats.get("marta_cliente")
-
-    def pedir_oleo():
-        """Na 1ª vez ela conta do óleo: começa a missão."""
-        if oleo.estado(world)["pediu"]:
-            return []
-        oleo.estado(world)["pediu"] = True
-        world.events.append(f"Missão nova: óleo pra Dona Marta. Compre um frasco e use {OLEO_GRAMS} g.")
-        return [say("npc", "Só que fumar toda hora, na minha idade... Bom mesmo era o *óleo* que eu tomava.", "neutro"),
-                say("eu", "(Óleo... será que eu consigo fazer isso?)", "desconfiado")]
-
-    def dar(w):
-        _take_grams(inv, MARTA_GRAMS, pesada)
-        world.stats["marta_cliente"] = True
-        return [say("npc", "Ai, Deus te abençoe, meu filho. Hoje eu durmo sem dor.", "neutro"),
-                say("npc", "Se alguém perguntar desse cheiro, é o meu *chá de ervas*. Pode deixar comigo.", "esperta"),
-                *pedir_oleo()]
-
-    def vender(w):
-        _take_grams(inv, MARTA_GRAMS, pesada)
-        inv.money += price
-        world.note_sale(MARTA_GRAMS, price)
-        world.stats["marta_cliente"] = True
-        return [say("npc", f"*$ {price:.0f}*? Tá salgado pra aposentada, hein...", "brava"),
-                say("npc", "Mas vale. Toma aqui, contadinho. Quando tiver mais, bate aqui.", "esperta"),
-                *pedir_oleo()]
-
-    def so_oi(w):
-        return [say("npc", "Ah, que menino educado. Vai com Deus, Ronnie.", "neutro")]
-
-    if primeira:
-        abertura = [
-            say("eu", "Dona Marta? Lembra daquele dia que a senhora perguntou se eu tinha?", "sem_graca"),
-            say("npc", "Lembro sim... Ai, essa coluna. Não me diga que...", "esperta"),
-            say("eu", "Tô plantando agora. Já tenho umas flores aqui, se a senhora quiser.", "neutro"),
-            say("npc", f"Ai, meu filho, você é um anjo. Me vê *{MARTA_GRAMS} g*, então?", "esperta"),
-        ]
-    else:
-        visitas = world.stats["marta_visitas"] = world.stats.get("marta_visitas", 0) + 1
-        abertura = [
-            say("npc", MARTA_OI[(visitas - 1) % len(MARTA_OI)], "neutro"),
-            say("eu", f"Trouxe mais um pouco, Dona Marta. Quer {MARTA_GRAMS} g?", "neutro"),
-        ]
-    if pesada:
-        abertura.append(say("npc", "Esse aí *passou do ponto*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.",
-                            "esperta"))
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
-        *abertura,
-        {"choices": [
-            choice(f"Vender {MARTA_GRAMS} g (+$ {price:.0f})", vender, not why, why),
-            choice(f"Dar {MARTA_GRAMS} g pra senhora", dar, not why, why),
-            choice("Só passei pra dar um oi", so_oi),
-        ]},
-    ])
+        say("npc", "Oi, Ronnie! Veio ver a velha?", "neutro"), say("eu", "Só passei pra dar um oi, Dona Marta.", "neutro")])
 
 
 def _marta_oleo(world) -> Encounter:
     """O Ronnie leva o frasco. Ela paga bem mais do que pela flor, e para de fumar."""
     from game import oleo
     primeiro = not oleo.so_oleo(world)
+    world.stats["marta_cliente"] = True
 
     premio = [
         say("npc", "E toma. Meu falecido trouxe essa semente de viagem e eu guardei a vida toda.", "neutro"),
@@ -213,7 +148,9 @@ def _marta_oleo(world) -> Encounter:
                 *premio]
 
     abertura = [
-        say("eu", "Dona Marta, trouxe uma coisa. Pra senhora não precisar ficar fumando toda hora.", "neutro"),
+        say("eu", "Dona Marta? Lembra daquele dia que a senhora perguntou se eu tinha?", "sem_graca"),
+        say("npc", "Lembro sim... Ai, essa coluna. Não me diga que...", "esperta"),
+        say("eu", "Fiz uma coisa pra senhora. Tô plantando agora.", "neutro"),
         say("npc", "Isso aí é... *óleo*? Foi você que fez? Menino, eu tomava igualzinho pra coluna!", "esperta"),
     ] if primeiro else [
         say("npc", "Chegou o meu óleo! Essa noite a coluna já tava reclamando.", "neutro"),

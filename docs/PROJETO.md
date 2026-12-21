@@ -29,7 +29,7 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
 - **Prensado:** 3 pedaços, trazidos pelo Antonio por $ 70. Dichavar um pedaço (fumar) solta 1–2 sementes.
 - **Vaso:** vem vazio. Terra vegetal ($ 25, 1 colheita) ou super solo ($ 70, 3 colheitas). O 1º vaso custa $ 25, os
   outros $ 80; cabem 4.
-- **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. Adubo (comum $ 20, premium $ 50 para 3 ciclos)
+- **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. Adubo (húmus de minhoca $ 20, bokashi $ 50 para 3 ciclos)
   faz crescer 1,25x mais rápido. Sede e falta de nutriente só atrasam.
 - **Rendimento fixo:** prensado 10 g, rápida 10 g, lenta 22 g. Só colhe com a **tesoura de poda** ($ 35).
 - **Qualidade em 5 cores** ($ por grama): vermelha 18, verde 30, azul 48, roxa 68, dourada 98. A luz da floração decide:

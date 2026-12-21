@@ -109,9 +109,9 @@ def test_prensado_solta_sementes():
     total = 0
     for _ in range(3):
         n, msg = w.crumble_prensado(random.Random(1))
-        assert n in (1, 2) and "semente" in msg
+        assert n in (2, 3) and "semente" in msg
         total += n
-    assert w.inv.prensado == 0 and w.inv.seeds["prensado"] == total >= 3
+    assert w.inv.prensado == 0 and w.inv.seeds["prensado"] == total >= 6
     assert w.crumble_prensado()[0] == 0
 
 
@@ -149,7 +149,7 @@ def test_todo_ciclo_na_janela_lucra_ate_no_atravessador():
 def test_lampada_chega_e_acende():
     w = World()
     w.inv.money = 300
-    assert "entrega" in buy(w, "lampada") and not w.has_lamp
+    assert "chega" in buy(w, "lampada") and not w.has_lamp
     for _ in range(14):
         w.update(HORA)
     assert w.has_lamp and w.lamp_level == 1

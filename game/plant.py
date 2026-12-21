@@ -26,8 +26,10 @@ PACE = 4
 # Horas em cada fase (vegetativo e floração dependem da genética). "pronta" aguenta a noite antes de passar do ponto.
 FIXED_HOURS = {"semente": 1, "muda": 2, "pre_floracao": 1, "pronta": 18}
 
-# Água: plantar já rega; depois só pede água quando entra na vega e quando entra na flora.
-THIRSTY_AT = ("vegetativo", "pre_floracao")
+# Água: a semente vai para a terra seca e pede a 1ª rega; dali a água baixa um pouco por hora e acaba perto do meio do
+# ciclo. São duas regas por planta, curta ou longa (Ronan, 21/12). Dá para completar antes de acabar.
+SECA, DA_PARA_REGAR = 0.1, 0.7                       # água de quem acabou de plantar; e abaixo de quanto aceita rega
+REGA_DURA = 0.55                                     # quanto do ciclo uma rega aguenta
 # Nutrientes: a terra já vem com o de um ciclo; a planta gasta CYCLE_NUTRIENTS do começo da vega até colher.
 NUTRIENT_STAGES = ("vegetativo", "pre_floracao", "floracao")
 NUTRIENT_USE = dict.fromkeys(NUTRIENT_STAGES)       # compatibilidade: as fases que comem nutriente
@@ -88,6 +90,10 @@ class Plant:
         """Nutriente gasto por hora nas fases que comem (a terra dá o de um ciclo)."""
         return CYCLE_NUTRIENTS / (self.gen["veg_h"] + FIXED_HOURS["pre_floracao"] + self.gen["flor_h"])
 
+    def water_rate(self) -> float:
+        """Água gasta por hora, enquanto ela cresce."""
+        return (1.0 - LOW + 0.01) / (self.cycle_hours() * REGA_DURA)
+
     @property
     def thirsty(self) -> bool:
         return self.water < LOW
@@ -147,6 +153,8 @@ class Plant:
         if self.stage in ("pronta", "passou"):
             rate = 1.0                              # o ponto de colheita não acelera
         self.hours_in_stage += rate
+        if not self.harvestable:                    # bebe depois de crescer: a sede só atrasa a hora seguinte
+            self.water = max(0.0, self.water - self.water_rate())
         self._advance()
 
     def _advance(self) -> None:
@@ -155,18 +163,16 @@ class Plant:
         while self.stage in nxt and self.hours_in_stage >= self.stage_hours():
             left = self.hours_in_stage - self.stage_hours()
             self._set(nxt[self.stage])
-            self.hours_in_stage = left if self.stage not in THIRSTY_AT else 0.0
+            self.hours_in_stage = left
 
     def _set(self, stage: str) -> None:
         self.stage = stage
         self.hours_in_stage = 0.0
-        if stage in THIRSTY_AT:
-            self.water = 0.1           # entrou na vega / na flora: pede uma regada
 
     # ---------- ações ----------
     def give_water(self) -> bool:
-        """Rega só quando ela pede (troca de fase). Devolve se regou."""
-        if not self.thirsty:
+        """Enche a água. Terra ainda molhada não aceita. Devolve se regou."""
+        if self.water >= DA_PARA_REGAR:
             return False
         self.water = 1.0
         return True

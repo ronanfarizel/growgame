@@ -16,7 +16,7 @@ aconchegante pede: cada ação do dia a dia tem que responder na hora, com som e
 | Venda / pedido pago | `scenes.py` `update` | "comemora", som "moeda", aviso | variação de tom |
 | Meta cumprida | `scenes.py` `_guia_step` | arpejo "meta", banner dourado, cartão pisca | nada |
 | Menu | `game/menu.py` `mover`/`escolher` | som só ao escolher | nada (som ao mover seria ruído) |
-| Batida na porta | `game/dialogo.py` | "TOC" tremendo, som "porta" | **opção de reduzir movimento** |
+| Batida na porta | `game/dialogo.py` | "TOC" tremendo com uma batida de madeira em cada um; só depois a porta abre | **opção de reduzir movimento** |
 
 ## Sugestões
 **Feitas logo depois desta revisão (vitórias rápidas):**

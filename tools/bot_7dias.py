@@ -247,9 +247,8 @@ class Bot:
             return self.cama(obj.id)
         if obj.id == "inspecionar" and obj.alvo == "mesa":         # fumou o prensado todo: o saco na escrivaninha
             self.near(*DESK_POS)
-            gs.pick, gs.mouse_tile = "olhar_prensado", None
             self.act_note("olhou o saco vazio do prensado")
-            return self.press(pygame.K_e)
+            return self.press(pygame.K_q)
         if obj.id == "oleo_fazer":
             from game.config import DESK_POS as MESA
             self.near(*MESA)
@@ -314,7 +313,7 @@ class Bot:
         if op.alvo == "porta":
             from game.procedural import DOOR_PIECE
             gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
-            gs.pick, gs.mouse_tile = "marta" if op.id == "op_marta" else "abrir_porta", None
+            gs.pick, gs.mouse_tile = "abrir_porta", None
             return self.press(pygame.K_e)
         gs.player.x, gs.player.y = 2.5, 0.6                        # a janela
         gs.pick, gs.mouse_tile = None, None
@@ -366,7 +365,7 @@ class Bot:
         self.gs.pick, self.gs.mouse_tile = BED_TILES[0], None
         self.act_note(nota)
         self.cool = 30
-        return self.press(pygame.K_e)
+        return self.press(pygame.K_q if nota == "inspecionar" else pygame.K_e)
 
     def do_pc(self, pc) -> list:
         """Com o PC ligado: faz o que o objetivo pede e desliga (ou espera a resposta / o vídeo)."""
@@ -378,6 +377,8 @@ class Bot:
             if kind == "contato" and contatos.typing(w, self.pc_wait[1]):
                 return []
             if kind == "video" and not roteiro.has(w, "videos"):
+                if pc.app == "videos" and pc.video is None:      # escolhe na lista: uma bobagem e depois o recomendado
+                    return self.press(pygame.K_e)
                 return []
             self.pc_wait = None
             pc.app, pc.detail = None, None
@@ -412,7 +413,7 @@ class Bot:
             if o is not None:
                 self.act_note(self.answer(o) if obj.id == "pedido" else orders.cancel(w, o.id))
         elif obj.app == "videos":
-            self.act_note("viu os vídeos de cultivo")
+            self.act_note("foi se distrair com os vídeos")
             self.pc_wait = ("video",)
             return []
         elif obj.app == "vitrine":

@@ -3,6 +3,22 @@
 Antes de pegar uma tarefa, ponha seu nome nela (`[Ronan]`, `[<amigo>]`) no seu pull request.
 Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md).
 
+## Parou aqui (21/12, noite): partida do Ronan ao vivo
+Tudo abaixo de "Feito" está no código, mas a suíte completa não rodou depois da última mudança: começar por ela.
+
+Feito nesta leva: batida na porta com som; janela no centro, nítida e livre para olhar; TuboVídeos com distração e ideia; objetivo no canto de cima à direita; tesoura e saco zip lock grande na barra; lupa com plântula; régua do ponto e lupa obrigatória na 1ª colheita; água que baixa aos poucos e semente em terra seca; planta com sede também na inspeção; Q para inspecionar tudo; segurar T acelera a espera; menu de opções na escrivaninha; noite e manhã antes da demissão; Dona Marta só com o óleo pronto; prensado dá 2 ou 3 sementes.
+
+Falta:
+- [ ] Rodar a suíte e os bots. O bot distraído ficou preso em "Inspecione sua casa (3 de 3)", na cama com Q: descobrir por quê
+- [ ] Save automático ao dormir e ao sair, e "Salvar jogo" no menu de pausa (hoje só F5/F9)
+- [ ] Um save pronto no dia 4 para o Ronan
+- [ ] Luz da janela: ao colocar o vaso, o chão mostra os quadrados que pegam sol; fora deles, só com lâmpada
+- [ ] Arrumar o quarto numa espera: recolher latas, pizza e roupas e jogar na lixeira. No `quarto_tapete.png` elas já são peças separadas
+- [ ] Geladeira humilde, fogareiro de uma boca e lata de lixo no quarto (arte pedida ao Gemini, não chegou)
+- [ ] Arte que falta do Gemini: tesoura e saco grande 24x24 (usam os ícones da Loja), miniaturas dos vídeos
+- [ ] DECISOES, HISTORIA e SENSACAO com as mudanças desta leva
+- [ ] Gerar a demo nova
+
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:
 - [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo, com uma pessoa jogando. (O bot já termina pelo código.)

@@ -107,6 +107,13 @@ def test_tela_do_pc_desenha_os_contatos():
     for app in ("loja", "vitrine", "videos", "banco"):
         s.app, s.detail = app, None
         g.draw()
+    from game import videos
+    s.app = "videos"
+    for v in videos.POR_ID.values():                     # cada vídeo, do começo ao fim
+        s.video, s.video_t = v.id, 0.0
+        for t in (0.0, 1.8, 2.4, 3.0, 5.0):
+            s.video_t = t
+            g.draw()
 
 
 def test_pechinchar_no_dia_0_termina_em_compra():

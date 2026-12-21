@@ -57,9 +57,10 @@ def encounter(world):
     why = "" if inv.harvest else "gaveta vazia"
 
     def vender(w):
+        no_saco = w.stats.pop("saco", None) == "cheio"
         sell(w)                                  # o "$ +100" já aparece no fim da conversa
         w.stats["atrav_vendas"] = w.stats.get("atrav_vendas", 0) + 1
-        saco = (say("npc", "Joga tudo no saco grande do tijolinho que coube. Tô levando.", "neutro")
+        saco = (say("npc", "Já veio no saco grande. Gostei. Tô levando." if no_saco else "Joga tudo num saco. Tô levando.", "neutro")
                 if w.stats["atrav_vendas"] == 1 else say("npc", "Fechado. Amanhã, se quiser, me chama.", "neutro"))
         return [saco, say("eu", "(Um terço do preço... mas é dinheiro na mão.)", "sem_graca")]
 

@@ -55,11 +55,12 @@ def mood(img: pygame.Surface, kind: str) -> pygame.Surface:
                 lum = (c.r + c.g + c.b) / (3 * 255)
                 tint = yellow.lerp(pygame.Color(0, 0, 0), max(0.0, 0.6 - lum))
                 out.set_at((x, y), c.lerp(tint, 0.6))
-    if kind == "sede":     # murcha: a parte de cima desce 1–2 px
+    if kind == "sede":     # murcha: a parte de cima desce (na mesma proporção no quarto e na inspeção)
+        cai = max(2, round(bb.h * 0.09))
         drooped = pygame.Surface((w, h), pygame.SRCALPHA)
         for y in range(h):
             t = max(0.0, (bb.bottom - y) / max(bb.h, 1))
-            drooped.blit(out, (0, y + round(2 * t * t)), pygame.Rect(0, y, w, 1))
+            drooped.blit(out, (0, y + round(cai * t * t)), pygame.Rect(0, y, w, 1))
         out = drooped
     return out
 

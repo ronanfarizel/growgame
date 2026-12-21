@@ -1,7 +1,7 @@
 """A planta nova: cresce só pelo tempo (sem timer), rende sempre as gramas da genética, a cor vem da luz da
 floração e descuido só atrasa. Na demo ela não morre; depois do dia 8 a regra de morte volta."""
 from game.config import GENETICS, LIGHT_TIER_CAP
-from game.plant import Plant, FIXED_HOURS
+from game.plant import Plant, FIXED_HOURS, SECA
 
 
 def grow(p: Plant, hours: int, source: int = 0, water: bool = True, can_die: bool = False) -> None:
@@ -83,15 +83,21 @@ def test_nao_morre_na_demo_e_morre_depois():
     assert not q.alive
 
 
-def test_so_pede_agua_ao_entrar_na_vega_e_na_flora():
+def test_a_agua_baixa_aos_poucos_e_sao_duas_regas_por_ciclo():
+    for gen in GENETICS:
+        p = Plant(gen, water=SECA)
+        regas, maior_queda = 0, 0.0
+        while not p.harvestable:
+            if p.thirsty:
+                regas += p.give_water()
+            antes = p.water
+            p.tick_hour(0)
+            maior_queda = max(maior_queda, antes - p.water)
+        assert regas == 2 and maior_queda < 0.2, (gen, regas, maior_queda)
     p = Plant("lenta")
-    sedes = set()
-    for _ in range(p.cycle_hours()):
-        if p.thirsty:
-            sedes.add(p.stage)
-            p.give_water()
-        p.tick_hour(0)
-    assert sedes <= {"vegetativo", "pre_floracao", "floracao"}
+    assert not p.give_water()                              # terra molhada não aceita
+    grow(p, 6)
+    assert not p.thirsty and p.give_water() and p.water == 1.0     # dá para completar antes de acabar
 
 
 def test_dict_ida_e_volta():

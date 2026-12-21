@@ -3,7 +3,7 @@
 Preço fixo: cada grama vale TIER_PRICE[cor] vezes o mult da genética (não tem variação de mercado).
 
 Gaveta (inv.harvest): lotes {"genetic", "grams", "stars"} e, opcionais, "emb" (embalado: 1 g por zip lock,
-o único que o cliente compra), "ambar" (colhida passada do ponto: a Dona Marta paga o dobro), "curado" (já subiu no varal).
+o único que o cliente compra), "ambar" (colhida passada do ponto: efeito mais pesado), "curado" (já subiu no varal).
 """
 from __future__ import annotations
 
@@ -149,10 +149,10 @@ def _agricultura(world) -> list[dict]:
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
                       "desc": f"Pronta em ~{hours} h · {info['gramas']} g",
                       "preco": info["preco_semente"], "ok": True})
-    items.append({"id": "adubo", "rotulo": "Adubo comum",
-                  "desc": f"Cresce mais rápido: 1 ciclo (tem {inv.fert})", "preco": ADUBO_PRICE, "ok": True})
-    items.append({"id": "adubo_premium", "rotulo": "Adubo premium",
-                  "desc": f"Mais rápido por {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
+    items.append({"id": "adubo", "rotulo": "Húmus de minhoca",
+                  "desc": f"Adubo: cresce mais rápido, 1 ciclo (tem {inv.fert})", "preco": ADUBO_PRICE, "ok": True})
+    items.append({"id": "adubo_premium", "rotulo": "Bokashi",
+                  "desc": f"Adubo forte: dura {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
                   "preco": ADUBO_PREMIUM_PRICE, "ok": True})
     items.append({"id": "ziplock", "rotulo": f"Zip lock 1x1 (x{ZIPLOCK_PACK})",
                   "desc": f"1 g em cada saquinho (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
@@ -197,7 +197,7 @@ def _grow(world) -> list[dict]:
                   "preco": FIRST_POT_PRICE if first else POT_PRICE, "ok": not full})
     items.append({"id": "terra", "rotulo": "Terra vegetal", "desc": f"Enche 1 vaso: dura 1 colheita (tem {inv.terra})",
                   "preco": TERRA_PRICE, "ok": True})
-    items.append({"id": "super_solo", "rotulo": "Super solo premium",
+    items.append({"id": "super_solo", "rotulo": "Super solo",
                   "desc": f"Dura {SOIL_CYCLES['super']} colheitas (tem {inv.super_solo})",
                   "preco": SUPER_SOLO_PRICE, "ok": True})
     from game.config import LIGHT_TIER_CAP
@@ -218,8 +218,8 @@ def _grow(world) -> list[dict]:
 def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
-    return {"adubo": "adubo comum", "adubo_premium": "adubo premium", "terra": "terra vegetal",
-            "super_solo": "super solo premium", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
+    return {"adubo": "húmus de minhoca", "adubo_premium": "bokashi", "terra": "terra vegetal",
+            "super_solo": "super solo", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
             "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
 
 
@@ -244,6 +244,9 @@ def buy(world, item_id: str) -> str:
     if item["cartao"]:
         divida.charge(world, item_id, item["preco"])
     elif inv.money < item["preco"]:
+        from game import roteiro
+        if roteiro.etapa(world) in ("cartao0", "dormir0", "tesoura1"):       # no cartão, só o que a história pede
+            return "O cartão não passa. Por enquanto, só o que a missão pede."
         return "Dinheiro insuficiente."
     else:
         inv.money -= item["preco"]
@@ -251,7 +254,7 @@ def buy(world, item_id: str) -> str:
     world.market.deliveries.append({"item": item_id, "arrive": arrive})
     how = " no cartão" if item["cartao"] else ""
     when = f"às {arrive % 24:02d}:00" if arrive // 24 == world.abs_hour // 24 else f"amanhã às {arrive % 24:02d}:00"
-    return f"Comprou{how}: {item_name(item_id)} · o Antonio entrega {when}"
+    return f"Comprou{how}: {item_name(item_id)} · chega {when}"
 
 
 def receive(world, item_id: str) -> str:
