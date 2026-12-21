@@ -107,3 +107,14 @@ def test_tela_do_pc_desenha_os_contatos():
     for app in ("loja", "vitrine", "videos", "banco"):
         s.app, s.detail = app, None
         g.draw()
+
+
+def test_pechinchar_no_dia_0_termina_em_compra():
+    """Recusar o tijolinho com dinheiro no bolso travava a história para sempre (achado pelo bot "do contra")."""
+    w = World()
+    w.inv.money = 70
+    enc = antonio.encounter(w)
+    opcoes = [c["label"] for st in enc.steps if "choices" in st for c in st["choices"]]
+    assert not any("sem grana" in o for o in opcoes)
+    _pick(enc.steps, "Faz por")["do"](w)
+    assert w.antonio["etapa"] == 3 and w.inv.money == 0 and w.inv.prensado > 0
