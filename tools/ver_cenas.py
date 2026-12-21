@@ -16,6 +16,7 @@ from pathlib import Path
 ap = argparse.ArgumentParser(description="Ver as cenas da história")
 ap.add_argument("--gravar", default="", help="pasta dos quadros (sem janela)")
 ap.add_argument("--so", default="", help="grava só esta cena: intro, ideia, demissao ou carta")
+ap.add_argument("--ate", type=float, default=0, help="grava só os primeiros segundos")
 ap.add_argument("--fps", type=int, default=20, help="quadros por segundo da gravação")
 args = ap.parse_args()
 if args.gravar:
@@ -87,7 +88,7 @@ class Visor:
             (pasta / nome).mkdir(parents=True, exist_ok=True)
             self.abrir(n)
             k = 0
-            while self.quadro(1 / args.fps):
+            while self.quadro(1 / args.fps) and not 0 < args.ate <= k / args.fps:
                 pygame.image.save(pygame.transform.scale(self.g.window, (640, 360)), str(pasta / nome / f"{k:04d}.png"))
                 k += 1
             print(nome, k, "quadros")

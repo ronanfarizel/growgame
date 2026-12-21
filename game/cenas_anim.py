@@ -20,10 +20,14 @@ from game.config import ASSETS, INTERNAL_W
 
 PADRAO = 0.32                    # segundos por quadro, sem sequência própria
 SEQUENCIAS = {
-    # atacadão: 1 = parado, 2 = piscando, 0 = bufando, 3 = enxugando a testa
-    "atacadao": [(1, 1.6), (2, 0.14), (1, 1.1), (0, 0.8), (1, 1.2), (2, 0.14), (1, 0.8), (3, 1.1)],
+    # atacadão: 1 = parado, 2 = piscando, 0 = bufando, 3 = enxugando a testa, 4 e 5 = a luva subindo e descendo
+    # (o gesto da testa vem cedo: o cartão fica uns 5 s na tela)
+    "atacadao": [(1, 1.1), (4, 0.11), (5, 0.11), (3, 1.2), (5, 0.09), (4, 0.11), (1, 0.7), (0, 0.8), (1, 1.2),
+                 (2, 0.14), (1, 1.1)],
     # 0 = olhos abertos, 1 = piscando, 2 = bufando
     "onibus": [(0, 2.2), (1, 0.14), (0, 1.4), (2, 0.8), (0, 1.8), (1, 0.12), (0, 0.16), (1, 0.12)],
+    # o gesto depois da notícia: fica de cabeça baixa e leva a mão ao rosto (conta do começo do cartão, não da cena)
+    "demissao_abatido": [(0, 1.9), (1, 600.0)],
     "elevador": [(0, 1.6), (1, 0.14), (0, 1.0), (2, 1.5), (0, 0.8), (1, 0.14)],      # 2 = olha o andar
 }
 PARADO = {"atacadao": 1}         # o quadro de descanso (sem nada aqui: 0)
@@ -32,10 +36,16 @@ PISCANDO = {"atacadao": 2, "onibus": 1, "elevador": 1}     # vira pálpebra por 
 # sopro: onde está o vapor da bufada, que cresce, anda e some. entra: como a pose chega sem troca seca.
 POSES = {
     "atacadao": {0: {"area": (165, 26, 130, 126), "sopro": (260, 117, 36, 34)},
-                 3: {"area": (92, 26, 182, 318), "entra": "dissolve"}},
+                 3: {"area": (92, 26, 182, 318)},
+                 4: {"area": (100, 168, 200, 177)}, 5: {"area": (100, 110, 200, 235)}},
+    "demissao_abatido": {1: {"area": (104, 55, 221, 300), "entra": "dissolve"}},
     "onibus": {2: {"area": (240, 26, 125, 142), "sopro": (334, 122, 34, 32)}},
     "elevador": {2: {"area": (112, 24, 90, 118), "entra": "pisca"}},
 }
+DO_CARTAO = ("demissao_abatido",)                          # a sequência recomeça a cada cartão
+MEIO = {("demissao_gerente", "demissao_envelope"): "demissao_meio",      # a mão do chefe a caminho do envelope
+        ("demissao_envelope", "demissao_abatido"): "demissao_meio"}
+MEIO_S = 0.17
 DISSOLVE = 0.14                  # segundos da passagem entre duas imagens do mesmo lugar
 SEQUENCIAS["contas"] = [(0, 3.4), (1, 3.8)]                # 1 = a lágrima desceu
 POSES["contas"] = {1: {"area": (350, 84, 66, 72), "entra": "pisca"}}
@@ -80,6 +90,12 @@ ELENCO = {
          "desaba": 2},                                     # entra com a cabeça ainda de pé e ela cai
         _CHEFE],
 }
+ELENCO["demissao_abatido_1"] = [                           # a testa apoiada na mão: cabeça, braço e peito sobem juntos
+    {"contorno": [(122, 222), (133, 195), (142, 176), (150, 166), (165, 158), (190, 150), (203, 147), (206, 141),
+                  (205, 125), (213, 121), (216, 108), (222, 94), (237, 86), (255, 86), (272, 94), (282, 108), (288, 122),
+                  (286, 140), (288, 160), (287, 185), (292, 205), (297, 222)],
+     "cabeca": [(110, 60), (330, 60), (330, 240), (110, 240)], "olhos": [], "respira": (3.4, 0.0), "pisca": 9},
+    _CHEFE]
 ELENCO["demissao_envelope"] = [ELENCO["demissao_gerente"][0] | {"olhos": [(215, 116, 15, 8), (242, 117, 12, 10)]},
                                _CHEFE_FALANDO]
 
@@ -121,6 +137,7 @@ _ELEVADOR = {"contorno": _CONTORNO_ELEVADOR, "cabeca": _CABECA_ELEVADOR, "respir
 ELENCO |= {
     "atacadao": [_ATACADAO],
     "atacadao_3": [],                                      # braço na testa: só a luva passa (SOLTOS)
+    "atacadao_4": [], "atacadao_5": [],                    # de passagem
     "onibus": [_ONIBUS],
     "onibus_olhos": [_ONIBUS | {"contorno": _CONTORNO_OLHOS, "olhos": [], "fechado": [], "pisca": 9,
                                 "respira": (4.6, 0.2)}],     # já está de olhos fechados
@@ -621,6 +638,17 @@ def momento(nome, n: int, t: float) -> tuple[int, float, float, int]:
     return seq[-1][0], 0.0, seq[-1][1], seq[-2][0]
 
 
+def _meio(nome: str) -> pygame.Surface | None:
+    """O quadro de passagem entre duas imagens (None se a arte não existe)."""
+    if nome not in _meios:
+        p = ASSETS / "png" / "cenas" / f"{nome}.png"
+        _meios[nome] = pygame.image.load(str(p)).convert() if p.exists() else None
+    return _meios[nome]
+
+
+_meios: dict = {}
+
+
 def quadro(nome, n: int, t: float) -> int:
     """Que quadro mostrar no segundo t, com n quadros desenhados. Os que faltam na arte são pulados."""
     if n <= 1:
@@ -681,7 +709,7 @@ def _poeira(hud, area, t: float) -> None:
 
 
 def _cena(hud, nome, frames: list[pygame.Surface], t: float, fala: str, t_fala: float) -> None:
-    k, local, dur, antes = momento(nome, len(frames), t)
+    k, local, dur, antes = momento(nome, len(frames), t_fala if nome in DO_CARTAO else t)
     parado, fechado = PARADO.get(nome, 0) if len(frames) > 1 else 0, None
     poses = POSES.get(nome, {})
     if PISCANDO.get(nome) == k and nome in ELENCO:
@@ -730,15 +758,21 @@ def desenhar(hud, nome, frames: list[pygame.Surface], t: float, fala: str = "", 
              antes: tuple | None = None) -> None:
     """fala e t_fala (segundos desde que o cartão entrou): para a boca de quem fala. Sem elas, ninguém fala.
     antes = (nome, quadros) do cartão anterior no mesmo lugar: a imagem passa de um para o outro sem troca seca."""
+    if antes and t_fala < MEIO_S and ui.MOVIMENTO:
+        meio = _meio(MEIO[antes[0], nome]) if (antes[0], nome) in MEIO else None
+        if meio is not None:
+            hud.blit(meio, (0, 0))
+            return
     if antes and antes[1] and t_fala < DISSOLVE and ui.MOVIMENTO:
         _cena(hud, *antes, t, "", 9.0)
         _misturar(hud, nome, frames, t, fala, t_fala, t_fala / DISSOLVE)
         return
-    k, local, _dur, anterior = momento(nome, len(frames), t)
+    relogio = t_fala if nome in DO_CARTAO else t
+    k, local, _dur, anterior = momento(nome, len(frames), relogio)
     poses = POSES.get(nome, {})
     dissolve = "dissolve" in (poses.get(k, {}).get("entra"), poses.get(anterior, {}).get("entra"))
-    if ui.MOVIMENTO and dissolve and local < DISSOLVE and t > DISSOLVE:
-        _cena(hud, nome, frames, t - local - 0.001, fala, t_fala)
+    if ui.MOVIMENTO and dissolve and local < DISSOLVE and relogio > DISSOLVE:
+        _cena(hud, nome, frames, t - local - 0.001, fala, t_fala - local - 0.001)
         _misturar(hud, nome, frames, t, fala, t_fala, local / DISSOLVE)
         return
     _cena(hud, nome, frames, t, fala, t_fala)
