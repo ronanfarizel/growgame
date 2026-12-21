@@ -85,3 +85,15 @@ As cores são as mais usadas em cada retrato aprovado (`ref_retrato_<nome>.png` 
 - "O Ronnie mudou: deixe o rosto, a barba, o cabelo e a regata iguais à ref_retrato_eu."
 - "Tem texto no desenho: tire todas as letras e números (menos o rótulo da faixa de baixo)."
 - "Quase aprovado. Mantenha tudo igual e só <mude X>."
+
+## Tabuleiro: o jeito certo de pedir sprite (21/12)
+O Gemini ignora tamanho escrito no texto, mas respeita uma grade que ele vê. Para sprite do quarto, ícone ou objeto:
+1. `tools/grade_pixel.py tabuleiro <saida.png> <colunas> <linhas> --exemplo <sprite 1x>` faz a imagem para anexar:
+   casinhas cinza, moldura magenta onde ele desenha e um sprite nosso ao lado (use o Ronnie de
+   `assets/png/player/idle_s_0.png` reduzido 2x, nunca a folha antiga de moletom).
+2. No prompt: "mantenha o tabuleiro, a moldura e o boneco; dentro da moldura desenhe <X>; cada casinha é 1 pixel,
+   uma cor chapada por casinha, contorno escuro de 1 casinha".
+3. `tools/grade_pixel.py ler <gemini.jpeg> <saida.png> <colunas> <linhas> --moldura` acha a moldura sozinho (mesmo se a
+   imagem voltar em outro tamanho) e devolve o PNG 1x; o fundo some só o que está ligado à borda.
+4. No mundo, 1 pixel da arte = 2 pixels do mundo: amplie 2x sem suavizar.
+Primeiro uso: a lâmpada HPS (`world/lampada_1_on/off`, 64x32 casinhas). Cena de tela cheia não cabe no tabuleiro.

@@ -81,3 +81,5 @@ Pronta quando tudo isto estiver marcado:
   cedo" (seta na cama); dica para quem fica parado no mesmo objetivo (45 s o cartão pisca, 90 s vem a dica escrita, no
   máximo 3 vezes); meta nova no fim "Comprar a lâmpada HPS" (bot: dia 5 ou 6); o buraco do dia 3 às 7h era o pulo da
   cena da demissão, não espera (bot corrigido).
+- 21/12: teste do tabuleiro deu certo: a HPS nova (acesa e apagada) saiu do Gemini na grade do jogo e entrou no quarto.
+  Próximos candidatos pelo mesmo caminho: a cama e a LED, que hoje foram reduzidas com borrão.

@@ -75,11 +75,20 @@ def ler(img: pygame.Surface, cols: int, rows: int, area: pygame.Rect | None = No
     """Lê cols x rows casinhas da área (a imagem inteira se None). fundo=True apaga as casinhas de tabuleiro."""
     area = area or img.get_rect()
     w, h = area.w / cols, area.h / rows
+    cor = {(i, j): _mediana(img, area.x + i * w, area.y + j * h, w, h) for j in range(rows) for i in range(cols)}
+    vazio = set()
+    if fundo:      # balde de tinta a partir da borda: metal cinza-claro no meio do desenho não vira buraco
+        fila = [k for k in cor if (k[0] in (0, cols - 1) or k[1] in (0, rows - 1)) and _e_fundo(cor[k])]
+        vazio.update(fila)
+        while fila:
+            i, j = fila.pop()
+            for v in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if v in cor and v not in vazio and _e_fundo(cor[v]):
+                    vazio.add(v)
+                    fila.append(v)
     out = pygame.Surface((cols, rows), pygame.SRCALPHA)
-    for j in range(rows):
-        for i in range(cols):
-            c = _mediana(img, area.x + i * w, area.y + j * h, w, h)
-            out.set_at((i, j), (0, 0, 0, 0) if fundo and _e_fundo(c) else (*c, 255))
+    for (i, j), c in cor.items():
+        out.set_at((i, j), (0, 0, 0, 0) if (i, j) in vazio else (*c, 255))
     return out
 
 
