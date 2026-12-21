@@ -23,6 +23,8 @@ Pronta quando tudo isto estiver marcado:
 - [x] ~~"Compre um grow" com tenda~~: o Ronan trocou a ideia (21/12). Sem tenda: uma estrutura com lâmpada para cada planta.
 - [ ] Alguém seu para entregar, no lugar do Antonio. *Ideia do Ronan (21/12), para o jogo livre.*
 - [ ] Mudar para uma casa maior quando a clientela crescer. *Ideia do Ronan (21/12), para o jogo livre.*
+- [ ] Dinheiro sobrando no jogo livre: no bot o patrimônio passa de $ 30 mil no dia 20 e, com 4 vasos e LED, não há mais o
+  que comprar. Precisa de gastos grandes (casa, entregador, Quantum Bar) e de mais encomendas (só 2 em 20 dias).
 - [ ] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.*
 - [x] HPS como objetivo (meta do dia 6, feita em 21/12).
 - [ ] Terceira lâmpada, a **Quantum Bar** (HPS → LED → Quantum Bar). *Ideia do Ronan (21/12), para depois.*
@@ -31,6 +33,8 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Dona Marta: aliança que abre conversas novas aos poucos.
 
 ## Feito
+- 21/12: revisão dos 7 dias (`game/momentos.py`, luz do quarto pela hora); óleo da Dona Marta; genéticas famosas com planta
+  própria; cenas de história com mais quadros (`game/cenas_anim.py`, `tools/ver_cenas.py`).
 - 19/12: abertura nova: menu na janela com a cortina balançando (novo jogo, continuar, tela cheia, sair; Esc volta para
   ele, F11 troca a tela); o Ronnie entra no quarto, joga a mochila, vê que não tem nada e chama o Vitin; a Dona Marta bate
   enquanto ele espera o Antonio; o Antonio pede a localização antes; câmera já começa no quarto; cenas com ritmo
