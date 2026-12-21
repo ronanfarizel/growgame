@@ -70,7 +70,8 @@ bot bagunceiro (sem travar).
   que mostra a cor da qualidade escreve o nome ("flor verde") ou a sigla (`TIER_SIGLA`: Vm, Vd, Az, Rx, Ou).
 - **Texto:** a legenda das falas tem fundo escuro só do tamanho do texto. Na janela de 1280x720 a letra tem 14 px de
   altura (abaixo dos ~18 px recomendados para legenda), por isso existe **Opções > Texto grande** (21/12): legendas e
-  diálogos em escala 2, com a caixa do diálogo maior entre os retratos. Os outros textos (HUD, PC) ainda não mudam.
+  diálogos em escala 2, com a caixa do diálogo maior entre os retratos; também o cartão do objetivo e as mensagens do
+  DarkChat. Relógio, dinheiro e Loja continuam em escala 1.
 - **Som:** **Opções > Efeitos sonoros** liga e desliga os efeitos sem mexer na música. Nenhum aviso importante depende
   só de som (todo `sons.play` de alerta vem com banner ou texto).
 - **Piscar:** o cartão do objetivo pisca no máximo 3 vezes por segundo (limite para fotossensibilidade).
@@ -96,7 +97,7 @@ suspender o PC, e jogador de verdade (nenhum playtest com outra pessoa ainda).
 **Prioridades seguintes** (nesta ordem):
 1. **Playtest com 1 pessoa de fora**, gravando a tela nos primeiros 30 min: é a maior incerteza (o bot não sente tédio).
    Passa quando a pessoa chega ao dia 3 sem pedir ajuda.
-2. **Texto do HUD e do PC no Texto grande** (cartão do objetivo, chat): hoje só legendas e diálogos crescem.
+2. ~~Texto do HUD e do PC no Texto grande~~ (feito em 21/12: objetivo e chat; falta a Loja).
 3. **Música da demo** (2 ou 3 faixas livres de direitos, com crédito numa tela de créditos).
 4. **Trocar teclas** (depois da demo).
 Decisão de diretor: os móveis (cama, cadeira, PC, ventilador, vaso, mochila) **não** serão refeitos no tabuleiro. Depois

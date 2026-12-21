@@ -723,7 +723,8 @@ class PCScene(Scene):
         prev = s.get_clip()
         s.set_clip(area)
         y = area.bottom - 2
-        maxw = int(area.w * 0.62)
+        esc = ui.TEXTO                                   # Opções > Texto grande: mensagens em escala 2
+        maxw = int(area.w * (0.62 if esc == 1 else 0.8)) // esc
         for hour, who, txt in reversed(chat):
             if who == "info":
                 y -= 11
@@ -736,8 +737,8 @@ class PCScene(Scene):
             else:
                 lines = _wrap(txt, maxw)
                 stamp = f"{hour % 24:02d}h"
-                bw = max(pixfont.width(ln) for ln in lines) + pixfont.width(stamp) + 14
-                bh = len(lines) * 10 + 4
+                bw = max(pixfont.width(ln) for ln in lines) * esc + pixfont.width(stamp) + 14
+                bh = len(lines) * 10 * esc + 4
                 y -= bh
                 mine = who == "eu"
                 b = pygame.Rect(0, y, bw, bh)
@@ -748,7 +749,7 @@ class PCScene(Scene):
                 pygame.draw.rect(s, C("#b9b3a5"), b.move(0, 1), border_radius=4)
                 pygame.draw.rect(s, C("#d8cff0") if mine else C("#fbfaf6"), b, border_radius=4)
                 for j, ln in enumerate(lines):
-                    _ink(s, ln, (b.x + 5, b.y + 2 + j * 10), INK)
+                    _ink(s, ln, (b.x + 5, b.y + 2 + j * 10 * esc), INK, scale=esc)
                 _ink(s, stamp, (b.right - 4, b.bottom - 11), C("#8a857a"), "topright")
                 y -= 4
             if y < area.y:

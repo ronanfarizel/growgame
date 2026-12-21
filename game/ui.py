@@ -438,21 +438,24 @@ GUIA_BOTTOM = INTERNAL_H - 62          # canto de baixo à esquerda, acima da di
 def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) -> None:
     """Cartão do objetivo no canto de baixo à esquerda: o que fazer agora e a meta do dia.
     flash > 0: o objetivo acabou de mudar (a borda pisca em dourado)."""
-    lines = wrap_px(obj.texto, GUIA_W - 20)[:4]
-    meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}", GUIA_W - 20)[:2] if meta else ["Metas da semana: todas ✓"]
-    h = 20 + 11 * len(lines) + 6 + 11 * len(meta_lines) + 6
+    esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
+    gw = GUIA_W if esc == 1 else 300
+    lines = wrap_px(obj.texto, (gw - 20) // esc)[:4]
+    meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}", gw - 20)[:2] if meta else ["Metas da semana: todas ✓"]
+    lh = 11 * esc
+    h = 20 + lh * len(lines) + 6 + 11 * len(meta_lines) + 6
     x, y = 6, GUIA_BOTTOM - h
-    surf.blit(frame("placa", GUIA_W, h), (x, y))
+    surf.blit(frame("placa", gw, h), (x, y))
     if flash > 0 and int(flash * 6) % 2 == 0:          # 3 piscadas por segundo, no máximo
-        pygame.draw.rect(surf, GOLD, (x, y, GUIA_W, h), 2)
+        pygame.draw.rect(surf, GOLD, (x, y, gw, h), 2)
     label = "ESPERANDO" if obj.espera else "OBJETIVO"
     text(surf, label, (x + 9, y + 6), SOFT if obj.espera else GOLD)
-    text(surf, f"metas {feitas}/{total}", (x + GUIA_W - 9, y + 6), SOFT, anchor="topright")
+    text(surf, f"metas {feitas}/{total}", (x + gw - 9, y + 6), SOFT, anchor="topright")
     yy = y + 18
     for ln in lines:
-        text(surf, ln, (x + 9, yy), CREAM)
-        yy += 11
-    pygame.draw.line(surf, C("#6a5a46"), (x + 8, yy + 2), (x + GUIA_W - 9, yy + 2))
+        text(surf, ln, (x + 9, yy), CREAM, esc)
+        yy += lh
+    pygame.draw.line(surf, C("#6a5a46"), (x + 8, yy + 2), (x + gw - 9, yy + 2))
     yy += 6
     late = meta and meta[2]
     for ln in meta_lines:
