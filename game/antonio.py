@@ -75,9 +75,17 @@ def encounter(world):
     ])
 
 
-GENERICO = ["Opa, entrega pra ti, piá!", "Chegou tua encomenda. Tô voando, valeu!",
-            "Toma aí. Embalagem discreta dessa vez, hein? Hahaha", "Salve! Mais uma da loja de grow, piá.",
-            "Entrega! Bora que hoje tá corrido."]
+GENERICO = {"manhã": ["Bom dia, piá! Tu é minha primeira entrega.", "Bom dia! Trouxe antes até do meu café."],
+            "tarde": ["Opa, entrega pra ti, piá! Sol de rachar nessa moto.",
+                      "Toma aí. Embalagem discreta dessa vez, hein? Hahaha"],
+            "noite": ["Última do dia, piá. Depois dessa é só sofá.", "Boa noite! Mais uma da loja de grow."]}
+
+
+def so_deixa(world) -> bool:
+    """Depois da história ele conversa uma vez por dia; nas outras entregas só deixa na porta."""
+    from game import roteiro
+    return (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS) \
+        and world.stats.get("antonio_papo") == world.clock.dia
 
 
 def entrega(world):
@@ -87,7 +95,8 @@ def entrega(world):
     itens = world.entregue[:]
     world.entregue.clear()
     nome = NPCS["motoboy"]["nome"].split(" (")[0]
-    lista = ", ".join(itens) if itens else "a encomenda"
+    contagem = {i: itens.count(i) for i in itens}
+    lista = ", ".join(f"{n}x {i}" if n > 1 else i for i, n in contagem.items()) or "a encomenda"
     etapa = roteiro.etapa(world)
 
     if etapa == "entrega1":
@@ -117,7 +126,10 @@ def entrega(world):
             {"choices": [choice("Fechou!", fim2)]},
         ])
 
-    fala = random.Random(world.abs_hour * 31 + len(itens)).choice(GENERICO)
+    from game.momentos import periodo
+    world.stats["antonio_papo"] = world.clock.dia
+    falas = GENERICO.get(periodo(world.clock.hour), GENERICO["noite"])
+    fala = random.Random(world.abs_hour * 31 + len(itens)).choice(falas)
     return Encounter("entrega", nome, "motoboy", [
         say("npc", fala, "rindo"),
         say("npc", f"Tá aqui: *{lista}*.", "neutro"),

@@ -38,6 +38,14 @@ def pack_one(world) -> str:
     return f"Embalou 1 g ({inv.packed_grams():.0f} g embalado)"
 
 
+MAO_BOA, LOTE = 20, 5        # depois de 20 saquinhos ele pegou a mão: o E fecha 5 de uma vez
+
+
+def lote(world) -> int:
+    """Quantos saquinhos o E fecha agora."""
+    return LOTE if world.stats.get("embalou_g", 0) >= MAO_BOA else 1
+
+
 def pack_all(world) -> int:
     """Embala tudo que der (bot e testes). Devolve quantos saquinhos fechou."""
     n = 0
@@ -191,7 +199,9 @@ class EmbalarScene:
             elif ev.key in (pg.K_e, pg.K_SPACE, pg.K_RETURN):
                 if can_pack(self.world)[0]:
                     self.saco, self.fase, self.zip, self.inicio, self.drag = None, "pegar", 0.0, None, None
-                    self._pack()
+                    for _ in range(lote(self.world)):
+                        if not can_pack(self.world)[0] or not self._pack():
+                            break
                 else:
                     self.game.pop()
         elif ev.type == pg.MOUSEBUTTONDOWN and ev.button == 1:
@@ -432,7 +442,7 @@ class EmbalarScene:
                 "pronto": "Jogue o saquinho na caixa"}[self.fase]
         if not ok and self.saco is None:
             dica = why
-        ui.text(hud, dica + "  ·  E faz um inteiro · Esc volta", (INTERNAL_W // 2, INTERNAL_H - 22), ui.CREAM,
+        ui.text(hud, dica + f"  ·  E faz {'um inteiro' if lote(self.world) == 1 else f'{LOTE} de uma vez'} · Esc volta", (INTERNAL_W // 2, INTERNAL_H - 22), ui.CREAM,
                 anchor="midtop")
         for i, (t, cor, idade) in enumerate(self.avisos):
             ui.text(hud, t, (INTERNAL_W // 2, 120 - i * 14 - int(idade * 10)), cor, anchor="midbottom",

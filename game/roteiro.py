@@ -14,7 +14,7 @@ joga isso pelas mesmas funções.
 from __future__ import annotations
 
 from game import contatos, divida
-from game.config import ATRAVESSADOR, TIJOLO_PRICE, MOTOBOY_FEE
+from game.config import ATRAVESSADOR, LAMPS, TIJOLO_PRICE, MOTOBOY_FEE
 from game.economy import gram_price
 
 FALA_VIDEO = "É isso. Vou plantar."
@@ -59,14 +59,11 @@ INSPECAO = {
 }
 # Fumou o tijolinho todo antes do dia 2: o que sobra é o saco vazio na escrivaninha (a missão não trava)
 INSPECAO_VAZIO = ["O saco do tijolinho, vazio.", "Melhor assim. Não aguento mais fumar isso."]
-COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "E na cama",
-                    "prensado": "prensado na mão (tecla 5) e E", "prensado_vazio": "E na escrivaninha"}
+COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na cama e aperte E",
+                    "prensado": "prensado na mão (tecla 5) e E", "prensado_vazio": "saco do prensado: E na escrivaninha"}
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
-DICA_ATRAV = ("Atravessador Sinistro",
-              "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
-              "sempre por um terço do preço. É uma boa opção se você ainda não tem uma clientela grande.")
 DICA_VENDA = ("Cliente x Atravessador",
               f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama ★2, mas você ainda não tem clientela. "
               f"O Atravessador Sinistro paga $ {gram_price(None, 2) * ATRAVESSADOR:.0f} e leva tudo hoje.")
@@ -271,9 +268,7 @@ def cena_vista(world, cid: str) -> None:
         from game.config import RESCISAO
         world.inv.money += RESCISAO
         world.stats["rescisao"] = RESCISAO
-        world.events.append(f"A rescisão caiu na conta: $ {RESCISAO}")
-        fala(world, f"Pelo menos caiu a rescisão: $ {RESCISAO}. Dá certinho pro 2º vaso com terra.",
-             "A fatura do cartão eu pago com o que vender.")
+        fala(world, f"Pelo menos caiu a rescisão: $ {RESCISAO}. Dá certinho pro 2º vaso com terra.")
     flag(world, cid)
 
 
@@ -415,9 +410,7 @@ def enviar(world, cid: str, key: str) -> str:
                          "cheio: pago *um terço*.",
                          "Eu vou aí sempre que tu quiser falar comigo. Mas claro, né, eu não sou otário: só vou aí "
                          "*uma vez ao dia*.",
-                         "Então se tu me chamar de novo e eu já tiver ido aí, nem vou te responder. Vai ter que "
-                         "esperar o próximo dia.",
-                         ["dica", *DICA_ATRAV],
+                         "Se eu já tiver ido aí, nem vou te responder. Espera o próximo dia.",
                          ["fim", "atrav"])
             return "Mensagem enviada pro Atravessador."
         return atravessador.chamar(world)
@@ -461,8 +454,9 @@ TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora
      "A terra não deu conta: sem nutriente ela só atrasa. Use adubo (vende na Loja)."),
     ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
      "Chegue no vaso e aperte Q. Tricoma leitoso, bem branco: tá quase. Âmbar: hora de colher."),
-    ("cor", lambda w: w.stats["colheitas"] > 0, "As estrelas da flor",
-     "Essa saiu ★2, com a luz da janela. Lâmpada melhor dá mais estrela, e mais estrela vale mais."),
+    ("cor", lambda w: w.stats["colheitas"] > 0 and w.lamp_level == 0 and w.inv.money >= LAMPS[1]["preco"]
+     and (livre(w) or etapa(w) in ABERTAS), "As estrelas da flor",
+     "Na luz da janela a flor sai ★2. Com a HPS ela sai ★3, que vale mais. Uma lâmpada por vaso (Loja, Grow)."),
     ("zip", lambda w: any(not h.get("emb") and h["genetic"] != "prensado" for h in w.inv.harvest), "Zip lock 1x1",
      "Cliente só compra embalado: 1 bud = 1 g = 1 saquinho. Embale na escrivaninha."),
 ]
@@ -481,8 +475,9 @@ def _tutorial(world) -> None:
             world.stats.setdefault("dicas", []).append([titulo, texto])
 
 
-ACELERA = 12          # roteiro (dias 0 a 3): quando só dá para esperar, o tempo corre 12x
-ACELERA_LIVRE = 6     # dali em diante (2º vaso, pedidos, planta crescendo): 6x
+ACELERA = 12          # quando só dá para esperar, o tempo corre 12x
+ACELERA_CHAMADO = 6   # alguém chamou e a conversa é opcional (game/momentos.py): corre menos, dá tempo de ver
+RITMO_LIVRE = 2       # depois da história o relógio anda 2x mesmo com tarefa: ler, comprar e embalar já param o tempo
 
 
 def acelera(world) -> int:
@@ -490,12 +485,19 @@ def acelera(world) -> int:
     (ninguém na porta, nenhum pedido sem resposta)."""
     if world.pending_encounter:
         return 1
+    base = ritmo(world)
     if any(o.status == "novo" for o in world.market.orders):
-        return 1
-    from game import guia
+        return base
+    from game import guia, momentos
     if not guia.atual(world).espera:
-        return 1
-    return ACELERA_LIVRE if livre(world) or etapa(world) in ABERTAS else ACELERA
+        return base
+    com_opcao = any(m.tipo != "banco" for m in momentos.abertos(world))       # alguém chamou: dá tempo de ver
+    return ACELERA_CHAMADO if com_opcao else ACELERA
+
+
+def ritmo(world) -> int:
+    """O passo normal do relógio: 1 na história, RITMO_LIVRE depois dela."""
+    return RITMO_LIVRE if livre(world) or etapa(world) in ABERTAS else 1
 
 
 def tick(world, now: int) -> list[str]:
@@ -505,8 +507,6 @@ def tick(world, now: int) -> list[str]:
     if day >= 4 and hour >= 8 and world.divida["fechou"] is None and world.divida["fatura"] > 0:
         msgs.append(divida.close(world))
         world.roteiro["cenas"].append("carta")
-        world.stats.setdefault("dicas", []).append(
-            ["Fatura do cartão", "A fatura fechou e sobe 10% por dia até você pagar. Pague no app Banco, no PC."])
     if day == 7 and hour == 18 and not world.pending_encounter:
         world.pending_encounter = "porta"
     if day >= 3 and not has(world, "vitin_pedido") and has(world, "demissao") \
@@ -574,8 +574,8 @@ def missao(world):
         falta = [k for k in INSPECAO if not has(world, f"insp_{k}")]
         vazio = falta[0] == "prensado" and world.inv.prensado <= 0
         como = COMO_INSPECIONAR["prensado_vazio" if vazio else falta[0]]
-        return O(e, f"{sub} (falta: {', '.join(falta)}). Agora: {falta[0]}, {como}", "mesa" if vazio else falta[0],
-                 titulo=titulo)
+        return O(e, f"Inspecione sua casa ({len(INSPECAO) - len(falta) + 1} de {len(INSPECAO)}): {como}",
+                 "mesa" if vazio else falta[0], titulo=titulo)
     if e in ("plantar1", "plantar2", "crescer1", "crescer2", "colher2", "colher3"):
         regra = guia._planta(world)
         if regra is not None:

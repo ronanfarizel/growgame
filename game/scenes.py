@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import embalar, guia, oleo, patrimonio, procedural, roteiro, sons, ui
+from game import embalar, guia, momentos, oleo, patrimonio, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -77,7 +77,9 @@ class GameScene(Scene):
         self.lights: dict[int, tuple[pygame.Surface, int]] = {}
         self.lamps: dict[tuple[int, bool], pygame.Surface] = {}
         self.t = 0.0
-        self._dark: pygame.Surface | None = None
+        self._dark: pygame.Surface | None = None                       # a sombra da hora, no formato do quarto
+        self._dark_key = None
+        self._quarto = pygame.mask.from_surface(self.bg)
         self.camera = Camera()
         self.set_world(world or World())
         self._heat_seen = self.world.market.heat
@@ -156,6 +158,8 @@ class GameScene(Scene):
         pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
         pack += ["oleo"] if DESK_POS in tiles and oleo.pode_fazer(self.world)[0] else []
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
+        if self.near_door() and momentos.na_porta(self.world) and not self.world.pending_encounter:
+            marta = ["abrir_porta"] + marta
         olhar = ["olhar_prensado"] if roteiro.pode_inspecionar(self.world, "prensado") and (
             smoke or (self.world.inv.prensado <= 0 and DESK_POS in tiles)) else []
         return olhar + (["fumar"] if smoke else []) + marta + pack + tiles
@@ -212,6 +216,10 @@ class GameScene(Scene):
             self.held.clear()
             roteiro.falar_marta(self.world)                # a porta abre e entra a conversa
             return
+        if self.selected() == "abrir_porta":
+            self.held.clear()
+            momentos.abrir_porta(self.world)
+            return
         if self.selected() == "olhar_prensado":
             self.held.clear()
             self.pensar(roteiro.inspecionar(self.world, "prensado"))
@@ -250,7 +258,16 @@ class GameScene(Scene):
                 self.float_at(why, cx, cy, 46)
                 return
             from game.historia import TransicaoScene
-            self.game.push(TransicaoScene(self.game, "Zzz...", lambda: self.say(roteiro.dormir(self.world))))
+
+            def acorda() -> None:
+                dia = self.world.clock.day
+                msg = roteiro.dormir(self.world)
+                if self.world.clock.day == dia and self.world.clock.hour > 8:
+                    self.say(msg)                              # não dormiu: diz por quê
+                noite.texto = momentos.bom_dia(self.world)
+            noite = TransicaoScene(self.game, "Zzz...", acorda)
+            noite.SECONDS = 2.6                                # dá para ler o dia que nasceu
+            self.game.push(noite)
         elif isinstance(obj, Pot):
             msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
@@ -352,7 +369,8 @@ class GameScene(Scene):
         if self.near_window():                    # encostado na janela: Q é a janela (o vaso se olha de outro lado)
             from game.janela import WindowScene
             self.held.clear()
-            falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") else None
+            falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") \
+                else momentos.olhar_janela(w)
             self.game.push(WindowScene(self.game, self, falas))
             return
         if "olhar_prensado" in self.options():          # Q também serve (E é o caminho que o guia ensina)
@@ -566,8 +584,11 @@ class GameScene(Scene):
         self.t += dt
         self._dinheiro_step(dt)
         self._fases_step(dt)
-        pots = len(self.world.pots)
+        pots, hora = len(self.world.pots), self.world.abs_hour
         self.world.update(dt, self.speed)
+        if self.world.abs_hour == hora + 1 and not self.busy() and self.door is None:
+            som = momentos.som_do_bairro(self.world.clock.dia, self.world.clock.hour)
+            self.float_at(som or "", WINDOW_PIECE + 1.0, 0.0, 60)          # o bairro marca a hora
         if len(self.world.pots) > pots:
             self._unstick()
         if self.world.events:
@@ -762,8 +783,9 @@ class GameScene(Scene):
         if self.world.stats.get("guia_off") or self.show_help:
             return
         obj = guia.atual(self.world)
+        op = guia.opcional(self.world) if obj.espera or ui.TEXTO == 1 else None      # Texto grande: um por vez
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
-                     self.guia_flash, self.t, patrimonio.total(self.world))
+                     self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else "")
         if not obj.espera or obj.alvo:
             pt = None if self.busy() else self.guide_point(obj)
             if pt and not obj.espera:
@@ -884,16 +906,17 @@ class GameScene(Scene):
             surf.blit(puff, (round(x) - r, round(y) - r))
 
     # ---------- desenho ----------
-    @property
-    def daytime(self) -> bool:
-        return 6 <= self.world.clock.hour < 18
-
     def draw(self, surf, hud) -> None:
         cam, w = self.camera, self.world
         surf.fill((20, 17, 22))
         x0, y0 = cam.to_screen(0, 0)
-        bg = self.bg if self.daytime else self.bg_night
-        surf.blit(bg, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))   # piso e paredes
+        canto = (x0 - self.bg_origin[0], y0 - self.bg_origin[1])
+        noite = momentos.luz(w.clock.minutes)[2]                    # o céu da janela escurece aos poucos
+        if noite < 1:
+            surf.blit(self.bg, canto)                               # piso e paredes
+        if noite > 0:
+            self.bg_night.set_alpha(round(255 * noite))
+            surf.blit(self.bg_night, canto)
         k = self.door_frame()
         if k:                                                       # porta abrindo (o fundo tem ela fechada)
             dx, dy = procedural.door_offset()
@@ -946,9 +969,9 @@ class GameScene(Scene):
                 extra = (("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "embalar", "oleo", "olhar_prensado") and not self.busy():
+        elif self.selected() in ("marta", "abrir_porta", "embalar", "oleo", "olhar_prensado") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)",
+            label = {"marta": "Falar com a Dona Marta", "embalar": "Embalar", "abrir_porta": "Abrir a porta", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)",
                      "olhar_prensado": "Olhar o prensado" if w.inv.prensado > 0 else "Olhar o saco do prensado"}[
                 self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
@@ -960,7 +983,7 @@ class GameScene(Scene):
             ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)),
                          self.banner if self.banner_t > 0 and self.game.scenes[-1] is self else "")
-        ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso)
+        ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso, roteiro.ritmo(w))
         self._draw_guia(hud)
         from game import demo
         if demo.active():
@@ -1196,13 +1219,16 @@ class GameScene(Scene):
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
         on = w.lamp_on
+        cor, forca, _ = momentos.luz(w.clock.minutes)
+        if on and w.has_lamp:
+            forca = round(forca * 0.35)                             # a lâmpada segura a noite
+        if forca > 0:
+            if self._dark_key != (cor, forca):                      # só o quarto: o entorno da tela fica como está
+                self._dark_key = (cor, forca)
+                self._dark = self._quarto.to_surface(setcolor=(*cor, forca), unsetcolor=(0, 0, 0, 0))
+            x0, y0 = cam.to_screen(0, 0)
+            surf.blit(self._dark, (x0 - self.bg_origin[0], y0 - self.bg_origin[1]))
         if not on:
-            alpha = 50 if self.daytime else 125
-            if self._dark is None or self._dark.get_alpha() != alpha:
-                self._dark = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-                self._dark.fill((10, 12, 40, alpha))
-                self._dark.set_alpha(alpha)
-            surf.blit(self._dark, (0, 0))
             gx, gy = cam.to_screen(DESK_POS[0] + 1.0, DESK_POS[1] + 0.4)   # brilho do monitor no escuro
             surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
                       special_flags=pygame.BLEND_RGB_ADD)

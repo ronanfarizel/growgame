@@ -56,6 +56,11 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Tricoma leitoso é transição; âmbar é a hora de colher.** (21/12)
 - **Dica de tutorial só na hora da ação**, uma vez, sem explicar antes. A vista da janela não tem painel. (21/12)
 - **No DarkChat o botão mostra um resumo**; a mensagem inteira aparece na conversa. (21/12)
+- **Espera tem sempre uma opção, nunca uma obrigação:** os momentos (`game/momentos.py`) duram segundos, somem quando o dia
+  vira e não dão castigo. Novo momento: um item na lista `MOMENTOS`, com `curto` que caiba no botão. (21/12, revisão dos 7 dias)
+- **Depois da história o relógio anda 2x** (12x quando só dá para esperar, 6x se alguém chamou); o guia junta as compras numa
+  ida só à Loja; o Antonio conversa uma vez por dia; quem já embalou 20 fecha 5 por vez. (21/12)
+- **O calor cai 3 por hora** (era 2): com o ritmo novo saem mais entregas por dia, e o Antonio rodava demais. (21/12)
 
 ## Arte
 - **O Ronnie tem que ser sempre o mesmo.** O boneco de moletom do Gemini não parecia ele; ficou com a cabeça do sprite do

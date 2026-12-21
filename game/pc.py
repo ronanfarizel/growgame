@@ -11,7 +11,7 @@ from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
 from game.economy import shop_items, buy, item_name, SHOP_CATS, SITE_CATS
-from game import atravessador, contatos, cure, divida, guia, patrimonio, roteiro, sons
+from game import atravessador, contatos, cure, divida, guia, momentos, patrimonio, roteiro, sons
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -227,6 +227,8 @@ class PCScene(Scene):
         if 0 < part < d["valor"]:
             rows.append({"kind": "pagar", "valor": part, "label": f"Pagar o que tenho ($ {part:.0f})", "ok": True,
                          "why": ""})
+        if momentos.pode_chorar(w):
+            rows.append({"kind": "chorar", "label": "Ligar pro banco e chorar um desconto", "ok": True, "why": ""})
         return rows
 
     def switch_cat(self, step: int) -> None:
@@ -327,6 +329,11 @@ class PCScene(Scene):
         elif self.app == "banco":
             if not it["ok"]:
                 self.msg = f"Não dá: {it['why']}."
+                return
+            if it["kind"] == "chorar":
+                falas = momentos.chorar(w)
+                self.sel = 0
+                self.gs.pensar(falas, titulo="Ligação pro banco")
                 return
             self.msg = divida.pay(w, it["valor"])
         elif self.app == "videos":

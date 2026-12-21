@@ -111,6 +111,10 @@ def marta0(world) -> Encounter:
     ])
 
 
+MARTA_OI = ["Oi, Ronnie! Veio ver a velha?", "Entra, menino. Cuidado com o gato. Com os gatos.",
+            "Olha ele! Hoje os gatos até saíram do sofá pra você."]
+
+
 def _cheapest(inv):
     return min(inv.harvest, key=lambda h: (h["stars"], h["grams"])) if inv.harvest else None
 
@@ -127,7 +131,8 @@ def vizinha(world, rnd: random.Random) -> Encounter:
     lot = _cheapest(inv)
     price = round(MARTA_GRAMS * (gram_price(lot["genetic"], lot["stars"]) if lot else 0)
                   * (MARTA_AMBAR if pesada else 1), 2)
-    why = "falta produto" if have < MARTA_GRAMS else ""
+    from game import orders
+    why = "falta produto" if have < MARTA_GRAMS else "já é de cliente" if orders.nao_prometido(world) < MARTA_GRAMS else ""
     primeira = not world.stats.get("marta_cliente")
 
     def pedir_oleo():
@@ -166,8 +171,9 @@ def vizinha(world, rnd: random.Random) -> Encounter:
             say("npc", f"Ai, meu filho, você é um anjo. Me vê *{MARTA_GRAMS} g*, então?", "esperta"),
         ]
     else:
+        visitas = world.stats["marta_visitas"] = world.stats.get("marta_visitas", 0) + 1
         abertura = [
-            say("npc", "Oi, Ronnie! Veio ver a velha?", "neutro"),
+            say("npc", MARTA_OI[(visitas - 1) % len(MARTA_OI)], "neutro"),
             say("eu", f"Trouxe mais um pouco, Dona Marta. Quer {MARTA_GRAMS} g?", "neutro"),
         ]
     if pesada:
@@ -232,7 +238,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
     price = door_price(world)
     total = round(grams * price, 2)
     have = inv.harvest_grams()
-    why = "falta produto" if have < grams else ""
+    why = "falta produto" if have < grams else "já é de cliente" if orders.nao_prometido(world) < grams else ""
 
     def vender(w):
         _take_grams(inv, grams)
@@ -278,7 +284,10 @@ def tick(world, now: int) -> str | None:
     if world.pending_encounter:
         return None
     if world.entregue:
-        return "entrega"
+        from game import antonio
+        if not antonio.so_deixa(world):
+            return "entrega"
+        world.entregue.clear()                 # já conversaram hoje: ele deixa na porta (o aviso diz o que chegou)
     last = st.setdefault("last", {})
     rnd = random.Random(world.market.seed * 7 + now * 7919)
     if not (ENC_HOURS[0] <= now % 24 <= ENC_HOURS[1]):
@@ -308,4 +317,7 @@ def build(world, kind: str) -> Encounter:
         return motoboy(world)
     if kind == "vizinha":
         return vizinha(world, rnd)
+    if kind in ("gato", "bolo"):
+        from game import momentos
+        return momentos.encontro(world, kind)
     return door_buyer(world, rnd)

@@ -154,7 +154,7 @@ REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, 
 ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.08, 1 / 300   # chance por hora com produto anunciado e embalado
 ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX = 0.03, 0.7      # + por grama embalada livre: a demanda segue a produção
 REP_SMALL_ORDERS = 40                     # abaixo disso só chegam pedidos pequenos (5 ou 10 g)
-HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas/2) e cai 2 por hora
+HEAT_PER_DISPATCH, HEAT_DECAY = 10, 3     # calor sobe a cada despacho (+ gramas/2) e cai 3 por hora
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz
 DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
                   (1, 9, "amanhã de manhã"), (1, 15, "amanhã à tarde")]   # (dias depois, hora, rótulo)

@@ -127,10 +127,12 @@ def options(world, cid: str) -> list[dict]:
     """O que dá para mandar agora: [{"key", "label", "ok", "why"}]."""
     if typing(world, cid):
         return []
-    from game import roteiro
-    return roteiro.opcoes(world, cid)
+    from game import momentos, roteiro
+    return momentos.opcoes(world, cid) + roteiro.opcoes(world, cid)
 
 
 def send(world, cid: str, key: str) -> str:
-    from game import roteiro
+    from game import momentos, roteiro
+    if key.startswith(momentos.PREFIXO):
+        return momentos.responder(world, cid, key)
     return roteiro.enviar(world, cid, key)

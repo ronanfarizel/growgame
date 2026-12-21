@@ -10,7 +10,7 @@ from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, contatos, cure, divida, encounters, orders, roteiro
+from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, Plant
@@ -198,6 +198,7 @@ class World:
         self.events += atravessador.tick(self, now)
         self.events += orders.tick(self, now)
         self.events += roteiro.tick(self, now)
+        self.events += momentos.tick(self, now)
         self.pending_encounter = self.pending_encounter or encounters.tick(self, now)
 
     # ---------- ações ----------

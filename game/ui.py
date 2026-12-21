@@ -104,7 +104,7 @@ def level_color(v: float) -> pygame.Color:
 
 
 # ---------------------------------------------------------------- barra do topo
-def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: float = 0.0) -> None:
+def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: float = 0.0, normal: int = 1) -> None:
     """mostrado: o dinheiro que o HUD está mostrando (sobe contando até o real); pulso > 0: entrou dinheiro
     (fica claro), < 0: saiu (fica vermelho-claro). O módulo do pulso cai de 0,4 até 0."""
     # relógio
@@ -129,7 +129,7 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
         text(surf, "Luz da janela", (172, 11), CREAM)
     text(surf, "flor", (172, 25), SOFT)
     text(surf, TIER_NAMES[tier], (172 + pixfont.width("flor") + 4, 25), C(TIER_COLORS[tier]))
-    if speed > 1:
+    if speed > normal:                               # correndo mais que o passo normal deste momento do jogo
         surf.blit(frame("placa", 54, 26), (298, 6))
         surf.blit(icon("relampago"), (305, 15))
         text(surf, f"x{speed}", (318, 12), GOLD)
@@ -461,16 +461,18 @@ GUIA_W = 190
 GUIA_BOTTOM = INTERNAL_H - 62          # canto de baixo à esquerda, acima da dica da ajuda e fora da barra
 
 
-def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0) -> None:
+def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0,
+              extra: str = "") -> None:
     """Cartão do objetivo no canto de baixo à esquerda: o que fazer agora e a meta do dia.
-    flash > 0: o objetivo acabou de mudar (a borda pisca em dourado)."""
+    flash > 0: o objetivo acabou de mudar (a borda pisca em dourado). extra: o opcional de agora (guia.opcional)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
     lines = wrap_px(obj.texto, (gw - 20) // esc)[:4 if esc == 1 else 6]
     meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}" if meta[0] is not None else f"Próxima meta: {meta[1]}",
                          gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc
-    h = 20 + lh * len(lines) + 6 + 11 * len(meta_lines) + 6
+    extra_lines = wrap_px(f"Se quiser: {extra}", (gw - 20) // esc)[:3] if extra else []
+    h = 20 + lh * (len(lines) + len(extra_lines)) + (3 if extra_lines else 0) + 6 + 11 * len(meta_lines) + 6
     x, y = 6, GUIA_BOTTOM - h
     surf.blit(frame("placa", gw, h), (x, y))
     if flash > 0 and int(flash * 6) % 2 == 0:          # 3 piscadas por segundo, no máximo
@@ -482,6 +484,10 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     yy = y + 18
     for ln in lines:
         text(surf, ln, (x + 9, yy), CREAM, esc)
+        yy += lh
+    yy += 3 if extra_lines else 0
+    for ln in extra_lines:
+        text(surf, ln, (x + 9, yy), C("#a8e07a"), esc)
         yy += lh
     pygame.draw.line(surf, C("#6a5a46"), (x + 8, yy + 2), (x + gw - 9, yy + 2))
     yy += 6

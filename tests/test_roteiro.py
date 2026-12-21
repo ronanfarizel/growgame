@@ -104,7 +104,7 @@ def dia1(w):
     assert len(w.pots) == 1 and w.inv.terra == 1
     assert contatos.get(w, "atravessador")["on"]
     manda(w, "atravessador")
-    assert w.stats["dicas"][-1][0] == "Atravessador Sinistro"
+    assert not w.stats.get("dicas")                       # ele mesmo já explicou na conversa: sem cartão repetindo
     assert roteiro.etapa(w) == "plantar1"
     pot = w.pots[0]
     w.use_tool("terra", pot)
@@ -235,7 +235,7 @@ def test_tutorial_so_na_hora_da_acao():
 
 
 def test_tempo_acelera_so_na_espera_da_planta():
-    from game import guia
+    from game import guia, momentos
     w = World()
     dia0(w)
     ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
@@ -252,10 +252,11 @@ def test_tempo_acelera_so_na_espera_da_planta():
             break
         regar(w)
         a = roteiro.acelera(w)
-        assert a == (roteiro.ACELERA if guia.atual(w).espera else 1)
+        chamou = any(m.tipo != "banco" for m in momentos.abertos(w))        # alguém chamou: corre menos, dá pra ver
+        assert a == ((roteiro.ACELERA_CHAMADO if chamou else roteiro.ACELERA) if guia.atual(w).espera else 1)
         vistos.add(a)
         roteiro.skip_minutes(w, 1)
-    assert vistos == {1, roteiro.ACELERA}             # acelera na espera, volta ao normal quando pede algo
+    assert {1, roteiro.ACELERA} <= vistos             # acelera na espera, volta ao normal quando pede algo
     w.roteiro["etapa"] = "crescer1"
     w.pending_encounter = "entrega"
     assert roteiro.acelera(w) == 1                    # alguém na porta: normal

@@ -234,16 +234,17 @@ def test_comeco_poucos_pedidos_e_pequenos():
 def test_conversa_no_papo():
     w = _world()
     o = _order(w)
-    assert [who for _, who, _ in o.chat] == ["ele", "ele"] and o.unread == 2
+    assert [who for _, who, _ in o.chat] == ["ele"] and o.unread == 1        # pedido, preço e prazo juntos
+    assert "$" in o.chat[0][2]
     answer(w, o.id, "agora")
     _pass_hours(w, 1)
     whos = [who for _, who, _ in o.chat]
-    assert whos[2] == "eu" and "info" in whos and "Valeu" in o.chat[-2][2]
+    assert whos[1] == "eu" and "info" in whos and "Valeu" in o.chat[-2][2]
     d = w.market.to_dict()
     for od in d["orders"]:                        # save antigo, sem conversa: o comprador puxa assunto de novo
         od.pop("chat"), od.pop("read")
     from game.orders import Market
-    assert len(Market.from_dict(d).orders[0].chat) == 2
+    assert len(Market.from_dict(d).orders[0].chat) == 1
 
 
 def test_chance_de_aceitar_cor_abaixo():

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from game import oleo, orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
-                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
+                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game.economy import LAMPADAS, lampadas_faltando
 from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
@@ -88,6 +88,85 @@ def _starving(pl) -> bool:
 
 # ---------------------------------------------------------------- o objetivo de agora
 def atual(world) -> Objetivo:
+    """O objetivo de agora. Depois da história, tudo o que falta da Loja vai numa ida só (_sacola)."""
+    from game import roteiro
+    obj = _agora(world)
+    if world.parado or world.pending_encounter or not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
+        return obj
+    return _sacola(world, obj)
+
+
+def opcional(world) -> Objetivo | None:
+    """Uma coisa curta para fazer enquanto espera (game/momentos.py): nunca é obrigação. None = só esperar mesmo."""
+    from game import momentos, roteiro
+    if world.parado or world.pending_encounter or not roteiro.has(world, "atrav"):
+        return None
+    if not atual(world).espera and not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
+        return None                                       # com a história pedindo algo, uma coisa por vez
+    for m in momentos.abertos(world):
+        if m.tipo == "chat":
+            return Objetivo(f"op_{m.id}", m.convite, "pc", app="papo", itens=(m.quem,))
+        if m.tipo == "banco":
+            return Objetivo("op_banco", m.convite, "pc", app="banco", itens=("chorar",))
+        return Objetivo(f"op_{m.id}", m.convite, "porta")
+    if roteiro.pode_falar_marta(world) and world.stats.get("marta_cliente"):
+        return Objetivo("op_marta", "dê um pulo na Dona Marta (porta)", "porta")
+    if momentos.vista(world) and not momentos.olhou_hoje(world) and not roteiro.pode_inspecionar(world, "janela"):
+        return Objetivo("op_janela", "olhe a janela (Q)", "janela")
+    return None
+
+
+def _precisa(world) -> list[tuple[str, int]]:
+    """O que vai faltar logo, na ordem de compra: [(item da Loja, quantos)]. Conta o estoque e o que está a caminho."""
+    from game.config import ZIPLOCK_PACK
+    inv = world.inv
+    vindo = lambda *ids: sum(d["item"] in ids for d in world.market.deliveries)
+    logo = [p for p in world.pots if p.plant and p.plant.alive
+            and (p.plant.harvestable or p.plant.horas_ate_pronta() <= SACOLA_H)]
+    vazios = [p for p in world.pots if p.plant is None]
+    terra = sum(not p.soil for p in vazios) + sum(p.soil_cycles <= 1 for p in logo) \
+        - inv.terra - inv.super_solo - vindo("terra", "super_solo")
+    semente = len(vazios) + len(logo) - sum(inv.seeds.values()) - 2 * min(1, inv.prensado) \
+        - sum(d["item"].startswith("semente:") for d in world.market.deliveries)
+    flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots if p.plant and p.plant.alive)
+    zips = -(-(inv.loose_grams() + flor - inv.ziplock) // ZIPLOCK_PACK) - vindo("ziplock")
+    adubo = sum(bool(p.plant and p.plant.alive and _starving(p.plant)) for p in world.pots) \
+        - inv.fert - inv.fert_premium - vindo("adubo", "adubo_premium")
+    falta = (("terra", terra), ("semente:rapida", semente), ("ziplock", zips), ("adubo", adubo))
+    return [(i, int(n)) for i, n in falta if n > 0]
+
+
+SACOLA_H, SACOLA_MAX = 24, 8      # planta que sai dentro destas horas já pede terra e semente; itens por ida
+
+
+def _sacola(world, obj: Objetivo) -> Objetivo:
+    """Uma compra que o guia pediu vira a sacola inteira: o que falta agora e o que vai faltar logo, até onde o
+    dinheiro dá. Enquanto a entrega for a mesma (comprou agorinha), continua sugerindo o resto."""
+    from game.economy import delivery_hour, shop_items
+    na_loja = obj.app == "loja"
+    mesma = any(d["arrive"] == delivery_hour(world.abs_hour) for d in world.market.deliveries)
+    if not na_loja and not (mesma and obj.espera):
+        return obj
+    itens = list(obj.itens) if na_loja else []
+    preco = {i["id"]: i["preco"] for i in shop_items(world) if i["ok"]}
+    sobra = world.inv.money - sum(preco.get(i, 0) for i in itens)
+    for item, n in _precisa(world):
+        for _ in range(n - itens.count(item)):
+            if item in preco and preco[item] <= sobra and len(itens) < SACOLA_MAX:
+                itens.append(item)
+                sobra -= preco[item]
+    if not itens or (na_loja and len(itens) == len(obj.itens)):
+        return obj
+    nomes = {"terra": "terra", "semente:rapida": "semente Rápida", "ziplock": "zip lock", "vaso": "vaso",
+             "lampada": "HPS", "lampada_led": "LED", "tesoura": "tesoura", "adubo": "adubo",
+             "frasco": "frasco pro óleo"}
+    lista = ", ".join(f"{itens.count(i)}x {nomes.get(i, i)}" if itens.count(i) > 1 else nomes.get(i, i)
+                      for i in dict.fromkeys(itens))
+    return Objetivo(obj.id if na_loja else "sacola", f"Na Loja: {lista}", "pc", app="loja", itens=tuple(itens),
+                    titulo=obj.titulo)
+
+
+def _agora(world) -> Objetivo:
     from game import roteiro
     if world.parado:
         return Objetivo("dormir", "Já são 5 da manhã: o dia só vira quando você dormir (cama)", "cama")
@@ -151,7 +230,8 @@ def _pedidos(world) -> Objetivo | None:
     if novos:
         o = novos[0]
         que = f" de {GENETICS[o.genetic]['nome']} (encomenda)" if o.encomenda else ""
-        return Objetivo("pedido", f"{o.buyer} quer {o.grams} g{que}: responda no DarkChat até {_hh(o.answer_by)}",
+        quente = ". Bairro quente: marque pra depois" if m.heat >= HEAT_RISK_FROM and not o.encomenda else ""
+        return Objetivo("pedido", f"{o.buyer} quer {o.grams} g{que}: responda no DarkChat até {_hh(o.answer_by)}{quente}",
                         "pc", app="papo", itens=(("pedido", o.id),))
     for o in sorted((o for o in m.orders if o.status == "aceito"), key=lambda o: o.slot or 0):
         why = orders.missing(world, o)

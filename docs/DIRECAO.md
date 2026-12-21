@@ -134,7 +134,9 @@ Prioridade dele: **fechar a demo**, uns 30 minutos, redonda e sem ficar chata. O
 | Uma lâmpada e uma estrutura para cada planta ("o jogo tem que obrigar a gente a gastar dinheiro") | feito |
 | Alguém próprio para entregar, no lugar do Antonio | fila |
 | Mudar para uma casa maior | fila |
-| Sentir as horas do dia passando | em estudo na revisão dos 7 dias |
+| Sentir as horas do dia passando | feito: luz do quarto pela hora, sons do bairro, conversas com hora marcada (`game/momentos.py`) |
+| O óleo da Dona Marta e os momentos opcionais (dias 1 a 7) | feito |
+| Demo de ~30 minutos | perto: 35 a 39 min no bot (era 47 a 51) |
 
 O bot (`tools/bot_7dias.py --jeito todos`) joga de cinco jeitos: guia, distraído, do contra, apressado e curioso. Mude
 `--inicio` para partidas novas; o mesmo número repete a partida, para reproduzir um defeito.

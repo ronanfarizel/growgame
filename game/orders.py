@@ -68,12 +68,11 @@ class Order:
             gen = "" if self.genetic is None else f" de {GENETICS[self.genetic]['nome']}"
             stars = "" if self.min_stars <= 1 else f", coisa boa ({TIER_NAMES[self.min_stars]} pra cima)"
             if self.encomenda:
-                self.say(self.created, "ele", f"Mano, tô atrás de {self.grams} g{gen}{stars}. Consegue plantar pra mim?")
+                oi = f"Mano, tô atrás de {self.grams} g{gen}{stars}. Consegue plantar pra mim?"
             else:
-                self.say(self.created, "ele",
-                         GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}"))
+                oi = GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}")
             self.say(self.created, "ele",
-                     f"Pago $ {self.total:.0f}. Preciso até {fmt_hour(self.deliver_by, self.created)}.")
+                     f"{oi} Pago $ {self.total:.0f}, até {fmt_hour(self.deliver_by, self.created)}.")
 
     def say(self, hour: int, who: str, text: str) -> None:
         self.chat.append([hour, who, text])
@@ -348,6 +347,12 @@ def reserved(m: "Market", genetic: str | None, tier: int) -> float:
                and o.genetic in (None, genetic) and o.min_stars == tier)
 
 
+def nao_prometido(world) -> float:
+    """Gramas da gaveta que não são de pedido combinado (encomenda fica de fora: ainda está crescendo).
+    Vender o prometido na porta faria furar com o cliente sem ninguém avisar."""
+    return world.inv.harvest_grams() - sum(o.grams for o in world.market.orders if o.status == "aceito" and not o.encomenda)
+
+
 def listed(world) -> list[dict]:
     """Os produtos anunciados com embalado livre para pelo menos um pedido mínimo (só esses geram pedido).
     "livre" desconta o que já está prometido: a demanda nunca passa do que dá para atender."""
@@ -399,6 +404,8 @@ def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = No
     o = Order(id=m.next_id, buyer=buyer or rnd.choice(BUYERS), grams=grams, min_stars=min_stars, genetic=genetic,
               price_g=gram_price(genetic, min_stars), created=now, answer_by=now + ORDER_ANSWER_HOURS,
               deliver_by=now + rnd.choice([10, 14, 20, 26]))
+    if m.heat >= HEAT_RISK_FROM:                             # bairro quente: ele aceita esperar até amanhã à tarde, senão
+        o.deliver_by = max(o.deliver_by, (now // 24 + 1) * 24 + 15)      # "marque pra depois" não teria como
     m.next_id += 1
     m.orders.append(o)
     return o
@@ -450,10 +457,18 @@ def tick(world, now: int) -> list[str]:
     m, msgs = world.market, []
     rnd = random.Random(m.seed + now * 9973)
     m.heat = max(0.0, m.heat - HEAT_DECAY)
+    chegou: dict[str, int] = {}
     for d in [d for d in m.deliveries if d["arrive"] <= now]:
         m.deliveries.remove(d)
-        msgs.append(receive(world, d["item"]))
-        world.entregue.append(item_name(d["item"]))        # o Antonio bate na porta (game/antonio.entrega)
+        msg = receive(world, d["item"])
+        nome = item_name(d["item"])
+        if msg.startswith("Antonio entregou"):
+            chegou[nome] = chegou.get(nome, 0) + 1
+        else:
+            msgs.append(msg)
+        world.entregue.append(nome)                        # o Antonio bate na porta (game/antonio.entrega)
+    if chegou:                                             # uma entrega, um aviso
+        msgs.append("Antonio entregou: " + ", ".join(f"{n}x {i}" if n > 1 else i for i, n in chegou.items()))
     for o in list(m.orders):
         if o.status == "novo" and now >= o.answer_by:
             o.status, o.closed = "expirou", now

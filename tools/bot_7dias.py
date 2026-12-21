@@ -81,6 +81,11 @@ class Resultado:
     dinheiro_min: float = 0.0
     divida_dia: dict = field(default_factory=dict)    # dia -> valor da fatura (depois da carta)
     quitou: int | None = None                         # dia em que quitou o cartão
+    espera: dict = field(default_factory=dict)        # dia -> segundos reais só esperando (objetivo "ESPERANDO")
+    espera_max: dict = field(default_factory=dict)    # dia -> (a maior espera seguida em segundos, o texto dela)
+    espera_vazia: dict = field(default_factory=dict)  # dia -> a maior espera seguida sem nem uma opção para fazer
+    parado_tipo: dict = field(default_factory=dict)   # dia -> {"conversa"|"cartão"|"pc"|"chat"|"embalar": segundos}
+    extras: list = field(default_factory=list)        # (hora, opcional) que o bot fez enquanto esperava
 
     def aceite(self) -> list[str]:
         """O critério de aceite da economia: lista do que falhou (vazia = passou)."""
@@ -149,6 +154,7 @@ class Bot:
         self.skip_dia = 0
         self.looked: set[int] = set()
         self.pc_job = None
+        self.op_visto: set = set()   # (dia, opcional) que ele já viu: faz ou deixa para lá, uma vez
         self.fuca = 0
         self.pc_wait = None          # ("contato", cid) | ("video",): fica no PC até acabar
         if CENARIOS.get(cenario):
@@ -200,6 +206,9 @@ class Bot:
             self.skip_dia = self.w.clock.dia
             self.skip.clear()
         if obj.espera or obj.id in self.skip:
+            feito = self.fazer_opcional()
+            if feito is not None:
+                return feito
             if self.dormir_cedo():
                 return self.cama("dormiu")
             gs.speed_i = WAIT_SPEED
@@ -285,6 +294,32 @@ class Bot:
         self.skip.add(obj.id)
         return []
 
+    def fazer_opcional(self) -> list | None:
+        """O que o cartão do objetivo oferece enquanto espera (guia.opcional). Quase sempre topa; None: só espera."""
+        gs, w = self.gs, self.w
+        op = guia.opcional(w)
+        if op is None or (w.clock.dia, op.id) in self.op_visto:
+            return None
+        self.op_visto.add((w.clock.dia, op.id))
+        if self.sorte.random() < 0.15:                             # nem todo mundo liga
+            return None
+        self.r.extras.append((w.abs_hour, op.id))
+        self.act_note(f"opcional: {op.texto}")
+        gs.speed_i, self.cool = 0, 12
+        if op.alvo == "pc":
+            self.pc_job = op
+            self.near(*DESK_POS)
+            gs.pick, gs.mouse_tile = DESK_POS, None
+            return self.press(pygame.K_e)
+        if op.alvo == "porta":
+            from game.procedural import DOOR_PIECE
+            gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
+            gs.pick, gs.mouse_tile = "marta" if op.id == "op_marta" else "abrir_porta", None
+            return self.press(pygame.K_e)
+        gs.player.x, gs.player.y = 2.5, 0.6                        # a janela
+        gs.pick, gs.mouse_tile = None, None
+        return self.press(pygame.K_q)
+
     def fora_da_linha(self) -> list | None:
         """Uma besteira de jogador de verdade no quarto. None: desta vez segue o objetivo."""
         gs, w, s = self.gs, self.w, self.sorte
@@ -355,7 +390,15 @@ class Bot:
         cid = next((i for i in obj.itens if isinstance(i, str) and i in contatos.ORDEM), None)
         if obj.app == "papo" and cid:
             pc.detail = cid
+            if contatos.typing(w, cid):                            # a mensagem dele ainda está chegando
+                self.pc_job = obj
+                return []
             opts = [o for o in contatos.options(w, cid) if o["ok"]]
+            if obj.id.startswith("op_"):                           # momento: qualquer resposta serve, sorteada
+                opts = [o for o in opts if o["key"].startswith("m:")]
+                self.sorte.shuffle(opts)
+            else:
+                opts = [o for o in opts if not o["key"].startswith("m:")]
             if opts:
                 self.act_note(f"DarkChat {cid}: {opts[0]['label']}")
                 contatos.send(w, cid, opts[0]["key"])
@@ -377,6 +420,11 @@ class Bot:
             for p in orders.products(w.inv):
                 if (p["genetic"], p["tier"]) not in ads:
                     self.act_note(orders.toggle_ad(w, p["genetic"], p["tier"]))
+        elif obj.id == "op_banco":
+            from game import momentos
+            pc.app, pc.detail = None, None
+            self.gs.pensar(momentos.chorar(w))
+            return []
         elif obj.app == "banco":
             self.act_note(divida.pay(w, obj.itens[0] if obj.itens else None))
         elif obj.app in ("loja", "genes"):
@@ -394,6 +442,11 @@ class Bot:
         if self.jeito != "guia" and self.sorte.random() < 0.4:    # combina horário sem ter, manda cor errada, recusa
             hs = [h for _, h in orders.slots(o, w.abs_hour)]
             return orders.answer(w, o.id, self.sorte.choice(["recusar", "inferior", "agora", *hs]))
+        hs = [h for _, h in orders.slots(o, w.abs_hour)]
+        if w.market.heat >= config.HEAT_RISK_FROM and hs and not o.encomenda and not orders.missing(w, o):
+            cheio = [x.slot for x in w.market.orders if x.status == "aceito"]      # bairro quente: marca pra depois
+            frio = [h for h in hs if w.market.heat - config.HEAT_DECAY * (h - w.abs_hour) < config.HEAT_RISK_FROM]
+            return orders.answer(w, o.id, min(frio, key=lambda h: (cheio.count(h), h)) if frio else "recusar")
         if not orders.missing(w, o):
             return orders.answer(w, o.id, "agora")
         if o.encomenda:                          # dá para plantar? aceita no último horário; senão, recusa
@@ -435,27 +488,54 @@ class Bot:
         top, w = self.g.scenes[-1], self.w
         chats = sum(len(c["chat"]) for c in w.contatos.values() if isinstance(c, dict)) \
             + sum(len(o.chat) for o in w.market.orders)
-        chave, seg = None, 0.0
+        chave, seg, tipo = None, 0.0, ""
         if isinstance(top, DialogScene) and top.step is not None:
             st = top.step
-            chave = (id(top), top.i)
+            chave, tipo = (id(top), top.i), "conversa"
             seg = 3.0 if "choices" in st else 0.8 + len(str(st.get("text", "")).split()) / self.PALAVRAS_S
         elif isinstance(top, HistoriaScene) and top.i < len(top.falas):
-            chave, seg = (id(top), top.i), 1.2 + len(str(top.falas[top.i]).split()) / self.PALAVRAS_S
+            chave, seg, tipo = (id(top), top.i), 1.2 + len(str(top.falas[top.i]).split()) / self.PALAVRAS_S, "cartão"
         elif isinstance(top, PCScene):
-            chave, seg = (id(top), 0), self.PC_S
-        novo = seg if chave is not None and chave != getattr(self, "_chave", None) else 0.0
-        self._chave = chave
-        novo += max(0, chats - getattr(self, "_chats", chats)) * 3.0
-        self._chats = chats
+            chave, seg, tipo = (id(top), 0), self.PC_S, "pc"
         emb = w.stats.get("embalou_g", 0)
-        novo += max(0, emb - getattr(self, "_emb", emb)) * self.BUD_S
-        self._emb = emb
-        if novo:
-            self.r.parado[w.clock.dia] = self.r.parado.get(w.clock.dia, 0.0) + novo
+        novo = {tipo: seg} if chave is not None and chave != getattr(self, "_chave", None) else {}
+        novo["chat"] = max(0, chats - getattr(self, "_chats", chats)) * 3.0
+        from game.embalar import lote
+        novo["embalar"] = max(0, emb - getattr(self, "_emb", emb)) * self.BUD_S / lote(w)
+        self._chave, self._chats, self._emb = chave, chats, emb
+        dia = w.clock.dia
+        for k, v in novo.items():
+            if v:
+                self.r.parado[dia] = self.r.parado.get(dia, 0.0) + v
+                t = self.r.parado_tipo.setdefault(dia, {})
+                t[k] = t.get(k, 0.0) + v
+
+    def _medir_espera(self) -> None:
+        """Segundos de verdade seguidos com o objetivo em "ESPERANDO" no quarto (o relógio acelerado já descontado).
+        "Vazia" = nem opcional tinha (guia.opcional)."""
+        w = self.w
+        agora = w.clock.day * 1440 + w.clock.minutes
+        passo, self._min = agora - getattr(self, "_min", agora), agora
+        if self.g.scenes[-1] is not self.gs or self.gs.busy() or self.gs.door is not None or not 0 <= passo < 10:
+            self._seguida = self._vazia = 0.0
+            return
+        obj = guia.atual(w)
+        if not obj.espera:
+            self._seguida = self._vazia = 0.0
+            return
+        seg = passo / (config.GAME_MINUTES_PER_SECOND * roteiro.acelera(w))
+        tem = getattr(guia, "opcional", lambda _w: None)(w) is not None
+        dia, r = w.clock.dia, self.r
+        self._seguida = getattr(self, "_seguida", 0.0) + seg
+        self._vazia = 0.0 if tem else getattr(self, "_vazia", 0.0) + seg
+        r.espera[dia] = r.espera.get(dia, 0.0) + seg
+        if self._seguida > r.espera_max.get(dia, (0, ""))[0]:
+            r.espera_max[dia] = (self._seguida, obj.texto)
+        r.espera_vazia[dia] = max(r.espera_vazia.get(dia, 0.0), self._vazia)
 
     def medir(self) -> None:
         w = self.w
+        self._medir_espera()
         for mid in w.stats.get("metas", []):
             self.r.metas.setdefault(mid, w.abs_hour)
         self.r.dinheiro_min = min(self.r.dinheiro_min, w.inv.money)
@@ -576,7 +656,7 @@ def tira(r: Resultado, day: int) -> str:
 
 
 def segundos_reais(r: Resultado, start: int, n: int) -> float:
-    """Quanto um trecho de n horas do jogo dura de verdade, com o relógio acelerado (x12 no roteiro, x6 depois)."""
+    """Quanto um trecho de n horas do jogo dura de verdade, com o relógio acelerado (roteiro.acelera)."""
     return sum(60 / (config.GAME_MINUTES_PER_SECOND * r.horas.get(t, {}).get("vel", 1)) for t in range(start, start + n))
 
 
@@ -613,6 +693,12 @@ def resumo_texto(rs: list[Resultado]) -> str:
                          f"embalado {r.embalado_dia.get(day, '-')} g{extra}")
         mins = [minutos_dia(r, d) for d in range(0, DEMO_DAYS + 1)]
         lines.append(f"  duração estimada: {sum(mins):.0f} min (por dia: {' · '.join(f'{m:.1f}' for m in mins)})")
+        lines.append("  parado por tipo (s): " + " · ".join(
+            f"d{d} " + " ".join(f"{k} {v:.0f}" for k, v in sorted(r.parado_tipo.get(d, {}).items())) for d in range(0, DEMO_DAYS + 1)))
+        lines.append("  esperando (s por dia): " + " · ".join(f"{r.espera.get(d, 0):.0f}" for d in range(0, DEMO_DAYS + 1))
+                     + "  maior seguida: " + " · ".join(f"{r.espera_max.get(d, (0, ''))[0]:.0f}" for d in range(0, DEMO_DAYS + 1))
+                     + f"  opcionais feitos: {len(r.extras)}"
+                     + "  sem opção: " + " · ".join(f"{r.espera_vazia.get(d, 0):.0f}" for d in range(0, DEMO_DAYS + 1)))
         lines.append(f"  pedidos: {r.pedidos}  reputação caiu: {len(r.rep_caiu)}  dinheiro mín: {r.dinheiro_min:.0f}"
                      f"  quitou o cartão: {'dia ' + str(r.quitou) if r.quitou is not None else 'não'}")
         falhas = r.aceite()
