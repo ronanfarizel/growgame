@@ -83,3 +83,7 @@ Pronta quando tudo isto estiver marcado:
   cena da demissão, não espera (bot corrigido).
 - 21/12: teste do tabuleiro deu certo: a HPS nova (acesa e apagada) saiu do Gemini na grade do jogo e entrou no quarto.
   Próximos candidatos pelo mesmo caminho: a cama e a LED, que hoje foram reduzidas com borrão.
+- 21/12 (tarde): skills de game design e pixel art instaladas em `~/.claude/skills`. Auditoria completa em
+  `docs/DIRECAO.md` §6. Feito: `tools/limpar_arte.py` (tira a borda magenta e reduz a paleta, quadros da mesma animação
+  dividem a paleta), HPS e LED refeitas no tabuleiro de 128x64 (pixel do Ronnie), luz no piso com a cor da lâmpada,
+  Opções > Texto grande e Efeitos sonoros. A folha antiga do Ronnie de moletom (`player.png`) saiu.

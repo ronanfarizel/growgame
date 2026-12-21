@@ -95,5 +95,8 @@ O Gemini ignora tamanho escrito no texto, mas respeita uma grade que ele vê. Pa
    uma cor chapada por casinha, contorno escuro de 1 casinha".
 3. `tools/grade_pixel.py ler <gemini.jpeg> <saida.png> <colunas> <linhas> --moldura` acha a moldura sozinho (mesmo se a
    imagem voltar em outro tamanho) e devolve o PNG 1x; o fundo some só o que está ligado à borda.
-4. No mundo, 1 pixel da arte = 2 pixels do mundo: amplie 2x sem suavizar.
-Primeiro uso: a lâmpada HPS (`world/lampada_1_on/off`, 64x32 casinhas). Cena de tela cheia não cabe no tabuleiro.
+4. **1 casinha = 1 pixel do mundo**, o mesmo pixel do Ronnie (`assets/png/player/*.png`, 64x96). O exemplo no tabuleiro
+   vai em tamanho real. Um primeiro teste com casinha de 2x2 (lâmpada 64x32 ampliada 2x) deixou o pixel o dobro do
+   Ronnie e foi descartado. Se o Gemini devolver blocos de 2x2, diga no prompt "sem blocos de 2x2, 1 pixel por casinha".
+5. Depois de ler, `tools/limpar_arte.py --so world/` (ou a pasta) tira a franja magenta e acerta a paleta.
+Usado nas lâmpadas HPS e LED (`world/lampada_1_*`, `lampada_2_*`, tabuleiro de 128x64). Cena de tela cheia não cabe.

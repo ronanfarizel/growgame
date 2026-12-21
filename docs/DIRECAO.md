@@ -1,7 +1,8 @@
 # Direção do jogo: pilares, ritmo, dicas e a checklist da demo
 
-O que vale guardar de quatro skills públicas de game design, já adaptado ao GrowGame (21/12/2026). Elas não foram
-instaladas: este arquivo é o resumo útil, para ninguém precisar carregá-las de novo.
+O que vale guardar de quatro skills públicas de game design, já adaptado ao GrowGame (21/12/2026). Mais tarde, no
+mesmo dia, o Ronan pediu para instalar todas (ficam em `~/.claude/skills`); este arquivo continua sendo o resumo
+aplicado ao jogo.
 - *experience-engine* (resumo do livro *Designing Games*, de Tynan Sylvester, o criador do RimWorld);
 - *gamedev-craft* (`audit` e `onboarding`);
 - *gamedev-accessibility*.
@@ -67,6 +68,36 @@ bot bagunceiro (sem travar).
 - **Cor nunca sozinha.** Simulação em 21/12 (deuteranopia, ~5% dos homens): azul e roxa ficam praticamente iguais
   (diferença 5 numa escala em que menos de ~10 não se distingue), vermelha e verde quase iguais (14). Por isso todo lugar
   que mostra a cor da qualidade escreve o nome ("flor verde") ou a sigla (`TIER_SIGLA`: Vm, Vd, Az, Rx, Ou).
-- **Texto:** a legenda das falas tem fundo escuro só do tamanho do texto. Falta opção de texto maior.
+- **Texto:** a legenda das falas tem fundo escuro só do tamanho do texto. Na janela de 1280x720 a letra tem 14 px de
+  altura (abaixo dos ~18 px recomendados para legenda), por isso existe **Opções > Texto grande** (21/12): legendas e
+  diálogos em escala 2, com a caixa do diálogo maior entre os retratos. Os outros textos (HUD, PC) ainda não mudam.
+- **Som:** **Opções > Efeitos sonoros** liga e desliga os efeitos sem mexer na música. Nenhum aviso importante depende
+  só de som (todo `sons.play` de alerta vem com banner ou texto).
+- **Piscar:** o cartão do objetivo pisca no máximo 3 vezes por segundo (limite para fotossensibilidade).
 - **Movimento:** o jogo quase não treme a tela; se algum efeito novo tremer ou piscar, precisa de opção para desligar.
 - **Teclas:** hoje são fixas (E, Q, Esc, números). Trocar teclas fica para depois da demo.
+
+## 6. Auditoria de 21/12 (skill gamedev-craft-audit)
+Evidência: testes (180), bot de 7 dias com 5 sementes, capturas sem janela da abertura, de um diálogo e do quarto de
+dia e de noite com cada lâmpada. **Não testado:** desempenho numa máquina fraca, controle (gamepad), retomar depois de
+suspender o PC, e jogador de verdade (nenhum playtest com outra pessoa ainda).
+
+| Área | Estado | O que foi visto |
+|---|---|---|
+| Loop e progressão | funciona | o bot fecha as 9 metas em todas as sementes; cartão quitado no dia 4–5 |
+| Aprender e se achar | funciona | objetivo sempre na tela, dica depois de 90 s parado, previsão "pronta ~HHh" |
+| Ritmo | precisa de trabalho | esperas de 4 h nos dias 1 e 2 (agora com previsão e "durma pra colher") |
+| Arte | melhorou | lâmpadas refeitas no pixel do Ronnie; borda magenta tirada de 38 artes; paleta curta |
+| Legibilidade | melhorou | cor da luz no piso diz a lâmpada (HPS âmbar, LED rosada); siglas de cor no estoque |
+| Acessibilidade | melhorou | texto grande, efeitos liga/desliga, piscar ≤ 3/s; falta trocar teclas e texto do HUD |
+| Som | falta conteúdo | a demo vai sem música (pasta vazia); efeitos existem |
+| Confiabilidade | funciona | save separado das opções; Esc pula cenas; nada de travar no bot |
+
+**Prioridades seguintes** (nesta ordem):
+1. **Playtest com 1 pessoa de fora**, gravando a tela nos primeiros 30 min: é a maior incerteza (o bot não sente tédio).
+   Passa quando a pessoa chega ao dia 3 sem pedir ajuda.
+2. **Texto do HUD e do PC no Texto grande** (cartão do objetivo, chat): hoje só legendas e diálogos crescem.
+3. **Música da demo** (2 ou 3 faixas livres de direitos, com crédito numa tela de créditos).
+4. **Trocar teclas** (depois da demo).
+Decisão de diretor: os móveis (cama, cadeira, PC, ventilador, vaso, mochila) **não** serão refeitos no tabuleiro. Depois
+da limpeza eles já ficam nítidos no tamanho do jogo; o borrão grave era só das lâmpadas.
