@@ -28,7 +28,8 @@ aconchegante pede: cada ação do dia a dia tem que responder na hora, com som e
 - **S-03 Movimento reduzido** (Opções): desliga o "TOC" tremendo e o balanço da seta do objetivo. Acessibilidade (P-18).
 
 **Para depois:**
-- **S-04 Planta mudando de fase** (`game/plant.py` → aviso em `scenes.py`): hoje o sprite troca calado; um brilho curto
+- **S-04 Planta mudando de fase** (feito em 21/12: estrelinhas, som "brota", "Floração!"/"Pronta pra colher!"; a 1ª colheita
+  comemora com o arpejo de meta e o Ronnie comemorando) (`game/plant.py` → aviso em `scenes.py`): hoje o sprite troca calado; um brilho curto
   e um "bip" baixo quando o jogador está acordado. Esforço 2.
 - **Momento marcante:** a primeira colheita (dia 2). Câmera fecha um pouco, os buds caem na gaveta um a um com o "colher"
   subindo de tom. Esforço 3.

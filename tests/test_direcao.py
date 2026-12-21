@@ -120,3 +120,24 @@ def test_som_varia_o_tom_sem_repetir():
     assert all(a != b for a, b in zip(tons, tons[1:])) and set(tons) <= set(sons.TONS)
     base = sons.build("zip", 8000)
     assert len(sons.tom(base, 1.06)) < len(base) < len(sons.tom(base, 0.94))
+
+
+def test_planta_mudando_de_fase_brilha_e_avisa():
+    from main import Game
+    from game.world import Pot
+    from game.plant import Plant
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.chegada = None
+    pot = Pot(3, 2, soil="vegetal")
+    pot.plant = Plant("prensado")
+    gs.world.pots.append(pot)
+    gs._fases_step(0.0)                       # vê a planta pela 1ª vez: sem festa
+    assert not gs.brilhos
+    pot.plant.stage = "floracao"
+    gs._fases_step(0.0)
+    assert len(gs.brilhos) == 1 and any("Floração" in f.text for f in gs.floaters)
+    g.draw()
+    gs.world.stats["colheitas"] = 1
+    gs._fases_step(0.0)
+    assert any("Primeira colheita" in b[2] for b in gs.banner_queue)

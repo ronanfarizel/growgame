@@ -105,6 +105,9 @@ class GameScene(Scene):
 
     def set_world(self, world: World) -> None:
         self.dinheiro_mostrado, self.dinheiro_pulso = world.inv.money, 0.0     # save carregado: sem contar
+        self._fases = {(p.col, p.row): p.plant.stage for p in world.pots if p.plant}   # para notar a troca de fase
+        self._colheitas_vistas = world.stats.get("colheitas", 0)
+        self.brilhos: list[list[float]] = []                  # [gx, gy, idade, força] brilho de fase nova
         self.world = world
         self.player = Player(world.player_pos)
         self.camera.follow(self.player.x, self.player.y)     # já começa enquadrado (cenas abrem antes do 1º passo)
@@ -485,9 +488,63 @@ class GameScene(Scene):
             s = 1 if self.dinheiro_pulso > 0 else -1
             self.dinheiro_pulso = s * max(0.0, abs(self.dinheiro_pulso) - dt)
 
+    FASE_AVISO = {"muda": "Brotou!", "vegetativo": "Vegetativo: agora ela estica", "floracao": "Floração!",
+                  "pronta": "Pronta pra colher!"}
+
+    def _fases_step(self, dt: float) -> None:
+        """A planta mudou de fase: brilho no vaso, um som baixo e o nome da fase subindo (sentir o progresso)."""
+        for b in self.brilhos:
+            b[2] += dt
+        self.brilhos = [b for b in self.brilhos if b[2] < 1.2]
+        agora = {}
+        for p in self.world.pots:
+            if not p.plant:
+                continue
+            k = (p.col, p.row)
+            st = agora[k] = p.plant.stage
+            antes = self._fases.get(k)
+            if antes is not None and antes != st and st in self.FASE_AVISO:
+                forte = 2.0 if st == "pronta" else 1.0
+                self.brilhos.append([p.col + 0.5, p.row + 0.5, 0.0, forte])
+                self.float_at(self.FASE_AVISO[st], p.col + 0.5, p.row + 0.5, 62)
+                sons.play("brota")
+        self._fases = agora
+        n = self.world.stats.get("colheitas", 0)
+        if n > self._colheitas_vistas == 0:                               # a 1ª colheita da vida: comemora
+            self.play("comemora", dur=1.4)
+            sons.play("meta")
+            self.avisar("Primeira colheita! Agora é embalar e vender.", "meta")
+        self._colheitas_vistas = n
+
+    def _draw_brilhos(self, surf) -> None:
+        cam = self.camera
+        for gx, gy, idade, forte in self.brilhos:
+            x, y = cam.to_screen(gx, gy)
+            p = idade / 1.2
+            n = int(6 * forte)
+            if p > 0.85:
+                continue
+            for i in range(n):
+                ang = i / n * math.tau + idade * (1.5 if ui.MOVIMENTO else 0)
+                raio = (10 + 26 * p) * (1 + 0.3 * (i % 2))
+                sx = x + math.cos(ang) * raio
+                sy = y - 40 - math.sin(ang) * raio * 0.6 - (18 * p if ui.MOVIMENTO else 0)
+                a = 1 - p
+                braco = 4 if i % 3 == 0 else 3                     # estrelinha de 4 pontas, contorno escuro
+                cx, cy = round(sx), round(sy)
+                sombra = (40, 28, 10)
+                for dx, dy, w_, h_ in ((-braco, -1, braco * 2 + 1, 3), (-1, -braco, 3, braco * 2 + 1)):
+                    pygame.draw.rect(surf, sombra, (cx + dx, cy + dy, w_, h_))
+                cor = (255, 226, 120) if i % 2 else (255, 250, 220)
+                cor = tuple(int(c * (0.35 + 0.65 * a)) for c in cor)
+                pygame.draw.rect(surf, cor, (cx - braco + 1, cy, braco * 2 - 1, 1))
+                pygame.draw.rect(surf, cor, (cx, cy - braco + 1, 1, braco * 2 - 1))
+                pygame.draw.rect(surf, (255, 255, 255), (cx, cy, 1, 1))
+
     def update(self, dt: float) -> None:
         self.t += dt
         self._dinheiro_step(dt)
+        self._fases_step(dt)
         pots = len(self.world.pots)
         self.world.update(dt, self.speed)
         if len(self.world.pots) > pots:
@@ -843,6 +900,7 @@ class GameScene(Scene):
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
         self._draw_puffs(surf)
+        self._draw_brilhos(surf)
         if self.chegada is not None:
             self.chegada.draw(surf)                                 # a mochila voando até a cama
         self._draw_light(surf)
