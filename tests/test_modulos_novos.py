@@ -151,7 +151,7 @@ def test_pedido_minimo_e_taxa_descontada():
 
 
 def test_minijogo_de_embalar_com_o_mouse():
-    """Saquinho na balança, pedaços até 1,0 g (passar e tirar um), zíper, caixa: embala 1 g."""
+    """Saquinho na balança, 1 bud dentro (tira e põe de novo), zíper, caixa: embala 1 g num zip lock."""
     import os
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -178,24 +178,22 @@ def test_minijogo_de_embalar_com_o_mouse():
         evs.append(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=tela(b)))
         g.step(evs, 1 / 60)
 
+    arrasta(cena._pote_pos(0), cena.BALANCA)                 # bud sem saquinho: volta pro pote
+    assert cena.saco is None and cena.buds_no_pote() == 3
     arrasta(cena.PILHA, cena.BALANCA)
-    assert cena.fase == "encher" and cena.peso() == 0
-    # passa do ponto de propósito: o maior pedaço até estourar
-    while cena.peso() <= embalar.META:
-        i = max(range(len(cena.pote)), key=lambda k: cena.pote[k])
-        arrasta(cena._pote_pos(i), cena.SACO)
-    assert cena.peso() > embalar.META and cena.fase == "encher"
-    while cena.peso() > embalar.META:                      # tira de volta pro pote
-        arrasta(cena._saco_pos(len(cena.saco) - 1), cena.POTE)
-    while cena.peso() < embalar.META:
-        falta = embalar.META - cena.peso()
-        i = max((k for k in range(len(cena.pote)) if cena.pote[k] <= falta), key=lambda k: cena.pote[k])
-        arrasta(cena._pote_pos(i), cena.SACO)
-    assert cena.peso() == embalar.META and cena.fase == "fechar"
+    assert cena.fase == "encher" and cena.saco is False
+    arrasta(cena._pote_pos(0), cena.SACO)
+    assert cena.fase == "fechar" and cena.saco is True and cena.buds_no_pote() == 2
+    arrasta(cena.SACO, cena.POTE)                             # mudou de ideia: tira o bud
+    assert cena.fase == "encher" and cena.buds_no_pote() == 3
+    arrasta(cena._pote_pos(1), cena.SACO)
+    for _ in range(30):
+        g.step([], 1 / 60)
+    assert cena.visor() == "1,0 g"
     a, b, y = cena._boca()
     arrasta((a, y), (b + 10, y), passos=8)
     assert cena.fase == "pronto"
     arrasta(cena.SACO, cena.CAIXA)
     g.draw()
-    assert w.inv.packed_grams() == 1 and w.inv.ziplock == 4 and cena.fase == "pegar"
-    assert cena.tirou is False and w.stats.get("embalar_recorde") is not None
+    assert w.inv.packed_grams() == 1 and w.inv.ziplock == 4 and w.inv.loose_grams() == 2
+    assert cena.fase == "pegar" and cena.buds_no_pote() == 2 and w.stats.get("embalar_recorde") is not None
