@@ -59,5 +59,11 @@ def test_fim_da_demo_aparece_no_dia_8(monkeypatch):
     for _ in range(90):                       # o tempo para por baixo
         g.step([], 1 / 60)
     assert gs.world.clock.day == day and g.running
-    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0, unicode="")], 1 / 60)
+    enter = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0, unicode="")
+    if end.cena is not None:                  # a 1ª tecla pula a cena do gancho; o resumo espera 1 s
+        g.step([enter], 1 / 60)
+        assert g.running
+        for _ in range(70):
+            g.step([], 1 / 60)
+    g.step([enter], 1 / 60)
     assert not g.running

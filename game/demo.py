@@ -56,28 +56,52 @@ def verdict(world) -> str:
     return "Começo de corre. Ainda tem muito chão."
 
 
+GANCHO = "Bateram na porta de novo... Mas essa fica pra próxima."
+
+
 class DemoEndScene(Scene):
+    """Primeiro a cena do gancho (cenas/fim_demo: quem está no olho mágico), depois o resumo da semana.
+    Uma tecla pula a cena; no resumo, Enter/Esc fecha o jogo."""
     overlay = True
+    CENA = 4.0
 
     def __init__(self, game, game_scene) -> None:
         super().__init__(game)
         self.gs = game_scene
         self.t = 0.0
+        p = config.ASSETS / "png" / "cenas" / "fim_demo.png"
+        self.cena = pygame.image.load(str(p)).convert() if p.exists() else None
+        self.cena_t = self.CENA if self.cena is not None else 0.0
 
     def handle(self, ev) -> None:
-        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE) \
-                and self.t > 1.0:
+        if ev.type != pygame.KEYDOWN or ev.key not in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE):
+            return
+        if self.t < self.cena_t:
+            self.t = self.cena_t                       # pula a cena, vai pro resumo
+        elif self.t - self.cena_t > 1.0:
             self.game.running = False
 
     def update(self, dt: float) -> None:
         self.t += dt
 
     def draw(self, surf, hud) -> None:
-        a = min(1.0, self.t / 0.6)
+        if self.cena is not None:
+            img = pygame.transform.smoothscale(self.cena, hud.get_size())
+            img.set_alpha(int(255 * min(1.0, self.t / 0.8)))
+            hud.blit(img, (0, 0))
+            if self.t < self.cena_t:
+                if self.t > 1.0:
+                    w = ui.pixfont.width(GANCHO) + 30
+                    r = pygame.Rect((INTERNAL_W - w) // 2, INTERNAL_H - 40, w, 26)
+                    hud.blit(frame("placa", r.w, r.h), r)
+                    ui.text(hud, GANCHO, r.center, CREAM, anchor="center")
+                return
+        t = self.t - self.cena_t
+        a = min(1.0, t / 0.6)
         dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
-        dim.fill((8, 6, 12, int(215 * a)))
+        dim.fill((8, 6, 12, int((170 if self.cena is not None else 215) * a)))
         hud.blit(dim, (0, 0))
-        if self.t < 0.3:
+        if t < 0.3:
             return
         w = self.gs.world
         pw, ph = 330, 216
@@ -91,6 +115,6 @@ class DemoEndScene(Scene):
             ui.text(hud, value, (x0 + pw - 26, y), CREAM, anchor="topright")
             y += 15
         ui.text(hud, verdict(w), (INTERNAL_W // 2, y + 8), GOLD, anchor="midtop")
-        if self.t > 1.0 and int(self.t * 2) % 2:
+        if t > 1.0 and int(t * 2) % 2:
             ui.text(hud, "Enter para sair", (INTERNAL_W // 2, y0 + ph - 18), MUTED, anchor="midtop")
 
