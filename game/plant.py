@@ -23,7 +23,7 @@ STAGE_NAMES = {
 # Dano e recuperação da saúde por hora (a saúde só importa para a morte, depois da demo, e para as pragas)
 PACE = 4
 
-# Horas em cada fase (vegetativo e floração dependem da genética). "pronta" aguenta a noite antes de virar âmbar.
+# Horas em cada fase (vegetativo e floração dependem da genética). "pronta" aguenta a noite antes de passar do ponto.
 FIXED_HOURS = {"semente": 1, "muda": 2, "pre_floracao": 1, "pronta": 18}
 
 # Água: plantar já rega; depois só pede água quando entra na vega e quando entra na flora.
@@ -34,8 +34,10 @@ NUTRIENT_USE = dict.fromkeys(NUTRIENT_STAGES)       # compatibilidade: as fases 
 CYCLE_NUTRIENTS = 0.8
 SLOW_THIRSTY, SLOW_HUNGRY = 0.3, 0.5                 # com sede / com fome cresce mais devagar
 
-# Tricomas (vistos na lupa): transparentes na 2ª metade da floração, leitosos quando fica pronta, âmbar quando passa.
+# Tricomas (vistos na lupa; decisão do Ronan, 21/12): transparentes no meio da floração, leitosos (bem brancos) na reta
+# final, como transição, e âmbar quando ela está pronta. Passada continua âmbar: só o efeito fica mais pesado.
 EARLY_FROM = 0.4          # progresso da floração a partir do qual os tricomas ficam transparentes
+LEITOSO_FROM = 0.7        # e a partir daqui ficam leitosos: falta pouco
 
 LOW = 0.15        # abaixo disso falta água/nutriente
 SOAKED = 1.0      # acima disso está encharcado / queimando
@@ -103,10 +105,10 @@ class Plant:
         return self.stage in ("pronta", "passou")
 
     def trichomes(self) -> str | None:
-        """Como estão os tricomas: None (sem flor ou começo), "transparente", "leitoso" (ponto) ou "ambar"."""
+        """Como estão os tricomas: None (sem flor ou começo), "transparente", "leitoso" (quase) ou "ambar" (pronta)."""
         if self.stage == "floracao" and self.progress() >= EARLY_FROM:
-            return "transparente"
-        return {"pronta": "leitoso", "passou": "ambar"}.get(self.stage)
+            return "leitoso" if self.progress() >= LEITOSO_FROM else "transparente"
+        return "ambar" if self.harvestable else None
 
     def progress(self) -> float:
         """0–1 dentro da fase atual (para a barra do HUD)."""

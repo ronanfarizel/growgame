@@ -14,6 +14,9 @@ Como funciona:
 - Sem a cor pedida, dá para "mandar mesmo assim" uma cor abaixo: ele aceita com uma chance (diferença de
   cores, reputação, pressa) e paga pela cor que recebeu; se recusar, o motoboy volta com a mercadoria e a
   reputação cai como se tivesse furado.
+- Com SITE_VENDAS vendas alguém passa o link do site das genéticas. Dali em diante parte dos clientes aceita
+  qualquer flor daquela cor e outros encomendam uma genética (Order.encomenda): prazo de 2 dias, dá tempo de
+  plantar, e pagam ENCOMENDA_BONUS a mais. Recusar encomenda não custa nada.
 - Cada despacho esquenta o "calor". Calor alto: menos pedidos e o motoboy pode rodar numa blitz (perde tudo).
 """
 from __future__ import annotations
@@ -26,7 +29,9 @@ from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_R
                          MOTOBOY_FEE, MOTOBOY_PAGA, MOTOBOY_HOURS, ORDER_ANSWER_HOURS, ORDER_MIN_GRAMS,
                          ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
                          REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX, REP_SMALL_ORDERS,
-                         HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS)
+                         HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS, ENCOMENDA_SLOTS,
+                         ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS, QUALQUER_CHANCE, SITE_GENES, SITE_VENDAS,
+                         LIGHT_TIER_CAP)
 from game.economy import gram_price, item_name, receive
 
 OPEN = ("novo", "aceito", "a_caminho")
@@ -56,12 +61,17 @@ class Order:
     read: int = 0                # quantas mensagens da conversa o jogador já viu
     sent_tier: int | None = None # pior cor que foi no pacote
     sent_lots: list = field(default_factory=list)   # o que foi no pacote (volta para a gaveta se ele recusar)
+    encomenda: bool = False      # pediu uma genética que você talvez não tenha: dá tempo de plantar
 
     def __post_init__(self) -> None:
         if not self.chat:        # pedido novo (ou save antigo): o comprador puxa assunto
             gen = "" if self.genetic is None else f" de {GENETICS[self.genetic]['nome']}"
             stars = "" if self.min_stars <= 1 else f", coisa boa ({TIER_NAMES[self.min_stars]} pra cima)"
-            self.say(self.created, "ele", GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}"))
+            if self.encomenda:
+                self.say(self.created, "ele", f"Mano, tô atrás de {self.grams} g{gen}{stars}. Consegue plantar pra mim?")
+            else:
+                self.say(self.created, "ele",
+                         GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}"))
             self.say(self.created, "ele",
                      f"Pago $ {self.total:.0f}. Preciso até {fmt_hour(self.deliver_by, self.created)}.")
 
@@ -209,7 +219,7 @@ def missing(world, order: Order, lower: bool = False) -> str:
 def slots(order: Order, now: int) -> list[tuple[str, int]]:
     """Horários que dá para marcar: no futuro (pelo menos 1 h) e dentro do prazo do comprador."""
     out = []
-    for days, hour, label in DELIVERY_SLOTS:
+    for days, hour, label in (ENCOMENDA_SLOTS if order.encomenda else DELIVERY_SLOTS):
         h = (now // 24 + days) * 24 + hour
         if now + 1 <= h <= order.deliver_by:
             out.append((f"{label} ({hour}h)", h))
@@ -367,7 +377,7 @@ def vitrine_open(world) -> bool:
 
 
 def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = None,
-              buyer: str | None = None, grams: int | None = None) -> Order:
+              buyer: str | None = None, grams: int | None = None, qualquer: bool = False) -> Order:
     """Pedido novo. Com product (da Vitrine), o comprador pede aquela genética e cor, no máximo o embalado livre.
     Preço fixo: o da cor (game/economy.gram_price)."""
     rep = m.rep
@@ -383,6 +393,8 @@ def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = No
         genetic, min_stars = product["genetic"], product["tier"]
         free = product.get("livre", product.get("emb", product["grams"]))
         grams = max(ORDER_MIN_GRAMS, min(grams, int(free // ORDER_MIN_GRAMS) * ORDER_MIN_GRAMS))
+        if qualquer and rnd.random() < QUALQUER_CHANCE:      # "me manda qualquer uma": paga o preço da cor, sem o da genética
+            genetic = None
     grams = max(ORDER_MIN_GRAMS, grams)
     o = Order(id=m.next_id, buyer=buyer or rnd.choice(BUYERS), grams=grams, min_stars=min_stars, genetic=genetic,
               price_g=gram_price(genetic, min_stars), created=now, answer_by=now + ORDER_ANSWER_HOURS,
@@ -390,6 +402,39 @@ def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = No
     m.next_id += 1
     m.orders.append(o)
     return o
+
+
+def nova_encomenda(world, now: int, rnd: random.Random) -> Order:
+    """Encomenda de uma genética (do site, a Rápida, ou a do prensado se ainda tem de onde tirar semente)."""
+    m, inv = world.market, world.inv
+    gens = SITE_GENES * 2 + ["rapida"]
+    if inv.prensado + inv.prensado_lacrado + inv.seeds.get("prensado", 0) > 0:
+        gens.append("prensado")
+    gen, cor = rnd.choice(gens), LIGHT_TIER_CAP[world.lamp_level]         # a cor que a luz de hoje já dá
+    o = Order(id=m.next_id, buyer=rnd.choice(BUYERS), grams=rnd.choice([5, 10, 10]), min_stars=cor, genetic=gen,
+              price_g=round(gram_price(gen, cor) * ENCOMENDA_BONUS, 2), created=now,
+              answer_by=now + ORDER_ANSWER_HOURS, deliver_by=(now // 24 + 2) * 24 + 20, encomenda=True)
+    m.next_id += 1
+    m.orders.append(o)
+    return o
+
+
+def _site(world, now: int) -> list[str]:
+    """Com nome no bairro, alguém passa o link do site; com ele aberto, chegam encomendas."""
+    from game import roteiro
+    st = world.stats
+    if not st.get("site_genes"):
+        if st["vendas"] < SITE_VENDAS or not roteiro.livre(world):
+            return []
+        st["site_genes"] = True
+        return ["O Professor te passou o link da Sementeca: um site só de genéticas (novo no PC)."]
+    rnd = random.Random(world.market.seed * 5 + now * 7919)
+    abertas = sum(1 for o in world.market.orders if o.encomenda and o.status in OPEN)
+    if abertas >= ENCOMENDA_MAX or not ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] or getattr(world, "dormindo", False) \
+            or rnd.random() >= ENCOMENDA_CHANCE:
+        return []
+    o = nova_encomenda(world, now, rnd)
+    return [f"Encomenda de {o.buyer} no DarkChat: {o.grams} g de {GENETICS[o.genetic]['nome']}."]
 
 
 def order_chance(m: Market, livre: float = 0.0) -> float:
@@ -432,6 +477,8 @@ def tick(world, now: int) -> list[str]:
             o.status, o.closed = "entregue", now
             world.inv.money += o.net
             world.note_sale(o.grams, o.total)
+            if o.encomenda:
+                world.stats["encomendas"] = world.stats.get("encomendas", 0) + 1
             _rep(m, REP_DELIVERED)
             o.say(now, "ele", f"Chegou! Mandei os $ {o.total:.0f}. Valeu!")
             fee = f" (menos $ {o.fee:.0f} do Antonio)" if o.fee else ""
@@ -444,6 +491,6 @@ def tick(world, now: int) -> list[str]:
     # o 1º cliente é sempre o Vitin (dia 3), mesmo se o roteiro já ficou livre antes (save antigo não tem demissão)
     if ads and comecou and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
             and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
-        o = new_order(m, now, rnd, rnd.choice(ads))
+        o = new_order(m, now, rnd, rnd.choice(ads), qualquer=bool(world.stats.get("site_genes")))
         msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
-    return msgs
+    return msgs + _site(world, now)

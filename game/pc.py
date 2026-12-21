@@ -10,8 +10,8 @@ import pygame
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK, TIER_SIGLA)
-from game.economy import shop_items, buy, item_name, SHOP_CATS
-from game import atravessador, contatos, cure, divida, guia, roteiro, sons
+from game.economy import shop_items, buy, item_name, SHOP_CATS, SITE_CATS
+from game import atravessador, contatos, cure, divida, guia, patrimonio, roteiro, sons
 from game.hudart import icon, hud_png
 from game.scenes import Scene
 
@@ -36,12 +36,12 @@ PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
 APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "Vitrine", "pote"),
-        ("videos", "Vídeos", "lampada"), ("banco", "Banco", "moeda"), ("desligar", "Desligar", "lampada_off")]
+        ("genes", "Sementeca", "folha"), ("videos", "Vídeos", "lampada"), ("banco", "Banco", "moeda"), ("desligar", "Desligar", "lampada_off")]
 VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar o vídeo de verdade (assets/video/cultivo)
     ("semente", "1. A semente vai na terra úmida, 1 dedo de fundo."),
     ("muda", "2. Brotou: as primeiras folhas serrilhadas aparecem."),
     ("vega", "3. Regue quando a terra secar. Adubo faz crescer mais rápido."),
-    ("flor", "4. Na flora, olhe os tricomas: leitoso é a hora."),
+    ("flor", "4. Na flora, olhe os tricomas: leitoso é quase, âmbar é a hora."),
     ("colher", "5. Colha com tesoura de poda e embale: 1 bud, 1 grama."),
 ]
 VIDEO_SECONDS = 3.0
@@ -198,7 +198,7 @@ class PCScene(Scene):
         baseado e o Banco quando a fatura do cartão fecha."""
         w = self.world
         show = {"vitrine": orders.vitrine_open(w), "videos": roteiro.has(w, "janela0") or roteiro.livre(w),
-                "banco": w.divida["fechou"] is not None}
+                "banco": w.divida["fechou"] is not None, "genes": bool(w.stats.get("site_genes"))}
         return [a for a in APPS if show.get(a[0], True)]
 
     def items(self) -> list[dict]:
@@ -212,6 +212,8 @@ class PCScene(Scene):
             return self.bank_rows()
         if self.app == "videos":
             return [{"kind": "video"}]
+        if self.app == "genes":
+            return shop_items(self.world, "genes")
         return shop_items(self.world, self.cat) if self.app == "loja" else []
 
     def bank_rows(self) -> list[dict]:
@@ -318,7 +320,7 @@ class PCScene(Scene):
             return
         it = items[min(self.sel, len(items) - 1)]
         w = self.world
-        if self.app == "loja":
+        if self.app in ("loja", "genes"):
             self.msg = buy(w, it["id"])
         elif self.app == "vitrine":
             self.msg = orders.toggle_ad(w, it["genetic"], it["tier"])
@@ -468,7 +470,7 @@ class PCScene(Scene):
         _ink(s, "TuboOS 98", (SCREEN_W - 8, SCREEN_H - 32), C("#2b8a83"), "bottomright", 2)
         self.icon_rects = []
         for i, (app, label, ic) in enumerate(self.apps()):
-            r = pygame.Rect(10, 10 + i * 52, 52, 46)
+            r = pygame.Rect(10 + i // 4 * 62, 10 + i % 4 * 52, 52, 46)    # 4 por coluna: não passa da barra de baixo
             self.icon_rects.append(r)
             img = self._app_icon(app, ic)
             s.blit(img, img.get_rect(midtop=(r.centerx, r.y + 2)))
@@ -509,7 +511,7 @@ class PCScene(Scene):
         if self.app == "papo" and self.detail is not None:
             o = self.world.market.get(self.detail)
             return f"DarkChat · {o.buyer}" if o else "DarkChat"
-        return {"papo": "DarkChat", "loja": "Correio Verde", "vitrine": "Vitrine", "videos": "Vídeos",
+        return {"papo": "DarkChat", "loja": "Correio Verde", "genes": "Sementeca", "vitrine": "Vitrine", "videos": "Vídeos",
                 "banco": "Banco Popular"}.get(self.app or "", "")
 
     def _draw_window(self, s) -> None:
@@ -552,7 +554,7 @@ class PCScene(Scene):
             return "E: pular para a próxima parte"
         if self.app == "banco":
             return "E: pagar · a fatura sobe 10% por dia"
-        if self.app == "loja":
+        if self.app in ("loja", "genes"):
             return f"E: comprar · chega pelo correio em {SHOP_DELIVERY_HOURS} h"
         if self.detail is not None:
             items = self.items()
@@ -821,16 +823,17 @@ class PCScene(Scene):
         # abas
         self.tab_rects = []
         x = body.x + 4
-        for key, label in SHOP_CATS:
+        cats, atual = (SITE_CATS, "genes") if self.app == "genes" else (SHOP_CATS, self.cat)
+        for key, label in cats:
             r = pygame.Rect(x, body.y + 3, pixfont.width(label) + 14, 13)
             self.tab_rects.append(r)
-            on = key == self.cat
+            on = key == atual
             pygame.draw.rect(s, SEL_BG if on else C("#ddd8cc"), r, border_radius=3)
             if not on:
                 pygame.draw.rect(s, WIN_LO, r, 1, border_radius=3)
             _ink(s, label, (r.centerx, r.y + 2), C("#ffffff") if on else INK, "midtop")
             x = r.right + 4
-        _ink(s, "A/D: trocar aba", (body.right - 6, body.y + 5), MUTED, "topright")
+        _ink(s, "A/D: trocar aba" if len(cats) > 1 else "só semente boa", (body.right - 6, body.y + 5), MUTED, "topright")
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
         items = self.items()
         self.rows = []
@@ -907,6 +910,18 @@ class PCScene(Scene):
         pygame.draw.rect(s, C("#c0392b"), (bar.x, bar.y, int(bar.w * done), bar.h))
         _ink(s, legenda, (body.centerx, bar.bottom + 4), INK, "midtop")
 
+    def _draw_patrimonio(self, s, body, y: int) -> None:
+        """Quanto vale tudo o que ele tem (game/patrimonio.py): a régua do jogo livre."""
+        _ink(s, "Seu patrimônio", (body.x + 8, y), MUTED)
+        _ink(s, f"$ {patrimonio.total(self.world):,.0f}".replace(",", "."), (body.x + 8, y + 12), INK, scale=2)
+        for i, (nome, v) in enumerate(patrimonio.partes(self.world)):
+            yy = y + 38 + i * 13
+            _ink(s, nome, (body.x + 8, yy))
+            _ink(s, f"$ {v:,.0f}".replace(",", "."), (body.x + 160, yy), INK if v >= 0 else RED, "topright")
+        prox = patrimonio.proxima(self.world)
+        if prox and guia.metas_feitas(self.world) >= len(guia.METAS):
+            _ink(s, f"Próxima meta: {prox}", (body.x + 8, y + 96), GREEN)
+
     def _draw_banco(self, s, body) -> None:
         w = self.world
         d = w.divida
@@ -914,7 +929,8 @@ class PCScene(Scene):
         _ink(s, "Cartão de crédito", (body.x + 6, body.y + 5), INK)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
         if d["paga"]:
-            _ink(s, "Fatura paga. Nada em aberto.", (body.centerx, body.y + 50), GREEN, "midtop", 2)
+            _ink(s, "Fatura paga. Nada em aberto.", (body.x + 8, body.y + 26), GREEN)
+            self._draw_patrimonio(s, body, body.y + 46)
             return
         _ink(s, f"Fatura em atraso: $ {d['valor']:.2f}", (body.x + 8, body.y + 26), RED, scale=2)
         _ink(s, f"Amanhã: $ {divida.amanha(w):.2f} (juros de 10% ao dia)", (body.x + 8, body.y + 48), MUTED)

@@ -19,7 +19,7 @@ INFO = {
     "vitin": {"nome": "Vitin", "cor": "#5a7a2a", "sub": "parceiro do atacadão"},
     "antonio": {"nome": "Antonio", "cor": "#3a6a8c", "sub": "motoboy · leva o corre por $ 30 a corrida"},
     "atravessador": {"nome": "Atravessador Sinistro", "cor": "#55504a",
-                     "sub": "compra tudo pela metade · 1 vez por dia"},
+                     "sub": "paga um terço · 1 vez por dia"},
 }
 ORDEM = ["vitin", "antonio", "atravessador"]
 

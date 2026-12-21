@@ -7,13 +7,16 @@ from dataclasses import dataclass
 import pygame
 
 from game import hudart, pixfont
-from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, TIER_SIGLA, LIGHT_TIER_CAP
+from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, TIER_SIGLA, LIGHT_TIER_CAP, SITE_GENES
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
 ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", "Adubo"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta")]
+BASE_SLOTS = len(TOOLS)               # sempre na barra; as sementes do site só entram na barra quando ele abre
+TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in SITE_GENES]
+TECLAS = "1234567890-="               # a tecla de cada slot
 
 C = pygame.Color
 GOOD, WARN, BAD = C("#7fd06a"), C("#e8c34a"), C("#e0604a")
@@ -173,7 +176,7 @@ def visible_tool_ids(world) -> list[str]:
 
 def draw_hotbar(surf, selected_id: str, world) -> None:
     """Os 8 slots ficam sempre no lugar; o item só aparece no slot quando você tem."""
-    ids = [tid for tid, _ in TOOLS]
+    ids = [tid for tid, _ in TOOLS][:len(TOOLS) if world.stats.get("site_genes") else BASE_SLOTS]
     have = set(visible_tool_ids(world))
     names = dict(TOOLS)
     selected = ids.index(selected_id) if selected_id in ids else 0
@@ -185,7 +188,7 @@ def draw_hotbar(surf, selected_id: str, world) -> None:
         if tid not in have:                                  # slot vazio: só o quadro e o número
             x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
             surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
-            text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
+            text(surf, TECLAS[i], (x + 4, yy + 1), C("#b8a888"))
             continue
         x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
         surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
@@ -194,7 +197,7 @@ def draw_hotbar(surf, selected_id: str, world) -> None:
         count = tool_count(tid, world)
         if count is not None:
             text(surf, str(count), (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
-        text(surf, str(i + 1), (x + 4, yy + 1), C("#b8a888"))
+        text(surf, TECLAS[i], (x + 4, yy + 1), C("#b8a888"))
     sel_id = ids[selected]
     name = names[sel_id] if sel_id in have else "Vazio"
     if sel_id == "adubo" and world.inv.fert_premium:
@@ -441,13 +444,14 @@ GUIA_W = 190
 GUIA_BOTTOM = INTERNAL_H - 62          # canto de baixo à esquerda, acima da dica da ajuda e fora da barra
 
 
-def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) -> None:
+def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0) -> None:
     """Cartão do objetivo no canto de baixo à esquerda: o que fazer agora e a meta do dia.
     flash > 0: o objetivo acabou de mudar (a borda pisca em dourado)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
     lines = wrap_px(obj.texto, (gw - 20) // esc)[:4]
-    meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}", gw - 20)[:2] if meta else ["Metas da semana: todas ✓"]
+    meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}" if meta[0] is not None else f"Próxima meta: {meta[1]}",
+                         gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc
     h = 20 + lh * len(lines) + 6 + 11 * len(meta_lines) + 6
     x, y = 6, GUIA_BOTTOM - h
@@ -456,7 +460,8 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float) 
         pygame.draw.rect(surf, GOLD, (x, y, gw, h), 2)
     label = "ESPERANDO" if obj.espera else "OBJETIVO"
     text(surf, label, (x + 9, y + 6), SOFT if obj.espera else GOLD)
-    text(surf, f"metas {feitas}/{total}", (x + gw - 9, y + 6), SOFT, anchor="topright")
+    livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
+    text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (x + gw - 9, y + 6), SOFT, anchor="topright")
     yy = y + 18
     for ln in lines:
         text(surf, ln, (x + 9, yy), CREAM, esc)

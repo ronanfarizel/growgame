@@ -14,12 +14,13 @@ from dataclasses import dataclass, field
 
 from game import orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
-                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR)
+                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
 
 # Teclas da barra (mesma ordem de game/ui.py TOOLS)
 SLOT = {"mao": 1, "regador": 2, "terra": 3, "adubo": 4, "prensado": 5,
-        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8}
+        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8,
+        **{f"semente:{g}": k for g, k in zip(SITE_GENES, "90-=")}}
 RESERVA = 30           # o guia só sugere a lâmpada se sobrar isso
 
 
@@ -44,8 +45,21 @@ def _pending(world, *items: str) -> dict | None:
     return min(ds, key=lambda d: d["arrive"]) if ds else None
 
 
-def _seed_tool(inv) -> str | None:
-    for gen in ("prensado", "rapida", "lenta"):
+def _falta_plantar(world) -> list[str]:
+    """Genéticas das encomendas aceitas que nem o estoque nem as plantas crescendo cobrem."""
+    out = []
+    for gen in dict.fromkeys(o.genetic for o in world.market.orders if o.encomenda and o.status == "aceito"):
+        quer = sum(o.grams for o in world.market.orders if o.genetic == gen and o.encomenda and o.status == "aceito")
+        tem = sum(h["grams"] for h in world.inv.harvest if h["genetic"] == gen) \
+            + sum(GENETICS[gen]["gramas"] for p in world.pots if p.plant and p.plant.alive and p.plant.genetic == gen)
+        if tem < quer:
+            out.append(gen)
+    return out
+
+
+def _seed_tool(inv, antes: list | tuple = ()) -> str | None:
+    """A semente para plantar agora: a de uma encomenda (antes) ou a primeira que tiver."""
+    for gen in (*antes, *GENETICS):
         if inv.seeds.get(gen, 0) > 0:
             return f"semente:{gen}"
     return None
@@ -103,7 +117,7 @@ def _planta(world) -> Objetivo | None:
                     continue
                 return Objetivo("tesoura", "A planta tá pronta: compre a tesoura de poda na Loja", "pc", app="loja",
                                 itens=("tesoura",))
-            what = "passou do ponto (âmbar)" if pl.stage == "passou" else "tá pronta"
+            what = "passou do ponto" if pl.stage == "passou" else "tá pronta"
             return Objetivo("colher", f"A planta {what}: tesoura (tecla {SLOT['mao']}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
         pl = p.plant
@@ -127,7 +141,8 @@ def _pedidos(world) -> Objetivo | None:
     novos = sorted((o for o in m.orders if o.status == "novo"), key=lambda o: o.answer_by)
     if novos:
         o = novos[0]
-        return Objetivo("pedido", f"{o.buyer} quer {o.grams} g: responda no DarkChat até {_hh(o.answer_by)}",
+        que = f" de {GENETICS[o.genetic]['nome']} (encomenda)" if o.encomenda else ""
+        return Objetivo("pedido", f"{o.buyer} quer {o.grams} g{que}: responda no DarkChat até {_hh(o.answer_by)}",
                         "pc", app="papo", itens=(("pedido", o.id),))
     for o in sorted((o for o in m.orders if o.status == "aceito"), key=lambda o: o.slot or 0):
         why = orders.missing(world, o)
@@ -213,9 +228,16 @@ def _montar(world) -> Objetivo | None:
     for i, p in enumerate(pots):
         if p.plant is None and not p.soil and soil_in_hand:
             return Objetivo("terra", f"Encha o vaso com terra (tecla {SLOT['terra']}) e E", ("vaso", i))
-    seed = _seed_tool(inv)
+    enc = _falta_plantar(world)
+    seed = _seed_tool(inv, enc)
     for i, p in enumerate(pots):
         if p.plant is None and p.soil:
+            falta = next((g for g in enc if g in SITE_GENES and inv.seeds.get(g, 0) == 0), None)
+            if falta and _pending(world, f"semente:{falta}"):
+                continue                                       # a semente da encomenda tá chegando: segura o vaso
+            if falta and inv.money - _zip_reserva(world) >= GENETICS[falta]["preco_semente"]:
+                return Objetivo("comprar_genetica", f"Encomenda de {GENETICS[falta]['nome']}: compre a semente na "
+                                "Sementeca (PC)", "pc", app="genes", itens=(f"semente:{falta}",))
             if seed:
                 return Objetivo("plantar", f"Plante: semente na mão (tecla {SLOT[seed]}) e E no vaso", ("vaso", i))
             if inv.prensado > 0:
@@ -255,7 +277,7 @@ def _vender(world) -> Objetivo | None:
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \
             and not any(o.status in orders.OPEN for o in world.market.orders) and not atravessador.chamou_hoje(world) \
             and not _vem_pedido(world):
-        return Objetivo("atravessador", "Sem grana pra terra: chame o Atravessador no DarkChat (paga metade)",
+        return Objetivo("atravessador", "Sem grana pra terra: chame o Atravessador no DarkChat (paga um terço)",
                         "pc", app="papo", itens=("atravessador",))
     return None
 
@@ -345,7 +367,7 @@ def _esperar(world) -> Objetivo:
     if plants:
         i, pl = max(plants, key=lambda ip: (ip[1].trichomes() is not None, ip[1].stage != "semente"))
         if pl.trichomes():
-            return Objetivo("tricomas", "Florindo: olhe o bud de perto (Q). Colha quando o tricoma ficar leitoso",
+            return Objetivo("tricomas", "Florindo: olhe o bud de perto (Q). Leitoso é quase; âmbar é a hora",
                             ("vaso", i), espera=True)
         return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}{quando(world)} (Q olha de perto)",
                         ("vaso", i), espera=True)
@@ -386,18 +408,23 @@ def check_metas(world) -> list[str]:
         if mid not in feitas and ok(world):
             feitas.append(mid)
             novas.append(texto)
+    if len(feitas) >= len(METAS):                            # a semana acabou bem: agora é o jogo livre
+        from game import patrimonio
+        novas += patrimonio.check(world)
     return novas
 
 
-def meta_atual(world) -> tuple[int, str, bool] | None:
+def meta_atual(world) -> tuple[int | None, str, bool] | None:
     """A meta para mostrar: a primeira não cumprida até hoje; com todas em dia, a de amanhã (cumprida = False).
-    Devolve (dia, texto, atrasada)."""
+    Devolve (dia, texto, atrasada); dia None = meta do jogo livre (game/patrimonio.py)."""
     feitas = world.stats.get("metas", [])
     day = world.clock.dia
     for dia, mid, texto, _ok in METAS:
         if mid not in feitas:
             return dia, texto, dia < day
-    return None
+    from game import patrimonio
+    prox = patrimonio.proxima(world)
+    return (None, prox, False) if prox else None
 
 
 def metas_feitas(world) -> int:

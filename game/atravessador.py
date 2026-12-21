@@ -1,4 +1,4 @@
-"""Atravessador Sinistro: compra o que você tiver, sempre pela metade do preço, mas só vem uma vez por dia.
+"""Atravessador Sinistro: compra o que você tiver, sempre por um terço do preço, mas só vem uma vez por dia.
 
 Python puro (sem pygame). O contato vem do Antonio (dia 1). Estado em world.atrav:
 - dia: o último dia em que ele foi chamado (só uma vez por dia: chamou de novo, ele nem responde);
@@ -49,7 +49,7 @@ def tick(world, now: int) -> list[str]:
 
 
 def encounter(world):
-    """Cena na porta: ele olha a gaveta, faz a conta (metade) e leva tudo ou nada."""
+    """Cena na porta: ele olha a gaveta, faz a conta (um terço) e leva tudo ou nada."""
     from game.encounters import Encounter, choice, say
     inv = world.inv
     total = fence_value(inv)
@@ -66,7 +66,7 @@ def encounter(world):
     def nao(w):
         return [say("npc", "Me fez vir até aqui à toa. Hoje não volto mais.", "sem_graca")]
 
-    preco = f"metade do preço: *$ {total:.0f}*" if inv.harvest else "nada aqui pra mim"
+    preco = f"um terço do preço: *$ {total:.0f}*" if inv.harvest else "nada aqui pra mim"
     return Encounter(ID, contatos.nome(ID), ID, [
         say("npc", "Sou eu. Rápido.", "neutro", act="drag"),
         say("npc", f"Deixa eu ver... {grams:.0f} g. Pago {preco}." if inv.harvest else

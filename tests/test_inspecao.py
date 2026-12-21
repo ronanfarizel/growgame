@@ -34,11 +34,13 @@ def test_tricomas_seguem_a_fase():
     assert diagnose.bud_state(p) is None
     p.stage = "floracao"
     assert diagnose.bud_state(p) == "cedo"
-    p.hours_in_stage = p.stage_hours() * 0.8
+    p.hours_in_stage = p.stage_hours() * 0.5
     assert "transparente" in diagnose.advice(p).lower() or "ainda" in diagnose.advice(p).lower()
     assert diagnose.bud_state(p) == "transparente"
+    p.hours_in_stage = p.stage_hours() * 0.8
+    assert diagnose.bud_state(p) == "leitoso" and not p.harvestable and "âmbar" in diagnose.advice(p)
     p.stage = "pronta"
-    assert diagnose.bud_state(p) == "leitoso" and "colha" in diagnose.advice(p)
+    assert diagnose.bud_state(p) == "ambar" and "colha" in diagnose.advice(p)
     p.stage = "passou"
     assert diagnose.bud_state(p) == "ambar"
 
@@ -73,8 +75,9 @@ def test_tela_abre_com_q_troca_e_volta():
     for _ in range(40):
         g.step([], 1 / 60)
     assert (gs.world.clock.day, gs.world.clock.minutes) == (day, minutes)    # tempo parado
+    assert sc.mode == "bud" and "bud" in sc.content           # planta com flor: a lupa já abre no bud
     g.step([key(pygame.K_d)], 1 / 60)
-    assert sc.mode == "bud" and "bud" in sc.content
+    assert sc.mode == "folha"
     for _ in range(30):
         g.step([], 1 / 60)
     g.screenshot("fumaca_inspecao.png")

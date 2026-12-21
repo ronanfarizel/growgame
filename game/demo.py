@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import ui
+from game import patrimonio, ui
 from game import config
 from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
@@ -40,6 +40,7 @@ def summary(world) -> list[tuple[str, str]]:
         ("Vendas", f"{s['vendas']}  ({s['vendido_g']:.0f} g)"),
         ("Faturado", f"$ {s['faturado']:.0f}"),
         ("Dinheiro no bolso", f"$ {inv.money:.0f}  ({'+' if lucro >= 0 else '-'}$ {abs(lucro):.0f})"),
+        ("Patrimônio", f"$ {patrimonio.total(world):.0f}"),
         ("Reputação", f"{m.rep}"),
         ("Calor", f"{m.heat:.0f}"),
     ]

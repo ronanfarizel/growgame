@@ -37,7 +37,7 @@ class InspectScene(Scene):
         self.pot = pot
         self.plant = pot.plant
         self.t = 0.0
-        self.mode = "folha"
+        self.mode = "folha"            # com flor, _build abre no bud: é nele que se vê o ponto
         self.swap_t = 1.0            # tempo desde a última troca folha/bud (para o "flash")
         self.glints: list[list[float]] = []
         self._rnd = random.Random(3)
@@ -65,6 +65,8 @@ class InspectScene(Scene):
         self.content = {"folha": self._lens_content(art.leaf(self.leaf_state, gen))}
         if self.bud_state:
             self.content["bud"] = self._lens_content(art.bud(self.bud_state, gen))
+        if self.bud_state and self.leaf_state == "saudavel":        # folha com problema: ela vem primeiro
+            self.mode = "bud"
         self.lupa = pygame.transform.scale_by(lupa, LENS_SCALE)
         self.glare = None if art.lupa_has_glare() else \
             pygame.transform.scale_by(art.glare(self.lens_c, self.lens_r), LENS_SCALE)

@@ -46,9 +46,13 @@ def _png(name: str, size) -> pygame.Surface | None:
     return img
 
 
+def _arte(gen: str) -> str:
+    return GENETICS.get(gen, {}).get("arte", gen)              # genética do site sem desenho próprio
+
+
 def _named(kind: str, state: str, gen: str, size) -> pygame.Surface | None:
     """Procura <gen>_<kind>_<state>, depois <kind>_<state> (ex.: lenta_bud_leitoso, bud_leitoso)."""
-    img = _png(f"{gen}_{kind}_{state}", size)
+    img = _png(f"{_arte(gen)}_{kind}_{state}", size)
     return img if img is not None else _png(f"{kind}_{state}", size)
 
 
@@ -58,7 +62,7 @@ INSPECT_PHASE = {"semente": "muda", "pre_floracao": "vegetativo", "passou": "pro
 
 def plant_png(gen: str, stage: str) -> pygame.Surface | None:
     phase = INSPECT_PHASE.get(stage, stage)
-    img = _png(f"{gen}_{phase}", PLANT_SIZE)
+    img = _png(f"{_arte(gen)}_{phase}", PLANT_SIZE)
     return img if img is not None else _png(f"default_{phase}", PLANT_SIZE)
 
 

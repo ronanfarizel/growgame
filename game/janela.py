@@ -14,7 +14,7 @@ import math
 import pygame
 
 from game import inspect_art as art, ui
-from game.config import ASSETS, INTERNAL_W, INTERNAL_H, WINDOW_PHOTOPERIOD, TIER_NAMES, LIGHT_TIER_CAP, LAMPS
+from game.config import ASSETS, INTERNAL_W, INTERNAL_H
 from game.hudart import frame, keycap, CREAM
 
 C = pygame.Color
@@ -271,22 +271,7 @@ class WindowScene:
         pygame.draw.rect(surf, C("#c8a060"), (left[0][0] + 10, tie_y - 4, 120, 8))
 
     def _draw_hud(self, hud, k: float) -> None:
-        w = self.gs.world
-        title = "Janela"
-        tw = ui.pixfont.width(title, 2) + 28
-        hud.blit(frame("placa", tw, 30), (10, 10))
-        ui.text(hud, title, (24, 17), CREAM, scale=2)
-        r = pygame.Rect(0, 0, 250, 66)
-        r.bottomright = (INTERNAL_W - 10, INTERNAL_H - 26)
-        hud.blit(frame("papel", r.w, r.h), r)
-        h = w.clock.minutes / 60
-        sol = ("amanhecendo: sem luz ainda" if k <= 0 and 5 <= h < 6 else "anoitecendo: sem luz" if k <= 0 and 18 <= h < 19
-               else "noite: sem luz" if k <= 0 else "sol fraco" if k < 0.5 else "sol forte")
-        lines = [f"Agora: {sol}",
-                 f"Luz natural {WINDOW_PHOTOPERIOD}/{24 - WINDOW_PHOTOPERIOD}, das 6h às 18h.",
-                 f"Florando só na janela: flor {TIER_NAMES[LIGHT_TIER_CAP[0]]}."]
-        if w.has_lamp:
-            lines[2] = f"Com {LAMPS[w.lamp_level]['nome']}: flor {TIER_NAMES[LIGHT_TIER_CAP[w.lamp_level]]}."
+        """Só a vista: a hora se vê no céu. Sem painel de explicação (Ronan, 21/12)."""
         if self.falas:                                          # pensamento do Ronnie na janela
             fala = self.falas[min(self.fala_i, len(self.falas) - 1)]
             from game.historia import _wrap
@@ -298,8 +283,6 @@ class WindowScene:
                 ui.text(hud, linha, (fr.x + 12, fr.y + 10 + 13 * i), CREAM)
             kk = keycap("E")
             hud.blit(kk, (fr.right - kk.get_width() - 8, fr.bottom - kk.get_height() - 5))
-        for i, line in enumerate(lines):
-            ui.ink(hud, line, (r.x + 12, r.y + 12 + i * 14), ui.INK if i == 0 else ui.INK_MUTED)
         k_img = keycap("Q")
         hud.blit(k_img, (12, INTERNAL_H - 20))
         ui.text(hud, "voltar", (12 + k_img.get_width() + 5, INTERNAL_H - 19), CREAM)

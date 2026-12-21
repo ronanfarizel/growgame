@@ -211,15 +211,27 @@ def test_o_dia_so_vira_dormindo():
     assert w.clock.hour == 8 and w.clock.dia == 4         # dormiu: agora sim é o dia 4
 
 
-def test_dia1_tutorial_do_cultivo():
-    """Dia 1: cada fase nova da 1ª planta abre um cartão do tutorial (5 no total, na ordem)."""
+def test_tutorial_so_na_hora_da_acao():
+    """Cada dica do cultivo aparece uma vez, quando a ação surge: a da água só com sede, a da flor só com tricoma."""
     w = World()
     dia0(w)
+    ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
+    manda(w, "atravessador")
+    pot = w.pots[0]
+    w.use_tool("terra", pot)
     w.stats["dicas"] = []
-    dia1(w)
-    titulos = [d[0] for d in w.stats.get("dicas", []) if d[0].startswith("Cultivo")]
-    assert titulos == [f"Cultivo {i}/5: {t}" for i, t in
-                       enumerate(["as fases", "água", "nutriente", "luz e cor", "tricomas"], 1)]
+    w.use_tool("semente:prensado", pot)
+    roteiro.check(w)
+    assert w.stats["dicas"] == []                             # plantou: nada de explicar o ciclo inteiro
+    ordem = []
+    for _ in range(30):
+        if pot.plant.thirsty:
+            pot.plant.give_water()
+        pot.plant.tick_hour(0)
+        roteiro.check(w)
+        ordem += [d[0] for d in w.stats["dicas"]]
+        w.stats["dicas"] = []
+    assert ordem == ["Ela tá com sede", "Olhe a flor de perto"]
 
 
 def test_tempo_acelera_so_na_espera_da_planta():

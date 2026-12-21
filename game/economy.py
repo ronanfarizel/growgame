@@ -3,7 +3,7 @@
 Preço fixo: cada grama vale TIER_PRICE[cor] vezes o mult da genética (não tem variação de mercado).
 
 Gaveta (inv.harvest): lotes {"genetic", "grams", "stars"} e, opcionais, "emb" (embalado: 1 g por zip lock,
-o único que o cliente compra), "ambar" (passou do ponto: a Dona Marta paga o dobro), "curado" (já subiu no varal).
+o único que o cliente compra), "ambar" (colhida passada do ponto: a Dona Marta paga o dobro), "curado" (já subiu no varal).
 """
 from __future__ import annotations
 
@@ -67,12 +67,12 @@ def stash_value(inv: Inventory, day: int = 0) -> float:
 
 
 def fence_value(inv: Inventory, day: int = 0) -> float:
-    """Quanto o Atravessador Sinistro paga por tudo (metade do preço)."""
+    """Quanto o Atravessador Sinistro paga por tudo (um terço do preço)."""
     return round(stash_value(inv) * ATRAVESSADOR, 2)
 
 
 def sell(world, index: int | None = None) -> str:
-    """Vende para o atravessador: um lote (pelo índice) ou tudo (index None), pela metade do preço.
+    """Vende para o atravessador: um lote (pelo índice) ou tudo (index None), por um terço do preço.
     Leva a granel e embalado. Quem chama é a cena dele na porta (game/atravessador.py)."""
     inv = world.inv
     if not inv.harvest:
@@ -108,13 +108,14 @@ def _pending(world, item_id: str) -> bool:
 
 
 SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
+SITE_CATS = [("genes", "Genéticas")]            # o site (app próprio no PC), depois de SITE_VENDAS vendas
 
 
 def shop_items(world, cat: str | None = None) -> list[dict]:
     """Itens da loja no estado atual (todos, ou só os de uma categoria). Cada um tem rótulo, descrição, preço,
     categoria, se está disponível e se sai no cartão (só nas compras da história)."""
     from game import divida
-    items = _agricultura(world) + _grow(world)
+    items = _agricultura(world) + _grow(world) + _genes(world)
     for it in items:
         it["cartao"] = divida.on_card(world, it["id"])
     from game import roteiro
@@ -130,7 +131,7 @@ def _agricultura(world) -> list[dict]:
     inv = world.inv
     items = []
     for gen, info in GENETICS.items():
-        if info["preco_semente"] is None:
+        if info["preco_semente"] is None or info.get("site"):
             continue
         from game.plant import Plant
         hours = Plant(gen).cycle_hours()
@@ -159,6 +160,16 @@ def _agricultura(world) -> list[dict]:
     for it in items:
         it["cat"] = "agricultura"
     return items
+
+
+def _genes(world) -> list[dict]:
+    """O site das genéticas: abre quando alguém passa o link (orders.tick, SITE_VENDAS vendas)."""
+    if not world.stats.get("site_genes"):
+        return []
+    from game.plant import Plant
+    return [{"id": f"semente:{g}", "rotulo": i["nome"], "cat": "genes", "preco": i["preco_semente"], "ok": True,
+             "desc": f"~{Plant(g).cycle_hours()} h · {i['gramas']} g · vende por {i['mult']:.1f}x".replace(".", ",")}
+            for g, i in GENETICS.items() if i.get("site")]
 
 
 def _grow(world) -> list[dict]:

@@ -14,7 +14,8 @@ joga isso pelas mesmas funções.
 from __future__ import annotations
 
 from game import contatos, divida
-from game.config import TIJOLO_PRICE, MOTOBOY_FEE
+from game.config import ATRAVESSADOR, TIJOLO_PRICE, MOTOBOY_FEE
+from game.economy import gram_price
 
 FALA_VIDEO = "É isso. Vou plantar."
 
@@ -65,16 +66,10 @@ INSPECAO_MIN = 80                                  # cada inspeção avança o r
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
 DICA_ATRAV = ("Atravessador Sinistro",
               "Você só pode chamar o Atravessador Sinistro uma vez ao dia. Ele compra o que você oferecer, mas "
-              "sempre pela metade do preço. É uma boa opção se você ainda não tem uma clientela grande.")
-DICA_ZIP = ("Zip lock 1x1",
-            "O tijolinho de prensado vinha num saco grande, que cabia as 10 g. Flor de semente comprada é "
-            "diferente: cada grama vai num zip lock 1x1 (1 bud = 1 g = 1 saquinho). O cliente só compra embalado.")
+              "sempre por um terço do preço. É uma boa opção se você ainda não tem uma clientela grande.")
 DICA_VENDA = ("Cliente x Atravessador",
-              "Cada grama verde vale $ 20 pro cliente que te chamar no DarkChat. Mas você ainda não tem clientela: "
-              "chame o Atravessador Sinistro, que compra cada grama por $ 10. As 10 g dão $ 100.")
-DICA_TERRA = ("Reabastecer",
-              "A terra vegetal gastou o nutriente no ciclo: compre outra. E agora semente de verdade (rápida), "
-              "com zip lock pra embalar o que ela der.")
+              f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama verde, mas você ainda não tem clientela. "
+              f"O Atravessador Sinistro paga $ {gram_price(None, 2) * ATRAVESSADOR:.0f} e leva tudo hoje.")
 
 
 # ---------------------------------------------------------------- etapas
@@ -230,8 +225,6 @@ def _enter(world, eid: str) -> None:
         fala(world, FALA_TESOURA)
     elif eid == "vender2":
         world.stats.setdefault("dicas", []).append(list(DICA_VENDA))
-    elif eid == "comprar2":
-        world.stats.setdefault("dicas", []).extend([list(DICA_TERRA), list(DICA_ZIP)])
     elif eid == "demissao":
         r["cenas"].append("demissao")
     elif eid == "vaso2":
@@ -416,7 +409,7 @@ def enviar(world, cid: str, key: str) -> str:
             contatos.eu(world, cid, o["label"])
             contatos.ele(world, cid, "Oi. Se você conseguiu meu contato, provavelmente é de confiança.",
                          "Eu compro o que você tiver vendendo no seu aplicativo. Claro, não vou pagar o preço "
-                         "cheio: pago *metade*.",
+                         "cheio: pago *um terço*.",
                          "Eu vou aí sempre que tu quiser falar comigo. Mas claro, né, eu não sou otário: só vou aí "
                          "*uma vez ao dia*.",
                          "Então se tu me chamar de novo e eu já tiver ido aí, nem vou te responder. Vai ter que "
@@ -452,33 +445,34 @@ def falar_marta(world) -> bool:
 
 
 # ---------------------------------------------------------------- tutorial do cultivo (dia 1)
-TUTORIAL = [   # (chave, fase da planta que dispara, título, texto)
-    ("fases", "semente", "Cultivo 1/5: as fases",
-     "Plantou! Agora é com o tempo: semente, muda, vegetativo, pré-floração e floração. Não tem timer nem "
-     "ciclo de luz. Enquanto ela cresce, o tempo passa mais rápido."),
-    ("agua", "muda", "Cultivo 2/5: água",
-     "Brotou! Ela só pede água duas vezes no ciclo: no vegetativo e na pré-floração. "
-     "Quando aparecer a gota em cima do vaso, regue (regador na mão, E no vaso)."),
-    ("nutriente", "vegetativo", "Cultivo 3/5: nutriente",
-     "Vegetativo: aqui ela estica. A terra vegetal tem nutriente pra um ciclo. Adubo (Loja) faz crescer mais "
-     "rápido; sem nutriente ela só atrasa."),
-    ("luz", "pre_floracao", "Cultivo 4/5: luz e cor",
-     "Pré-floração. A cor da flor vem da luz da floração: janela dá verde, HPS dá azul, LED dá roxa. "
-     "Cor melhor, preço melhor."),
-    ("tricomas", "floracao", "Cultivo 5/5: tricomas",
-     "Floração! Chegue no vaso e aperte Q pra olhar com a lupa. Tricoma transparente: ainda não. "
-     "Leitoso: hora de colher. Âmbar: passou do ponto, efeito pesado."),
+def _alguma(world, cond) -> bool:
+    return any(p.plant and p.plant.alive and cond(p.plant) for p in world.pots)
+
+
+TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora em que a ação aparece (Ronan, 21/12)
+    ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
+     "A gota em cima do vaso é sede. Regador na mão e E no vaso."),
+    ("nutriente", lambda w: _alguma(w, lambda p: p.hungry), "Falta nutriente",
+     "A terra não deu conta: sem nutriente ela só atrasa. Use adubo (vende na Loja)."),
+    ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
+     "Chegue no vaso e aperte Q. Tricoma leitoso, bem branco: tá quase. Âmbar: hora de colher."),
+    ("cor", lambda w: w.stats["colheitas"] > 0, "A cor da flor",
+     "Essa saiu verde, com a luz da janela. Lâmpada melhor dá cor melhor, e cor melhor vale mais."),
+    ("zip", lambda w: any(not h.get("emb") and h["genetic"] != "prensado" for h in w.inv.harvest), "Zip lock 1x1",
+     "Cliente só compra embalado: 1 bud = 1 g = 1 saquinho. Embale na escrivaninha."),
 ]
 
 
 def _tutorial(world) -> None:
-    """Dia 1: cada fase nova da primeira planta abre um cartão do tutorial (uma vez só)."""
-    if etapa(world) not in ("plantar1", "crescer1"):
+    """As dicas do cultivo, no jogo que começou pela história (save antigo, já livre, não recebe)."""
+    flags = world.roteiro["flags"]                    # direto na lista: flag() chamaria check() de novo
+    if etapa(world) == "plantar1" and "tutorial" not in flags:
+        flags.append("tutorial")
+    if not has(world, "tutorial"):
         return
-    fases = {p.plant.stage for p in world.pots if p.plant and p.plant.alive}
-    for chave, fase, titulo, texto in TUTORIAL:
-        if fase in fases and not has(world, f"tut_{chave}"):
-            world.roteiro["flags"].append(f"tut_{chave}")
+    for chave, quando, titulo, texto in TUTORIAL:
+        if not has(world, f"tut_{chave}") and quando(world):
+            flags.append(f"tut_{chave}")
             world.stats.setdefault("dicas", []).append([titulo, texto])
 
 

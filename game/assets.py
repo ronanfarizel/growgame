@@ -107,6 +107,7 @@ class Sprites:
         return None
 
     def plant(self, gen: str, phase: str, frame: int = 0, mood: str = "ok") -> pygame.Surface:
+        gen = GENETICS.get(gen, {}).get("arte", gen)          # genética do site sem desenho próprio
         sway = SWAYS[frame % len(SWAYS)]
         key = (gen, phase, sway, mood)
         if key not in self._plant_cache:

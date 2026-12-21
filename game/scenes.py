@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import embalar, guia, procedural, roteiro, sons, ui
+from game import embalar, guia, patrimonio, procedural, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -186,7 +186,7 @@ class GameScene(Scene):
         return self.tool if self.tool in ui.visible_tool_ids(self.world) else "mao"
 
     def select_slot(self, i: int) -> None:
-        if 0 <= i < len(ui.TOOLS):
+        if 0 <= i < (len(ui.TOOLS) if self.world.stats.get("site_genes") else ui.BASE_SLOTS):
             self.tool = ui.TOOLS[i][0]
 
     def smoke_aim(self) -> bool:
@@ -407,8 +407,8 @@ class GameScene(Scene):
         if ev.type == pygame.KEYDOWN:
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
-            elif pygame.K_1 <= ev.key < pygame.K_1 + len(ui.TOOLS):
-                self.select_slot(ev.key - pygame.K_1)
+            elif ev.key < 128 and chr(ev.key) in ui.TECLAS[:len(ui.TOOLS)]:
+                self.select_slot(ui.TECLAS.index(chr(ev.key)))
             elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
                 self.act()
             elif ev.key == pygame.K_q:
@@ -742,7 +742,7 @@ class GameScene(Scene):
             return
         obj = guia.atual(self.world)
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
-                     self.guia_flash, self.t)
+                     self.guia_flash, self.t, patrimonio.total(self.world))
         if not obj.espera or obj.alvo:
             pt = None if self.busy() else self.guide_point(obj)
             if pt and not obj.espera:

@@ -61,7 +61,21 @@ GENETICS = {
                "mult": 1.0, "preco_semente": 50, "cor_bud": "b"},
     "lenta": {"nome": "Lenta", "veg_h": 6, "flor_h": 10, "gramas": 22,
               "mult": 1.3, "preco_semente": 90, "cor_bud": "v"},
+    # Só no site das genéticas (site = True). arte: usa os desenhos dessa outra genética até ter os próprios.
+    "limao": {"nome": "Limão Bravo", "veg_h": 3, "flor_h": 5, "gramas": 12,
+              "mult": 1.5, "preco_semente": 110, "cor_bud": "b", "site": True, "arte": "rapida"},
+    "manga": {"nome": "Manga Doida", "veg_h": 5, "flor_h": 8, "gramas": 18,
+              "mult": 1.6, "preco_semente": 160, "cor_bud": "b", "site": True, "arte": "lenta"},
+    "roxinha": {"nome": "Roxinha", "veg_h": 4, "flor_h": 7, "gramas": 14,
+                "mult": 1.9, "preco_semente": 180, "cor_bud": "v", "site": True, "arte": "lenta"},
+    "nuvem": {"nome": "Nuvem da Serra", "veg_h": 7, "flor_h": 13, "gramas": 28,
+              "mult": 1.7, "preco_semente": 260, "cor_bud": "v", "site": True, "arte": "lenta"},
 }
+SITE_GENES = [g for g, i in GENETICS.items() if i.get("site")]
+SITE_VENDAS = 15              # vendas até alguém passar o link do site das genéticas
+# Encomenda: o cliente pede uma genética que você talvez nem tenha, com prazo para plantar, e paga mais por isso.
+ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS = 0.07, 2, 1.3    # por hora; abertas ao mesmo tempo; x o preço
+QUALQUER_CHANCE = 0.3         # com o site aberto: parte dos clientes aceita qualquer genética daquela cor
 
 # Luz: nível 0 = só a janela; 1 = HPS; 2 = LED. A luz da floração define a cor (LIGHT_TIER_CAP), não as gramas.
 LAMPS = {
@@ -134,6 +148,8 @@ HEAT_PER_DISPATCH, HEAT_DECAY = 10, 2     # calor sobe a cada despacho (+ gramas
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz
 DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
                   (1, 9, "amanhã de manhã"), (1, 15, "amanhã à tarde")]   # (dias depois, hora, rótulo)
+ENCOMENDA_SLOTS = [(1, 20, "amanhã à noite"), (2, 9, "em 2 dias, de manhã"), (2, 15, "em 2 dias, à tarde"),
+                   (2, 20, "em 2 dias, à noite")]
 BUYERS = ["Magrão", "Tia Cida", "DJ Brisa", "Careca", "Dona Neide", "Rasta", "Professor", "Baixinho",
           "Biscoito", "Playboy da 7", "Fumaça", "Galego"]
 
@@ -142,7 +158,7 @@ ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
 ENC_VIZINHA_HEAT = 35                     # a vizinha só sente o cheiro com o calor a partir daqui
 ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN = 0.12, 48    # chance por hora; horas até ela poder voltar
 MARTA_GRAMS = 2                           # o que a Dona Marta leva para a dor nas costas
-MARTA_AMBAR = 2.0                         # flor âmbar (colhida passada, efeito pesado): ela paga o dobro
+MARTA_AMBAR = 2.0                         # flor colhida passada do ponto (efeito pesado): ela paga o dobro
 ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação
 ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esquenta

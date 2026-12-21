@@ -21,9 +21,9 @@ LEAF_TEXT = {
 BUD_TEXT = {
     None: "Ainda sem flor. Os buds aparecem na floração.",
     "cedo": "Pistilos brancos, quase sem resina: começo da floração.",
-    "transparente": "Tricomas transparentes: dá pra colher cedo, mas rende menos e perde 1 cor.",
-    "leitoso": "Tricomas leitosos: ponto certo de colheita!",
-    "ambar": "Tricomas âmbar: passou do ponto. Efeito pesado (a Dona Marta gosta), mas rende menos.",
+    "transparente": "Tricomas transparentes: a resina tá começando. Ainda falta.",
+    "leitoso": "Tricomas leitosos, bem brancos: tá quase. Espere virar âmbar.",
+    "ambar": "Tricomas âmbar: ponto certo de colheita!",
 }
 
 
@@ -43,7 +43,7 @@ def leaf_state(p: Plant) -> str:
 
 
 def bud_state(p: Plant) -> str | None:
-    """Tricomas pela fase: cedo -> transparente -> leitoso (no ponto) -> âmbar (passou). None antes da flor."""
+    """Tricomas pela fase: cedo -> transparente -> leitoso (quase) -> âmbar (pronta). None antes da flor."""
     if p.stage == "pre_floracao":
         return "cedo"
     if p.stage == "floracao":
@@ -57,7 +57,7 @@ def advice(p: Plant) -> str:
     if leaf == "morta":
         return "Tire a planta do vaso com a mão."
     if p.harvestable:
-        return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: âmbar (efeito pesado)."
+        return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: efeito pesado, a Dona Marta gosta. Colha."
     tips = {"encharcada": "Pare de regar até secar.", "queimada": "Pare o adubo por um tempo.",
             "sede": "Regue agora.", "fome": "Adube agora."}
     if leaf in tips:
@@ -65,7 +65,9 @@ def advice(p: Plant) -> str:
     if p.water < 0.4:
         return "Logo vai precisar de água."
     if p.trichomes() == "transparente":
-        return "Tricoma transparente: espere ficar leitoso."
+        return "Tricoma transparente: espere ficar âmbar."
+    if p.trichomes() == "leitoso":
+        return "Tricoma leitoso: quase! Espere virar âmbar."
     if p.stage in ("semente", "muda"):
         return "Mantenha a terra úmida e espere crescer."
     return "Está tudo bem. Só esperar."

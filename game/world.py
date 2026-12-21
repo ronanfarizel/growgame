@@ -268,7 +268,7 @@ class World:
             if pl.harvestable:
                 if not self.inv.tesoura:
                     return "Precisa da tesoura de poda (Loja)."
-                ambar = pl.stage == "passou"
+                ambar = pl.stage == "passou"          # "ambar" no lote = colhida passada (nome antigo, vale no save)
                 grams, stars = pl.harvest()
                 lot = {"genetic": pl.genetic, "grams": grams, "stars": stars}
                 if ambar:
@@ -281,13 +281,15 @@ class World:
                     self.stats["colheu_azul"] = True
                 self.stats["colhido_g"] = round(self.stats["colhido_g"] + grams, 1)
                 pot.plant = None
-                when = " · âmbar" if ambar else ""
+                when = " · passou do ponto" if ambar else ""
                 return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
                 return "Tirou a planta morta do vaso" + self._spend_soil(pot)
             if pl.trichomes() == "transparente":
-                return "Tricoma ainda transparente: espere ficar leitoso."
+                return "Tricoma ainda transparente: espere ficar âmbar."
+            if pl.trichomes() == "leitoso":
+                return "Tricoma leitoso: quase! Espere virar âmbar."
             return "Ainda não está pronta."
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."

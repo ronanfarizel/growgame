@@ -157,7 +157,7 @@ def vizinha(world, rnd: random.Random) -> Encounter:
             say("eu", f"Trouxe mais um pouco, Dona Marta. Quer {MARTA_GRAMS} g?", "neutro"),
         ]
     if pesada:
-        abertura.append(say("npc", "Esse aí é do *âmbar*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.",
+        abertura.append(say("npc", "Esse aí *passou do ponto*, né? Desse que eu gosto: dá um sono bom. Pago o dobro.",
                             "esperta"))
     return Encounter("vizinha", NPCS["vizinha"]["nome"], "vizinha", [
         *abertura,

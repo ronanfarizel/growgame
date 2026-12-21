@@ -73,6 +73,10 @@ class Resultado:
     dinheiro_dia: dict = field(default_factory=dict)
     embalado_dia: dict = field(default_factory=dict)  # gramas embaladas paradas no fim de cada dia
     pedidos: dict = field(default_factory=dict)       # status -> quantos (no fim)
+    livre: dict = field(default_factory=dict)         # dia -> patrimônio e progresso (com --dias)
+    parado: dict = field(default_factory=dict)        # dia -> segundos estimados com o relógio parado (ler, PC, embalar)
+    jeito: str = "guia"
+    besteiras: int = 0                                # quantas vezes o bot saiu da linha de propósito
     rep_caiu: list = field(default_factory=list)      # (hora, de, para) cada vez que a reputação caiu
     dinheiro_min: float = 0.0
     divida_dia: dict = field(default_factory=dict)    # dia -> valor da fatura (depois da carta)
@@ -81,6 +85,9 @@ class Resultado:
     def aceite(self) -> list[str]:
         """O critério de aceite da economia: lista do que falhou (vazia = passou)."""
         falhas = []
+        if self.jeito != "guia":                      # jogando errado de propósito: só não pode travar nem ficar no vermelho
+            return ([f"dinheiro negativo ({self.dinheiro_min:.0f})"] if self.dinheiro_min < 0 else []) \
+                + ([] if self.metas else ["nenhuma meta"])
         feitos = self.pedidos.get("entregue", 0)
         total = sum(n for st, n in self.pedidos.items() if st not in ("novo", "aceito", "a_caminho"))
         if total and feitos / total < 0.9:
@@ -108,9 +115,15 @@ def _rico(bot):
 
 CENARIOS = {"atual": None, "rico": _rico}
 
+# Jeitos de jogar: o "guia" segue o objetivo e mede a economia; os outros fazem besteira de propósito, sorteada pela
+# semente, para achar o que o caminho certo nunca mostra. (chance de sair da linha a cada decisão)
+JEITOS = {"guia": 0.0, "distraido": 0.25, "contra": 0.12, "apressado": 0.10, "curioso": 0.35}
+
 
 class Bot:
-    def __init__(self, seed: int, cenario: str = "atual", janela: bool = False) -> None:
+    def __init__(self, seed: int, cenario: str = "atual", janela: bool = False, jeito: str = "guia") -> None:
+        import random
+        self.jeito, self.sorte = jeito, random.Random(f"{seed}-{jeito}")
         config.DEMO = True
         self.cenario = cenario
         self.rico = False
@@ -134,6 +147,7 @@ class Bot:
         self.skip: set[str] = set()
         self.looked: set[int] = set()
         self.pc_job = None
+        self.fuca = 0
         self.pc_wait = None          # ("contato", cid) | ("video",): fica no PC até acabar
         if CENARIOS.get(cenario):
             CENARIOS[cenario](self)
@@ -253,12 +267,53 @@ class Bot:
                 self.skip.add(obj.id)
                 return []
             self.near(pot.col, pot.row)
-            gs.select_slot(guia.SLOT[tool] - 1)
+            gs.tool = tool
             gs.pick, gs.mouse_tile = (pot.col, pot.row), None
             self.act_note(obj.id)
             return self.press(pygame.K_e)
         self.skip.add(obj.id)
         return []
+
+    def fora_da_linha(self) -> list | None:
+        """Uma besteira de jogador de verdade no quarto. None: desta vez segue o objetivo."""
+        gs, w, s = self.gs, self.w, self.sorte
+        if s.random() >= JEITOS[self.jeito]:
+            return None
+        gs.speed_i, self.cool = 0, 8
+        op = s.choice(["ferramenta", "ferramenta", "andar", "pc", "teclas", "cama", "janela", "nada"])
+        self.r.besteiras += 1
+        if op == "ferramenta" and w.pots:                       # item qualquer em vaso qualquer
+            pot = s.choice(w.pots)
+            self.near(pot.col, pot.row)
+            gs.select_slot(s.randrange(12))
+            gs.pick, gs.mouse_tile = (pot.col, pot.row), None
+            return self.press(s.choice([pygame.K_e, pygame.K_e, pygame.K_q]))
+        if op == "andar":
+            return self.press(s.choice([pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d]))
+        if op == "pc":                                          # liga o PC sem motivo e fuça (do_pc com pc_job "fucar")
+            self.pc_job, self.fuca = None, s.randrange(6, 30)
+            self.near(*DESK_POS)
+            gs.pick, gs.mouse_tile = DESK_POS, None
+            return self.press(pygame.K_e)
+        if op == "teclas":
+            return self.press(*[s.choice([pygame.K_e, pygame.K_q, pygame.K_g, pygame.K_h, pygame.K_h, pygame.K_1,
+                                          pygame.K_5, pygame.K_9, pygame.K_SPACE]) for _ in range(s.randrange(1, 5))])
+        if op == "cama":
+            return self.cama("tentou dormir")
+        if op == "janela":
+            gs.player.x, gs.player.y = 2.5, 0.6
+            gs.pick, gs.mouse_tile = None, None
+            return self.press(pygame.K_q)
+        self.cool = s.randrange(60, 900)                        # largou o controle
+        return []
+
+    def fucar_pc(self) -> list:
+        """Aperta qualquer coisa no PC, pelas teclas de verdade; no fim sai com Esc."""
+        self.fuca -= 1
+        if self.fuca <= 0:
+            return self.press(pygame.K_ESCAPE)
+        return self.press(self.sorte.choice([pygame.K_e, pygame.K_e, pygame.K_s, pygame.K_s, pygame.K_w, pygame.K_d,
+                                             pygame.K_a, pygame.K_ESCAPE]))
 
     def cama(self, nota: str) -> list:
         self.near(*BED_TILES[0])
@@ -270,6 +325,8 @@ class Bot:
     def do_pc(self, pc) -> list:
         """Com o PC ligado: faz o que o objetivo pede e desliga (ou espera a resposta / o vídeo)."""
         w = self.w
+        if self.fuca > 0 or (self.jeito != "guia" and self.pc_job is None and not self.pc_wait):
+            return self.fucar_pc()
         if self.pc_wait:
             kind = self.pc_wait[0]
             if kind == "contato" and contatos.typing(w, self.pc_wait[1]):
@@ -308,7 +365,7 @@ class Bot:
                     self.act_note(orders.toggle_ad(w, p["genetic"], p["tier"]))
         elif obj.app == "banco":
             self.act_note(divida.pay(w, obj.itens[0] if obj.itens else None))
-        elif obj.app == "loja":
+        elif obj.app in ("loja", "genes"):
             for it in obj.itens:
                 self.act_note(buy(w, it))
         self.g.step([], DT)
@@ -320,8 +377,16 @@ class Bot:
         """Responde um pedido como um jogador razoável: entrega se dá, manda uma cor abaixo se tiver,
         marca para mais tarde se tem planta crescendo, senão recusa."""
         w = self.w
+        if self.jeito != "guia" and self.sorte.random() < 0.4:    # combina horário sem ter, manda cor errada, recusa
+            hs = [h for _, h in orders.slots(o, w.abs_hour)]
+            return orders.answer(w, o.id, self.sorte.choice(["recusar", "inferior", "agora", *hs]))
         if not orders.missing(w, o):
             return orders.answer(w, o.id, "agora")
+        if o.encomenda:                          # dá para plantar? aceita no último horário; senão, recusa
+            pronta = any(p.plant is None or p.plant.genetic == o.genetic for p in w.pots) or len(w.pots) >= 3
+            tem = w.inv.money >= 150 or w.inv.seeds.get(o.genetic, 0) > 0
+            hs = orders.slots(o, w.abs_hour)
+            return orders.answer(w, o.id, hs[-1][1] if hs and pronta and tem and o.genetic != "prensado" else "recusar")
         lower = orders.lower_offer(w, o)
         if lower and not orders.missing(w, o, lower=True) and lower[1] >= 0.4:
             return orders.answer(w, o.id, "inferior")
@@ -336,16 +401,58 @@ class Bot:
             prefer = [i for i, c in enumerate(chs) if c["ok"] and any(
                 k in c["label"] for k in ("Vender", "Tenho", "Fechou", "Fechado", "Valeu"))]
             ok = [i for i, c in enumerate(chs) if c["ok"]]
+            if self.jeito == "contra":                          # escolhe o que o bot certinho não escolheria
+                prefer = [i for i in ok if i not in prefer]
+            elif self.jeito in ("distraido", "curioso"):
+                prefer = [self.sorte.choice(ok)] if ok else []
             d.sel = (prefer or ok or [0])[0]
             self.r.note(self.w.abs_hour, "evento", f"{d.enc.kind}: {chs[d.sel]['label']}")
         return self.press(pygame.K_e)
 
     # ---------- laço ----------
+    PALAVRAS_S = 3.3          # leitura em silêncio, ~200 palavras por minuto
+    PC_S, BUD_S = 6.0, 1.2    # abrir o PC e achar o app; arrastar um bud
+
+    def _estimar_parado(self) -> None:
+        """Quanto uma pessoa levaria no que o bot passa voando: cada fala, cartão e mensagem conta uma vez."""
+        from game.dialogo import DialogScene
+        from game.historia import HistoriaScene
+        from game.pc import PCScene
+        top, w = self.g.scenes[-1], self.w
+        chats = sum(len(c["chat"]) for c in w.contatos.values() if isinstance(c, dict)) \
+            + sum(len(o.chat) for o in w.market.orders)
+        chave, seg = None, 0.0
+        if isinstance(top, DialogScene) and top.step is not None:
+            st = top.step
+            chave = (id(top), top.i)
+            seg = 3.0 if "choices" in st else 0.8 + len(str(st.get("text", "")).split()) / self.PALAVRAS_S
+        elif isinstance(top, HistoriaScene) and top.i < len(top.falas):
+            chave, seg = (id(top), top.i), 1.2 + len(str(top.falas[top.i]).split()) / self.PALAVRAS_S
+        elif isinstance(top, PCScene):
+            chave, seg = (id(top), 0), self.PC_S
+        novo = seg if chave is not None and chave != getattr(self, "_chave", None) else 0.0
+        self._chave = chave
+        novo += max(0, chats - getattr(self, "_chats", chats)) * 3.0
+        self._chats = chats
+        emb = w.stats.get("embalou_g", 0)
+        novo += max(0, emb - getattr(self, "_emb", emb)) * self.BUD_S
+        self._emb = emb
+        if novo:
+            self.r.parado[w.clock.dia] = self.r.parado.get(w.clock.dia, 0.0) + novo
+
     def medir(self) -> None:
         w = self.w
         for mid in w.stats.get("metas", []):
             self.r.metas.setdefault(mid, w.abs_hour)
         self.r.dinheiro_min = min(self.r.dinheiro_min, w.inv.money)
+        self._estimar_parado()
+        if w.clock.dia not in self.r.livre:
+            from game import patrimonio
+            s = w.stats
+            self.r.livre[w.clock.dia] = (
+                f"patrimônio {patrimonio.total(w):7.0f}  dinheiro {w.inv.money:6.0f}  vasos {len(w.pots)}  "
+                f"luz {w.lamp_level}  vendas {s['vendas']:3d}  encomendas {s.get('encomendas', 0)}  rep {w.market.rep}"
+                f"  estoque {w.inv.harvest_grams():.0f} g  livres {len(s.get('livres', []))}")
         rep = w.market.rep
         if rep < self._rep:
             self.r.rep_caiu.append((w.abs_hour, self._rep, rep))
@@ -390,7 +497,8 @@ class Bot:
                     gs.speed_i = 0
                     evs = self.dialog(top) if frame % 3 == 0 else []
                 elif isinstance(top, (HistoriaScene, WindowScene)):
-                    evs = self.press(pygame.K_e) if frame % 20 == 0 else []
+                    k = pygame.K_ESCAPE if self.jeito == "apressado" else pygame.K_e
+                    evs = self.press(k) if frame % (3 if self.jeito == "apressado" else 20) == 0 else []
                 elif isinstance(top, TransicaoScene):
                     pass
                 elif isinstance(top, EmbalarScene):
@@ -408,7 +516,9 @@ class Bot:
                     if self.cool > 0:
                         self.cool -= 1
                     else:
-                        evs = self.decide()
+                        evs = self.fora_da_linha()
+                        if evs is None:
+                            evs = self.decide()
                 if top is not gs or gs.busy() or gs.door is not None or self.w.pending_encounter:
                     gs.speed_i = 0                # só acelera quando decidiu esperar (o jogador joga em x1)
                 g.step(evs, DT)
@@ -419,7 +529,7 @@ class Bot:
         except Exception as e:                                  # o bot existe para achar isto
             import traceback
             self.r.erro = f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
-        self.r.cenario = self.cenario
+        self.r.cenario, self.r.jeito = self.cenario, self.jeito
         from collections import Counter
         for o in self.w.market.orders:
             self._status[o.id] = o.status
@@ -427,8 +537,10 @@ class Bot:
         return self.r
 
 
-def jogar(seed: int = 12345, cenario: str = "atual") -> Resultado:
-    return Bot(seed, cenario).run()
+def jogar(seed: int = 12345, cenario: str = "atual", dias: int = DEMO_DAYS, jeito: str = "guia") -> Resultado:
+    from game import demo
+    demo.DEMO_DAYS = dias                        # mais que 7: mede o jogo livre
+    return Bot(seed, cenario, jeito=jeito).run()
 
 
 # ---------------------------------------------------------------- relatório
@@ -454,6 +566,12 @@ def segundos_reais(r: Resultado, start: int, n: int) -> float:
     return sum(60 / (config.GAME_MINUTES_PER_SECOND * r.horas.get(t, {}).get("vel", 1)) for t in range(start, start + n))
 
 
+def minutos_dia(r: Resultado, day: int) -> float:
+    """Minutos de verdade que uma pessoa leva no dia: o relógio andando + o tempo parado (lendo, no PC, embalando)."""
+    horas = [t for t in range(day * 24, day * 24 + 24) if t in r.horas]
+    return (sum(segundos_reais(r, t, 1) for t in horas) + r.parado.get(day, 0.0)) / 60
+
+
 def buracos(r: Resultado, minimo: int = 4, real_min: float = 30.0) -> list[tuple[int, int, str]]:
     """Trechos de dia (7h-23h) com pelo menos `minimo` horas seguidas sem ação nem evento e que duram pelo menos
     `real_min` segundos de verdade (espera acelerada de 7 s não é buraco): (início, horas, motivo)."""
@@ -474,11 +592,13 @@ def buracos(r: Resultado, minimo: int = 4, real_min: float = 30.0) -> list[tuple
 def resumo_texto(rs: list[Resultado]) -> str:
     lines = []
     for r in rs:
-        lines.append(f"[{r.cenario}] semente {r.seed}: " + ("ERRO " + r.erro.splitlines()[0] if r.erro else "chegou no fim"))
+        lines.append(f"[{r.cenario}/{r.jeito}] semente {r.seed}: " + ("ERRO " + r.erro.splitlines()[0] if r.erro else "chegou no fim"))
         for day in range(0, DEMO_DAYS + 1):
             extra = f"  fatura $ {r.divida_dia[day]}" if day in r.divida_dia else ""
             lines.append(f"  dia {day}  {tira(r, day)}  $ {r.dinheiro_dia.get(day, '-'):>5}  "
                          f"embalado {r.embalado_dia.get(day, '-')} g{extra}")
+        mins = [minutos_dia(r, d) for d in range(0, DEMO_DAYS + 1)]
+        lines.append(f"  duração estimada: {sum(mins):.0f} min (por dia: {' · '.join(f'{m:.1f}' for m in mins)})")
         lines.append(f"  pedidos: {r.pedidos}  reputação caiu: {len(r.rep_caiu)}  dinheiro mín: {r.dinheiro_min:.0f}"
                      f"  quitou o cartão: {'dia ' + str(r.quitou) if r.quitou is not None else 'não'}")
         falhas = r.aceite()
@@ -530,13 +650,22 @@ def desenhar_mapa(rs: list[Resultado], path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sementes", type=int, default=1)
+    ap.add_argument("--jeito", default="guia", help="todos, ou um ou mais (com vírgula) de: " + ", ".join(JEITOS))
+    ap.add_argument("--inicio", type=int, default=12345, help="primeira semente (mude para jogar partidas novas)")
+    ap.add_argument("--dias", type=int, default=DEMO_DAYS, help="joga até o fim deste dia (mais que 7: jogo livre)")
     ap.add_argument("--cenario", default="atual", help="todos, ou um ou mais (com vírgula) de: " + ", ".join(CENARIOS))
     ap.add_argument("--relatorio", type=Path, help="grava os resultados em JSON")
     ap.add_argument("--mapa", type=Path, help="desenha o mapa dos 7 dias (PNG)")
     args = ap.parse_args()
     cens = list(CENARIOS) if args.cenario == "todos" else args.cenario.split(",")
-    rs = [jogar(12345 + 1000 * i, c) for c in cens for i in range(args.sementes)]
+    jeitos = list(JEITOS) if args.jeito == "todos" else args.jeito.split(",")
+    rs = [jogar(args.inicio + 1000 * i, c, args.dias, j) for c in cens for j in jeitos for i in range(args.sementes)]
     print(resumo_texto(rs))
+    if args.dias > DEMO_DAYS:
+        for r in rs:
+            print(f"jogo livre, semente {r.seed}:")
+            for d, linha in sorted(r.livre.items()):
+                print(f"  dia {d:2d}: {linha}")
     if args.mapa:
         desenhar_mapa(rs, args.mapa)
     if args.relatorio:

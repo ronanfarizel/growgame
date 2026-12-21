@@ -78,7 +78,7 @@ def test_antonio_bate_na_porta_uma_vez():
     assert antonio.tick(w, 11) == []
 
 
-def test_colher_transparente_espera_e_ambar_marca():
+def test_colher_transparente_espera_e_passada_marca():
     w = World()
     w.inv.tesoura = True
     pl = _plantado(w)
@@ -89,7 +89,7 @@ def test_colher_transparente_espera_e_ambar_marca():
     w2 = World()
     w2.inv.tesoura = True
     _plantado(w2, stage="passou")
-    assert "âmbar" in w2.use_tool("mao", w2.pots[0])
+    assert "passou do ponto" in w2.use_tool("mao", w2.pots[0])
     assert w2.inv.harvest[0].get("ambar") and w2.inv.harvest[0]["grams"] == 10
 
 
