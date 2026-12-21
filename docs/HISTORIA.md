@@ -31,7 +31,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 
 ## Atravessador Sinistro
 - O Antonio apresenta no dia 1: um cara "meio sinistro", cheio de exigências.
-- Só dá para chamar **uma vez por dia**. Compra qualquer coisa, sempre pela **metade do preço**. É a saída de quem ainda não tem clientela.
+- Só dá para chamar **uma vez por dia**. Compra qualquer coisa, sempre pela **um terço do preço**. É a saída de quem ainda não tem clientela.
 
 ## Comprador na porta
 - Aparece **no fim da demo** (dia 7, às 18h), como um gancho: alguém descobriu onde o Ronnie mora.
