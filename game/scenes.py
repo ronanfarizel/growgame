@@ -54,6 +54,9 @@ class GameScene(Scene):
         self.bed_img = procedural.bed()
         mochila = ASSETS / "png" / "world" / "mochila.png"
         self.mochila_img = pygame.image.load(str(mochila)).convert_alpha() if mochila.exists() else None
+        moletom = [ASSETS / "png" / "world" / f"moletom_{n}.png" for n in ("ar", "cama")]
+        self.moletom_imgs = [pygame.image.load(str(p)).convert_alpha() for p in moletom] \
+            if all(p.exists() for p in moletom) else None                       # (no ar, caído na cama)
         self.desk_img = procedural.desk(True)
         self.chair_img = procedural.chair()
         self.chair_seated = procedural.chair_seated(self.sprites.player_idle["n"][0])
@@ -804,6 +807,7 @@ class GameScene(Scene):
         # camada do HUD (640x360, pixel grande): balões, textos flutuantes, dica de ação
         for status, bx, by in self._bubbles:
             ui.draw_bubble(hud, status, bx // A, by // A, self.t)
+        ui.OCUPADO.clear()
         n_opts = len(self.options()) if not self.busy() else 0
         roda = (self.options().index(self.selected()) + 1, n_opts) if n_opts > 1 else None
         if t and t in self._anchors:
@@ -837,7 +841,8 @@ class GameScene(Scene):
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
             ui.draw_plant_tooltip(hud, pot.plant)
         ui.draw_hotbar(hud, self.tool_id, w)
-        ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
+        if self.game.scenes[-1] is self:                 # um cartão por cima já tem o título dele
+            ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
             ui.draw_help(hud)
 
@@ -887,6 +892,11 @@ class GameScene(Scene):
         if self.world.clock.dia == 0 and roteiro.etapa(self.world) != "intro" and self.mochila_img is not None \
                 and (self.chegada.mochila_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
             surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))   # jogada na cama (dia 0)
+        self.moletom_pos = (rect.centerx - 14 * A, rect.top + 40 * A)
+        if self.world.clock.dia == 0 and self.moletom_imgs and roteiro.etapa(self.world) != "intro" \
+                and (self.chegada.moletom_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
+            img = self.moletom_imgs[1]
+            surf.blit(img, img.get_rect(center=self.moletom_pos))
 
     def _draw_desk(self, surf, _):
         rect = self._blit_furniture(surf, self.desk_img, *DESK_POS)

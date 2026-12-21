@@ -66,6 +66,21 @@ def andando(src: Path, nomes: list[str], size, saida: Path) -> list[str]:
     return avisos
 
 
+CINTURA = 38          # px acima do pé: dali para baixo é calça
+
+
+def calca_preta(img: pygame.Surface) -> pygame.Surface:
+    """O Gemini fez a calça jeans azul; de regata ela é preta. Pinta o jeans no tom da calça do jogo."""
+    w, h = img.get_size()
+    for y in range(h - CINTURA, h):
+        for x in range(w):
+            r, g, b, a = img.get_at((x, y))
+            if a and b > r + 6 and b > g + 4 and b < 140:
+                v = (r + g) // 2
+                img.set_at((x, y), (v + 12, v + 10, v + 15, a))
+    return img
+
+
 def tirando(src: Path, saida: Path) -> list[str]:
     cs = celulas(src, 4, 1)
     c0, b0 = cs[0]
@@ -80,7 +95,7 @@ def tirando(src: Path, saida: Path) -> list[str]:
         out.blit(small, (x, y))
         if y < 0 or x < 0 or x + tw > ACTION[0]:
             avisos.append(f"tirar_moletom_{i}: passou da borda (x {x}, y {y})")
-        pygame.image.save(out, str(saida / "player" / f"tirar_moletom_{i}.png"))
+        pygame.image.save(calca_preta(out), str(saida / "player" / f"tirar_moletom_{i}.png"))
     return avisos
 
 

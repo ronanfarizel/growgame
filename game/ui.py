@@ -111,6 +111,8 @@ def draw_top(surf, world, speed: int) -> None:
     surf.blit(frame("placa", w, 36), (x, 6))
     surf.blit(icon("moeda", 2), (x + 8, 15))
     text(surf, money, (x + 32, 13), GOLD, scale=2)
+    global FIM_DOS_AVISOS
+    FIM_DOS_AVISOS = 42
     g = world.inv.harvest_grams()
     if g:                                           # gaveta: gramas de cada cor (vermelha, verde, azul, dourada)
         parts = []
@@ -122,6 +124,7 @@ def draw_top(surf, world, speed: int) -> None:
         w2 = 9 + 6 + tw + 18
         x2 = INTERNAL_W - 6 - w2
         surf.blit(frame("placa", w2, 24), (x2, 44))
+        FIM_DOS_AVISOS = 68
         surf.blit(icon("pote"), (x2 + 7, 51))
         tx = x2 + 21
         for t, col in parts:
@@ -133,6 +136,7 @@ def draw_top(surf, world, speed: int) -> None:
         w3 = 9 + 6 + pixfont.width(label) + 18
         x3, y3 = INTERNAL_W - 6 - w3, 44 + (26 if g else 0)
         surf.blit(frame("placa", w3, 24), (x3, y3))
+        FIM_DOS_AVISOS = y3 + 24
         surf.blit(icon("folha"), (x3 + 7, y3 + 7))
         text(surf, label, (x3 + 21, y3 + 6), GOLD)
 
@@ -202,10 +206,13 @@ STAGE_INDEX = {"semente": 0, "muda": 1, "vegetativo": 2, "pre_floracao": 3, "flo
                "pronta": 4, "passou": 4, "morta": -1}
 
 
+FIM_DOS_AVISOS = 42        # onde acabam as placas do canto de cima à direita (draw_top)
+
+
 def draw_plant_tooltip(surf, plant) -> None:
     """Painel da planta destacada, fixo na lateral direita (não cobre os vasos)."""
     w, h = 158, 124
-    x, y = INTERNAL_W - w - 6, 74
+    x, y = INTERNAL_W - w - 6, max(74, FIM_DOS_AVISOS + 4)     # abaixo da gaveta e das conversas do DarkChat
     surf.blit(frame("papel", w, h), (x, y))
     st = plant.inspect_state()
     big = pixfont.width(st["genetica"], 2) + pixfont.width(st["fase"]) + 26 <= w
@@ -288,7 +295,7 @@ def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:
 def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None = None,
                 key: str = "E", roda: tuple[int, int] | None = None) -> None:
     """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar).
-    roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "alternar ação i/n"."""
+    roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "roda do mouse: i/n"."""
     k = keycap(key)
     w = k.get_width() + pixfont.width(label) + 18
     k2 = keycap(extra[0]) if extra else None
@@ -298,6 +305,7 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
     r = pygame.Rect(0, 0, w, h)
     r.midbottom = (x, y)
     r.clamp_ip(pygame.Rect(2, 50, INTERNAL_W - 4, INTERNAL_H - 100))
+    OCUPADO.append(r.inflate(0, 14 if roda else 0).move(0, 7 if roda else 0))   # os textos que sobem desviam dela
     surf.blit(frame("placa", w, h), r)
     surf.blit(k, (r.x + 6, r.y + 5))
     text(surf, label, (r.x + 10 + k.get_width(), r.y + 4), CREAM)
@@ -306,7 +314,7 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
         surf.blit(k2, (x2, r.y + 5))
         text(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
     if roda:
-        text(surf, f"alternar ação {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
+        text(surf, f"roda do mouse: {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
 
 
 # ---------------------------------------------------------------- textos flutuantes e faixa
@@ -334,14 +342,27 @@ def floater_color(msg: str) -> pygame.Color:
     return C("#ff9a7a") if msg.startswith(bad) else CREAM
 
 
+OCUPADO: list[pygame.Rect] = []        # dicas [E] já desenhadas neste quadro (draw_prompt); a cena limpa a cada quadro
+
+
 def draw_floaters(surf, floaters: list[Floater], to_hud) -> None:
-    """to_hud(gx, gy) -> posição na camada do HUD."""
-    for f in floaters:
+    """to_hud(gx, gy) -> posição na camada do HUD. Um texto não cai em cima de outro nem da dica [E]:
+    sobe até achar lugar (o mais novo fica por cima da pilha)."""
+    usados = list(OCUPADO)
+    for f in sorted(floaters, key=lambda f: -f.age):
         x, y = to_hud(f.gx, f.gy)
         p = f.age / f.life
         alpha = 255 if p < 0.65 else int(255 * (1 - (p - 0.65) / 0.35))
         rise = int(26 * (1 - (1 - p) ** 2))
-        text(surf, f.text, (x, y - f.lift - rise), f.color, anchor="midbottom", alpha=max(0, alpha))
+        r = pygame.Rect(0, 0, pixfont.width(f.text) + 6, 13)
+        r.midbottom = (x, y - f.lift - rise)
+        for _ in range(12):
+            bate = next((u for u in usados if u.colliderect(r)), None)
+            if bate is None:
+                break
+            r.bottom = bate.top - 1
+        usados.append(r)
+        text(surf, f.text, (r.centerx, r.bottom), f.color, anchor="midbottom", alpha=max(0, alpha))
 
 
 def draw_banner(surf, msg: str, alpha: int) -> None:

@@ -26,7 +26,7 @@ class Chegada:
     def __init__(self, gs) -> None:
         self.gs = gs
         self.fase, self.t = "porta", 0.0
-        self.visivel = self.mochila_na_cama = False
+        self.visivel = self.mochila_na_cama = self.moletom_na_cama = False
         self.de_moletom = True
         self.quadro: int | None = None          # quadro de tirar_moletom na tela (None = sprite normal)
         gs.held.clear()
@@ -71,9 +71,13 @@ class Chegada:
                 q += 1
             if q >= len(TIRAR):
                 self.quadro, self.de_moletom = None, False
-                self._vai("respiro")
+                self._vai("jogar_moletom" if gs.moletom_imgs else "respiro")
             else:
                 self.quadro = q
+        elif self.fase == "jogar_moletom":
+            if self.t >= VOO:
+                self.moletom_na_cama = True
+                self._vai("respiro")
         elif self.fase == "respiro":
             if self.t > 0.7:
                 self._vai("ate_mesa")
@@ -101,12 +105,15 @@ class Chegada:
     def draw(self, surf) -> None:
         """A mochila no ar, da mão dele até a cama."""
         gs = self.gs
-        if self.fase != "jogar" or gs.mochila_img is None:
+        if self.fase == "jogar" and gs.mochila_img is not None:
+            img, (x1, y1), alto = gs.mochila_img, gs.mochila_pos, 26
+        elif self.fase == "jogar_moletom" and gs.moletom_imgs:
+            img, (x1, y1), alto = gs.moletom_imgs[0], gs.moletom_pos, 14      # sai da mão, mais baixo
+        else:
             return
         k = min(1.0, self.t / VOO)
         x0, y0 = gs.camera.to_screen(gs.player.x, gs.player.y)
-        y0 -= 26 * A
-        x1, y1 = gs.mochila_pos
+        y0 -= alto * A
         x = x0 + (x1 - x0) * k
         y = y0 + (y1 - y0) * k - math.sin(math.pi * k) * ARCO
-        surf.blit(gs.mochila_img, gs.mochila_img.get_rect(center=(round(x), round(y))))
+        surf.blit(img, img.get_rect(center=(round(x), round(y))))

@@ -194,7 +194,7 @@ class World:
         pot.soil_cycles = max(0, pot.soil_cycles - 1)
         if pot.soil_cycles == 0:
             pot.soil, pot.fert_cycles = None, 0
-            return " A terra cansou: troque."
+            return " · A terra cansou: troque."
         return ""
 
     def _fill_soil(self, pot: Pot) -> str:
@@ -285,7 +285,7 @@ class World:
                 return f"Colheu {grams:.0f} g ★ {TIER_NAMES[stars]}{when}" + self._spend_soil(pot)
             if not pl.alive:
                 pot.plant = None
-                return "Tirou a planta morta do vaso." + self._spend_soil(pot)
+                return "Tirou a planta morta do vaso" + self._spend_soil(pot)
             if pl.trichomes() == "transparente":
                 return "Tricoma ainda transparente: espere ficar leitoso."
             return "Ainda não está pronta."
