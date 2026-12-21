@@ -27,7 +27,7 @@ SEQUENCIAS = {
     # 0 = olhos abertos, 1 = piscando, 2 = bufando
     "onibus": [(0, 2.2), (1, 0.14), (0, 1.4), (2, 0.8), (0, 1.8), (1, 0.12), (0, 0.16), (1, 0.12)],
     # o gesto depois da notícia: fica de cabeça baixa e leva a mão ao rosto (conta do começo do cartão, não da cena)
-    "demissao_abatido": [(0, 1.9), (1, 600.0)],
+    "demissao_abatido": [(0, 1.9), (2, 0.16), (1, 600.0)],
     "elevador": [(0, 1.6), (1, 0.14), (0, 1.0), (2, 1.5), (0, 0.8), (1, 0.14)],      # 2 = olha o andar
 }
 PARADO = {"atacadao": 1}         # o quadro de descanso (sem nada aqui: 0)
@@ -38,7 +38,7 @@ POSES = {
     "atacadao": {0: {"area": (165, 26, 130, 126), "sopro": (260, 117, 36, 34)},
                  3: {"area": (92, 26, 182, 318)},
                  4: {"area": (100, 168, 200, 177)}, 5: {"area": (100, 110, 200, 235)}},
-    "demissao_abatido": {1: {"area": (104, 55, 221, 300), "entra": "dissolve"}},
+    "demissao_abatido": {1: {"area": (104, 55, 221, 300)}, 2: {"area": (104, 55, 221, 300)}},   # 2 = a mão subindo
     "onibus": {2: {"area": (240, 26, 125, 142), "sopro": (334, 122, 34, 32)}},
     "elevador": {2: {"area": (112, 24, 90, 118), "entra": "pisca"}},
 }
@@ -90,6 +90,7 @@ ELENCO = {
          "desaba": 2},                                     # entra com a cabeça ainda de pé e ela cai
         _CHEFE],
 }
+ELENCO["demissao_abatido_2"] = [_CHEFE]
 ELENCO["demissao_abatido_1"] = [                           # a testa apoiada na mão: cabeça, braço e peito sobem juntos
     {"contorno": [(122, 222), (133, 195), (142, 176), (150, 166), (165, 158), (190, 150), (203, 147), (206, 141),
                   (205, 125), (213, 121), (216, 108), (222, 94), (237, 86), (255, 86), (272, 94), (282, 108), (288, 122),
