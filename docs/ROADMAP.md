@@ -22,7 +22,8 @@ Pronta quando tudo isto estiver marcado:
 ## Depois da demo
 - [ ] Gancho do fim: último objetivo "Compre um grow", que abre a tenda e os equipamentos. *Ideia do Ronan (19/12): ainda não fazer.*
 - [ ] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.*
-- [ ] HPS como objetivo: na demo o dinheiro não chega.
+- [x] HPS como objetivo (meta do dia 6, feita em 21/12).
+- [ ] Terceira lâmpada, a **Quantum Bar** (HPS → LED → Quantum Bar). *Ideia do Ronan (21/12), para depois.*
 - [ ] Pragas: umidade alta traz ácaro, fungo, mofo. Só praga com descuido derruba a cor e tira grama; a planta da janela sofre mais. A arte das folhas já existe.
 - [ ] Compradores de 1 g batendo na porta.
 - [ ] Dona Marta: aliança que abre conversas novas aos poucos.

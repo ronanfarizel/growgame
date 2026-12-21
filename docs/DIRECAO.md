@@ -105,3 +105,22 @@ suspender o PC, e jogador de verdade (nenhum playtest com outra pessoa ainda).
 4. **Trocar teclas** (depois da demo).
 Decisão de diretor: os móveis (cama, cadeira, PC, ventilador, vaso, mochila) **não** serão refeitos no tabuleiro. Depois
 da limpeza eles já ficam nítidos no tamanho do jogo; o borrão grave era só das lâmpadas.
+
+## 7. Pauta do diretor (21/12, noite)
+O Ronan pediu (chamada de voz) que eu tocasse o jogo como diretor, usando o que ele já disse nos chats, sem pedir
+aprovação a cada passo. Esta é a pauta, com a origem de cada item. Push, tag e apagar continuam pedindo "sim".
+
+**Medida de hoje** (bot, 1 semente): ações por dia 9 · 8 · 15 · 19 · 26 · 29 · 37 · 34. O jogo engrossa sozinho
+do dia 3 em diante; os dias 1 e 4 são os mais calmos (8 e 7 horas paradas, que correm em x12).
+
+| # | Item | De onde veio | Estado |
+|---|---|---|---|
+| 1 | Sentir a planta crescer: brilho e som baixo quando ela muda de fase; a 1ª colheita como momento marcante | "a gente consiga ver o progresso, sinta a sensação de progressão" (18/12) + docs/SENSACAO.md | fazendo |
+| 2 | Uma trilha original na demo (gerada por código, sem direitos de ninguém) | ROADMAP "Uma música original"; a demo vai muda | fazendo |
+| 3 | Lâmpadas HPS → LED → **Quantum Bar** | ele, na chamada de 21/12: "não vou mencionar por hora", guardar | depois da demo |
+| 4 | Corredor jogável até a Dona Marta | ele, 19/12: "quero adicionar o corredor depois" | depois da demo |
+| 5 | Pragas | ele, 18/12: "menos nas pragas por enquanto" | depois da demo |
+| 6 | "Compre um grow" como gancho | ele, 19/12: "ainda não fazer" | depois da demo |
+| 7 | Playtest com alguém que nunca jogou | ROADMAP | precisa de uma pessoa |
+| 8 | Vídeo de cultivo de verdade | ROADMAP (ele grava) | precisa do Ronan |
+
