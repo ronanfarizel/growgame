@@ -140,6 +140,7 @@ class PCScene(Scene):
         self.video_t = 0.0
         self.cat = SHOP_CATS[0][0]              # aba da Loja
         self.tab_rects: list[pygame.Rect] = []
+        self.loja_topo = 0              # Texto grande: 1º item visível da Loja
         self.msg = ""
         self.rows: list[pygame.Rect] = []   # em coordenadas da tela do PC
         self.icon_rects: list[pygame.Rect] = []
@@ -774,6 +775,48 @@ class PCScene(Scene):
             return ui.tool_icon("mao")
         return icon({"vaso": "vaso", "lampada": "lampada", "lampada_led": "lampada"}.get(item_id, "pote"), 2)
 
+    LOJA_VISIVEIS = 5         # Texto grande: itens na tela por vez (a lista rola com a seleção)
+
+    def _loja_grande(self, s, body, items) -> None:
+        """Loja com Opções > Texto grande: nome e preço em escala 2; a descrição do escolhido vai embaixo."""
+        n, h = self.LOJA_VISIVEIS, 22
+        topo = max(0, min(self.loja_topo, len(items) - n))
+        topo = self.loja_topo = min(max(topo, self.sel - n + 1), max(0, self.sel))
+        for i, it in enumerate(items):
+            if not topo <= i < topo + n:
+                self.rows.append(pygame.Rect(0, 0, 0, 0))              # fora da tela: não recebe clique
+                continue
+            row = self._row(s, body, i, h, body.y + 21 - topo * h)
+            self.rows.append(row)
+            sel = i == self.sel
+            fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
+            ic = self._shop_icon("lampada_led" if it["id"] == "lampada" and self.world.lamp_level >= 1 else it["id"])
+            s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
+            _ink(s, it["rotulo"], (row.x + 30, row.y), fg, scale=2)
+            preco = f"$ {it['preco']:.0f}"
+            if it.get("cartao"):
+                cor = C("#d8b8ff") if sel else C("#6a3aa8")
+                _ink(s, "no cartão", (row.right - 10 - pixfont.width(preco, 2), row.y + 7), cor, "topright")
+            else:
+                cor = (C("#ffb0a0") if sel else RED) if it["preco"] > self.world.inv.money else fg
+            _ink(s, preco, (row.right - 4, row.y), cor, "topright", 2)
+        y = body.y + 21 + n * h
+        pygame.draw.line(s, WIN_LO, (body.x + 4, y), (body.right - 5, y))
+        for cy, d, visivel in ((y + 8, -1, topo > 0), (y + 18, 1, topo + n < len(items))):   # tem mais acima / abaixo
+            if visivel:
+                cx = body.right - 11
+                pygame.draw.polygon(s, INK, [(cx - 4, cy - 2 * d), (cx + 4, cy - 2 * d), (cx, cy + 2 * d)])
+        if 0 <= self.sel < len(items):
+            for j, ln in enumerate(_wrap(items[self.sel]["desc"], (body.w - 28) // 2)[:2]):
+                _ink(s, ln, (body.x + 6, y + 2 + j * 19), INK, scale=2)
+        dels = sorted(self.world.market.deliveries, key=lambda d: d["arrive"])
+        if dels:                                                       # no lugar da dica das abas
+            txt = f"Chega {dels[0]['arrive'] % 24:02d}h: {item_name(dels[0]['item'])}"
+            mais = f" +{len(dels) - 1}" if len(dels) > 1 else ""
+            r = pygame.Rect(self.tab_rects[-1].right + 4, body.y + 2, body.right - self.tab_rects[-1].right - 6, 16)
+            pygame.draw.rect(s, s.get_at((body.right - 3, body.y + 10)), r)
+            _ink(s, txt + mais, (body.right - 6, body.y + 5), INK, "topright")
+
     def _draw_loja(self, s, body) -> None:
         # abas
         self.tab_rects = []
@@ -791,6 +834,9 @@ class PCScene(Scene):
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
         items = self.items()
         self.rows = []
+        if ui.TEXTO > 1:
+            self._loja_grande(s, body, items)
+            return
         h = 22
         for i, it in enumerate(items):
             row = self._row(s, body, i, h, body.y + 21)

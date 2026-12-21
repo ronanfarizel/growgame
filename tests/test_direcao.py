@@ -141,3 +141,32 @@ def test_planta_mudando_de_fase_brilha_e_avisa():
     gs.world.stats["colheitas"] = 1
     gs._fases_step(0.0)
     assert any("Primeira colheita" in b[2] for b in gs.banner_queue)
+
+
+def test_loja_com_texto_grande_rola_e_cabe():
+    from main import Game
+    from game import pixfont, roteiro, ui
+    from game.pc import BOOT_SECONDS, SHOP_CATS, PCScene, _wrap
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.world.roteiro = roteiro.done_state()
+    g.video.texto_grande = True
+    g.aplicar_acessibilidade()
+    try:
+        s = PCScene(g, gs)
+        s.t, s.app = BOOT_SECONDS, "loja"
+        g.push(s)
+        for cat, _ in SHOP_CATS:
+            s.cat = cat
+            itens = s.items()
+            for i in list(range(len(itens))) + list(reversed(range(len(itens)))):
+                s.sel = i
+                g.draw()
+                assert len(s.rows) == len(itens) and s.rows[i].h > 0          # o escolhido está sempre na tela
+                assert sum(r.h > 0 for r in s.rows) <= s.LOJA_VISIVEIS
+            for it in itens:
+                larg = pixfont.width(it["rotulo"], 2) + pixfont.width(f"$ {it['preco']:.0f}", 2)
+                assert larg < 334 - 40, it["rotulo"]
+                assert len(_wrap(it["desc"], (338 - 28) // 2)) <= 2, it["desc"]
+    finally:
+        ui.TEXTO = 1
