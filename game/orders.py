@@ -440,7 +440,8 @@ def tick(world, now: int) -> list[str]:
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia
     ads = listed(world)                              # só chamam pelo que está anunciado na Vitrine
     from game import roteiro
-    comecou = roteiro.livre(world) or roteiro.has(world, "vitin_pedido")     # o 1º cliente é o Vitin (dia 3)
+    comecou = roteiro.has(world, "vitin_pedido") or (roteiro.livre(world) and not roteiro.has(world, "demissao"))
+    # o 1º cliente é sempre o Vitin (dia 3), mesmo se o roteiro já ficou livre antes (save antigo não tem demissão)
     if ads and comecou and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
             and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
         o = new_order(m, now, rnd, rnd.choice(ads))
