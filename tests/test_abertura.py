@@ -77,7 +77,22 @@ def test_opcoes_estragadas_ou_de_outro_monitor(tmp_path, jogo):
         video.ARQUIVO.write_text(texto, encoding="utf-8")
         v = video.Video()
         v.carregar()
-        assert v.janela == (1600, 900) and v.tela == (1920, 1080) and not v.cheia
+        assert v.janela == (1600, 900) and v.tela == (1920, 1080)
+        assert v.cheia == ("cheia" not in texto)         # sem opção guardada, o jogo abre em tela cheia
+
+
+def test_demo_nova_nao_apaga_a_partida(tmp_path):
+    from tools.gerar_exe import instalar
+    novo, destino = tmp_path / "novo", tmp_path / "dist"
+    for pasta, txt in ((novo, "2"), (destino, "1")):
+        (pasta / "_internal").mkdir(parents=True)
+        (pasta / "_internal" / f"arte{txt}.png").write_text(txt)
+        (pasta / "jogo.exe").write_text(txt)
+    (destino / "saves").mkdir()
+    (destino / "saves" / "opcoes.json").write_text("{}")
+    instalar(novo, destino)
+    assert (destino / "saves" / "opcoes.json").exists() and (destino / "jogo.exe").read_text() == "2"
+    assert [p.name for p in (destino / "_internal").iterdir()] == ["arte2.png"]
 
 
 def test_esc_abre_o_menu_e_novo_jogo_pede_confirmacao(jogo):

@@ -53,7 +53,8 @@ class Video:
         return self.tela if self.cheia else self.janela
 
     def padrao(self) -> None:
-        """Primeira vez: a maior janela que cabe, e a tela cheia na maior resolução do monitor."""
+        """Primeira vez: tela cheia na maior resolução do monitor; em janela (F11), a maior que cabe."""
+        self.cheia = True
         self.janela, self.tela = disponiveis(False)[-1], disponiveis(True)[-1]
 
     def carregar(self, path: Path | None = None) -> None:

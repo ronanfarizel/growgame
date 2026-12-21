@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST, BUILD = ROOT / "dist", ROOT / "build"
+NOVO = BUILD / "novo"          # o PyInstaller apaga a pasta de saída: monta aqui e depois troca só o jogo
 DEMO_HOOK = "import os\nos.environ['GROWGAME_DEMO'] = '1'\n"     # roda antes do jogo dentro do .exe da demo
 
 
@@ -27,7 +28,7 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
     BUILD.mkdir(exist_ok=True)
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
            "--console" if console else "--windowed",
-           "--name", name, "--distpath", str(DIST), "--workpath", str(BUILD / name), "--specpath", str(BUILD),
+           "--name", name, "--distpath", str(NOVO), "--workpath", str(BUILD / name), "--specpath", str(BUILD),
            "--add-data", f"{ROOT / 'assets' / 'png'};assets/png",
            "--add-data", f"{ROOT / 'assets' / 'txt'};assets/txt",
            "--add-data", f"{ROOT / 'assets' / 'trilha'};assets/trilha",
@@ -36,9 +37,10 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
         hook = BUILD / "hook_demo.py"
         hook.write_text(DEMO_HOOK, encoding="utf-8")
         cmd += ["--runtime-hook", str(hook)]
+    DIST.mkdir(exist_ok=True)
     cmd.append(str(ROOT / "main.py"))
     subprocess.run(cmd, check=True, cwd=ROOT)
-    out = DIST / name
+    out = NOVO / name
     (out / "LEIA-ME.txt").write_text(
         f"{name}\n\nAbra {name}.exe para jogar.\n"
         "Se o Windows avisar \"O Windows protegeu o computador\": clique em \"Mais informações\" e depois em "
@@ -47,10 +49,25 @@ def build(demo: bool, zip_it: bool, console: bool = False) -> Path:
         "1-8 item na mão · F2 acelera o tempo · H ajuda · F5 salva · F9 carrega · M música · F11 tela cheia · Esc menu (Opções > Vídeo: resolução)\n"
         + ("\nDemo: 7 dias de jogo.\n" if demo else ""), encoding="utf-8")
     if zip_it:
-        z = shutil.make_archive(str(DIST / name), "zip", DIST, name)
+        z = shutil.make_archive(str(DIST / name), "zip", NOVO, name)
         print(f"zip: {z}")
+    out = instalar(out, DIST / name)
     print(f"OK: {out / (name + '.exe')}")
     return out
+
+
+def instalar(novo: Path, destino: Path) -> Path:
+    """Troca o jogo em dist sem tocar em saves/ (partida e opções) nem em musica/ de quem joga ali."""
+    destino.mkdir(parents=True, exist_ok=True)
+    for item in novo.iterdir():
+        alvo = destino / item.name
+        if item.is_dir():
+            if alvo.exists():
+                shutil.rmtree(alvo)
+            shutil.copytree(item, alvo)
+        else:
+            shutil.copy2(item, alvo)
+    return destino
 
 
 def main() -> None:
