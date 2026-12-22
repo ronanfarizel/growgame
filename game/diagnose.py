@@ -10,7 +10,7 @@ LEAF_TEXT = {
     "saudavel": "Folhas firmes e verdes.",
     "sede": "Folhas murchas e caídas: falta água.",
     "encharcada": "Folhas pálidas e pesadas: água demais.",
-    "acaro": "Pontinhos e teia fina nas folhas: ácaro.",        # pragas: arte pronta, mecânica ainda não
+    "acaro": "Pontinhos e teia fina nas folhas: ácaro.",        # pragas: game/pragas.py
     "fungo": "Pó branco por cima das folhas: fungo (oídio).",
     "mofo": "Miolo do bud cinza e mole: mofo.",
     "morta": "Planta seca. Não tem mais o que fazer.",
@@ -29,6 +29,8 @@ def leaf_state(p: Plant) -> str:
     """O que a lupa mostra na folha. Prioridade: o problema mais grave primeiro."""
     if not p.alive:
         return "morta"
+    if p.praga:
+        return p.praga
     if p.water > SOAKED:
         return "encharcada"
     if p.water < LOW:
@@ -50,6 +52,8 @@ def advice(p: Plant) -> str:
     leaf = leaf_state(p)
     if leaf == "morta":
         return "Tire a planta do vaso com a mão."
+    if p.praga:
+        return "Passe neem (Loja) antes que estrague."
     if p.harvestable:
         return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: o efeito fica mais pesado. Colha."
     tips = {"encharcada": "Pare de regar até secar.", "sede": "Regue agora."}

@@ -24,6 +24,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field, asdict
 
+from game import casa
 from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_REP, TOP_TIER,
                          LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS,
                          MOTOBOY_FEE, MOTOBOY_PAGA, MOTOBOY_HOURS, ORDER_ANSWER_HOURS, ORDER_MIN_GRAMS,
@@ -143,21 +144,60 @@ def _fits(lot: dict, order: Order) -> bool:
     return bool(lot.get("emb")) and lot["stars"] >= order.min_stars and _gen_ok(lot, order)
 
 
+def acertar(world) -> dict:
+    """Quanto de cada genética está guardado para as encomendas combinadas (inv.prometido). Barato: refaz a conta na hora."""
+    d: dict[str, float] = {}
+    for o in world.market.orders:
+        if o.encomenda and o.status == "aceito":
+            d[o.genetic] = d.get(o.genetic, 0) + o.grams
+    world.inv.prometido = d
+    return d
+
+
+def livres(inv) -> list[tuple[dict, float]]:
+    """[(lote, gramas)] sem o que é de encomenda: a flor plantada para um cliente não vai no pacote de outro."""
+    guarda, out = dict(inv.prometido), []
+    for lot in sorted(inv.harvest, key=lambda h: (-h["stars"], bool(h.get("emb")))):
+        fica = min(guarda.get(lot["genetic"], 0), lot["grams"])
+        if fica:
+            guarda[lot["genetic"]] -= fica
+        if lot["grams"] - fica > 0.05:
+            out.append((lot, round(lot["grams"] - fica, 1)))
+    return out
+
+
+def _para(inv, order: Order) -> list[tuple[dict, float]]:
+    return [(h, h["grams"]) for h in inv.harvest] if order.encomenda else livres(inv)
+
+
+def tirar(inv, grams: float, emb: bool = False) -> None:
+    """Gasta gramas livres da gaveta, da pior cor para a melhor (emb: só o que está em zip lock)."""
+    falta = float(grams)
+    for lot, tem in sorted((x for x in livres(inv) if x[0].get("emb") or not emb), key=lambda x: (x[0]["stars"], x[1])):
+        usa = min(falta, tem)
+        lot["grams"] = round(lot["grams"] - usa, 1)
+        falta -= usa
+        if falta <= 0:
+            break
+    inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
+
+
 def stock_for(inv, order: Order) -> float:
-    return sum(h["grams"] for h in inv.harvest if _fits(h, order))
+    return sum(g for h, g in _para(inv, order) if _fits(h, order))
 
 
 def _pick(inv, order: Order, lower: bool) -> list[tuple[dict, float]]:
     """Lotes e gramas que iriam no pacote: primeiro os da cor pedida (os piores que servem); com lower,
     completa com os de cor abaixo, dos melhores para os piores."""
-    ok = sorted((h for h in inv.harvest if _fits(h, order)), key=lambda h: (h["stars"], h["grams"]))
-    below = sorted((h for h in inv.harvest if h.get("emb") and _gen_ok(h, order) and not _fits(h, order)),
-                   key=lambda h: (-h["stars"], h["grams"])) if lower else []
+    tem = _para(inv, order)
+    ok = sorted((x for x in tem if _fits(x[0], order)), key=lambda x: (x[0]["stars"], x[1]))
+    below = sorted((x for x in tem if x[0].get("emb") and _gen_ok(x[0], order) and not _fits(x[0], order)),
+                   key=lambda x: (-x[0]["stars"], x[1])) if lower else []
     need, out = float(order.grams), []
-    for lot in ok + below:
+    for lot, livre in ok + below:
         if need <= 0.05:
             break
-        use = min(need, lot["grams"])
+        use = min(need, livre)
         out.append((lot, use))
         need -= use
     return out
@@ -186,6 +226,7 @@ def accept_chance(m: "Market", order: Order, tier: int, arrive: int) -> float:
 
 def lower_offer(world, order: Order) -> tuple[int, float] | None:
     """(cor, chance) para mandar mesmo assim agora; None se não se aplica."""
+    acertar(world)
     tier = lower_tier(world.inv, order)
     if tier is None:
         return None
@@ -206,6 +247,7 @@ def _take(inv, order: Order, lower: bool = False) -> float:
 def missing(world, order: Order, lower: bool = False) -> str:
     """O que falta para despachar agora ('' se dá). lower: vale cor abaixo da pedida."""
     inv = world.inv
+    acertar(world)
     if lower:
         if lower_tier(inv, order) is None and stock_for(inv, order) < order.grams:
             return "falta produto"
@@ -287,9 +329,10 @@ def dispatch(world, o: Order, rnd: random.Random | None = None, lower: bool = Fa
     """O Antonio leva o embalado. Pode rodar numa blitz se o movimento estiver alto."""
     m, inv, now = world.market, world.inv, world.abs_hour
     rnd = rnd or random.Random(m.seed * 31 + o.id * 7 + now)
+    acertar(world)
     _take(inv, o, lower)
     risk = max(0.0, (m.heat - HEAT_RISK_FROM) / 80)
-    m.heat = min(100.0, m.heat + HEAT_PER_DISPATCH + o.grams / 2)
+    m.heat = min(100.0, m.heat + (HEAT_PER_DISPATCH + o.grams / 2) / (2 if casa.tem(world, "moto") else 1))
     dia, n = world.stats.get("saidas_hoje", [0, 0])
     world.stats["saidas_hoje"] = [world.clock.dia, n + 1 if dia == world.clock.dia else 1]      # o síndico conta
     if rnd.random() < risk:
@@ -345,25 +388,29 @@ def products(inv) -> list[dict]:
 
 def reserved(m: "Market", genetic: str | None, tier: int) -> float:
     """Gramas já prometidas em pedidos abertos (novos ou combinados) daquela genética e cor."""
-    return sum(o.grams for o in m.orders if o.status in ("novo", "aceito")
+    return sum(o.grams for o in m.orders if o.status in ("novo", "aceito") and not o.encomenda
                and o.genetic in (None, genetic) and o.min_stars == tier)
 
 
 def nao_prometido(world) -> float:
-    """Gramas da gaveta que não são de pedido combinado (encomenda fica de fora: ainda está crescendo).
+    """Gramas da gaveta que não são de pedido combinado (nem está guardado para encomenda).
     Vender o prometido na porta faria furar com o cliente sem ninguém avisar."""
-    return world.inv.harvest_grams() - sum(o.grams for o in world.market.orders if o.status == "aceito" and not o.encomenda)
+    acertar(world)
+    return sum(g for _, g in livres(world.inv)) \
+        - sum(o.grams for o in world.market.orders if o.status == "aceito" and not o.encomenda)
 
 
 def listed(world) -> list[dict]:
     """Os produtos anunciados com embalado livre para pelo menos um pedido mínimo (só esses geram pedido).
     "livre" desconta o que já está prometido: a demanda nunca passa do que dá para atender."""
     ads = {tuple(a) for a in world.market.anuncios}
-    out = []
+    acertar(world)
+    out, sobra = [], livres(world.inv)
     for p in products(world.inv):
         if (p["genetic"], p["tier"]) not in ads:
             continue
-        free = p["emb"] - reserved(world.market, p["genetic"], p["tier"])
+        free = sum(g for h, g in sobra if h.get("emb") and (h["genetic"], h["stars"]) == (p["genetic"], p["tier"])) \
+            - reserved(world.market, p["genetic"], p["tier"])
         if free >= ORDER_MIN_GRAMS:
             out.append({**p, "livre": free})
     return out

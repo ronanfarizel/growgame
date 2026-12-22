@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 
 from game import oleo, orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
-                         LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
+                         LAMPS, LUZ_RAPIDA, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
+from game import casa
 from game.economy import LAMPADAS, lampadas_faltando
 from game.plant import STAGE_NAMES
 
@@ -152,7 +153,7 @@ def _sacola(world, obj: Objetivo) -> Objetivo:
     if not itens or (na_loja and len(itens) == len(obj.itens)):
         return obj
     nomes = {"terra": "terra", "semente:rapida": "semente Rápida", "ziplock": "zip lock", "vaso": "vaso",
-             "lampada": "HPS", "lampada_led": "LED", "tesoura": "tesoura", "regador": "regador",
+             "lampada": "HPS", "lampada_led": "LED", "lampada_quantum": "Quantum Bar", "neem": "neem", "tesoura": "tesoura", "regador": "regador",
              "frasco": "frasco pro óleo"}
     lista = ", ".join(f"{itens.count(i)}x {nomes.get(i, i)}" if itens.count(i) > 1 else nomes.get(i, i)
                       for i in dict.fromkeys(itens))
@@ -171,7 +172,8 @@ def _agora(world) -> Objetivo:
         if obj is not None:
             return obj
     meta = roteiro.missao(world) if roteiro.etapa(world) in roteiro.ABERTAS else None
-    for regra in (_planta, _pedidos, _divida, oleo.objetivo, _embalar):          # o que não pode esperar vem antes da meta
+    from game import pragas
+    for regra in (_planta, pragas.objetivo, _pedidos, _divida, oleo.objetivo, _embalar):          # o que não pode esperar vem antes da meta
         obj = regra(world)
         if obj is not None:
             return obj
@@ -395,6 +397,7 @@ def _melhorar(world) -> Objetivo | None:
                         itens=("tesoura",))
     for item, nivel in LAMPADAS.items():                    # uma por vaso: primeiro HPS em todos, depois LED em todos
         if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) == len(POT_SLOTS)) \
+                and (nivel < 3 or (casa.aberta(world) and world.luz_garantida >= 2)) \
                 and money >= LAMPS[nivel]["preco"] + RESERVA:
             return Objetivo("lampada", f"Dá pra pôr {LAMPS[nivel]['nome']} em mais um vaso: mais estrela (Loja, Grow)",
                             "pc", app="loja", itens=(item,))
@@ -409,7 +412,7 @@ def _melhorar(world) -> Objetivo | None:
 def previsao(world) -> tuple[int, int] | None:
     """(vaso, hora absoluta) da próxima planta a ficar pronta; None se nenhuma está crescendo."""
     import math
-    cres = [(i, p.plant.horas_ate_pronta()) for i, p in enumerate(world.pots)
+    cres = [(i, p.plant.horas_ate_pronta() / LUZ_RAPIDA.get(p.lamp, 1)) for i, p in enumerate(world.pots)
             if p.plant and p.plant.alive and not p.plant.harvestable]
     if not cres:
         return None

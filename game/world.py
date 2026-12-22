@@ -10,7 +10,7 @@ from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_T
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, sindico, orders, quarto, roteiro
+from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, pragas, sindico, orders, quarto, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
@@ -148,12 +148,20 @@ class World:
             return
         pot = max(alvos, key=lambda p: p.lamp)
         antiga, pot.lamp = pot.lamp, nivel
-        if antiga == 1:
-            sem = next((p for p in self.pots if p.lamp == 0), None)
-            if sem:
-                sem.lamp = 1
-            else:
-                self.stats["hps_guardada"] = self.stats.get("hps_guardada", 0) + 1
+        while antiga:                                   # a que saiu desce para o vaso com a luz mais fraca, e assim por diante
+            pior = min((p for p in self.pots if p.lamp < antiga), key=lambda p: p.lamp, default=None)
+            if pior is None:
+                k = self.GUARDADAS[antiga]
+                self.stats[k] = self.stats.get(k, 0) + 1
+                break
+            antiga, pior.lamp = pior.lamp, antiga
+
+    GUARDADAS = {2: "led_guardada", 1: "hps_guardada"}
+
+    @property
+    def lampada_guardada(self) -> int:
+        """A melhor lâmpada sobrando, à espera do próximo vaso (0 = nenhuma)."""
+        return next((n for n, k in self.GUARDADAS.items() if self.stats.get(k)), 0)
 
     @property
     def has_lamp(self) -> bool:
@@ -164,7 +172,7 @@ class World:
         lugar) ou com a janela fechada o sol não importa: qualquer canto do chão, menos o caminho da porta e o da janela."""
         if mudando is None and len(self.pots) >= len(POT_SLOTS):
             return []
-        com_luz = self.janela_fechada or (mudando.lamp if mudando else self.stats.get("hps_guardada"))
+        com_luz = self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada)
         resto = [(c, r) for r in range(1, ROOM_ROWS) for c in range(1, ROOM_COLS)
                  if (c, r) not in JANELA_TILES and (c, r) != (1, 3)] if com_luz else []
         if mudando:
@@ -226,9 +234,9 @@ class World:
         for slot in [lugar] if lugar else POT_SLOTS:
             if slot not in used:
                 pot = Pot(*slot)
-                if self.stats.get("hps_guardada"):          # tinha uma HPS sobrando de quando comprou LED
-                    self.stats["hps_guardada"] -= 1
-                    pot.lamp = 1
+                pot.lamp = self.lampada_guardada            # sobrou uma da troca por outra melhor
+                if pot.lamp:
+                    self.stats[self.GUARDADAS[pot.lamp]] -= 1
                 self.pots.append(pot)
                 return
 
@@ -280,6 +288,7 @@ class World:
         for p in self.pots:
             if p.plant:
                 p.plant.tick_hour(p.lamp, can_die, self.no_escuro(p))
+        self.events += pragas.tick(self, now)
         self.events += cure.tick(self)
         self.events += divida.tick(self, now)
         self.events += antonio.tick(self, now)
@@ -387,6 +396,8 @@ class World:
             return "Ainda não está pronta."
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
+        if tool == "neem":
+            return pragas.passar_neem(self, pot)
         if tool == "regador":
             if self.inv.agua <= 0:
                 return "Regador vazio: encha na pia."

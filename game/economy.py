@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 
+from game import casa, pragas
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRICE, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, TIER_PRICE, ATRAVESSADOR,
@@ -32,7 +33,9 @@ class Inventory:
     agua: int = 0                                   # regas que ainda tem no regador (enche na pia)
     slots: list = field(default_factory=list)       # os 8 slots depois da mão (game/inventario.py)
     despensa: dict = field(default_factory=dict)    # {item: quanto está guardado}
+    prometido: dict = field(default_factory=dict)   # {genética: gramas guardadas para encomenda} (orders.acertar)
     varal: bool = False
+    neem: int = 0                                   # usos contra praga (game/pragas.py)
     frasco: int = 0                                 # frascos vazios
     oleo: int = 0                                   # frascos de óleo da Dona Marta (game/oleo.py)
 
@@ -112,7 +115,7 @@ def _pending(world, item_id: str) -> bool:
     return any(d["item"] == item_id for d in world.market.deliveries)
 
 
-LAMPADAS = {"lampada": 1, "lampada_led": 2}      # item da Loja -> nível da luz
+LAMPADAS = {"lampada": 1, "lampada_led": 2, "lampada_quantum": 3}      # item da Loja -> nível da luz
 
 
 def lampadas_faltando(world, item_id: str) -> int:
@@ -122,6 +125,13 @@ def lampadas_faltando(world, item_id: str) -> int:
 
 
 SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
+
+
+def abas(world) -> list[tuple[str, str]]:
+    """As abas da Loja: a Casa só abre depois da semana da história."""
+    return SHOP_CATS + ([("casa", "Casa")] if casa.aberta(world) else [])
+
+
 SITE_CATS = [("genes", "Genéticas")]            # o site (app próprio no PC), depois de SITE_VENDAS vendas
 
 
@@ -129,7 +139,7 @@ def shop_items(world, cat: str | None = None) -> list[dict]:
     """Itens da loja no estado atual (todos, ou só os de uma categoria). Cada um tem rótulo, descrição, preço,
     categoria, se está disponível e se sai no cartão (só nas compras da história)."""
     from game import divida
-    items = _agricultura(world) + _grow(world) + _genes(world)
+    items = _agricultura(world) + _grow(world) + _genes(world) + casa.itens(world)
     for it in items:
         it["cartao"] = divida.on_card(world, it["id"])
     from game import roteiro
@@ -173,6 +183,9 @@ def _agricultura(world) -> list[dict]:
     if (world.stats.get("oleo") or {}).get("pediu"):                            # aparece quando a Dona Marta pede
         items.append({"id": "frasco", "rotulo": "Frasco", "preco": FRASCO_PRICE, "ok": True,
                       "desc": f"Com {OLEO_GRAMS} g vira o óleo da Dona Marta" + (f" (tem {inv.frasco})" if inv.frasco else "")})
+    if pragas.existem(world):
+        items.append({"id": "neem", "rotulo": "Neem", "preco": pragas.NEEM_PRICE, "ok": True,
+                      "desc": f"Acaba com praga: {pragas.NEEM_USOS} usos (tem {inv.neem})"})
     for it in items:
         it["cat"] = "agricultura"
     return items
@@ -211,9 +224,11 @@ def _grow(world) -> list[dict]:
     for item_id, nivel in LAMPADAS.items():               # uma lâmpada por vaso; a LED aparece depois da 1ª HPS
         if world.lamp_level < nivel - 1 or (nivel == 1 and lampadas_faltando(world, "lampada") <= 0 and world.lamp_level):
             continue
+        if nivel == 3 and not casa.aberta(world):
+            continue
         tem, falta = sum(p.lamp >= nivel for p in world.pots), lampadas_faltando(world, item_id)
         items.append({"id": item_id, "rotulo": LAMPS[nivel]["nome"],
-                      "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}"
+                      "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}" + (", 1,5x mais rápido" if nivel == 3 else "")
                       if falta > 0 else "A caminho" if _pending(world, item_id) else
                       "Todo vaso já tem" if world.pots else "Precisa de um vaso",
                       "preco": LAMPS[nivel]["preco"], "ok": falta > 0})
@@ -227,7 +242,8 @@ def item_name(item_id: str) -> str:
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"terra": "terra vegetal", "regador": "regador",
             "super_solo": "super solo", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
-            "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
+            "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "lampada_quantum": "Quantum Bar", "neem": "neem", **{i: m[0].lower() for i, m in casa.MELHORIAS.items()},
+            "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
 
 
 def delivery_hour(now: int) -> int:
@@ -286,6 +302,10 @@ def receive(world, item_id: str) -> str:
         inv.frasco += 1
     elif item_id == "vaso":
         inv.vasos += 1
+    elif item_id == "neem":
+        inv.neem += pragas.NEEM_USOS
+    elif item_id in casa.MELHORIAS:
+        casa.receber(world, item_id)
     elif item_id in LAMPADAS:
         world.instala_lampada(LAMPADAS[item_id])
         return f"Chegou e instalou: {LAMPS[LAMPADAS[item_id]]['nome']} em um vaso"

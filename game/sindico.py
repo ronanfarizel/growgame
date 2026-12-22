@@ -38,7 +38,9 @@ def tick(world, now: int) -> list[str]:
             or not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
         return []
     st = estado(world)
-    if now - st["last"] < (INTERVALO if world.market.heat >= MOVIMENTO else INTERVALO_CALMO):
+    from game import casa
+    folga = 2 if casa.tem(world, "olho_magico") else 1
+    if now - st["last"] < folga * (INTERVALO if world.market.heat >= MOVIMENTO else INTERVALO_CALMO):
         return []
     st["last"], st["ate"] = now, now + ESPERA
     return [BATIDAS[st["n"] % len(BATIDAS)]]

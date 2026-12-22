@@ -302,7 +302,7 @@ class Bot:
         if isinstance(obj.alvo, tuple):
             pot = w.pots[obj.alvo[1]]
             tool = {"regar": "regador", "terra": "terra", "colher": "mao", "morta": "mao",
-                    "plantar1": "terra", "plantar2": "terra"}.get(obj.id)
+                    "plantar1": "terra", "plantar2": "terra", "neem": "neem"}.get(obj.id)
             if obj.id == "plantar":
                 tool = next((i for i in obj.itens if str(i).startswith("semente:")), None) or guia._seed_tool(w.inv)
             if tool is None:
@@ -607,6 +607,7 @@ class Bot:
 
     def run(self, max_frames: int = 600_000) -> Resultado:
         from game.demo import DemoEndScene
+        from game.corredor import MARTA, CorredorScene
         from game.despensa import DespensaScene
         from game.dialogo import DialogScene
         from game.embalar import EmbalarScene, can_pack
@@ -638,6 +639,10 @@ class Bot:
                 elif isinstance(top, EmbalarScene):
                     if frame % 4 == 0:
                         evs = self.press(pygame.K_e if can_pack(self.w)[0] else pygame.K_ESCAPE)
+                elif isinstance(top, CorredorScene):
+                    if frame % 20 == 0 and not top.saindo:         # anda até a porta dela e bate
+                        top.x = float(MARTA)
+                        evs = self.press(pygame.K_e)
                 elif isinstance(top, DespensaScene):
                     evs = self.press(pygame.K_q) if frame % 20 == 0 else []
                 elif isinstance(top, InspectScene):

@@ -13,7 +13,7 @@ import pygame
 from game import orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
-from game.economy import shop_items, buy, SHOP_CATS, SITE_CATS
+from game.economy import abas, shop_items, buy, SHOP_CATS, SITE_CATS
 from game import atravessador, contatos, cure, divida, guia, momentos, patrimonio, roteiro, sons, videos
 from game.hudart import icon, hud_png
 from game.scenes import Scene
@@ -249,7 +249,7 @@ class PCScene(Scene):
         return rows
 
     def switch_cat(self, step: int) -> None:
-        keys = [k for k, _ in SHOP_CATS]
+        keys = [k for k, _ in abas(self.world)]
         self.cat = keys[(keys.index(self.cat) + step) % len(keys)]
         self.sel, self.msg = 0, ""
 
@@ -295,7 +295,7 @@ class PCScene(Scene):
                 self.back()
                 return
             if click and self.app == "loja":
-                for (key, _), r in zip(SHOP_CATS, self.tab_rects):
+                for (key, _), r in zip(abas(self.world), self.tab_rects):
                     if r.collidepoint(p):
                         self.cat, self.sel, self.msg = key, 0, ""
                         return
@@ -518,7 +518,7 @@ class PCScene(Scene):
             if self._wanted(it, obj, first_ok):
                 pygame.draw.rect(s, gold, row.inflate(2, 2), wide)
         if self.app == "loja":
-            for (key, _), r in zip(SHOP_CATS, self.tab_rects):
+            for (key, _), r in zip(abas(self.world), self.tab_rects):
                 if key != self.cat and any(i["id"] in obj.itens for i in shop_items(self.world, key)):
                     pygame.draw.rect(s, gold, r.inflate(2, 2), wide)
 
@@ -850,7 +850,7 @@ class PCScene(Scene):
             return hud_png(item_id)
         if item_id == "tesoura":
             return ui.tool_icon("mao")
-        return icon({"vaso": "vaso", "lampada": "lampada", "lampada_led": "lampada"}.get(item_id, "pote"), 2)
+        return icon({"vaso": "vaso", "lampada": "lampada", "lampada_led": "lampada", "lampada_quantum": "lampada", "neem": "gota"}.get(item_id, "pote"), 2)
 
     LOJA_VISIVEIS = 5         # Texto grande: itens na tela por vez (a lista rola com a seleção)
 
@@ -891,7 +891,7 @@ class PCScene(Scene):
         # abas
         self.tab_rects = []
         x = body.x + 4
-        cats, atual = (SITE_CATS, "genes") if self.app == "genes" else (SHOP_CATS, self.cat)
+        cats, atual = (SITE_CATS, "genes") if self.app == "genes" else (abas(self.world), self.cat)
         for key, label in cats:
             r = pygame.Rect(x, body.y + 3, pixfont.width(label) + 14, 13)
             self.tab_rects.append(r)

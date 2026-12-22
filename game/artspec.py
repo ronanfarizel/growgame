@@ -11,13 +11,14 @@ SITE = ["green_crack", "green_poison", "white_widow", "og_kush", "sour_diesel", 
 GENS = ["prensado", "rapida", "lenta"] + SITE
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
 INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
-LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "fungo", "mofo"]   # pragas: ainda sem mecânica
+LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "fungo", "mofo"]   # pragas: game/pragas.py
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
              "moeda", "pote", "regador", "regador_vazio", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
-             "ziplock", "tesoura", "saco", "saco_cheio", "varal", "terra"] + ["loja_" + i for i in (
+             "ziplock", "tesoura", "saco", "saco_cheio", "varal", "terra", "neem"] + ["loja_" + i for i in (
                  "semente_rapida", "semente_lenta", "adubo", "adubo_premium", "ziplock", "tesoura", "varal",
-                 "terra", "super_solo", "vaso", "regador", "lampada", "lampada_led", "frasco")] + ["semente_" + g for g in SITE]
+                 "terra", "super_solo", "vaso", "regador", "lampada", "lampada_led", "lampada_quantum", "neem", "olho_magico", "cama", "regador_grande", "moto", "chave",
+                 "frasco")] + ["semente_" + g for g in SITE]
 
 _G = "(?:" + "|".join(["default"] + GENS) + ")"
 
@@ -34,7 +35,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"player/(?:comemora|ansioso)_[01]", (96, 96), "reação: venda boa / bairro esquentou (2 quadros)"),
     (r"world/vaso", (64, 52), "vaso"),
     (r"world/timer_(?:12|18)", (40, 80), "poste do timer"),
-    (r"world/lampada_[12]_(?:on|off)", (128, 64), "lâmpada (1 HPS, 2 LED)"),
+    (r"world/lampada_[123]_(?:on|off)", (128, 64), "lâmpada (1 HPS, 2 LED, 3 Quantum Bar)"),
     (r"world/quarto_piso_(?:taco_[a-d]|mancha|queimado|solto|claro)", (128, 64), "piso de taco (losango)"),
     (r"world/quarto_parede_(?:esq|dir)_(?:lisa|mancha_[abc]|janela|poster|rachadura|tomada|extra_[1-6])"
      r"|world/quarto_parede_dir_janela_grande_(?:dia|noite)_[01]|world/quarto_parede_esq_porta_[0-3]",
@@ -86,6 +87,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/bud_mesa", (15, 16), "mesa de embalar: bud de 1 g"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
+    (r"cenas/corredor", (640, 360), "o corredor até a Dona Marta (game/corredor.py)"),
     (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
     (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-5]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|meio|abatido_[0-2]))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),

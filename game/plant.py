@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict, field
 
-from game.config import GENETICS, LIGHT_TIER_CAP
+from game.config import GENETICS, LIGHT_TIER_CAP, LUZ_RAPIDA
 
 STAGES = ["semente", "muda", "vegetativo", "pre_floracao", "floracao", "pronta", "passou", "morta"]
 STAGE_NAMES = {
@@ -53,6 +53,10 @@ class Plant:
     health_sum: float = 0.0
     health_n: int = 0
     flower_light: dict = field(default_factory=dict)   # horas na floração por fonte de luz (0 janela, 1 HPS, 2 LED)
+
+    praga: str | None = None                          # game/pragas.py
+    praga_h: int = 0
+    atacada: bool = False                             # a praga ficou sem cuidado: colhe menos e com uma estrela a menos
 
     # ---------- regras ----------
     @property
@@ -130,12 +134,12 @@ class Plant:
             self.flower_light[k] = self.flower_light.get(k, 0) + 1
 
         # Crescimento: só pelo tempo; a sede deixa mais devagar
-        rate = SLOW_THIRSTY if self.thirsty else SLOW_ESCURO if escuro else 1.0
+        rate = SLOW_THIRSTY if self.thirsty else SLOW_ESCURO if escuro else LUZ_RAPIDA.get(source, 1.0)
         if self.stage in ("pronta", "passou"):
             rate = 1.0                              # o ponto de colheita não acelera
         self.hours_in_stage += rate
         if not self.harvestable:                    # bebe depois de crescer: a sede só atrasa a hora seguinte
-            self.water = max(0.0, self.water - self.water_rate())
+            self.water = max(0.0, self.water - self.water_rate() * max(1.0, rate))
         self._advance()
 
     def _advance(self) -> None:
@@ -172,7 +176,11 @@ class Plant:
         """Gramas (sempre as da genética) e cor (pela luz da floração). Só com a planta pronta ou passada."""
         if not self.harvestable:
             raise ValueError("planta não está pronta")
-        return float(self.gen["gramas"]), LIGHT_TIER_CAP[self.main_light()]
+        gramas, cor = float(self.gen["gramas"]), LIGHT_TIER_CAP[self.main_light()]
+        if self.atacada:
+            from game.pragas import PERDE
+            return float(round(gramas * (1 - PERDE))), max(1, cor - 1)
+        return gramas, cor
 
     # ---------- sprite e estado ----------
     def sprite_phase(self) -> str:

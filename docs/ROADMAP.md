@@ -28,14 +28,18 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Mudar para uma casa maior quando a clientela crescer. *Ideia do Ronan (21/12), para o jogo livre.*
 - [ ] Dinheiro sobrando no jogo livre: no bot o patrimônio passa de $ 30 mil no dia 20 e, com 4 vasos e LED, não há mais o
   que comprar. Precisa de gastos grandes (casa, entregador, Quantum Bar) e de mais encomendas (só 2 em 20 dias).
-- [ ] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.*
+- [x] Corredor jogável até a porta da Dona Marta. *Pedido do Ronan para depois.* Feito em 22/12.
 - [x] HPS como objetivo (meta do dia 6, feita em 21/12).
-- [ ] Terceira lâmpada, a **Quantum Bar** (HPS → LED → Quantum Bar). *Ideia do Ronan (21/12), para depois.*
-- [ ] Pragas: umidade alta traz ácaro, fungo, mofo. Só praga com descuido derruba a cor e tira grama; a planta da janela sofre mais. A arte das folhas já existe.
-- [ ] Compradores de 1 g batendo na porta.
+- [x] Terceira lâmpada, a **Quantum Bar**: mesma roxa da LED, planta 1,5x mais rápida. Só depois da demo. Feito em 22/12.
+- [x] Pragas (`game/pragas.py`): ácaro, fungo e mofo, só depois da demo; 12 h sem cuidado tiram uma estrela e parte das gramas; neem resolve. Feito em 22/12.
+- [x] Compradores de 1 g batendo na porta. Feito em 22/12.
 - [ ] Dona Marta: aliança que abre conversas novas aos poucos.
 
+- [ ] O apê novo de verdade: hoje a chave é a última compra da aba Casa; falta o quarto novo para morar nele.
+
 ## Feito
+- **Jogo livre (22/12):** Quantum Bar, pragas e neem, gente do bairro na porta por 1 a 3 g, aba Casa na Loja (`game/casa.py`),
+  corredor a pé até a Dona Marta (`game/corredor.py`) e flor de encomenda guardada para quem encomendou.
 - **Segunda partida ao vivo do Ronan (21/12):** relógio 1 s = 1 min e T a qualquer hora; terra que dura o ciclo, sem adubo;
   regador comprado e pia; 9 slots e despensa; HUD sem moldura; movimento no lugar do cheiro e síndico insistente; janela que
   abre e fecha, com profundidade; R muda o vaso; passagem entre vasos na diagonal.

@@ -296,7 +296,8 @@ def skip_minutes(world, minutes: int) -> None:
 
 
 def pode_dormir(world) -> tuple[bool, str]:
-    from game.config import FIM_DO_DIA
+    from game import casa
+    from game.config import FIM_DO_DIA, SLEEP_FROM
     h = world.clock.hour
     if world.parado or etapa(world).startswith("dormir"):     # às 5h o tempo parou: dormir sempre pode
         return True, ""
@@ -304,9 +305,10 @@ def pode_dormir(world) -> tuple[bool, str]:
         return False, "Ainda tem coisa pra fazer hoje."
     if any(o.status == "novo" for o in world.market.orders):
         return False, "Responda os pedidos do DarkChat antes de dormir."
-    if h >= 20 or h <= FIM_DO_DIA:
+    cedo = casa.DORME_CEDO if casa.tem(world, "cama") else SLEEP_FROM
+    if h >= cedo or h <= FIM_DO_DIA:
         return True, ""
-    return False, "Ainda é cedo pra dormir (a partir das 20h)."
+    return False, f"Ainda é cedo pra dormir (a partir das {cedo}h)."
 
 
 def dormir(world) -> str:

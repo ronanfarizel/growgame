@@ -201,6 +201,8 @@ def item_nome(tid: str, world) -> str:
         return "Flor: " + "  ".join(partes) + (f" ({emb:.0f} em zip lock)" if emb else "")
     if tid == "regador":
         return f"Regador ({inv.agua} rega{'s' if inv.agua != 1 else ''})" if inv.agua else "Regador vazio: pia"
+    if tid == "neem":
+        return f"Neem contra praga ({inv.neem} uso{'s' if inv.neem != 1 else ''})"
     if tid == "terra" and inv.super_solo:
         return "Super solo"
     return dict(TOOLS)[tid]
@@ -298,6 +300,8 @@ def plant_status(plant) -> str | None:
     if not plant.alive:
         return "morta"
     st = plant.inspect_state()
+    if plant.praga:
+        return "praga"
     if plant.harvestable:
         return "pronta"
     if st["com_sede"]:
@@ -310,7 +314,7 @@ def plant_status(plant) -> str | None:
 
 
 BUBBLE_ICON = {"pronta": "estrela", "sede": "gota", "encharcada": "encharcada",
-               "fraca": "coracao_fraco", "morta": "folha_morta"}
+               "fraca": "coracao_fraco", "praga": "folha_morta", "morta": "folha_morta"}
 
 
 def draw_bubble(surf, status: str, x: int, y: int, t: float) -> None:

@@ -20,7 +20,7 @@ def itens(world) -> dict[str, float]:
     inv = world.inv
     saco = world.stats.get("saco")
     d = {"regador": int(inv.regador), "terra": inv.terra + inv.super_solo, "prensado": inv.prensado,
-         "tesoura": int(inv.tesoura), "saco": int(bool(saco)), "vaso": inv.vasos,
+         "tesoura": int(inv.tesoura), "saco": int(bool(saco)), "vaso": inv.vasos, "neem": inv.neem,
          "flor": 0 if saco == "cheio" else round(inv.harvest_grams(), 1)}          # a 1ª colheita está dentro do saco
     d.update({f"semente:{g}": n for g, n in inv.seeds.items()})
     return {k: v for k, v in d.items() if v > 0}
@@ -124,7 +124,7 @@ def nome(item: str) -> str:
     from game.config import GENETICS
     if item.startswith("semente:"):
         return f"a semente {GENETICS[item.split(':', 1)[1]]['nome']}"
-    return {"flor": "a flor", "terra": "a terra", "vaso": "o vaso", "saco": "o saco grande", "regador": "o regador",
+    return {"flor": "a flor", "terra": "a terra", "vaso": "o vaso", "neem": "o neem", "saco": "o saco grande", "regador": "o regador",
             "tesoura": "a tesoura", "prensado": "o prensado"}.get(item, item)
 
 
@@ -145,4 +145,6 @@ def precisa(world, obj) -> str | None:
             or guia._seed_tool(world.inv, guia._falta_plantar(world))
     if not pot.plant.alive:
         return None
+    if obj.id == "neem":
+        return "neem"
     return "tesoura" if pot.plant.harvestable else "regador" if pot.plant.thirsty else None

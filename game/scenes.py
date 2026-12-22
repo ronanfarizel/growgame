@@ -290,8 +290,9 @@ class GameScene(Scene):
             return
         if self.selected() == "marta":
             self.held.clear()
-            roteiro.falar_marta(self.world)                # a porta abre e entra a conversa
-            self.ele_abriu = bool(self.world.pending_encounter)
+            from game.corredor import CorredorScene
+            sons.play("trinco")
+            self.game.push(CorredorScene(self.game, self))  # ele vai a pé até a porta dela
             return
         if self.selected() == "abrir_porta":
             self.held.clear()
@@ -1186,7 +1187,7 @@ class GameScene(Scene):
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
         elif self.selected() in ("marta", "abrir_porta", "embalar", "oleo") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Falar com a Dona Marta", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
+            label = {"marta": "Ir até a Dona Marta", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)

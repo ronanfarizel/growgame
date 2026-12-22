@@ -6,6 +6,7 @@ paga: o valor garantido) - fatura do cartão. Comprar equipamento não diminui o
 from __future__ import annotations
 
 from game.config import FIRST_POT_PRICE, LAMPS, POT_PRICE, POT_SLOTS, TESOURA_PRICE, VARAL_PRICE
+from game import casa
 from game.economy import fence_value
 
 
@@ -14,7 +15,8 @@ def partes(world) -> list[tuple[str, float]]:
     inv, d = world.inv, world.divida
     n = len(world.pots)
     equip = (FIRST_POT_PRICE + POT_PRICE * (n - 1) if n else 0) \
-        + sum(LAMPS[p.lamp]["preco"] for p in world.pots) + LAMPS[1]["preco"] * world.stats.get("hps_guardada", 0) \
+        + sum(LAMPS[p.lamp]["preco"] for p in world.pots) + sum(LAMPS[n]["preco"] * world.stats.get(k, 0) for n, k in world.GUARDADAS.items()) \
+        + casa.valor(world) \
         + (TESOURA_PRICE if inv.tesoura else 0) + (VARAL_PRICE if inv.varal else 0)
     deve = 0 if d["paga"] else d["valor"] if d["fechou"] is not None else d["fatura"]
     out = [("Dinheiro", inv.money), ("Equipamento", equip), ("Estoque", fence_value(inv))]
@@ -34,9 +36,12 @@ LIVRES = [
     ("led", "Comprar a 1ª LED (flor ★4)", lambda w: w.lamp_level >= 2),
     ("led_todos", "Uma LED para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 2),
     ("encomendas", "Entregar 3 encomendas de genética", lambda w: w.stats.get("encomendas", 0) >= 3),
+    ("quantum", "Comprar a 1ª Quantum Bar", lambda w: w.lamp_level >= 3),
     ("p5", "Patrimônio de $ 5.000", lambda w: total(w) >= 5000),
     ("p10", "Patrimônio de $ 10.000", lambda w: total(w) >= 10000),
     ("p25", "Patrimônio de $ 25.000", lambda w: total(w) >= 25000),
+    ("quantum_todos", "Uma Quantum Bar para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 3),
+    ("chave", "Comprar a chave do apê novo", lambda w: casa.tem(w, "chave")),
 ]
 
 

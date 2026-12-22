@@ -9,7 +9,8 @@ Estado em world.stats["oleo"]: pediu, vendidos, dia (da entrega).
 from __future__ import annotations
 
 from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_PRICE
-from game.economy import _pending, lot_price
+from game import orders
+from game.economy import _pending
 
 
 IDEIA_DIA = 4
@@ -21,7 +22,9 @@ def estado(world) -> dict:
 
 def _livres(world) -> float:
     """Gramas que não estão prometidas em pedido combinado."""
-    return world.inv.harvest_grams() - sum(o.grams for o in world.market.orders if o.status in ("novo", "aceito"))
+    orders.acertar(world)
+    return sum(g for _, g in orders.livres(world.inv)) \
+        - sum(o.grams for o in world.market.orders if o.status in ("novo", "aceito") and not o.encomenda)
 
 
 def ideia(world) -> str | None:
@@ -51,14 +54,8 @@ def fazer(world) -> str:
     ok, why = pode_fazer(world)
     if not ok:
         return why
-    inv, falta = world.inv, float(OLEO_GRAMS)
-    for lot in sorted(inv.harvest, key=lambda h: (lot_price(h), bool(h.get("emb")))):
-        usa = min(falta, lot["grams"])
-        lot["grams"] = round(lot["grams"] - usa, 1)
-        falta -= usa
-        if falta <= 0:
-            break
-    inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
+    inv = world.inv
+    orders.tirar(inv, OLEO_GRAMS)                 # a pior cor primeiro
     inv.frasco -= 1
     inv.oleo += 1
     return "Óleo pronto: leve pra Dona Marta (porta)"

@@ -84,7 +84,7 @@ GENETICS = {
 SITE_GENES = [g for g, i in GENETICS.items() if i.get("site")]
 SITE_VENDAS = 15              # vendas até alguém passar o link do site das genéticas
 # Encomenda: o cliente pede uma genética que você talvez nem tenha, com prazo para plantar, e paga mais por isso.
-ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS = 0.07, 2, 1.3    # por hora; abertas ao mesmo tempo; x o preço
+ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS = 0.12, 2, 1.3    # por hora; abertas ao mesmo tempo; x o preço
 QUALQUER_CHANCE = 0.3         # com o site aberto: parte dos clientes aceita qualquer genética daquela cor
 
 # Luz: nível 0 = só a janela; 1 = HPS; 2 = LED. A luz da floração define a cor (LIGHT_TIER_CAP), não as gramas.
@@ -92,6 +92,7 @@ LAMPS = {
     0: {"nome": "Só a janela", "potencia": 0.25, "preco": 0},
     1: {"nome": "HPS", "potencia": 0.55, "preco": 250},
     2: {"nome": "LED forte", "potencia": 1.0, "preco": 900},
+    3: {"nome": "Quantum Bar", "potencia": 1.0, "preco": 2500},        # depois da demo
 }
 WINDOW_PHOTOPERIOD = 12       # dia lá fora: 12 h (só visual)
 
@@ -118,7 +119,8 @@ TIER_COLORS = {1: "#e0503c", 2: "#5cc85a", 3: "#4aa0ff", 4: "#b46cff", 5: "#ffc8
 TIER_INK = {1: "#b83224", 2: "#2e8a2c", 3: "#2a62c0", 4: "#7a3cc8", 5: "#a8780e"}      # sobre o fundo claro do PC
 TIER_PRICE = {1: 18, 2: 30, 3: 48, 4: 68, 5: 98}   # $ por grama para o cliente (vezes o mult da genética)
 TOP_TIER = 5
-LIGHT_TIER_CAP = {0: 2, 1: 3, 2: 4}      # luz que mais iluminou a floração -> cor (janela verde, HPS azul, LED roxa)
+LUZ_RAPIDA = {3: 1.5}         # a Quantum Bar dá a mesma roxa da LED, mas a planta cresce 1,5x mais rápido
+LIGHT_TIER_CAP = {0: 2, 1: 3, 2: 4, 3: 4}      # luz que mais iluminou a floração -> cor (janela verde, HPS azul, LED roxa)
 # Mandar abaixo da cor pedida: chance de o comprador aceitar, pela diferença de níveis
 LOWER_ACCEPT_BASE = {1: 0.55, 2: 0.20, 3: 0.05}
 LOWER_ACCEPT_REP = 0.20                  # + até 20% com reputação 100
@@ -165,6 +167,8 @@ ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
 FRASCO_PRICE, OLEO_GRAMS, OLEO_PRICE, OLEO_DIAS = 15, 5, 200, 2
 ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação
 ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
+# Jogo livre: gente do bairro na porta por 1 a 3 g em zip lock, pagando mais pela grama
+VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE = (1, 3), 1.25, 5, 4, 0.2
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta é movimento
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.

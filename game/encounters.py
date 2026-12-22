@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 
-from game.config import (BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
+from game.config import (DEMO_DAYS, VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, OLEO_GRAMS, OLEO_PRICE)
 from game.economy import gram_price
 
@@ -63,18 +63,6 @@ def motoboy(world) -> Encounter:
                    "*zip lock*, senão eu não levo.", "negociando"),
         {"choices": [choice("Fechou, Antonio.", fechou), choice(f"$ {MOTOBOY_FEE}? Faz por 10?", chorar)]},
     ])
-
-
-def _take_grams(inv, grams: float) -> None:
-    """Tira da gaveta gastando primeiro os lotes de menor qualidade."""
-    need = float(grams)
-    for lot in sorted(inv.harvest, key=lambda h: (h["stars"], h["grams"])):
-        use = min(need, lot["grams"])
-        lot["grams"] = round(lot["grams"] - use, 1)
-        need -= use
-        if need <= 0:
-            break
-    inv.harvest[:] = [h for h in inv.harvest if h["grams"] > 0.05]
 
 
 def marta0(world) -> Encounter:
@@ -167,6 +155,35 @@ def door_price(world) -> float:
     return gram_price(lot["genetic"], lot["stars"]) if lot else gram_price(None, 2)
 
 
+def varejo(world, rnd: random.Random) -> Encounter:
+    """Jogo livre: gente do bairro batendo na porta por 1 a 3 g em zip lock. Paga melhor e faz movimento."""
+    m, inv = world.market, world.inv
+    buyer, grams = rnd.choice(BUYERS), rnd.randint(*VAREJO_GRAMS)
+    from game import orders
+    orders.acertar(world)
+    prontos = [x for x in orders.livres(inv) if x[0].get("emb")]
+    lot = min((h for h, _ in prontos), key=lambda h: (h["stars"], h["grams"]), default=None)
+    total = round(grams * gram_price(lot["genetic"], lot["stars"]) * VAREJO_BONUS) if lot else 0
+    why = "falta zip lock cheio" if sum(g for _, g in prontos) < grams else "já é de cliente" if orders.nao_prometido(world) < grams else ""
+
+    def vender(w):
+        orders.tirar(inv, grams, emb=True)
+        inv.money += total
+        w.note_sale(grams, total)
+        w.stats["varejo"] = w.stats.get("varejo", 0) + 1
+        m.heat = min(100.0, m.heat + VAREJO_HEAT)
+        return [say("npc", f"Valeu! *$ {total}*, trocadinho.", "feliz")]
+
+    def nao(w):
+        return [say("npc", "Beleza, passo outra hora.", "sem_graca")]
+
+    return Encounter("varejo", buyer, "comprador", [
+        say("npc", rnd.choice(("Opa. É aqui que tem?", "Boa! Me falaram do 32.", "Rapidinho, tô com a moto ligada.")), "neutro"),
+        say("npc", f"Me vê *{grams} g*? No saquinho.", "sem_graca"),
+        {"choices": [choice(f"Toma. (+$ {total}, mais movimento)" if lot else "Toma.", vender, not why, why), choice("Hoje não tem.", nao)]},
+    ])
+
+
 def door_buyer(world, rnd: random.Random) -> Encounter:
     from game import orders
     m, inv = world.market, world.inv
@@ -178,7 +195,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
     why = "falta produto" if have < grams else "já é de cliente" if orders.nao_prometido(world) < grams else ""
 
     def vender(w):
-        _take_grams(inv, grams)
+        orders.tirar(inv, grams)
         inv.money += total
         world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
@@ -230,6 +247,10 @@ def tick(world, now: int) -> str | None:
     if not (ENC_HOURS[0] <= now % 24 <= ENC_HOURS[1]):
         return None
     m = world.market
+    if world.clock.dia > DEMO_DAYS and world.inv.packed_grams() >= VAREJO_GRAMS[1] \
+            and now - last.get("varejo", -999) >= VAREJO_COOLDOWN and rnd.random() < VAREJO_CHANCE:
+        last["varejo"] = now
+        return "varejo"
     if m.rep >= ENC_PORTA_REP and now - last.get("porta", -999) >= ENC_PORTA_COOLDOWN \
             and rnd.random() < ENC_PORTA_CHANCE:
         last["porta"] = now
@@ -257,6 +278,8 @@ def build(world, kind: str) -> Encounter:
     if kind in ("gatos", "gatos_fim"):
         from game import gatos
         return gatos.encontro(world, kind)
+    if kind == "varejo":
+        return varejo(world, rnd)
     if kind == "sindico":
         from game import sindico
         return sindico.encontro(world)

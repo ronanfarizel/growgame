@@ -699,7 +699,7 @@ def _switch(on_12: bool) -> pygame.Surface:
 
 def lamp(level: int, on: bool) -> pygame.Surface:
     """A luminária de UM vaso (64 de largura). Sem arte própria, reduz a grande de 128x64."""
-    nome = f"lampada_{min(level, 2)}_{'on' if on else 'off'}"
+    nome = f"lampada_{min(level, 3)}_{'on' if on else 'off'}"
     img = world_png("mini_" + nome, (64, 40))
     if img is None:
         img = world_png(nome, (128, 64)) or _lamp(level, on)
@@ -711,7 +711,14 @@ def lamp(level: int, on: bool) -> pygame.Surface:
 def _lamp(level: int, on: bool) -> pygame.Surface:
     """Luminária 64x24: refletor (nível 1) ou painel de LED (nível 2)."""
     s = pygame.Surface((64, 24), pygame.SRCALPHA)
-    if level >= 2:
+    if level >= 3:                                             # Quantum Bar: quatro barras finas numa moldura
+        pygame.draw.rect(s, METAL[1], (3, 5, 58, 13), 1)
+        for i in range(4):
+            y = 6 + i * 3
+            pygame.draw.rect(s, METAL[3 if len(METAL) > 3 else -1], (4, y, 56, 2))
+            for x in range(6, 58, 4):
+                s.set_at((x, y + 1), (C("#fff0d0") if x % 12 else C("#ff9ac8")) if on else METAL[0])
+    elif level >= 2:
         for y in range(6, 16):
             for x in range(2, 62):
                 v = 0.55 + (0.25 if y < 8 else 0) - (0.25 if y > 13 else 0)
@@ -737,7 +744,7 @@ def light_pool(level: int) -> tuple[pygame.Surface, int]:
     """Cone e mancha de luz (para somar à tela). Devolve a superfície e a distância lâmpada->piso."""
     rad, drop = 40, 70                         # uma lâmpada por planta: a mancha cobre um vaso só
     # a cor da luz é a cor da flor que ela dá: HPS âmbar, LED roxo-rosado (legível sem ler o HUD)
-    anel, cone = ((9, 4, 11), (5, 2, 6)) if level >= 2 else ((10, 7, 2), (5, 4, 1))
+    anel, cone = ((11, 9, 9), (6, 5, 5)) if level >= 3 else ((9, 4, 11), (5, 2, 6)) if level >= 2 else ((10, 7, 2), (5, 4, 1))
     w, h = rad * 2, drop + rad // 2 + 2
     s = pygame.Surface((w, h))
     cx = rad

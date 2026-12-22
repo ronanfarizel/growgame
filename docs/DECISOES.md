@@ -95,3 +95,7 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **A janela abre e fecha.** Aberta, o vaso na mão mostra os lugares com sol; fechada, não há marcação e o vaso vai em qualquer canto. Com lâmpada o sol não importa. (Ronan, 21/12)
 - **A paisagem da janela tem profundidade:** longe, meio e perto andam em passos diferentes. (Ronan, 21/12)
 - **O nome do comprador combina com o retrato** que aparece na porta. (Ronan, 21/12)
+- **Quantum Bar não dá dourada:** dá a mesma roxa da LED e faz crescer 1,5x mais rápido. Dourada continua só com o varal. (22/12)
+- **Praga é aviso, não armadilha:** só existe depois da demo, aparece mais em planta descuidada e dá 12 h para cuidar. (22/12)
+- **O dinheiro grande do jogo livre vai para a aba Casa:** cada melhoria se compra uma vez e muda uma coisa do dia. (22/12)
+- **A flor plantada para uma encomenda é dela:** não sai em outro pedido, na porta nem no óleo. (22/12)

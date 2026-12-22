@@ -5,7 +5,7 @@ E na lixeira joga fora, uma por vez. As peças saem da arte do chão (quarto_tap
 """
 from __future__ import annotations
 
-from game.config import REGADOR_CABE
+from game.casa import cabe_regador
 
 LIXEIRA, GELADEIRA, FOGAREIRO, PIA, DESPENSA = (1, 5), (0, 0), (0, 1), (0, 2), (1, 0)
 MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro", PIA: "pia", DESPENSA: "despensa"}
@@ -37,15 +37,15 @@ def no_chao(world) -> list[str]:
 
 def pode_encher(world) -> bool:
     from game import inventario
-    return inventario.carregado(world, "regador") > 0 and world.inv.agua < REGADOR_CABE
+    return inventario.carregado(world, "regador") > 0 and world.inv.agua < cabe_regador(world)
 
 
 def encher(world) -> str:
-    """A pia enche o regador: REGADOR_CABE regas."""
+    """A pia enche o regador (casa.cabe_regador diz quantas regas)."""
     if not pode_encher(world):
         return ""
-    world.inv.agua = REGADOR_CABE
-    return f"Regador cheio: {REGADOR_CABE} regas"
+    world.inv.agua = cabe_regador(world)
+    return f"Regador cheio: {world.inv.agua} regas"
 
 
 def na_mao(world) -> str | None:

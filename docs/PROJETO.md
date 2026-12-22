@@ -66,6 +66,10 @@ Todos os números estão em `game/config.py` (fonte única do balanço).
 | `game/plant.py` | simulação da planta (puro Python, testável) |
 | `game/world.py` | estado do jogo: vasos, inventário, relógio, mercado; salva/carrega como dict |
 | `game/economy.py` | Loja (itens por aba), inventário, preços |
+| `game/inventario.py`, `game/despensa.py` | os 9 slots de 20 e a despensa |
+| `game/sindico.py` | o síndico, que vem por causa do movimento |
+| `game/janela.py` | a janela de perto: paisagem em camadas, abrir e fechar |
+| `game/casa.py`, `game/pragas.py`, `game/corredor.py` | jogo livre: melhorias, pragas; o corredor até a Dona Marta |
 | `game/orders.py` | pedidos do DarkChat, motoboy, reputação, movimento |
 | `game/roteiro.py` | **o roteiro dos dias 0 a 3**: etapas, missões, cartões da história, tutorial, dormir, tempo acelerado |
 | `game/guia.py` | o objetivo de agora e as metas de cada dia |
