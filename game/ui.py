@@ -355,22 +355,32 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
         text(surf, f"roda do mouse: {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
 
 
-def draw_opcoes(surf, nomes: list[str], i: int, x: int, y: int) -> None:
-    """Várias coisas para fazer no mesmo lugar: uma por linha, a escolhida acesa com a tecla E; a roda do mouse troca."""
-    k = keycap("E")
-    w = k.get_width() + max(largura_negrito(n) for n in nomes) + 22
-    r = pygame.Rect(0, 0, max(w, pixfont.width("roda do mouse troca") + 14), 17 * len(nomes) + 20)
+OPCOES_VISIVEIS = 4
+
+
+def draw_opcoes(surf, nomes: list[str], i: int, x: int, y: int, olha: str = "") -> None:
+    """Várias coisas para fazer ao alcance: uma por linha, a escolhida acesa com a tecla E; a roda do mouse troca.
+    Com muitas, a lista rola com a escolhida (setinhas mostram que tem mais). olha: o que o Q faz daqui."""
+    k, n = keycap("E"), min(OPCOES_VISIVEIS, len(nomes))
+    topo = max(0, min(i - n // 2, len(nomes) - n))
+    dica = f"roda do mouse: {i + 1}/{len(nomes)}" + (f"  ·  Q {olha}" if olha else "")
+    w = k.get_width() + max(largura_negrito(nome) for nome in nomes) + 30
+    r = pygame.Rect(0, 0, max(w, pixfont.width(dica) + 14), 15 * n + 16)
     r.midbottom = (x, y)
-    r.clamp_ip(pygame.Rect(2, 50, INTERNAL_W - 4, INTERNAL_H - 100))
+    r.clamp_ip(pygame.Rect(2, 74, INTERNAL_W - 4, INTERNAL_H - 124))
     if r.colliderect(GUIA_RECT):
         r.right = GUIA_RECT.left - 3
     OCUPADO.append(r)
-    for j, nome in enumerate(nomes):
-        yy = r.y + 5 + 17 * j
-        if j == i:
+    for j, nome in enumerate(nomes[topo:topo + n]):
+        yy, sel = r.y + 5 + 15 * j, topo + j == i
+        if sel:
             surf.blit(k, (r.x + 7, yy))
-        (negrito if j == i else text)(surf, nome, (r.x + 13 + k.get_width(), yy + 1), GOLD if j == i else SOFT)
-    text(surf, "roda do mouse troca", (r.centerx, r.bottom - 14), SOFT, anchor="midtop")
+        (negrito if sel else text)(surf, nome, (r.x + 13 + k.get_width(), yy + 1), GOLD if sel else SOFT)
+    for tem, yy, d in ((topo > 0, r.y + 9, -1), (topo + n < len(nomes), r.y + 15 * n - 3, 1)):
+        if tem:
+            cx = r.right - 8
+            pygame.draw.polygon(surf, SOFT, [(cx - 3, yy - 2 * d), (cx + 3, yy - 2 * d), (cx, yy + 2 * d)])
+    text(surf, dica, (r.centerx, r.bottom - 12), SOFT, anchor="midtop")
 
 
 # ---------------------------------------------------------------- textos flutuantes e faixa

@@ -66,6 +66,7 @@ class GameScene(Scene):
         self._miau = 3.0                          # segundos até o próximo miado de um gato escondido
         self.moveis = {(n, q): procedural.movel(n, q) for n, q in
                        (("geladeira", 0), ("fogareiro", 0), ("pia", 0), ("despensa", 0), ("lixeira", 0), ("lixeira", 1), ("lixeira", 2))}
+        self.bancada = procedural.world_png("quarto_bancada")      # pia e fogareiro numa peça só (None: os móveis soltos)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
@@ -192,7 +193,8 @@ class GameScene(Scene):
             if perto:
                 return perto
         smoke = self.tool_id == "prensado" and self.world.inv.prensado > 0
-        near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
+        near = sorted((min(p.dist_to_tile(c, r), p.dist_to_tile(*CHAIR_POS) if (c, r) == DESK_POS else 99), (c, r))
+                      for c, r in self.world.interactables())                # a cadeira também é o PC
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
         pack = ["embalar"] if DESK_POS in tiles and embalar.can_pack(self.world)[0] else []
         pack += ["oleo"] if DESK_POS in tiles and oleo.pode_fazer(self.world)[0] else []
@@ -240,12 +242,16 @@ class GameScene(Scene):
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
-    def opcoes_da_mesa(self) -> list[tuple]:
-        """[(opção, texto)] na escrivaninha quando o alvo é ela: embalar, óleo ou o PC. Vazia longe dela."""
-        if self.busy() or self.selected() not in (*self.MESA, DESK_POS):
+    ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo",
+             "abrir_porta": "Abrir a porta"}
+
+    def lista_de_acoes(self) -> list[tuple]:
+        """[(opção, texto)] de tudo o que dá para fazer daqui, para escolher na roda. Vazia com uma só, ocupado ou
+        escolhendo o lugar de um vaso (aí são todos iguais)."""
+        if self.busy() or self.pondo():
             return []
-        return [(o, "Ligar o PC" if o == DESK_POS else self.MESA[o]) for o in self.options()
-                if o == DESK_POS or o in self.MESA]
+        out = [(o, self.ACOES.get(o) if isinstance(o, str) else self.action_label(o) or "Olhar") for o in self.options()]
+        return out if len(out) > 1 else []
 
     def para_olhar(self) -> str | None:
         """O que o Q inspeciona daqui na missão do dia 2: "prensado" (na mão, ou o saco vazio na mesa) ou "cama"."""
@@ -267,13 +273,15 @@ class GameScene(Scene):
             return self.pick
         return opts[0] if opts else None
 
+    roda_tile: tuple[int, int] | None = None          # onde o mouse estava quando a roda escolheu
+
     def cycle_target(self, step: int) -> None:
         """Roda do mouse: passa para o próximo alvo (vaso, PC, fumar...)."""
         opts = self.options()
         if len(opts) < 2:
             return
-        self.mouse_tile = None                    # a roda manda até o mouse mexer de novo
         cur = self.selected()
+        self.mouse_tile, self.roda_tile = None, self.mouse_tile or self.roda_tile      # manda até o mouse ir para outro tile
         self.pick = opts[(opts.index(cur) + step) % len(opts)]
 
     def target(self) -> tuple[int, int] | None:
@@ -665,12 +673,20 @@ class GameScene(Scene):
         elif ev.type == pygame.KEYUP and ev.key in MOVE_KEYS:
             self.held.discard(MOVE_KEYS[ev.key])
         elif ev.type == pygame.MOUSEMOTION:
-            self.mouse_tile = self.tile_under(ev.pos)
+            tile = self.no_pc_pela_cadeira(self.tile_under(ev.pos))
+            if tile != self.roda_tile:                         # uma tremida no mesmo lugar não desfaz a escolha da roda
+                self.mouse_tile, self.roda_tile = tile, None
         elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            self.mouse_tile = self.tile_under(ev.pos)
+            tile = self.no_pc_pela_cadeira(self.tile_under(ev.pos))
+            if tile != self.roda_tile:
+                self.mouse_tile, self.roda_tile = tile, None
             self.act()
         elif ev.type == pygame.MOUSEWHEEL:
             self.cycle_target(-ev.y)
+
+    @staticmethod
+    def no_pc_pela_cadeira(tile):
+        return DESK_POS if tile == CHAIR_POS else tile
 
     def tile_under(self, pos) -> tuple[int, int] | None:
         x, y = self.game.to_world(pos)
@@ -1009,7 +1025,7 @@ class GameScene(Scene):
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
                      self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else "")
         if not obj.espera or obj.alvo:
-            na_mesa = obj.alvo in ("pc", "mesa") and len(self.opcoes_da_mesa()) > 1      # o menu da mesa já mostra
+            na_mesa = obj.alvo in ("pc", "mesa") and DESK_POS in dict(self.lista_de_acoes())      # a lista de ações já mostra
             pt = None if self.busy() or na_mesa else self.guide_point(obj)
             if pt and not obj.espera:
                 ui.draw_guide_arrow(hud, pt[0], pt[1], self.t)
@@ -1198,10 +1214,12 @@ class GameScene(Scene):
         ui.OCUPADO.clear()
         n_opts = len(self.options()) if not self.busy() else 0
         roda = (self.options().index(self.selected()) + 1, n_opts) if n_opts > 1 else None
-        mesa = self.opcoes_da_mesa()
-        if len(mesa) > 1:                             # na escrivaninha: as opções aparecem todas, a roda troca
-            ax, ay = self._anchors.get(DESK_POS, (0, 0))
-            ui.draw_opcoes(hud, [nome for _, nome in mesa], [o for o, _ in mesa].index(self.selected()), ax // A, ay // A - 4)
+        lista = self.lista_de_acoes()
+        if lista:                                     # várias coisas perto: aparecem todas em cima dele, a roda escolhe
+            px, py = cam.to_screen(self.player.x, self.player.y)
+            obj = w.object_at(*t) if t else None
+            olha = "inspecionar" if self.para_olhar() or isinstance(obj, Pot) and obj.plant else "janela" if self.near_window() else ""
+            ui.draw_opcoes(hud, [nome for _, nome in lista], [o for o, _ in lista].index(self.selected()), px // A, py // A - 54, olha)
         elif t and t in self._anchors:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
@@ -1319,8 +1337,17 @@ class GameScene(Scene):
         else:
             self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
 
+    BANCADA_DX, BANCADA_DY = -4, 26                    # ajuste fino da arte sobre os 2 tiles
+
     def _draw_movel(self, surf, obj):
         tile, nome = obj
+        if self.bancada is not None and nome in ("pia", "fogareiro"):
+            if nome == "fogareiro":                                  # o tile de trás desenha a bancada inteira
+                cx, cy = self.camera.to_screen(0, quarto.PIA[1] + 1)          # canto da frente, encostado na parede
+                surf.blit(self.bancada, self.bancada.get_rect(bottomleft=(cx + self.BANCADA_DX, cy + self.BANCADA_DY)))
+            x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
+            self._anchors[tile] = (x, y - 31 * A)
+            return
         img = self.moveis[nome, quarto.lixeira_cheia(self.world) if nome == "lixeira" else 0]
         x, y = self._foot(tile[0] + 0.5, tile[1] + 0.5)
         rect = img.get_rect(midbottom=(x, y + round(TILE_H * 0.34)))

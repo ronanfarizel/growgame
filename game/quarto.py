@@ -20,7 +20,7 @@ BOLSO = 5                   # o que estava no bolso da calça
 
 GELADEIRA_FALAS = ["Meia cebola e uma garrafa d'água.", "Ela faz mais barulho do que gela.",
                    "Vazia. Mas a luzinha acende."]
-FOGAREIRO_FALAS = ["Uma boca só. Macarrão ou café, nunca os dois.", "O gás tá no fim. Quando não tá?",
+FOGAREIRO_FALAS = ["Duas bocas. Uma funciona.", "O gás tá no fim. Quando não tá?",
                    "Um dia eu tenho um fogão de quatro bocas."]
 PIA_FALAS = ["Pinga a noite toda. Já virou companhia.", "A água sai. Um dia sai quente."]
 PRONTO = ["Olha só. Dá pra ver o chão.", "Quarto arrumado, cabeça no lugar. Agora é cuidar da planta."]

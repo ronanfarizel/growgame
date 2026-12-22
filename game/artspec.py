@@ -62,6 +62,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"videos/(?:gato|piscina|chuva)", (160, 90), "miniatura do TuboVídeos"),
     (r"world/quarto_geladeira", (128, 160), "geladeira velha"),
     (r"world/quarto_fogareiro", (128, 96), "fogareiro de uma boca no caixote"),
+    (r"world/quarto_bancada", (192, 160), "bancada da cozinha: pia embutida e fogareiro (2 tiles)"),
     (r"world/quarto_despensa", (128, 128), "armário baixo: guarda itens"),
     (r"world/quarto_pia", (128, 128), "pia velha: enche o regador"),
     (r"world/quarto_lixeira_[0-2]", (64, 64), "lata de lixo: vazia, meio, cheia"),

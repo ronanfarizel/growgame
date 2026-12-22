@@ -131,3 +131,25 @@ def test_pc_da_boot_so_uma_vez_por_dia():
     assert not PCScene(g, gs).booting()                         # de novo no mesmo dia: já está ligado
     gs.world.clock.day += 1
     assert PCScene(g, gs).booting()                             # dia seguinte: liga de novo
+
+
+def test_pc_pela_cadeira_e_roda_que_nao_se_perde():
+    from main import Game
+    from game.config import CHAIR_POS, DESK_POS, REACH
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.player.x, gs.player.y = CHAIR_POS[0] + 1.6, CHAIR_POS[1] + 0.9            # perto da cadeira, longe da mesa
+    assert gs.player.dist_to_tile(*DESK_POS) > REACH and DESK_POS in gs.options()
+    assert gs.no_pc_pela_cadeira(CHAIR_POS) == DESK_POS
+    gs.world.inv.prensado = 1
+    gs.tool = "prensado"
+    lista = gs.lista_de_acoes()
+    assert {"Ligar o PC", "Dichavar e fumar"} <= {nome for _, nome in lista}
+    gs.mouse_tile = DESK_POS
+    gs.cycle_target(1)
+    escolhida = gs.selected()
+    assert escolhida != DESK_POS
+    gs.tile_under = lambda pos: DESK_POS                                          # tremida no mesmo lugar
+    gs.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=(1, 1)))
+    assert gs.selected() == escolhida
+    gs.draw(g.canvas, g.hud)
