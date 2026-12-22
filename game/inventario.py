@@ -133,14 +133,14 @@ def pegar(world, item: str, onde: str = "despensa") -> bool:
     return True
 
 
-def abrir_espaco(world, item: str) -> bool:
+def abrir_espaco(world, item: str, onde: str = "despensa") -> bool:
     """Pega o item mesmo com tudo cheio: guarda a última pilha de flor (ou o último slot) no lugar."""
-    if pegar(world, item):
+    if pegar(world, item, onde):
         return True
     s = slots(world)
     i = _ultima_flor(s)
     guardar_slot(world, LIVRES - 1 if i is None else i)
-    return pegar(world, item)
+    return pegar(world, item, onde)
 
 
 def nome(item: str) -> str:

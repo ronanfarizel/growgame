@@ -161,7 +161,7 @@ ETAPAS = [
      lambda w: _quase(w) or w.stats.get("colheitas", 0) >= 2),
     ("dormir2", "Amanhã é segunda", "Vá dormir (cama)", lambda w: _dia(w) >= 3),
     ("demissao", "", "", lambda w: has(w, "demissao")),
-    ("colher3", "Colheita da rápida", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
+    ("colher3", "Segunda colheita", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
     ("embalar2", "Embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock",
      lambda w: w.inv.loose_grams() < 1 or w.inv.ziplock <= 0),
     ("vaso2", "Agora o grow paga as contas", "Compre o segundo vaso pra aumentar a produção (Loja)",

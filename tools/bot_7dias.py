@@ -217,10 +217,10 @@ class Bot:
         from game import quarto
         if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira ou a cama
             return self.arrumar(quarto.destino(w), "guardou a bagunça")
-        if obj.id == "despensa":
+        if obj.id in ("despensa", "mochila"):
             from game import inventario
-            inventario.abrir_espaco(w, obj.itens[0])
-            self.act_note("pegou na despensa")
+            inventario.abrir_espaco(w, obj.itens[0], obj.id)
+            self.act_note(f"pegou na {obj.id}")
             return []
         if obj.id == "encher":
             return self.arrumar(obj.alvo[1:], "encheu o regador")
