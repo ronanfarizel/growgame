@@ -140,6 +140,11 @@ class World:
         """A luz que qualquer vaso já dá: a cor que ele consegue entregar plantando em qualquer um."""
         return min((p.lamp for p in self.pots), default=0)
 
+    def pede_cena(self, nome: str) -> None:
+        """Um momento-chave aconteceu: a tela mostra a cena animada (game/cenas_vivas.py), uma vez por jogo."""
+        if nome not in self.stats.setdefault("vivas_vistas", []) and nome not in self.stats.setdefault("vivas", []):
+            self.stats["vivas"].append(nome)
+
     def instala_lampada(self, nivel: int) -> None:
         """Uma lâmpada, uma planta. A LED entra no vaso que já tinha HPS; a HPS vai para o vaso sem lâmpada, ou fica
         guardada para o próximo vaso."""
@@ -148,6 +153,8 @@ class World:
             return
         pot = max(alvos, key=lambda p: p.lamp)
         antiga, pot.lamp = pot.lamp, nivel
+        if nivel == 1:
+            self.pede_cena("luz")
         while antiga:                                   # a que saiu desce para o vaso com a luz mais fraca, e assim por diante
             pior = min((p for p in self.pots if p.lamp < antiga), key=lambda p: p.lamp, default=None)
             if pior is None:
@@ -393,6 +400,8 @@ class World:
                     lot["ambar"] = True               # passou do ponto: efeito mais pesado
                 self.inv.harvest.append(lot)
                 self.stats["colheitas"] += 1
+                if self.stats["colheitas"] == 1:
+                    self.pede_cena("colheita")
                 if self.stats["colheitas"] == 1 and roteiro.livre(self):   # no roteiro o aviso é no dia 3
                     self.events.append("App novo no PC: Vitrine. Anuncie o que colheu e o DarkChat começa a pedir.")
                 if stars >= 3:

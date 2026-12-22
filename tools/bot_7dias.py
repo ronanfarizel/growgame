@@ -559,6 +559,8 @@ class Bot:
             seg = 3.0 if "choices" in st else 0.8 + len(str(st.get("text", "")).split()) / self.PALAVRAS_S
         elif isinstance(top, HistoriaScene) and top.i < len(top.falas):
             chave, seg, tipo = (id(top), top.i), 1.2 + len(str(top.falas[top.i]).split()) / self.PALAVRAS_S, "cartão"
+        elif type(top).__name__ == "CenaViva":
+            chave, seg, tipo = (id(top), top.i), top.batidas[min(top.i, len(top.batidas) - 1)][1], "cena"
         elif isinstance(top, PCScene):
             chave, seg, tipo = (id(top), 0), self.PC_S, "pc"
         emb = w.stats.get("embalou_g", 0)
@@ -656,7 +658,7 @@ class Bot:
                 if isinstance(top, DialogScene):
                     gs.speed_i = 0
                     evs = self.dialog(top) if frame % 3 == 0 else []
-                elif isinstance(top, (HistoriaScene, WindowScene)):
+                elif isinstance(top, (HistoriaScene, WindowScene)) or type(top).__name__ == "CenaViva":
                     k = pygame.K_ESCAPE if self.jeito == "apressado" else pygame.K_e
                     evs = self.press(k) if frame % (3 if self.jeito == "apressado" else 20) == 0 else []
                 elif isinstance(top, TransicaoScene):

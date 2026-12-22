@@ -94,5 +94,6 @@ def pay(world, amount: float | None = None) -> str:
     if d["valor"] <= 0.009:
         d["valor"], d["paga"] = 0.0, True
         world.stats["quitou_dia"] = world.clock.dia
+        world.pede_cena("cartao")
         return f"Pagou $ {val:.0f}: fatura quitada!"
     return f"Pagou $ {val:.0f}. Faltam $ {d['valor']:.0f} (amanhã sobe 10%)."

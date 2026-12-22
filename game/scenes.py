@@ -1040,6 +1040,14 @@ class GameScene(Scene):
         if nova:
             self.missao_nova(*nova)
             sons.play("meta")
+        if w.stats.get("vivas") and self.action is None and not self.festa:      # um momento-chave: a cena animada
+            from game import cenas_vivas
+            viva = cenas_vivas.proxima(w)
+            if viva:
+                self.held.clear()
+                self.limpar_avisos()
+                self.game.push(cenas_vivas.CenaViva(self.game, viva))
+                return True
         if w.stats.get("saco") == "vazio" and w.inv.harvest_grams() > 0:      # 1ª colheita: ele ensaca sozinho
             from game.historia import TransicaoScene
 
@@ -1054,8 +1062,18 @@ class GameScene(Scene):
             from game.historia import HistoriaScene
             self.held.clear()
             self.limpar_avisos()
-            self.game.push(HistoriaScene(self.game, self, roteiro.cartoes(w, cid),
-                                         on_done=lambda c=cid: roteiro.cena_vista(self.world, c)))
+            cartoes, vista = roteiro.cartoes(w, cid), lambda c=cid: roteiro.cena_vista(self.world, c)
+            from game import cenas_vivas
+            if cid == "demissao" and cenas_vivas.tem_arte("saida"):      # demitido -> joga o crachá fora -> volta pra casa
+                def sai() -> None:
+                    if hist.i < len(cartoes) - 1:                          # pulou com Esc: pula tudo
+                        return vista()
+                    volta = HistoriaScene(self.game, self, cartoes[-1:], on_done=vista)
+                    self.game.push(cenas_vivas.CenaViva(self.game, "saida", lambda: self.game.push(volta)))
+                hist = HistoriaScene(self.game, self, cartoes[:-1], on_done=sai)
+            else:
+                hist = HistoriaScene(self.game, self, cartoes, on_done=vista)
+            self.game.push(hist)
             return True
         if roteiro.etapa(w) == "espera_antonio" and not roteiro.has(w, "pulo_local") \
                 and w.antonio["chega"] is not None:

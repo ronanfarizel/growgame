@@ -63,6 +63,22 @@ def pose(nome: str, n: int = 0) -> pygame.Surface | None:
 
 
 @lru_cache(maxsize=None)
+def pose_de(arquivo: str) -> pygame.Surface | None:
+    """Uma pose de tela cheia de outra cena (game/cenas_vivas.py)."""
+    p = ASSETS / "png" / "cenas" / f"{arquivo}.png"
+    return pygame.image.load(str(p)).convert() if p.exists() else None
+
+
+@lru_cache(maxsize=None)
+def _preto_e_branco_de(arquivo: str) -> pygame.Surface | None:
+    img = pose_de(arquivo)
+    if img is None:
+        return None
+    claro = pygame.mask.from_threshold(pygame.transform.grayscale(img), (255, 255, 255), (150, 150, 150, 255))
+    return claro.to_surface(pygame.Surface(img.get_size()), setcolor=(255, 255, 255), unsetcolor=(0, 0, 0))
+
+
+@lru_cache(maxsize=None)
 def _silhueta(nome: str, n: int) -> tuple[pygame.mask.Mask, list[tuple[int, int]]]:
     m = pygame.mask.from_surface(pose(nome, n), 127)
     partes = m.connected_components(200)
