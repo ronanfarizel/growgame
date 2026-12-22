@@ -48,6 +48,12 @@ def encher(world) -> str:
     return f"Regador cheio: {world.inv.agua} regas"
 
 
+def lava_louca(world) -> bool:
+    """Tem louça na pia, e o regador vazio não está na frente."""
+    from game import tarefas
+    return tarefas.ativa(world) == "louca" and not (pode_encher(world) and world.inv.agua <= 0)
+
+
 def na_mao(world) -> str | None:
     return (world.stats.get("quarto") or {}).get("mao")
 
@@ -86,6 +92,11 @@ def rotulo(world, tile) -> str:
     if p:
         return PECAS[p][2]
     movel = MOVEIS.get(tuple(tile))
+    from game import tarefas
+    if movel == "pia" and lava_louca(world):
+        return "Lavar a louça"
+    if movel == "fogareiro" and tarefas.pode_cafe(world):
+        return "Passar um café"
     if movel == "lixeira":
         return "Jogar no lixo" if na_mao(world) else ""
     if movel == "pia":

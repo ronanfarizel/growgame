@@ -18,6 +18,8 @@ class Player:
     def frame(self) -> int:
         return int(self.anim_t * 8) % 4 if self.moving else 0
 
+    ritmo = 1.0                       # o café do dia (game/tarefas.py)
+
     def update(self, dt: float, held: set[str], anda) -> None:
         dx = dy = 0.0
         for d in ("n", "s", "l", "o"):
@@ -30,7 +32,7 @@ class Player:
             self.anim_t = 0.0
             return
         n = math.hypot(dx, dy)
-        dx, dy = dx / n * PLAYER_SPEED * dt, dy / n * PLAYER_SPEED * dt
+        dx, dy = dx / n * PLAYER_SPEED * self.ritmo * dt, dy / n * PLAYER_SPEED * self.ritmo * dt
         # direção do sprite: a última tecla de direção que está apertada manda
         for d in ("l", "o", "n", "s"):
             if d in held:

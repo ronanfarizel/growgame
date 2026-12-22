@@ -31,7 +31,7 @@ def test_horas_ate_pronta_bate_com_o_crescimento():
 def test_de_dia_mostra_quando_fica_pronta():
     w = _mundo_com_planta()
     w.clock.day, w.clock.minutes = 3, 10 * 60
-    assert " · pronta ~20h" == guia.quando(w)
+    assert guia.quando(w) == " · pronta depois de dormir"
 
 
 def test_de_noite_vira_durma_pra_colher():
@@ -43,7 +43,7 @@ def test_de_noite_vira_durma_pra_colher():
         pl.tick_hour()
     pl.water = 1.0                                      # mudou de fase com sede: regar vem antes (certo)
     obj = guia.atual(w)
-    assert obj.id == "durma_colher" and obj.alvo == "cama" and "madrugada" in obj.texto
+    assert obj.id == "durma_colher" and obj.alvo == "cama" and "durma" in obj.texto
     w.clock.minutes = 15 * 60                                  # de tarde não dá pra dormir: só a previsão
     assert guia.atual(w).id != "durma_colher"
 

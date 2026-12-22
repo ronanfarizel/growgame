@@ -24,7 +24,7 @@ DIRS = ["s", "n", "l", "o"]          # ordem das colunas da folha player.png
 FRAMES = 4
 ACTION_SIZE = (96, 96)          # quadros de ação do Ronnie (o objeto na mão sobra para o lado)
 # ação -> quadros mínimos; usa até ACTION_MAX_FRAMES se houver (_0.._3, docs/BRIEFING_ACOES_4Q.md)
-ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1, "tirar_moletom": 4}
+ACTIONS = {"regar": 2, "adubar": 2, "plantar": 2, "colher": 2, "dichavar": 2, "comemora": 1, "ansioso": 1, "tirar_moletom": 4, "encher": 4}
 ACTION_MAX_FRAMES = 4
 SMOKE_FRAMES = 4                # fumar: acende, traga, solta a fumaça, relaxa
 PLANT_PHASES = ["semente", "muda", "vegetativo", "floracao", "pronta", "morta"]
@@ -190,6 +190,11 @@ class Sprites:
                 frames.append(_load_png(path, ACTION_SIZE))
             if len(frames) >= n and all(f is not None for f in frames):
                 self.actions[name] = frames
+        if "plantar" in self.actions:                    # mexendo na bancada (louça, café): inclinado, balançando de leve
+            um = self.actions["plantar"][0]
+            dois = pygame.Surface(um.get_size(), pygame.SRCALPHA)
+            dois.blit(um, (1, 0))
+            self.actions["mexer"] = [um, dois] * 3
         # fumando: 4 quadros desenhados (96x96); sem eles, as 2 poses antigas geradas por código
         base = self.player_idle["s"][0]
         drawn = [_load_png(PNG / "player" / f"fumar_{i}.png", ACTION_SIZE) for i in range(SMOKE_FRAMES)]

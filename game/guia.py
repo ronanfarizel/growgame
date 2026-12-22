@@ -99,15 +99,18 @@ def opcional(world) -> Objetivo | None:
         if m.tipo == "banco":
             return Objetivo("op_banco", m.convite, "pc", app="banco", itens=("chorar",))
         return Objetivo(f"op_{m.id}", m.convite, "porta")
-    from game import gatos, quarto
+    from game import gatos, quarto, tarefas
     gato = gatos.convite(world)
     if gato:
         return Objetivo("op_gatos_acha", gato[0], ("piso", *gato[1]))
+    tarefa = tarefas.convite(world)
+    if tarefa and not quarto.na_mao(world):
+        return Objetivo("op_tarefa", *tarefa)
     arruma = quarto.convite(world)
     if arruma and (roteiro.etapa(world) == "crescer1" or quarto.na_mao(world)):       # a 1ª espera é da arrumação
         return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
     if momentos.vista(world) and not momentos.olhou_hoje(world) and not roteiro.pode_inspecionar(world, "janela"):
-        return Objetivo("op_janela", "olhe a janela (Q)", "janela")
+        return Objetivo("op_janela", "Olhe a janela (Q)", "janela")
     if arruma:
         return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
     return None
@@ -412,36 +415,27 @@ def _melhorar(world) -> Objetivo | None:
 
 
 def previsao(world) -> tuple[int, int] | None:
-    """(vaso, hora absoluta) da próxima planta a ficar pronta; None se nenhuma está crescendo."""
-    import math
-    cres = [(i, p.plant.horas_ate_pronta() / LUZ_RAPIDA.get(p.lamp, 1)) for i, p in enumerate(world.pots)
+    """(vaso, noites de sono que faltam) da próxima planta a ficar pronta; None se nenhuma está crescendo."""
+    cres = [(i, max(1, p.plant.noites_faltam() - (1 if p.lamp in LUZ_RAPIDA else 0))) for i, p in enumerate(world.pots)
             if p.plant and p.plant.alive and not p.plant.harvestable]
-    if not cres:
-        return None
-    i, h = min(cres, key=lambda ih: ih[1])
-    return i, world.abs_hour + max(1, math.ceil(h))
+    return min(cres, key=lambda ih: ih[1]) if cres else None
 
 
 def quando(world) -> str:
-    """" · pronta ~21h" para juntar no texto de espera (vazio se não tem planta crescendo)."""
+    """" · pronta depois de dormir" para juntar no texto de espera (vazio se não tem planta crescendo)."""
     pv = previsao(world)
     if pv is None:
         return ""
-    dia = "" if pv[1] // 24 == world.clock.day else " de amanhã"
-    return f" · pronta ~{pv[1] % 24:02d}h{dia}"
+    return " · pronta depois de dormir" if pv[1] == 1 else f" · pronta em {pv[1]} noites"
 
 
 def _aviso_colheita(world) -> Objetivo | None:
-    """Já pode dormir e a planta fica pronta durante a noite: dormir vira o plano ("amanhã é dia de colheita")."""
+    """Já pode dormir e ela amanhece pronta: dormir vira o plano."""
     from game import roteiro
     pv = previsao(world)
-    if pv is None or any(p.plant and p.plant.harvestable for p in world.pots) or not roteiro.pode_dormir(world)[0]:
+    if pv is None or pv[1] > 1 or any(p.plant and p.plant.harvestable for p in world.pots) or not roteiro.pode_dormir(world)[0]:
         return None
-    acorda = (world.clock.day + (1 if world.clock.hour >= 12 else 0)) * 24 + WAKE_HOUR
-    if pv[1] > acorda:
-        return None
-    return Objetivo("durma_colher", f"A planta fica pronta de madrugada (~{pv[1] % 24:02d}h): durma pra colher cedo",
-                    "cama")
+    return Objetivo("durma_colher", "A planta tá quase: durma, e ela amanhece no ponto", "cama")
 
 
 def _esperar(world) -> Objetivo:
@@ -482,7 +476,7 @@ def _plantados(world) -> int:
 METAS = [
     (0, "tijolinho", "Pegar o tijolinho com o Antonio", lambda w: w.antonio["etapa"] == 3),
     (1, "plantar", "Plantar a primeira semente", lambda w: _plantados(w) > 0 or w.stats["colheitas"] > 0),
-    (2, "embalar", "Colher e embalar", lambda w: w.stats.get("embalou_g", 0) > 0),
+    (2, "colher", "Fazer a primeira colheita", lambda w: w.stats.get("colheitas", 0) > 0),
     (3, "dois_vasos", "Ter 2 vasos", lambda w: len(w.pots) >= 2),
     (4, "vendas", "Fazer 3 vendas para clientes", lambda w: w.stats["vendas"] >= 3),
     (5, "quitar", "Quitar o cartão", lambda w: w.divida["paga"]),
@@ -495,6 +489,8 @@ METAS = [
 def check_metas(world) -> list[str]:
     """Marca as metas cumpridas agora (em qualquer dia). Devolve os textos das que acabaram de ser cumpridas."""
     feitas = world.stats.setdefault("metas", [])
+    if "embalar" in feitas:                                  # save antigo: a meta do dia 2 mudou
+        feitas[feitas.index("embalar")] = "colher"
     novas = []
     for _dia, mid, texto, ok in METAS:
         if mid not in feitas and ok(world):

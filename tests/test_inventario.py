@@ -139,3 +139,17 @@ def test_teclas_r_e_f_no_quarto():
     g.draw()
     g.step(key(pygame.K_e), 1 / 60)
     assert gs.movendo is None and (w.pots[0].col, w.pots[0].row) != antes
+
+
+def test_solta_e_bud_embalada_e_zip_lock():
+    from game import embalar
+    w = World()
+    _flor(w, 10)
+    w.inv.ziplock = 6
+    assert "flor" in ui.barra(w) and "flor_zip" not in ui.barra(w)
+    embalar.pack_all(w)
+    ids = ui.barra(w)
+    assert ui.tool_count("flor", w) == 4 and ui.tool_count("flor_zip", w) == 6 and {"flor", "flor_zip"} <= set(ids)
+    assert ui.item_nome("flor", w).startswith("Bud solto: 4 g") and ui.item_nome("flor_zip", w).startswith("No zip lock: 6 g")
+    a, b = ui.tool_icon("flor"), ui.tool_icon("flor_zip")
+    assert a.get_size() == b.get_size() == (24, 24) and pygame.image.tobytes(a, "RGBA") != pygame.image.tobytes(b, "RGBA")

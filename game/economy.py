@@ -151,16 +151,19 @@ def shop_items(world, cat: str | None = None) -> list[dict]:
     return items if cat is None else [i for i in items if i["cat"] == cat]
 
 
+def noites(gen: str) -> str:
+    n = GENETICS[gen]["noites"]
+    return "1 noite" if n == 1 else f"{n} noites"
+
+
 def _agricultura(world) -> list[dict]:
     inv = world.inv
     items = []
     for gen, info in GENETICS.items():
         if info["preco_semente"] is None or info.get("site"):
             continue
-        from game.plant import Plant
-        hours = Plant(gen).cycle_hours()
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
-                      "desc": f"Pronta em ~{hours} h · {info['gramas']} g",
+                      "desc": f"Pronta em {noites(gen)} · {info['gramas']} g",
                       "preco": info["preco_semente"], "ok": True})
     if not inv.regador:
         coming = _pending(world, "regador")
@@ -197,7 +200,7 @@ def _genes(world) -> list[dict]:
         return []
     from game.plant import Plant
     return [{"id": f"semente:{g}", "rotulo": i["nome"], "cat": "genes", "preco": i["preco_semente"], "ok": True,
-             "desc": f"~{Plant(g).cycle_hours()} h · {i['gramas']} g · vende por {i['mult']:.1f}x".replace(".", ",")}
+             "desc": f"{noites(g)} · {i['gramas']} g · vende por {i['mult']:.1f}x".replace(".", ",")}
             for g, i in GENETICS.items() if i.get("site")]
 
 
@@ -228,7 +231,7 @@ def _grow(world) -> list[dict]:
             continue
         tem, falta = sum(p.lamp >= nivel for p in world.pots), lampadas_faltando(world, item_id)
         items.append({"id": item_id, "rotulo": LAMPS[nivel]["nome"],
-                      "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}" + (", 1,5x mais rápido" if nivel == 3 else "")
+                      "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}" + (", vale 2 noites em 1" if nivel == 3 else "")
                       if falta > 0 else "A caminho" if _pending(world, item_id) else
                       "Todo vaso já tem" if world.pots else "Precisa de um vaso",
                       "preco": LAMPS[nivel]["preco"], "ok": falta > 0})

@@ -66,7 +66,7 @@ COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na 
                     "prensado": "prensado na mão (tecla 4) e Q", "prensado_vazio": "saco do prensado: Q na escrivaninha"}
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
-FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
+FALA_TESOURA = "Amanhã ela tá no ponto. Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
 DICA_VENDA = ("Cliente x Atravessador",
               f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama ★2, mas você ainda não tem clientela. "
               f"O Atravessador Sinistro paga $ {gram_price(None, 2) * ATRAVESSADOR:.0f} e leva tudo hoje.")
@@ -83,6 +83,15 @@ def _tem_planta(w, gen: str | None = None) -> bool:
 
 def _pronta(w) -> bool:
     return any(p.plant and p.plant.harvestable for p in w.pots)
+
+
+def _quase(w) -> bool:
+    """Já é noite e ela está na reta final (ou a noite passou do limite): só falta dormir."""
+    from game.config import SLEEP_FROM, FIM_DO_DIA
+    h = w.clock.hour
+    tarde = h >= 22 or h <= FIM_DO_DIA
+    return _pronta(w) or any(p.plant and p.plant.alive and (tarde or h >= SLEEP_FROM and p.plant.trichomes() == "leitoso")
+                             for p in w.pots)
 
 
 def _vindo(w, item: str) -> bool:
@@ -134,7 +143,7 @@ ETAPAS = [
     ("atrav_intro", "Contato novo", "Fale com o Atravessador Sinistro no DarkChat", lambda w: has(w, "atrav")),
     ("plantar1", "Hora de plantar", "Encha o vaso de terra e plante a semente do prensado",
      lambda w: _tem_planta(w)),
-    ("crescer1", "Hora de plantar", "Cuide da planta até ela ficar pronta", _pronta),
+    ("crescer1", "Hora de plantar", "Cuide da planta: amanhã ela amanhece no ponto", _quase),
     ("tesoura1", "Sem tesoura não colhe", "Compre a tesoura de poda no cartão (Loja)",
      lambda w: _comprou(w, "tesoura")),
     ("dormir1", "Sem tesoura não colhe", "Vá dormir (cama)", lambda w: _dia(w) >= 2),
@@ -148,13 +157,13 @@ ETAPAS = [
      lambda w: all(has(w, f"insp_{k}") for k in INSPECAO)),
     ("plantar2", "De novo, agora com semente boa", "Plante a semente rápida", 
      lambda w: _tem_planta(w) or w.stats.get("colheitas", 0) >= 2),   # plantou outra semente: a história segue
-    ("crescer2", "De novo, agora com semente boa", "Cuide da planta até ela ficar pronta",
-     lambda w: _pronta(w) or w.stats.get("colheitas", 0) >= 2),
+    ("crescer2", "De novo, agora com semente boa", "Cuide da planta: amanhã ela amanhece no ponto",
+     lambda w: _quase(w) or w.stats.get("colheitas", 0) >= 2),
+    ("dormir2", "Amanhã é segunda", "Vá dormir (cama)", lambda w: _dia(w) >= 3),
+    ("demissao", "", "", lambda w: has(w, "demissao")),
     ("colher3", "Colheita da rápida", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
     ("embalar2", "Embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock",
      lambda w: w.inv.loose_grams() < 1 or w.inv.ziplock <= 0),
-    ("dormir2", "Amanhã é segunda", "Vá dormir (cama)", lambda w: _dia(w) >= 3),
-    ("demissao", "", "", lambda w: has(w, "demissao")),
     ("vaso2", "Agora o grow paga as contas", "Compre um 2º vaso pra aumentar a produção (Loja)",
      lambda w: len(w.pots) + w.inv.vasos + sum(1 for d in w.market.deliveries if d["item"] == "vaso") >= 2),
     ("livre", "", "", lambda w: False),
@@ -230,11 +239,12 @@ def _enter(world, eid: str) -> None:
     elif eid == "vender2":
         world.stats.setdefault("dicas", []).append(list(DICA_VENDA))
     elif eid == "dormir2":                             # a noite de domingo: respira antes da segunda
-        fala(world, "Tudo embaladinho. Olhando assim, até parece um negócio de verdade.")
+        fala(world, "Ela tá quase. Mais uma noite e amanhece no ponto.")
         fala(world, "Amanhã é segunda. O despertador toca às 4h50. Melhor dormir.")
     elif eid == "demissao":
         r["cenas"].append("demissao")
     elif eid == "vaso2":
+        fala(world, "Tudo embaladinho. Olhando assim, até parece um negócio de verdade.")
         world.events.append("App novo no PC: Vitrine. Anuncie o que embalou e o DarkChat começa a pedir.")
     elif eid == "livre":
         world.stats["roteiro_fim"] = world.clock.dia
@@ -246,6 +256,8 @@ def check(world) -> None:
     _tutorial(world)
     if r["etapa"] == "marta" and not has(world, "local"):      # save da ordem antiga (a Dona Marta vinha antes)
         _enter(world, "pc_vitin")
+    if r["etapa"] in ("colher3", "embalar2") and not has(world, "demissao"):     # save de quando se colhia no domingo
+        _enter(world, "dormir2" if _dia(world) < 3 else "demissao")
     for _ in range(len(ETAPAS)):
         eid = r["etapa"]
         if eid == "livre" or not _BY_ID[eid][3](world):
@@ -319,11 +331,17 @@ def dormir(world) -> str:
     if not ok:
         return why
     day = world.clock.day + (1 if world.clock.hour > FIM_DO_DIA else 0)
+    da_historia = etapa(world) in ("dormir1", "dormir2")      # nas noites da história ela sempre amanhece pronta
+    contam = [p for p in world.pots if p.plant and p.plant.alive
+              and (da_historia or not (p.plant.thirsty or world.no_escuro(p)))]
     world.dormindo = True                 # celular no silencioso: não chega pedido novo enquanto ele dorme
     try:
         skip_to(world, day * 24 + (8 if etapa(world) in ("dormir0", "dormir1") else 7))
     finally:
         world.dormindo = False
+    for p in contam:
+        if p.plant:
+            p.plant.noite(p.lamp)
     world.stats["dormiu"] = world.stats.get("dormiu", 0) + 1
     check(world)
     return "Dormiu. Bom dia!"
@@ -572,6 +590,11 @@ def missao(world):
         itens = {"cartao0": tuple(i for i in COMPRAS0 if not _comprou(world, i)), "tesoura1": ("tesoura",),
                  "comprar2": tuple(i for i in ("terra", "semente:rapida", "ziplock") if not _comprou(world, i))}[e]
         return O(e, sub, "pc", app="loja", itens=itens, titulo=titulo)
+    if e in ("dormir1", "dormir2"):                    # sede ou colheita antes de deitar
+        regra = guia._planta(world)
+        if regra is not None and regra.id in ("regar", "encher", "colher"):
+            regra.titulo = titulo
+            return regra
     if e.startswith("dormir"):
         return O(e, sub, "cama", titulo=titulo)
     if e == "inspecionar":
@@ -609,11 +632,7 @@ def missao(world):
                     return O("plantar", f"Plante a semente ({guia.tecla(world, 'semente:' + gen)}) e E no vaso",
                              ("vaso", i), itens=("semente:" + gen,), titulo=titulo)
         if e.startswith("crescer"):
-            aviso = guia._aviso_colheita(world)
-            if aviso is not None:
-                aviso.titulo = titulo
-                return aviso
-            return O(e, sub + guia.quando(world), espera=True, titulo=titulo)
+            return O(e, sub, espera=True, titulo=titulo)
         return O(e, sub, titulo=titulo)
     if e == "embalar2":
         return O(e, sub, "mesa", titulo=titulo)

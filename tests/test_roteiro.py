@@ -58,14 +58,17 @@ def regar(w):
 
 
 def crescer(w):
+    """Cuida dela até a noite: só o sono termina."""
     for _ in range(40 * 60):
-        if any(p.plant and p.plant.harvestable for p in w.pots):
+        assert not any(p.plant and p.plant.harvestable for p in w.pots)
+        roteiro.check(w)
+        if roteiro.etapa(w) in ("tesoura1", "dormir2"):
             return
         regar(w)
         roteiro.skip_minutes(w, 10)
         if w.pending_encounter:
             porta(w)
-    raise AssertionError("a planta não ficou pronta")
+    raise AssertionError("a planta não chegou perto do ponto")
 
 
 def dia0(w):
@@ -122,7 +125,7 @@ def dia1(w):
     roteiro.check(w)
     assert roteiro.etapa(w) == "tesoura1", roteiro.etapa(w)
     assert w.clock.day == 1 and w.clock.hour <= 22, w.clock.text()
-    assert w.use_tool("mao", pot).startswith("Precisa da tesoura")
+    assert "Durma" in w.use_tool("mao", pot)               # quase: só o sono termina
     assert "no cartão" in buy(w, "tesoura")
     roteiro.check(w)
     roteiro.dormir(w)
@@ -151,15 +154,9 @@ def dia2(w):
     w.use_tool("semente:rapida", pot)
     roteiro.check(w)
     crescer(w)
-    roteiro.check(w)
-    assert w.use_tool("mao", pot).startswith("Colheu 10 g")
-    roteiro.check(w)
-    assert roteiro.etapa(w) == "embalar2"
-    assert embalar.pack_all(w) == 10
-    assert w.inv.packed_grams() == 10 and w.inv.ziplock == 0
-    roteiro.check(w)
+    assert roteiro.etapa(w) == "dormir2" and w.clock.day == 2 and not pot.plant.harvestable
     roteiro.dormir(w)
-    assert w.clock.day == 3
+    assert w.clock.day == 3 and pot.plant.harvestable        # dormiu: amanheceu pronta
 
 
 def test_dias_0_a_3():
@@ -171,7 +168,13 @@ def test_dias_0_a_3():
     assert roteiro.cena_atual(w) == "demissao"
     antes = w.inv.money
     roteiro.cena_vista(w, "demissao")
-    assert w.clock.hour == 13 and roteiro.etapa(w) == "vaso2"
+    assert w.clock.hour == 13 and roteiro.etapa(w) == "colher3"
+    assert w.use_tool("mao", w.pots[0]).startswith("Colheu 10 g")
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "embalar2" and embalar.pack_all(w) == 10
+    assert w.inv.packed_grams() == 10 and w.inv.ziplock == 0
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "vaso2"
     from game.config import RESCISAO, POT_PRICE, TERRA_PRICE
     assert RESCISAO == POT_PRICE + TERRA_PRICE and w.inv.money == antes + RESCISAO   # a rescisão paga o 2º vaso com terra
     # o Vitin pede 5 g (o 1º pedido é roteirizado)
@@ -345,3 +348,44 @@ def test_meta_do_3o_vaso_no_lugar_da_hps():
     assert guia._melhorar(w).id == "mais_vaso"          # mesmo rico, primeiro o vaso
     w.stats["metas"] = ["lampada", "plantar"]
     assert guia.metas_feitas(w) == 1
+
+
+def _com_planta(gen: str, lampada: int = 1):
+    w = World()
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = 3, 8 * 60
+    w.add_pot()
+    pot = w.pots[0]
+    pot.soil, pot.soil_cycles, pot.lamp = "vegetal", 1, lampada
+    from game.plant import Plant
+    pot.plant = Plant(gen)
+    return w, pot
+
+
+def _ate_de_noite(w, pot):
+    while w.clock.hour != 21:
+        pot.plant.give_water()
+        roteiro.skip_minutes(w, 30)
+        w.pending_encounter = None
+    w.market.orders.clear()
+    pot.plant.water = 1.0
+
+
+@pytest.mark.parametrize("gen, lampada, noites", [("rapida", 1, 1), ("prensado", 1, 1), ("lenta", 1, 2), ("lenta", 3, 1)])
+def test_planta_so_fica_pronta_dormindo(gen, lampada, noites):
+    w, pot = _com_planta(gen, lampada)
+    for n in range(1, noites + 1):
+        _ate_de_noite(w, pot)
+        assert not pot.plant.harvestable                        # acordado ela não termina nunca
+        roteiro.dormir(w)
+        assert w.clock.hour == 7 and pot.plant.harvestable == (n == noites)
+    from game.config import LIGHT_TIER_CAP
+    assert pot.plant.harvest()[1] == LIGHT_TIER_CAP[lampada]
+
+
+def test_noite_com_sede_nao_conta():
+    w, pot = _com_planta("rapida")
+    _ate_de_noite(w, pot)
+    pot.plant.water = 0.0
+    roteiro.dormir(w)
+    assert not pot.plant.harvestable

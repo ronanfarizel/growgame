@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
+from game import casa, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -353,10 +353,18 @@ class GameScene(Scene):
             self.pensar([gatos.pegar(self.world, t)])
             return
         if quarto.rotulo(self.world, t):
+            if t == quarto.PIA and quarto.lava_louca(self.world):
+                tarefas.fazer(self.world, "louca")
+                self.na_bancada(t, "mexer", 2.2, lambda: self.pensar([tarefas.LOUCA_FALA]))
+                return
+            if t == quarto.FOGAREIRO and tarefas.pode_cafe(self.world):
+                falas = tarefas.tomar_cafe(self.world)
+                self.float_at("Café: hoje ele anda mais rápido", cx, cy, 62)
+                self.na_bancada(t, "mexer", 2.2, lambda: falas and self.pensar(falas))
+                return
             if t == quarto.PIA and quarto.pode_encher(self.world):
                 self.float_at(quarto.encher(self.world), cx, cy, 62)
-                self.play("regar", dur=1.0)
-                sons.play("rega")
+                self.na_bancada(t, "encher", 2.0)
                 self.tool, self.pick = "regador", None
                 return
             if t == quarto.DESPENSA:
@@ -516,8 +524,40 @@ class GameScene(Scene):
         return k if phase == "abrindo" else max(0, last - 1 - k)
 
     def busy(self) -> bool:
-        return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None \
+        return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None or self.bancada_t is not None \
             or self.chegada is not None
+
+    bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando]: indo até a pia ou o fogão
+    usando: tuple | None = None           # o tile da bancada em uso enquanto o gesto toca
+    NA_FRENTE = 0.95                      # onde ele encosta na bancada (x em tiles)
+
+    def na_bancada(self, tile, gesto: str, dur: float, fim=None) -> None:
+        """Dá os passos que faltam até a bancada, faz o gesto virado para ela e chama fim()."""
+        self.held.clear()
+        self.bancada_t = [tile, gesto, dur, fim, 0.0]
+
+    def _bancada_step(self, dt: float) -> None:
+        tile, gesto, dur, fim, t = self.bancada_t
+        if self.usando is None:
+            self.bancada_t[4] += dt
+            if not self.andar_para(self.NA_FRENTE, tile[1] + 0.5, PLAYER_SPEED, dt) and t < 0.9:     # vaso no caminho: faz dali mesmo
+                return
+            self.usando = tile
+            self.play(gesto, flip=True, dur=dur)
+            if tile == quarto.PIA:
+                sons.play("rega")
+            return
+        if self.action is not None:
+            self.action[1] += dt
+            if tile == quarto.FOGAREIRO and self._rnd.random() < dt * 6:                             # o vapor do café
+                x, y = self._foot(0.4, 1.5)
+                self.puffs.append([x + self._rnd.uniform(-4, 4), y - 46 * A, 0.0, 1.2, 2.0, self._rnd.uniform(-4, 4)])
+            if self.action[1] < self.action[2]:
+                return
+        self.action = self.usando = self.bancada_t = None
+        self.player.facing = "o"
+        if fim:
+            fim()
 
     def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
         """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
@@ -564,6 +604,8 @@ class GameScene(Scene):
     def _olhar_planta(self, pot) -> None:
         from game.inspecao import InspectScene
         w, depois = self.world, None
+        if tarefas.fazer(w, "foto"):
+            self.float_at("Foto enviada pro Antonio", self.player.x, self.player.y, 62)
         self.held.clear()
         if pot.plant.stage == "floracao":
             roteiro.flag(w, "lupa1")                       # o tutorial do dia 1 pede uma olhada na lupa
@@ -856,11 +898,14 @@ class GameScene(Scene):
             self.update_smoke(dt)
         elif self.walk_to is not None:
             self._walk_step(dt)
+        elif self.bancada_t is not None:
+            self._bancada_step(dt)
         elif self.action is not None:
             self.action[1] += dt
             if self.action[1] >= self.action[2]:
                 self.action = None
         else:
+            self.player.ritmo = tarefas.ritmo(self.world)
             self.player.update(dt, self.held, self.world.anda)
         self._update_puffs(dt)
         self.sync_world()
@@ -1022,8 +1067,11 @@ class GameScene(Scene):
             return
         obj = guia.atual(self.world)
         op = guia.opcional(self.world) if obj.espera or ui.TEXTO == 1 else None      # Texto grande: um por vez
+        espera = ""
+        if op and obj.espera:                                     # esperando: a missão da vez vem na frente
+            espera, obj, op = obj.texto, op, None
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
-                     self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else "")
+                     self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else espera, bool(espera))
         if not obj.espera or obj.alvo:
             na_mesa = obj.alvo in ("pc", "mesa") and DESK_POS in dict(self.lista_de_acoes())      # a lista de ações já mostra
             pt = None if self.busy() or na_mesa else self.guide_point(obj)
@@ -1220,7 +1268,7 @@ class GameScene(Scene):
             obj = w.object_at(*t) if t else None
             olha = "inspecionar" if self.para_olhar() or isinstance(obj, Pot) and obj.plant else "janela" if self.near_window() else ""
             ui.draw_opcoes(hud, [nome for _, nome in lista], [o for o, _ in lista].index(self.selected()), px // A, py // A - 54, olha)
-        elif t and t in self._anchors:
+        elif t and t in self._anchors and self.bancada_t is None:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
             if label:
@@ -1344,7 +1392,9 @@ class GameScene(Scene):
         if self.bancada is not None and nome in ("pia", "fogareiro"):
             if nome == "fogareiro":                                  # o tile de trás desenha a bancada inteira
                 cx, cy = self.camera.to_screen(0, quarto.PIA[1] + 1)          # canto da frente, encostado na parede
-                surf.blit(self.bancada, self.bancada.get_rect(bottomleft=(cx + self.BANCADA_DX, cy + self.BANCADA_DY)))
+                r = self.bancada.get_rect(bottomleft=(cx + self.BANCADA_DX, cy + self.BANCADA_DY))
+                surf.blit(self.bancada, r)
+                self._draw_pia(surf, r)
             x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
             self._anchors[tile] = (x, y - 31 * A)
             return
@@ -1354,6 +1404,23 @@ class GameScene(Scene):
         surf.blit(img, rect)
         self._anchors[tile] = (x, rect.top - 2 * A)
         self._draw_gato(surf, tile, (x, rect.top + (9 * A if nome == "geladeira" else 7 * A)))
+
+    def _draw_pia(self, surf, r) -> None:
+        """Em cima da bancada: a louça suja (dia 2) e a torneira aberta."""
+        if tarefas.ativa(self.world) == "louca" or (self.usando == quarto.PIA and self.action and self.action[0] == "mexer"):
+            for i, (dx, dy, w) in enumerate(((0, 0, 18), (1, -3, 16), (-1, -6, 14))):
+                prato = pygame.Rect(0, 0, w, 8)
+                prato.center = (r.x + 88 + dx, r.y + 82 + dy)
+                pygame.draw.ellipse(surf, pygame.Color("#5a5048"), prato.inflate(2, 2))
+                pygame.draw.ellipse(surf, pygame.Color("#e8e2d2" if i % 2 else "#c9d6dc"), prato)
+        if self.usando == quarto.PIA:
+            x, y = r.x + 66, r.y + 78
+            for k in range(6):                                    # o fio de água, com o brilho descendo
+                claro = int(self.t * 14 + k) % 3 == 0
+                surf.fill(pygame.Color("#e4f6ff" if claro else "#7cc4f0"), (x, y + 2 * k, 2, 2))
+            for k in range(3):
+                a = (self.t * 3 + k / 3) % 1
+                surf.fill(pygame.Color("#bfe6fb"), (x + round((k - 1) * 8 * a), y + 11 - round(6 * a * (1 - a) * 2), 2, 2))
 
     def _draw_gato(self, surf, tile, pe) -> None:
         """O gato escondido neste tile, com as patas em `pe`; de tempo em tempo ele se abaixa um pouco."""

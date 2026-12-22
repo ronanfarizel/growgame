@@ -47,7 +47,7 @@ class Momento:
     dia: int
     horas: tuple[int, int]        # começa nesta faixa (a segunda não entra)
     tipo: str
-    convite: str                  # no cartão do objetivo, depois de "Enquanto isso:"
+    convite: str                  # no cartão do objetivo
     aviso: str                    # a faixa no alto, quando começa
     quem: str = ""                # contato do DarkChat (tipo "chat")
     falas: Callable | tuple = ()  # o que ele escreve
@@ -77,6 +77,13 @@ MOMENTOS = [
                        Resposta("humor", "Tô de bom humor", "Apareceu. Acordei até de bom humor.",
                                 ("Tu? De bom humor? Vou tirar print.",)))),
     Momento("gato", 1, (18, 22), "porta", "tem um gato miando na porta", "Miau. Tem alguém na porta, mas é baixinho."),
+    Momento("acucar", 2, (14, 20), "porta", "a Dona Marta tá na porta", "Alguém bateu, e trouxe alguma coisa.",
+            se=lambda w: "cafe" in w.stats.get("tarefas", [])),
+    Momento("antonio_dom", 2, (15, 20), "chat", "o Antonio mandou mensagem (PC)", "Antonio te chamou no DarkChat.",
+            quem="antonio", falas=("E aí, piá. Como tá a plantinha?",), se=lambda w: any(p.plant for p in w.pots),
+            respostas=(Resposta("foto", "Vou mandar uma foto", "Peraí que eu tiro uma foto.", ("Capricha no ângulo.",)),
+                       Resposta("crescendo", "Tá crescendo", "Tá crescendo. Eu fico olhando e ela não anda.",
+                                ("É igual semáforo, piá. Olhou, demora.",)))),
     Momento("vitin_dom", 2, (18, 23), "chat", **VITIN,
             falas=("Domingo de noite. Já tô sofrendo por amanhã.",),
             respostas=(Resposta("anos", "Faltam 30 anos", "Calma, que faltam só uns 30 anos.",
@@ -139,7 +146,7 @@ def _dia(now: int) -> int:
 
 
 def tick(world, now: int) -> list[str]:
-    """Uma hora passou: fecha os de ontem e abre os que caem nesta hora (um de cada tipo por vez)."""
+    """Uma hora passou: fecha os de ontem e abre os que caem nesta hora (uma pessoa por vez na porta; no chat, uma conversa por contato)."""
     from game import contatos, roteiro
     st, dia, msgs = estado(world), _dia(now), []
     for m in MOMENTOS:
@@ -150,7 +157,7 @@ def tick(world, now: int) -> list[str]:
     for m in MOMENTOS:
         if m.dia != dia or m.id in st or not m.horas[0] <= now % 24 < m.horas[1] or not m.se(world):
             continue
-        if any(a.tipo == m.tipo for a in abertos(world)):
+        if any(a.tipo == m.tipo and (m.tipo != "chat" or a.quem == m.quem) for a in abertos(world)):
             continue
         st[m.id] = "aberto"
         if m.tipo == "chat":
@@ -246,7 +253,23 @@ def encontro(world, mid: str):
         return [say("npc", "É de fubá, menino! *Daquele* eu só faço no meu aniversário.", "brava"),
                 say("eu", "(Preciso descobrir quando é.)", "neutro")]
 
-    if mid == "gato":
+    def entrar(w):
+        st["acucar"] = "entrar"
+        return [say("eu", "(A planta. Ela vai ver a planta.)", "sem_graca"),
+                say("npc", "Não precisa, menino. Só vim adoçar o café. O *resto* eu nem vi.", "esperta")]
+
+    def xicara(w):
+        st["acucar"] = "xicara"
+        return [say("npc", "Porta entreaberta, café na mão... Tá escondendo visita?", "esperta"),
+                say("eu", "Só bagunça, Dona Marta.", "sem_graca"),
+                say("npc", "Sei. Bagunça *verdinha*.", "esperta")]
+
+    if mid == "acucar":
+        passos = [say("npc", "Ouvi a colher batendo na xícara. Trouxe açúcar, que o seu deve ter acabado.", "neutro"),
+                  say("eu", "(Como ela sabe?)", "desconfiado"),
+                  {"choices": [choice("Convidar pra entrar", entrar),
+                               choice("Passar uma xícara pela porta", xicara)]}]
+    elif mid == "gato":
         passos = [say("eu", "(Um gato gordo, me olhando como se eu devesse aluguel.)", "desconfiado"),
                   say("npc", "*Mingau*! Desculpa, Ronnie. Ele acha que o corredor inteiro é dele.", "neutro"),
                   say("eu", "Quantos gatos a senhora tem?", "neutro"),

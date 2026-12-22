@@ -62,9 +62,9 @@ def advice(p: Plant) -> str:
     if p.water < 0.4:
         return "Logo vai precisar de água."
     if p.trichomes() == "transparente":
-        return "Tricoma transparente: espere ficar âmbar."
+        return "Tricoma transparente: ainda falta."
     if p.trichomes() == "leitoso":
-        return "Tricoma leitoso: quase! Espere virar âmbar."
+        return "Tricoma leitoso: quase! Durma, e ela amanhece âmbar."
     if p.stage in ("semente", "muda"):
         return "Mantenha a terra úmida e espere crescer."
     return "Está tudo bem. Só esperar."

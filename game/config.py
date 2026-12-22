@@ -55,30 +55,30 @@ REACH = 1.6                   # distância máxima para interagir (em tiles)
 # gramas: o que a planta rende, sempre (luz, colheita e cuidado mexem só na cor; só praga sem cuidado tira grama).
 # mult: o preço por grama da genética sobre o preço da cor (TIER_PRICE).
 GENETICS = {
-    "prensado": {"nome": "Prensado", "veg_h": 3, "flor_h": 5, "gramas": 10,
+    "prensado": {"nome": "Prensado", "veg_h": 3, "flor_h": 5, "noites": 1, "gramas": 10,
                  "mult": 1.0, "preco_semente": None, "cor_bud": "b"},
-    "rapida": {"nome": "Rápida", "veg_h": 2, "flor_h": 4, "gramas": 10,
+    "rapida": {"nome": "Rápida", "veg_h": 2, "flor_h": 4, "noites": 1, "gramas": 10,
                "mult": 1.0, "preco_semente": 50, "cor_bud": "b"},
-    "lenta": {"nome": "Lenta", "veg_h": 6, "flor_h": 10, "gramas": 22,
+    "lenta": {"nome": "Lenta", "veg_h": 6, "flor_h": 10, "noites": 2, "gramas": 22,
               "mult": 1.3, "preco_semente": 90, "cor_bud": "v"},
     # Só no site das genéticas (site = True): as lendárias de verdade, a pedido do Ronan (21/12). Os números são do jogo.
     # arte: usa os desenhos dessa outra genética até ter os próprios.
-    "green_crack": {"nome": "Green Crack", "veg_h": 2, "flor_h": 5, "gramas": 12,
+    "green_crack": {"nome": "Green Crack", "veg_h": 2, "flor_h": 5, "noites": 1, "gramas": 12,
         "mult": 1.4, "preco_semente": 100, "cor_bud": "b", "site": True, "arte": "rapida"},
-    "green_poison": {"nome": "Green Poison", "veg_h": 3, "flor_h": 5, "gramas": 13,
+    "green_poison": {"nome": "Green Poison", "veg_h": 3, "flor_h": 5, "noites": 1, "gramas": 13,
         "mult": 1.5, "preco_semente": 120, "cor_bud": "b", "site": True, "arte": "rapida"},
-    "white_widow": {"nome": "White Widow", "veg_h": 4, "flor_h": 7, "gramas": 15,
+    "white_widow": {"nome": "White Widow", "veg_h": 4, "flor_h": 7, "noites": 2, "gramas": 26,
         "mult": 1.6, "preco_semente": 150, "cor_bud": "v", "site": True, "arte": "lenta"},
-    "og_kush": {"nome": "OG Kush", "veg_h": 4, "flor_h": 7, "gramas": 16,
+    "og_kush": {"nome": "OG Kush", "veg_h": 4, "flor_h": 7, "noites": 2, "gramas": 27,
         "mult": 1.7, "preco_semente": 170, "cor_bud": "b", "site": True, "arte": "lenta"},
-    "sour_diesel": {"nome": "Sour Diesel", "veg_h": 5, "flor_h": 8, "gramas": 18,
+    "sour_diesel": {"nome": "Sour Diesel", "veg_h": 5, "flor_h": 8, "noites": 2, "gramas": 30,
         "mult": 1.7, "preco_semente": 190, "cor_bud": "b", "site": True, "arte": "lenta"},
-    "purple_haze": {"nome": "Purple Haze", "veg_h": 5, "flor_h": 9, "gramas": 18,
+    "purple_haze": {"nome": "Purple Haze", "veg_h": 5, "flor_h": 9, "noites": 2, "gramas": 30,
         "mult": 1.9, "preco_semente": 220, "cor_bud": "v", "site": True, "arte": "lenta"},
-    "colombian_gold": {"nome": "Colombian Gold", "veg_h": 7, "flor_h": 13, "gramas": 28,
+    "colombian_gold": {"nome": "Colombian Gold", "veg_h": 7, "flor_h": 13, "noites": 2, "gramas": 38,
         "mult": 1.7, "preco_semente": 260, "cor_bud": "b", "site": True, "arte": "lenta"},
     # Única: só a Dona Marta dá, em troca do óleo (game/oleo.py). Não vende em lugar nenhum.
-    "santa_marta": {"nome": "Santa Marta", "veg_h": 4, "flor_h": 7, "gramas": 20,
+    "santa_marta": {"nome": "Santa Marta", "veg_h": 4, "flor_h": 7, "noites": 2, "gramas": 36,
         "mult": 2.2, "preco_semente": None, "cor_bud": "b", "unica": True, "arte": "lenta"},
 }
 SITE_GENES = [g for g, i in GENETICS.items() if i.get("site")]
@@ -176,9 +176,9 @@ VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE = (1, 3)
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta é movimento
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
-POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
-JANELA_TILES = POT_SLOTS + [(3, 1), (3, 2)]   # onde bate o sol da janela: o vaso só vai para um destes
-ESCURO_TILES = [(2, 3), (3, 3), (4, 2), (4, 3)]   # sem sol: só serve para vaso que já ganha uma lâmpada guardada
+POT_SLOTS = [(2, 1), (2, 2), (1, 2), (3, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
+JANELA_TILES = POT_SLOTS + [(3, 2), (2, 3), (3, 3)]  # cabem 4 juntos em (2-3, 2-3), com passagem em volta (Ronan, 22/12). (1, 1) fica livre: é por ali que se chega na geladeira e no armário
+ESCURO_TILES = [(4, 2), (4, 3)]   # sem sol: só serve para vaso que já ganha uma lâmpada guardada
 VASOS_APE_NOVO = 6            # no apê novo cabem mais vasos (game/casa.py)
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]

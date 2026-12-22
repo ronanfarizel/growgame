@@ -105,3 +105,8 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Cada apelido de comprador tem o rosto que combina** (`ROSTOS` em game/config.py). (22/12)
 - **O PC liga também pela cadeira**, e com várias coisas ao alcance aparece a lista de ações: a roda do mouse escolhe, o E faz. (Ronan, 22/12)
 - **Cozinha numa bancada só**, com pia embutida e fogareiro. (Ronan, 22/12)
+- **Planta só fica pronta dormindo:** acordado ela chega a quase; a noite de sono termina. Rápida e prensado 1 noite, Lenta 2; noite com sede ou no escuro não conta. Uma colheita por dia, de manhã. (Ronan, 22/12)
+- **No dia 2 ele planta, dorme e colhe no dia 3**, na volta da demissão. (22/12)
+- **Missão secundária sem "se quiser":** enquanto espera, ela vira o objetivo da vez. Domingo de tarde: louça, café, Dona Marta com o açúcar, foto pro Antonio (game/tarefas.py). (Ronan, 22/12)
+- **No inventário, flor solta é só o bud; embalada é o zip lock com o bud.** (Ronan, 22/12)
+- **4 vasos cabem juntos no sol**, e o canto da geladeira fica livre. (Ronan, 22/12)

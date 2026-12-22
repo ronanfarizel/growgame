@@ -10,6 +10,7 @@ import math
 
 SLOTS, PILHA = 9, 20
 LIVRES = SLOTS - 1
+FLORES = ("flor", "flor_zip")
 # onde cada item prefere cair (0 = slot 2); o que não está aqui prefere o último
 PREFERE = {"regador": 0, "terra": 1, "prensado": 2, "semente:prensado": 3, "semente:rapida": 4, "semente:lenta": 5,
            "tesoura": 6}
@@ -21,7 +22,8 @@ def itens(world) -> dict[str, float]:
     saco = world.stats.get("saco")
     d = {"regador": int(inv.regador), "terra": inv.terra + inv.super_solo, "prensado": inv.prensado,
          "tesoura": int(inv.tesoura), "saco": int(bool(saco)), "vaso": inv.vasos, "neem": inv.neem,
-         "flor": 0 if saco == "cheio" else round(inv.harvest_grams(), 1)}          # a 1ª colheita está dentro do saco
+         # solta é só o bud; embalada é o zip lock com o bud (a 1ª colheita está dentro do saco)
+         "flor": 0 if saco == "cheio" else round(inv.loose_grams(), 1), "flor_zip": round(inv.packed_grams(), 1)}
     d.update({f"semente:{g}": n for g, n in inv.seeds.items()})
     return {k: v for k, v in d.items() if v > 0}
 
@@ -41,6 +43,10 @@ def _guardar(world, item: str, n: float) -> None:
         del d[item]
 
 
+def _ultima_flor(s: list[str]) -> int | None:
+    return max((i for i, k in enumerate(s) if k in FLORES), default=None)
+
+
 def slots(world) -> list[str]:
     """Os 8 slots depois da mão ("" = vazio), acertados com o que ele carrega agora."""
     inv, tudo = world.inv, itens(world)
@@ -57,14 +63,15 @@ def slots(world) -> list[str]:
         else:
             s[i] = ""
     sobrou = []
-    for k in sorted(falta, key=lambda k: k == "flor"):              # a flor por último: é ela que transborda
+    for k in sorted(falta, key=lambda k: k in FLORES):              # a flor por último: é ela que transborda
         for _ in range(falta[k]):
             pref = PREFERE.get(k, LIVRES - 1)
             if "" in s:
                 s[pref if not s[pref] else s.index("")] = k
-            elif k != "flor" and "flor" in s:                       # ferramenta e semente têm vez sobre a flor
-                s[len(s) - 1 - s[::-1].index("flor")] = k
-                sobrou.append("flor")
+            elif k not in FLORES and _ultima_flor(s) is not None:   # ferramenta e semente têm vez sobre a flor
+                i = _ultima_flor(s)
+                sobrou.append(s[i])
+                s[i] = k
             else:
                 sobrou.append(k)
     for k in dict.fromkeys(sobrou):
@@ -116,7 +123,8 @@ def abrir_espaco(world, item: str) -> bool:
     if pegar(world, item):
         return True
     s = slots(world)
-    guardar_slot(world, len(s) - 1 - s[::-1].index("flor") if "flor" in s else LIVRES - 1)
+    i = _ultima_flor(s)
+    guardar_slot(world, LIVRES - 1 if i is None else i)
     return pegar(world, item)
 
 
@@ -124,7 +132,7 @@ def nome(item: str) -> str:
     from game.config import GENETICS
     if item.startswith("semente:"):
         return f"a semente {GENETICS[item.split(':', 1)[1]]['nome']}"
-    return {"flor": "a flor", "terra": "a terra", "vaso": "o vaso", "neem": "o neem", "saco": "o saco grande", "regador": "o regador",
+    return {"flor": "o bud", "flor_zip": "a flor embalada", "terra": "a terra", "vaso": "o vaso", "neem": "o neem", "saco": "o saco grande", "regador": "o regador",
             "tesoura": "a tesoura", "prensado": "o prensado"}.get(item, item)
 
 

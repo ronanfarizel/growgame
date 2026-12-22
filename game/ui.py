@@ -14,7 +14,7 @@ from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keyca
 TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta"), ("tesoura", "Tesoura")]
-TOOLS += [("saco", "Saco zip lock grande"), ("flor", "Flor"), ("vaso", "Vaso: escolha o lugar")]
+TOOLS += [("saco", "Saco zip lock grande"), ("flor", "Bud"), ("flor_zip", "Zip lock"), ("vaso", "Vaso: escolha o lugar")]
 TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in (*SITE_GENES, "santa_marta")]
 TECLAS = "123456789"                  # a tecla de cada slot
 UNICOS = {"mao", "regador", "tesoura", "saco"}      # sem número de quantidade
@@ -81,6 +81,32 @@ _tool_icons: dict[str, pygame.Surface] = {}
 SEED_PNG = {"rapida": "semente_verde", "lenta": "semente_roxa", "prensado": "semente_prensado"}
 
 
+def _bud_icon(no_zip: bool) -> pygame.Surface | None:
+    """24x24: o bud solto; embalado, o mesmo bud dentro do saquinho zip lock."""
+    from game.config import ASSETS
+    p = ASSETS / "png" / "embalar" / "bud.png"
+    if not p.exists():
+        return None
+    img = pygame.image.load(str(p)).convert_alpha()
+    img = img.subsurface(img.get_bounding_rect())
+    k = (13 if no_zip else 21) / max(img.get_size())
+    img = pygame.transform.smoothscale(img, (max(1, round(img.get_width() * k)), max(1, round(img.get_height() * k))))
+    for x in range(img.get_width()):                          # borda dura, de pixel
+        for y in range(img.get_height()):
+            c = img.get_at((x, y))
+            img.set_at((x, y), (*c[:3], 255) if c.a > 110 else (0, 0, 0, 0))
+    out = pygame.Surface((24, 24), pygame.SRCALPHA)
+    if no_zip:
+        r = pygame.Rect(3, 2, 18, 21)
+        pygame.draw.rect(out, (206, 226, 236, 120), r)
+    out.blit(img, img.get_rect(center=(12, 15 if no_zip else 12)))
+    if no_zip:
+        pygame.draw.rect(out, (232, 244, 250, 255), r, 1)
+        pygame.draw.rect(out, (74, 140, 200, 255), (3, 4, 18, 2))         # o fecho azul
+        pygame.draw.line(out, (255, 255, 255, 200), (6, 9), (6, 17))       # brilho do plástico
+    return out
+
+
 def tool_icon(tool: str) -> pygame.Surface:
     """Ícone 24x24 da barra: PNG de assets/png/hud se houver, senão gerado por código."""
     if tool not in _tool_icons:
@@ -93,8 +119,8 @@ def tool_icon(tool: str) -> pygame.Surface:
             bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
             png = SEED_PNG.get(gen, f"semente_{gen}")         # sem desenho próprio: cai no gerado por código
         img = hud_png(png) if png else None
-        if tool == "flor":
-            img = hud_png("pote")
+        if tool in ("flor", "flor_zip"):
+            img = _bud_icon(tool == "flor_zip")
         if img is None and tool == "regador_vazio":
             return tool_icon("regador")
         if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso"):       # reserva: o desenho da Loja
@@ -194,11 +220,11 @@ def item_icon(tid: str, world) -> pygame.Surface:
 
 def item_nome(tid: str, world) -> str:
     inv = world.inv
-    if tid == "flor":                                   # gramas de cada cor, com a estrela da cor
-        cores = sorted({h["stars"] for h in inv.harvest}, reverse=True)
-        partes = [f"{sum(h['grams'] for h in inv.harvest if h['stars'] == c):.0f} g {TIER_NAMES[c]}" for c in cores]
-        emb = inv.packed_grams()
-        return "Flor: " + "  ".join(partes) + (f" ({emb:.0f} em zip lock)" if emb else "")
+    if tid in ("flor", "flor_zip"):                     # gramas de cada cor, com a estrela da cor
+        lotes = [h for h in inv.harvest if bool(h.get("emb")) == (tid == "flor_zip")]
+        cores = sorted({h["stars"] for h in lotes}, reverse=True)
+        partes = [f"{sum(h['grams'] for h in lotes if h['stars'] == c):.0f} g {TIER_NAMES[c]}" for c in cores]
+        return ("Bud solto: " if tid == "flor" else "No zip lock: ") + "  ".join(partes)
     if tid == "regador":
         return f"Regador ({inv.agua} rega{'s' if inv.agua != 1 else ''})" if inv.agua else "Regador vazio: pia"
     if tid == "neem":
@@ -497,16 +523,17 @@ GUIA_W = 190
 
 
 def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0,
-              extra: str = "") -> None:
+              extra: str = "", apagado: bool = False) -> None:
     """Objetivo no canto de cima à direita, embaixo do dinheiro, sem moldura (Ronan, 21/12): o que fazer agora e a meta do dia.
-    flash > 0: o objetivo acabou de mudar (o texto pisca). extra: o opcional de agora (guia.opcional)."""
+    flash > 0: o objetivo acabou de mudar (o texto pisca). extra: a segunda linha (outra missão, ou a espera que
+    corre por trás, apagada)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
     lines = wrap_px(obj.texto, (gw - 20) // esc)[:4 if esc == 1 else 6]
     meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}" if meta[0] is not None else f"Próxima meta: {meta[1]}",
                          gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc
-    extra_lines = wrap_px(f"Se quiser: {extra}", (gw - 20) // esc)[:3] if extra else []
+    extra_lines = wrap_px(extra[0].upper() + extra[1:], (gw - 20) // esc)[:3] if extra else []
     h = 20 + lh * (len(lines) + len(extra_lines)) + (3 if extra_lines else 0) + 6 + 11 * len(meta_lines) + 6
     global FIM_DO_GUIA
     x, y = INTERNAL_W - 6 - gw, FIM_DOS_AVISOS + 4
@@ -524,7 +551,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
         yy += lh
     yy += 3 if extra_lines else 0
     for ln in extra_lines:
-        text(surf, ln, (dir_, yy), C("#a8e07a"), esc, anchor="topright")
+        text(surf, ln, (dir_, yy), SOFT if apagado else C("#a8e07a"), esc, anchor="topright")
         yy += lh
     yy += 4
     late = meta and meta[2]

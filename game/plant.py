@@ -6,6 +6,8 @@ Regras (decisões do Ronan, 18/12/2026):
   (as pragas ainda não entraram no jogo).
 - A terra alimenta a planta até a colheita, qualquer genética: não há nutriente para cuidar (Ronan, 21/12).
 - Descuido (sede) só deixa crescer mais devagar. Na demo (até o dia 7) ela não morre.
+- Ela só termina dormindo (Ronan, 22/12): acordado, cresce até quase o ponto e segura; a noite de sono fecha a conta.
+  Cada genética pede GENETICS[...]["noites"] noites; noite com sede ou no escuro não conta.
 - A cor vem da luz que mais iluminou a floração: janela verde, HPS azul, LED roxa. O varal sobe 1 cor depois.
 """
 from __future__ import annotations
@@ -39,6 +41,8 @@ SLOW_THIRSTY = 0.3                                  # com sede cresce mais devag
 EARLY_FROM = 0.4          # progresso da floração a partir do qual os tricomas ficam transparentes
 LEITOSO_FROM = 0.7        # e a partir daqui ficam leitosos: falta pouco
 
+SEGURA_EM = 0.95          # até onde a floração vai com ele acordado
+
 LOW = 0.15        # abaixo disso falta água
 SOAKED = 1.0      # acima disso está encharcado / queimando
 
@@ -53,6 +57,8 @@ class Plant:
     health_sum: float = 0.0
     health_n: int = 0
     flower_light: dict = field(default_factory=dict)   # horas na floração por fonte de luz (0 janela, 1 HPS, 2 LED)
+
+    noites: int = 0                                   # noites dormidas que contaram
 
     praga: str | None = None                          # game/pragas.py
     praga_h: int = 0
@@ -86,6 +92,23 @@ class Plant:
         left += sum(dur.get(st, FIXED_HOURS.get(st, 0)) for st in ordem[i + 1:])
         return max(0.0, left)
 
+    def noites_faltam(self) -> int:
+        """Quantas noites de sono até ela acordar pronta."""
+        return 0 if self.harvestable or not self.alive else max(1, self.gen["noites"] - self.noites)
+
+    def noite(self, source: int = 0) -> bool:
+        """O Ronnie dormiu e a noite contou (roteiro.dormir). True se ela amanheceu pronta."""
+        if not self.alive or self.harvestable:
+            return False
+        self.noites += 2 if source in LUZ_RAPIDA else 1           # a Quantum Bar vale por duas noites
+        if self.noites < self.gen["noites"]:
+            return False
+        if self.stage != "floracao" or not self.flower_light:      # plantada tarde: a flor abriu nesta noite
+            k = str(source)
+            self.flower_light[k] = self.flower_light.get(k, 0) + 1
+        self._set("pronta")
+        return True
+
     def water_rate(self) -> float:
         """Água gasta por hora, enquanto ela cresce."""
         return (1.0 - LOW + 0.01) / (self.cycle_hours() * REGA_DURA)
@@ -113,8 +136,13 @@ class Plant:
         h = self.stage_hours()
         return 1.0 if h <= 0 else min(1.0, self.hours_in_stage / h)
 
-    def tick_hour(self, source: int = 0, can_die: bool = False, escuro: bool = False) -> None:
-        """Avança uma hora de jogo. source = a luz de agora (0 janela, 1 HPS, 2 LED). can_die: depois da demo."""
+    def tick_hour(self, source: int = 0, can_die: bool = False, escuro: bool = False,
+                  segura: bool = False) -> None:
+        """Avança uma hora de jogo. segura: não passa de quase pronta (só o sono termina: noite())."""
+        self._hora(source, can_die, escuro, segura)
+
+    def _hora(self, source: int, can_die: bool, escuro: bool, segura: bool) -> None:
+        """Uma hora. source = a luz de agora (0 janela, 1 HPS, 2 LED). can_die: depois da demo."""
         if not self.alive:
             return
 
@@ -137,6 +165,10 @@ class Plant:
         rate = SLOW_THIRSTY if self.thirsty else SLOW_ESCURO if escuro else LUZ_RAPIDA.get(source, 1.0)
         if self.stage in ("pronta", "passou"):
             rate = 1.0                              # o ponto de colheita não acelera
+        fim = self.gen["flor_h"] * SEGURA_EM
+        if segura and self.stage == "floracao" and self.hours_in_stage + rate > fim:
+            self.hours_in_stage = max(self.hours_in_stage, fim)      # quase: espera ele dormir, sem gastar água
+            return
         self.hours_in_stage += rate
         if not self.harvestable:                    # bebe depois de crescer: a sede só atrasa a hora seguinte
             self.water = max(0.0, self.water - self.water_rate() * max(1.0, rate))

@@ -48,6 +48,10 @@ def test_toda_resposta_do_chat_funciona_e_cabe(m):
     for r in m.respostas:
         w = _livre()
         w.stats["momentos"] = {"caixa": "guardo"} if m.id == "caixa_fim" else {}
+        w.stats["tarefas"] = ["cafe"]
+        from game.plant import Plant
+        w.pots or w.add_pot()
+        w.pots[0].plant = Plant("rapida")
         _abre(w, m.id)
         op = next(o for o in contatos.options(w, m.quem) if o["key"].endswith(f":{r.key}"))
         assert op["label"] == r.texto and len(op["curto"]) <= 20          # o botão mostra só o resumo
@@ -75,11 +79,12 @@ def test_efeitos_pequenos_e_so_o_que_mudou_aparece():
     assert w.inv.money == antes + momentos.CAIXA_PAGA and w.market.heat == momentos.CAIXA_CALOR
 
 
-@pytest.mark.parametrize("mid", ["gato", "bolo"])
+@pytest.mark.parametrize("mid", ["gato", "bolo", "acucar"])
 def test_porta(mid):
     for i in range(2):
         w = _livre()
         w.stats["momentos"] = {"gato": "carinho", "caixa": "nao"} if mid == "bolo" else {}
+        w.stats["tarefas"] = ["cafe"]
         _abre(w, mid)
         assert guia.opcional(w).alvo == "porta" and momentos.abrir_porta(w)
         w.pending_encounter = None
@@ -216,7 +221,7 @@ def test_cartao_do_guia_com_opcional_cabe(escala, monkeypatch):
     monkeypatch.setattr(ui, "TEXTO", escala)
     gw = ui.GUIA_W if escala == 1 else 300
     for m in momentos.MOMENTOS:
-        linhas = ui.wrap_px(f"Se quiser: {m.convite}", (gw - 20) // escala)
+        linhas = ui.wrap_px(m.convite[0].upper() + m.convite[1:], (gw - 20) // escala)
         assert len(linhas) <= 3 and all(pixfont.width(ln) * escala <= gw - 16 for ln in linhas)
     surf = pygame.Surface((640, 360))
     ui.draw_guia(surf, guia.Objetivo("x", "Texto", espera=True), None, 0, 9, 0.0, 0.0, 0, momentos.MOMENTOS[4].convite)

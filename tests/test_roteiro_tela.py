@@ -78,7 +78,7 @@ class Jogo:
 
     def cresce(self):
         assert any(p.plant for p in self.w.pots), "nada plantado: a ação no vaso não pegou"
-        while not any(p.plant and p.plant.harvestable for p in self.w.pots):
+        while roteiro.etapa(self.w) not in ("tesoura1", "dormir2"):          # até a noite: só o sono termina
             for p in self.w.pots:
                 if p.plant and p.plant.thirsty:
                     from game import quarto
@@ -182,6 +182,13 @@ def test_dias_0_a_3_pela_tela():
     j.usa((pot.col, pot.row), "terra")
     j.usa((pot.col, pot.row), "semente:rapida")
     j.cresce()
+    j.ate(lambda: roteiro.etapa(w) == "dormir2")
+    j.quarto()
+    j.usa(BED_TILES[0])
+    # ---- dia 3: demissão, e a planta que amanheceu pronta
+    j.ate(lambda: roteiro.etapa(w) == "colher3", 300)
+    assert w.clock.day == 3 and w.clock.hour >= 13
+    j.quarto()
     j.usa((pot.col, pot.row), "mao")
     j.ate(lambda: roteiro.etapa(w) == "embalar2")
     j.quarto()
@@ -191,11 +198,7 @@ def test_dias_0_a_3_pela_tela():
         j.quadro([E])
         j.quadro()
     j.g.pop()
-    assert w.inv.packed_grams() == 10 and w.inv.money == 5
-    j.ate(lambda: roteiro.etapa(w) == "dormir2")
-    j.quarto()
-    j.usa(BED_TILES[0])
-    # ---- dia 3: demissão
+    from game.config import RESCISAO
+    assert w.inv.packed_grams() == 10 and w.inv.money == 5 + RESCISAO
     j.ate(lambda: roteiro.etapa(w) == "vaso2", 300)
-    assert w.clock.day == 3 and w.clock.hour >= 13
     j.g.screenshot("roteiro_dia3.png")

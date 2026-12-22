@@ -325,6 +325,15 @@ class Bot:
         if op is not None and op.id == "op_gatos_acha":
             self.r.extras.append((w.abs_hour, op.id))
             return self.arrumar(op.alvo[1:], op.texto)
+        if op is not None and op.id == "op_tarefa":
+            self.r.extras.append((w.abs_hour, op.id))
+            if op.alvo[0] == "piso":
+                return self.arrumar(op.alvo[1:], op.texto)
+            pot = w.pots[op.alvo[1]]                              # a foto da planta
+            self.near(pot.col, pot.row)
+            gs.speed_i, gs.pick, gs.mouse_tile, self.cool = 0, (pot.col, pot.row), None, 40
+            self.act_note(op.texto)
+            return self.press(pygame.K_q)
         if op is not None and op.id == "op_quarto" and self.arruma is not False:
             if self.arruma is None:
                 self.arruma = self.sorte.random() >= 0.15              # quem topa, arruma tudo

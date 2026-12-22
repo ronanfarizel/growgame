@@ -283,7 +283,7 @@ def build(world, kind: str) -> Encounter:
     if kind == "sindico":
         from game import sindico
         return sindico.encontro(world)
-    if kind in ("gato", "bolo"):
+    if kind in ("gato", "bolo", "acucar"):
         from game import momentos
         return momentos.encontro(world, kind)
     return door_buyer(world, rnd)

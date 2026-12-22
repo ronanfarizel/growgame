@@ -174,7 +174,7 @@ class World:
             return []
         com_luz = casa.morou(self) or self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada)
         resto = [(c, r) for r in range(1, ROOM_ROWS) for c in range(1, ROOM_COLS)
-                 if (c, r) not in JANELA_TILES and (c, r) != (1, 3)] if com_luz else []
+                 if (c, r) not in JANELA_TILES and (c, r) not in ((1, 1), (1, 3))] if com_luz else []
         if mudando:
             self.pots.remove(mudando)
         try:
@@ -194,7 +194,7 @@ class World:
 
     def no_escuro(self, pot: Pot) -> bool:
         """Sem lâmpada e sem sol: a planta cresce pela metade."""
-        return not pot.lamp and (self.janela_fechada or not (casa.morou(self) or (pot.col, pot.row) in JANELA_TILES))
+        return not pot.lamp and (self.janela_fechada or not (casa.morou(self) or (pot.col, pot.row) in (*JANELA_TILES, (1, 1))))      # (1, 1): save antigo
 
     def muda_vaso(self, pot: Pot, c: int, r: int) -> str:
         """Leva um vaso para outro canto (a planta e a estrutura vão junto)."""
@@ -287,7 +287,7 @@ class World:
         can_die = now // 24 >= PLANT_DEATH_FROM_DAY
         for p in self.pots:
             if p.plant:
-                p.plant.tick_hour(p.lamp, can_die, self.no_escuro(p))
+                p.plant.tick_hour(p.lamp, can_die, self.no_escuro(p), segura=self.para_as_5)
         self.events += pragas.tick(self, now)
         self.events += cure.tick(self)
         self.events += divida.tick(self, now)
@@ -361,7 +361,7 @@ class World:
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
             return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
-        if tool == "flor":
+        if tool in ("flor", "flor_zip"):
             return "Embale na escrivaninha ou venda no DarkChat."
         if tool == "saco":
             return "Saco grande: guarde pra colheita."
@@ -392,7 +392,7 @@ class World:
             if pl.trichomes() == "transparente":
                 return "Tricoma ainda transparente: espere ficar âmbar."
             if pl.trichomes() == "leitoso":
-                return "Tricoma leitoso: quase! Espere virar âmbar."
+                return "Tricoma leitoso: quase! Durma, e ela amanhece âmbar."
             return "Ainda não está pronta."
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."

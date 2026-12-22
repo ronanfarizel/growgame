@@ -86,3 +86,16 @@ def test_vasos_nunca_fecham_o_caminho():
             if t in w.lugares_do_vaso():
                 w.por_vaso(*t)
         assert len(w.pots) == len(POT_SLOTS), ordem        # sempre cabem os 4, em qualquer ordem
+
+
+def test_quatro_vasos_juntos_no_sol():
+    from itertools import permutations
+    junto = [(2, 2), (3, 2), (2, 3), (3, 3)]
+    for ordem in permutations(junto):
+        w = World()
+        w.pots.clear()
+        w.inv.vasos = 4
+        for t in ordem:
+            assert t in w.lugares_do_vaso(), (ordem, t)
+            w.por_vaso(*t)
+        assert not any(w.no_escuro(p) for p in w.pots)
