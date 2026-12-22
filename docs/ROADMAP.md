@@ -6,6 +6,15 @@ Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md)
 ## Agora (21/12, noite): o que falta da partida ao vivo do Ronan
 - [ ] O Ronan jogar a demo nova e dizer o que ainda incomoda
 
+## Feito em 22/12 (3ª partida ao vivo do Ronan)
+
+- [x] Planta só fica pronta depois de dormir; colheita sempre de manhã.
+- [x] Domingo de tarde (dia 2) com missões: louça, café, Dona Marta, foto para o Antonio (`game/tarefas.py`).
+- [x] Missão secundária sem "se quiser", e na frente enquanto se espera.
+- [x] Gesto próprio para encher o regador; bancada nova na cozinha; PC pela cadeira; roda do mouse escolhe a ação.
+- [x] Inventário: bud solto e zip lock com bud. 4 vasos juntos no sol.
+- [ ] Encurtar a demo: o robô estima 39 min seguindo o guia e 54 min distraído (meta: ~30).
+
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:
 - [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo, com uma pessoa jogando. (O bot já termina pelo código.)
