@@ -58,6 +58,27 @@ A arte parada ganha movimento sozinha:
 - Luz vem de cima (a lâmpada): borda de cima mais clara.
 - Isometria: linhas "deitadas" andam 2 px para o lado e 1 para cima.
 
+## Antes de pedir ao Gemini
+O Gemini tem limite de uso apertado, então cada imagem refeita sai caro. Pedido só sai com a referência pronta (Ronan, 22/12).
+
+1. **Gere a ficha:** `.venv\Scripts\python tools\ficha_gemini.py <pasta>`. Sai da arte do jogo: `ficha_ronnie.png` (o rosto),
+   `ficha_objetos.png` (HPS, LED, Quantum Bar, vaso, planta e bud) e `ficha_quartos.png` (o apê e o quartinho).
+2. **Anexe a ficha do que aparece na cena.** O Ronnie aparece: `ficha_ronnie`. Tem lâmpada, vaso, planta ou bud: `ficha_objetos`.
+   Se passa em casa: só o quarto certo, recortado de `ficha_quartos`. Objeto que não está na ficha: recorte do jogo, ampliado.
+   Descrever por escrito não substitui a imagem.
+3. **Diga para que serve cada anexo** ("a imagem 2 é só para o rosto"). Senão ele copia o cenário da referência errada.
+4. **Confira o pedido antes de enviar:** o lugar é o daquele dia da história? A roupa também? O objeto é o do jogo? O Ronnie tem uns
+   30 anos, pele lisa, barba curta e aparada? O quinto de baixo está livre para a legenda?
+5. **Confira a imagem antes de aprovar,** ampliada, quadro a quadro, ao lado da ficha: rosto e idade, objeto, planta, lugar.
+6. **Errou, corrija numa mensagem só,** com tudo o que mudar de uma vez e a prancha anterior como modelo do resto.
+
+| O que já saiu errado | Por quê |
+|---|---|
+| HPS virou luminária redonda de cozinha | descrita por escrito, sem a lâmpada do jogo |
+| Bud virou margarida | "flor verde", sem foto do bud |
+| Colheita do dia 2 no quartinho do dia 9 | a referência do rosto era de uma cena na borracharia |
+| Ronnie envelheceu uns 15 anos | nenhuma referência de rosto, só "barba castanha" |
+
 ## Fluxo
 0. Nomes e tamanhos oficiais: `game/artspec.py`. Confira qualquer entrega com
    `.venv\Scripts\python tools\checar_arte.py <pasta> --folha screens\folha_arte.png` (0 erros = pode entrar).

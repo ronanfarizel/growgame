@@ -22,6 +22,8 @@ sozinho.
    Os briefings antigos, já entregues, estão no histórico do git (`git log --diff-filter=D -- docs/`).
 3. Confira o que já existe antes de dizer que falta: `git log --oneline -15`, `docs/ROADMAP.md` e a pasta
    `assets/png/`. Nunca peça de novo uma arte que já está no jogo.
+0. Siga `ARTE.md`, "Antes de pedir ao Gemini": gere a ficha com `tools/ficha_gemini.py` e anexe a parte que a cena usa. O limite do
+   Gemini é curto: pedido sem referência não sai.
 4. Veja a arte aprovada que vai de referência (abra os PNGs com Read) para descrever cores, roupa e escala certas.
    O Ronnie hoje: regata preta, calça e tênis pretos, cabelo curto castanho, barba cheia. Não confie de memória.
 
