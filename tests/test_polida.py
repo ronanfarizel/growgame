@@ -17,7 +17,8 @@ def test_aviso_comprido_nao_cobre_o_objetivo():
     msg = "O Antonio saiu com 2 pedidos numa viagem só (25 g): Playboy da 7 e Foguinho."
     r = ui.banner_rect(msg)
     assert not r.colliderect(ui.GUIA_RECT) and r.left >= 0
-    assert " ".join(ui.linhas_do_aviso(msg)) == msg
+    assert " ".join(ui.linhas_do_aviso(msg)) == msg and len(ui.linhas_do_aviso(msg)) == 2
+    assert r.top + 5 + 12 + 11 <= 74                                  # e acaba antes da lista de ações
 
 
 def test_texto_que_sobe_respeita_o_objetivo(monkeypatch):

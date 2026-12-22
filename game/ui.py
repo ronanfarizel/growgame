@@ -452,7 +452,7 @@ def banner_rect(msg: str) -> pygame.Rect | None:
         return None
     linhas = linhas_do_aviso(msg)
     r = pygame.Rect(0, 0, max(map(largura_negrito, linhas)) + 24, 10 + 12 * len(linhas))
-    r.midtop = (INTERNAL_W // 2, 56)
+    r.midtop = (INTERNAL_W // 2, 56 - 11 * (len(linhas) - 1))        # duas linhas crescem para cima, longe da lista de ações
     if r.colliderect(GUIA_RECT):
         r.right = max(r.w + 4, GUIA_RECT.left - 4)
     return r
