@@ -146,3 +146,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Os gatos voltam no colo:** achou os três, o Ronnie atravessa o corredor com um no colo, um na cabeça e um nas costas. O Fiapo pula no meio e tem que ser pego de novo. É o boneco do jogo com os gatos por cima (`game/colo.py`), nunca outro personagem. (Ronan, 22/12)
 - **O corredor é livre:** qualquer hora, com ou sem óleo (última opção na porta). Com o óleo pronto a Dona Marta atende até de madrugada; sem ele, responde lá de dentro. (Ronan, 22/12)
 - **O primeiro óleo é uma cena de química,** com óculos de natação e luva de louça (`cenas_vivas`, "oleo"). (Ronan, 22/12)
+- **Olhar a janela não é missão:** já tem conteúdo de sobra. Q na janela continua valendo, só quando ele quiser. (Ronan, 22/12)

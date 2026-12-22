@@ -217,7 +217,7 @@ def test_fazer_oleo_na_escrivaninha_pela_tela():
     gs.pick, gs.mouse_tile = "oleo", None
     g.draw()
     gs.act()
-    for _ in range(400):
+    for _ in range(1300):
         g.step([], 1 / 60)
     assert w.inv.oleo == 1 and g.scenes[-1] is gs
 

@@ -1,5 +1,5 @@
 """As cenas curtas e animadas dos momentos-chave (ideia do Ronan, 22/12): a primeira colheita, a saída do atacadão, o cartão
-quitado e a primeira HPS acesa. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
+quitado, a primeira HPS acesa e o primeiro óleo da Dona Marta. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
 
 As poses são do Gemini (cenas/<cena>_<0..3>.png, 640x360, a mesma câmera nos quatro quadros); o movimento é desenhado aqui em função
 do tempo, sem estado: `quadro(cena, i, t)` sai sempre igual (tools/ver_vivas.py). Cada cena roda uma vez por jogo.
@@ -19,7 +19,7 @@ from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, W, _barras, _entre, _grito
 from game.historia import legenda
 from game.scenes import Scene
 
-SOL, LARANJA = (255, 226, 160), (255, 150, 50)
+SOL, LARANJA, VERDE = (255, 226, 160), (255, 150, 50), (120, 220, 90)
 
 # cena -> [(desenho, segundos, fala, sons [(quando, nome)])]
 CENAS = {
@@ -55,9 +55,18 @@ CENAS = {
         ("sol", 4.2, "É o *sol*. Dentro do meu quarto.", [(0.2, "brilho")]),
         ("conta", 3.4, "A conta de luz eu vejo depois.", []),
     ],
+    "oleo": [                                              # o Ronnie químico (ideia do Ronan, 22/12)
+        ("oculos", 3.8, "Reprovei em química. *Duas vezes*. Mas nunca tive uma cliente de *setenta anos* contando comigo.",
+         [(0.2, "tensao"), (1.3, "brilho")]),
+        ("gota", 4.6, "Uma gota a mais e o prédio vira *notícia*.", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao"), (3.6, "bip")]),
+        ("puf", 1.5, "", [(0.0, "impacto")]),
+        ("fuligem", 3.4, "...Acho que era pra fazer isso.", []),
+        ("pronto", 4.6, "*PERFEITO*. Segura essa coluna, Dona Marta!", [(0.0, "chama"), (0.4, "brilho")]),
+    ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.40), "luz": (0.67, 0.34), "luzape": (0.665, 0.30)}
+FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.40), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66)}
+OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
 
 # ---------------------------------------------------------------- a fila
@@ -85,12 +94,13 @@ def _foto(tela, cena: str, n: int, zoom: float = 1.0, foco=(0.5, 0.45), treme=(0
         camera(tela, img, zoom, foco, treme)
 
 
-def _ponto(cena: str, zoom: float, foco) -> tuple[float, float]:
-    """Onde o FOCO da cena cai na tela com esta câmera (a mesma conta de chama.camera)."""
+def _ponto(cena: str, zoom: float, foco, alvo=None) -> tuple[float, float]:
+    """Onde o FOCO da cena (ou outro alvo) cai na tela com esta câmera (a mesma conta de chama.camera)."""
+    alvo = alvo or FOCO[cena]
     w, h = W / zoom, H / zoom
     x = max(0.0, min(W - w, foco[0] * W - w / 2))
     y = max(0.0, min(H - h, foco[1] * H - h / 2))
-    return (FOCO[cena][0] * W - x) * zoom, (FOCO[cena][1] * H - y) * zoom
+    return (alvo[0] * W - x) * zoom, (alvo[1] * H - y) * zoom
 
 
 def _colheita(tela, nome: str, t: float, d: float) -> None:
@@ -206,7 +216,66 @@ def _luz(tela, nome: str, t: float, d: float, cena: str = "luz") -> None:
         faiscas(tela, t, 24, 43, vel=70)
 
 
-DESENHOS = {"colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
+def _fumaca(tela, c, t: float, forca: float) -> None:
+    """Bolas de fumaça verde subindo do pote, em dois tons."""
+    for i in range(14):
+        k = (t * 0.45 + i / 14) % 1.0
+        x = c[0] + math.sin(i * 2.4 + t * 1.3) * (14 + 70 * k)
+        r = int((8 + 26 * k) * forca)
+        if r > 2:
+            s = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+            a = int(110 * (1 - k) * forca)
+            pygame.draw.circle(s, (70, 130, 62, a), (r, r), r)
+            pygame.draw.circle(s, (140, 206, 110, a), (r - r // 5, r - r // 5), r * 2 // 3)
+            tela.blit(s, (x - r, c[1] - 170 * k - r))
+
+
+def _oleo(tela, nome: str, t: float, d: float) -> None:
+    k = _suave(_entre(t, 0, d))
+    f = FOCO["oleo"]
+    if nome == "oculos":
+        z = 1.06 + 0.16 * k
+        _foto(tela, "oleo", 0, z, OCULOS)
+        escurece(tela, 0.92, (206, 226, 214))
+        linhas(tela, (W * OCULOS[0], H * 0.4), t, 26, 250, (190, 240, 200), 51)
+        luz = max(0.0, 1 - abs(t - 1.5) / 0.6)                 # o reflexo que passa na lente
+        if luz:
+            c = _ponto("oleo", z, OCULOS, OCULOS)
+            estrela(tela, c[0], c[1], 34 * luz)
+            brilho(tela, c, 90 * luz, (210, 255, 230), 0.5)
+    elif nome == "gota":
+        z = 1.10 + 0.34 * k
+        cai = _entre(t, 3.3, 3.7)
+        _foto(tela, "oleo", 1, z, f, tremor(t, 1.6 * _entre(t, 0.6, 3.2) * (1 - cai)))
+        c = _ponto("oleo", z, f)
+        linhas(tela, c, t, 30, 210, (190, 240, 200), 53)
+        if cai < 1:
+            escurece(tela, 1 - 0.18 * _entre(t, 0, 3.2))
+        clarao(tela, 0.8 * _entre(t, 4.2, d), VERDE)
+    elif nome == "puf":
+        _foto(tela, "oleo", 2, 1.26 - 0.16 * _solta(_entre(t, 0, 0.4)), f, tremor(t, 7 * (1 - _entre(t, 0, 1.0))))
+        c = _ponto("oleo", 1.1, f)
+        linhas(tela, c, t, 50, 190, (200, 255, 180), 55)
+        _fumaca(tela, c, t + 2, 1.0)
+        _grito(tela, "PUF!", round(W * 0.78), 86, 5, t, (170, 240, 130))
+        clarao(tela, 1 - _entre(t, 0, 0.35), (226, 255, 210))
+    elif nome == "fuligem":                                    # parado no tempo: só a fumaça mexe
+        _foto(tela, "oleo", 2, 1.12 + 0.22 * k, OCULOS)
+        _fumaca(tela, _ponto("oleo", 1.12 + 0.22 * k, OCULOS), t + 4, 0.8)
+        poeira(tela, t)
+    else:
+        z = 1.20 - 0.14 * _solta(_entre(t, 0, 0.6)) + 0.05 * k
+        _foto(tela, "oleo", 3, z, FRASCO)
+        c, luz = _ponto("oleo", z, FRASCO, FRASCO), _solta(_entre(t, 0, 0.8))
+        raios(tela, c, t, 16, OURO, 0.26 * luz, 0.22)
+        brilho(tela, c, 130 * luz + 10 * math.sin(t * 4), OURO, 0.34)
+        estrela(tela, c[0] + 24, c[1] - 26, (16 + 5 * math.sin(t * 7)) * luz)
+        estrela(tela, c[0] - 26, c[1] + 16, (9 + 4 * math.sin(t * 6 + 2)) * luz)
+        faiscas(tela, t, int(40 * luz), 57, OURO, 90, c[0], 340)
+        clarao(tela, 0.7 * (1 - _entre(t, 0, 0.35)), OURO)
+
+
+DESENHOS = {"oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:

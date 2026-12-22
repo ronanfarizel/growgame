@@ -100,3 +100,24 @@ def test_demissao_passa_pela_saida_e_volta_pra_casa(arte, pula):
         assert isinstance(g.scenes[-1], HistoriaScene) and "Voltei pra casa" in g.scenes[-1].falas[0]
         g.step(tecla(pygame.K_ESCAPE), 1 / 30)
     assert roteiro.has(w, "demissao") and "demissao" not in w.roteiro["cenas"]
+
+
+def test_o_primeiro_oleo_e_a_cena_do_quimico_e_o_segundo_nao(arte):
+    from game.historia import TransicaoScene
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.stats["oleo"] = {"pediu": True, "vendidos": 0, "dia": -99}
+    for vez in (1, 2):
+        w.inv.frasco, w.inv.oleo = 1, 0
+        w.inv.harvest = [{"genetic": "rapida", "grams": 5.0, "stars": 2}]
+        c, r = w.planta.cadeira
+        gs.player.x, gs.player.y = c + 0.5, r + 0.5
+        gs.pick, gs.mouse_tile = "oleo", None
+        gs.act()
+        assert isinstance(g.scenes[-1], v.CenaViva if vez == 1 else TransicaoScene)
+        for _ in range(900):
+            if g.scenes[-1] is gs:
+                break
+            g.step([], 1 / 30)
+        assert g.scenes[-1] is gs and w.inv.oleo == 1 and w.inv.frasco == 0

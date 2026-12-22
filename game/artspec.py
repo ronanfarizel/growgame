@@ -96,7 +96,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
     (r"cenas/mudanca", (640, 360), "a calçada, na manhã do despejo (game/despejo.py)"),
     (r"cenas/delegacia_[0-3]", (640, 360), "a delegacia e a Lei Seis Pés (game/despejo.py)"),
-    (r"cenas/(?:colheita|saida|cartao|luz|luzape)_[0-3]", (640, 360), "cenas animadas dos momentos-chave (game/cenas_vivas.py)"),
+    (r"cenas/(?:colheita|saida|cartao|luz|luzape|oleo)_[0-3]", (640, 360), "cenas animadas dos momentos-chave (game/cenas_vivas.py)"),
     (r"cenas/chama_(?:(?:colchao|mao|olhos|punho|levanta|heroi)_[0-3]|semente_0)", (640, 360), "poses da cena da chama (game/chama.py)"),
     (r"cenas/corredor", (640, 360), "o corredor até a Dona Marta (game/corredor.py)"),
     (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),

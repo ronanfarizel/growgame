@@ -348,10 +348,6 @@ def olhar_janela(world) -> list[str] | None:
     return [fala]
 
 
-def olhou_hoje(world) -> bool:
-    return any(v.startswith(f"{world.clock.dia}-") for v in world.stats.get("vistas", []))
-
-
 # ---------------------------------------------------------------- o bairro marca a hora
 BAIRRO = {7: ("Um galo. No meio da cidade.", "O portão da escola abrindo."),
           12: ("Panela de pressão no vizinho.", "Alguém batendo bife."),

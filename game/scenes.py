@@ -427,7 +427,12 @@ class GameScene(Scene):
             return
         if self.selected() == "oleo":
             self.held.clear()
+            from game import cenas_vivas
             from game.historia import TransicaoScene
+            if "oleo" not in self.world.stats.get("vivas_vistas", []) and cenas_vivas.tem_arte("oleo"):      # a primeira é a cena do químico
+                self.world.stats.setdefault("vivas_vistas", []).append("oleo")
+                self.game.push(cenas_vivas.CenaViva(self.game, "oleo", lambda: self.say(oleo.fazer(self.world))))
+                return
             self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world))))
             return
         if self.selected() == "embalar":

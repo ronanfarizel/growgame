@@ -109,8 +109,6 @@ def opcional(world) -> Objetivo | None:
     arruma = quarto.convite(world)
     if arruma and (roteiro.etapa(world) == "crescer1" or quarto.na_mao(world)):       # a 1ª espera é da arrumação
         return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
-    if momentos.vista(world) and not momentos.olhou_hoje(world) and not roteiro.pode_inspecionar(world, "janela"):
-        return Objetivo("op_janela", "Olhe a janela (Q)", "janela")
     if arruma:
         return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
     return None
