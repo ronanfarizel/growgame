@@ -27,6 +27,7 @@ class Inventory:
     harvest: list = field(default_factory=list)     # lotes da gaveta (veja o topo do arquivo)
     prensado: int = START_PRENSADO
     ziplock: int = START_ZIPLOCK                    # saquinhos vazios (1 g em cada)
+    vasos: int = 0                                 # vasos na mão, esperando lugar no chão
     prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saco grande
     tesoura: bool = False
     varal: bool = False
@@ -189,12 +190,17 @@ def _genes(world) -> list[dict]:
 def _grow(world) -> list[dict]:
     inv = world.inv
     items = []
-    coming_pots = sum(1 for d in world.market.deliveries if d["item"] == "vaso")
+    coming_pots = inv.vasos + sum(1 for d in world.market.deliveries if d["item"] == "vaso")
     full = len(world.pots) + coming_pots >= len(POT_SLOTS)
+    # vaso sem terra não planta: a Loja só vende o vaso se sobrar para encher este e os que já estão sem terra
+    sem_terra = sum(not p.soil for p in world.pots) + coming_pots + 1 - inv.terra - inv.super_solo \
+        - sum(d["item"] in ("terra", "super_solo") for d in world.market.deliveries)
+    junto = POT_PRICE + max(0, sem_terra) * TERRA_PRICE
     first = len(world.pots) + coming_pots == 0
     items.append({"id": "vaso", "rotulo": "Vaso de barro" if first else f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
-                  "desc": "Canto cheio" if full else "Vem vazio: precisa de terra",
-                  "preco": FIRST_POT_PRICE if first else POT_PRICE, "ok": not full})
+                  "desc": "Canto cheio" if full else f"Falta grana pra terra: junte $ {junto}"
+                  if not first and POT_PRICE <= inv.money < junto else "Vem vazio: precisa de terra",
+                  "preco": FIRST_POT_PRICE if first else POT_PRICE, "ok": not full and (first or inv.money >= junto)})
     items.append({"id": "terra", "rotulo": "Terra vegetal", "desc": f"Enche 1 vaso: dura 1 colheita (tem {inv.terra})",
                   "preco": TERRA_PRICE, "ok": True})
     items.append({"id": "super_solo", "rotulo": "Super solo",
@@ -280,7 +286,7 @@ def receive(world, item_id: str) -> str:
     elif item_id == "frasco":
         inv.frasco += 1
     elif item_id == "vaso":
-        world.add_pot()
+        inv.vasos += 1
     elif item_id in LAMPADAS:
         world.instala_lampada(LAMPADAS[item_id])
         return f"Chegou e instalou: {LAMPS[LAMPADAS[item_id]]['nome']} em um vaso"

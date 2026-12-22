@@ -101,11 +101,14 @@ def dia0(w):
 
 def dia1(w):
     ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
-    assert len(w.pots) == 1 and w.inv.terra == 1
+    assert w.inv.vasos == 1 and w.inv.terra == 1
     assert contatos.get(w, "atravessador")["on"]
     manda(w, "atravessador")
     assert not w.stats.get("dicas")                       # ele mesmo já explicou na conversa: sem cartão repetindo
     assert roteiro.etapa(w) == "plantar1"
+    from game import guia
+    assert guia.atual(w).id == "por_vaso"                 # primeiro ele escolhe onde bate sol
+    w.por_vaso(2, 1)
     pot = w.pots[0]
     w.use_tool("terra", pot)
     w.use_tool("semente:prensado", pot)
@@ -217,6 +220,7 @@ def test_tutorial_so_na_hora_da_acao():
     dia0(w)
     ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
     manda(w, "atravessador")
+    w.por_vaso(2, 1)
     pot = w.pots[0]
     w.use_tool("terra", pot)
     w.stats["dicas"] = []
@@ -231,7 +235,7 @@ def test_tutorial_so_na_hora_da_acao():
         roteiro.check(w)
         ordem += [d[0] for d in w.stats["dicas"]]
         w.stats["dicas"] = []
-    assert ordem == ["Ela tá com sede", "Dá pra acelerar o tempo", "Olhe a flor de perto"]
+    assert ordem == ["Ela tá com sede", "Dá pra acelerar o tempo", "Que chiqueiro", "Olhe a flor de perto"]
 
 
 def test_tempo_acelera_so_na_espera_da_planta():
@@ -241,6 +245,7 @@ def test_tempo_acelera_so_na_espera_da_planta():
     ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
     assert roteiro.acelera(w) == 1                    # diálogos e chat: tempo normal
     manda(w, "atravessador")
+    w.por_vaso(2, 1)
     pot = w.pots[0]
     w.use_tool("terra", pot)
     w.use_tool("semente:prensado", pot)

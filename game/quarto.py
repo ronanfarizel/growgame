@@ -1,0 +1,117 @@
+"""A vida no quarto do Ronnie: a bagunça do chão, a lata de lixo, a geladeira e o fogareiro.
+
+Arrumar é opcional: aparece no cartão do objetivo enquanto a primeira planta cresce (Ronan, 21/12). E pega uma peça,
+E na lixeira joga fora, uma por vez. As peças saem da arte do chão (quarto_tapete.png), cada uma no seu retângulo.
+"""
+from __future__ import annotations
+
+LIXEIRA, GELADEIRA, FOGAREIRO = (1, 5), (0, 0), (0, 1)
+MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro"}
+
+# id: (tile, retângulos em quarto_tapete.png, "Pegar ...", o que ele diz ao pegar)
+PECAS = {
+    "latas": ((2, 5), ((197, 249, 15, 26), (172, 254, 24, 18)), "Pegar as latas", "Isso tá aí desde o mês passado."),
+    "pizza": ((5, 2), ((547, 234, 58, 44),), "Pegar a caixa de pizza", "Ainda tem uma borda. Não. Nem pensar."),
+    "roupa": ((5, 5), ((352, 309, 64, 38),), "Pegar a roupa velha", "Rasgou tudo. Opa, $ 5 no bolso!"),
+}
+BOLSO = 5                   # o que estava no bolso da calça
+
+GELADEIRA_FALAS = ["Meia cebola e uma garrafa d'água.", "Ela faz mais barulho do que gela.",
+                   "Vazia. Mas a luzinha acende."]
+FOGAREIRO_FALAS = ["Uma boca só. Macarrão ou café, nunca os dois.", "O gás tá no fim. Quando não tá?",
+                   "Um dia eu tenho um fogão de quatro bocas."]
+PRONTO = ["Olha só. Dá pra ver o chão.", "Quarto arrumado, cabeça no lugar. Agora é cuidar da planta."]
+
+
+def estado(world) -> dict:
+    return world.stats.setdefault("quarto", {"lixo": [], "mao": None})
+
+
+def no_chao(world) -> list[str]:
+    q = world.stats.get("quarto") or {"lixo": [], "mao": None}
+    return [p for p in PECAS if p not in q["lixo"] and p != q["mao"]]
+
+
+def na_mao(world) -> str | None:
+    return (world.stats.get("quarto") or {}).get("mao")
+
+
+def feito(world) -> int:
+    return len((world.stats.get("quarto") or {}).get("lixo", []))
+
+
+def arrumado(world) -> bool:
+    return feito(world) == len(PECAS)
+
+
+def liberado(world) -> bool:
+    """Depois que a 1ª semente foi plantada: antes disso a história não deixa espera nenhuma."""
+    from game import roteiro
+    e = roteiro.etapa(world)
+    return roteiro.livre(world) or (e in roteiro.IDS and roteiro.IDS.index(e) >= roteiro.IDS.index("crescer1"))
+
+
+def alvos(world) -> list[tuple[int, int]]:
+    """Os tiles que o E alcança por causa da arrumação: a lixeira com algo na mão, senão as peças do chão."""
+    if na_mao(world):
+        return [LIXEIRA]
+    return [PECAS[p][0] for p in no_chao(world)] if liberado(world) else []
+
+
+def peca_em(world, tile) -> str | None:
+    if na_mao(world) or not liberado(world):
+        return None
+    return next((p for p in no_chao(world) if PECAS[p][0] == tuple(tile)), None)
+
+
+def rotulo(world, tile) -> str:
+    """O que o E faz neste tile ("" = nada da arrumação nem dos móveis)."""
+    p = peca_em(world, tile)
+    if p:
+        return PECAS[p][2]
+    movel = MOVEIS.get(tuple(tile))
+    if movel == "lixeira":
+        return "Jogar no lixo" if na_mao(world) else ""
+    return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro"}.get(movel, "")
+
+
+def pegar(world, tile) -> str:
+    p = peca_em(world, tile)
+    if p is None:
+        return ""
+    estado(world)["mao"] = p
+    if p == "roupa":
+        world.inv.money += BOLSO
+    return PECAS[p][3]
+
+
+def jogar(world) -> str:
+    q = estado(world)
+    if not q["mao"]:
+        return ""
+    q["lixo"].append(q["mao"])
+    q["mao"] = None
+    if arrumado(world):
+        from game import roteiro
+        for f in PRONTO:
+            roteiro.fala(world, f)
+    return f"No lixo ({feito(world)} de {len(PECAS)})"
+
+
+def falas_do_movel(world, tile) -> list[str]:
+    falas = {"geladeira": GELADEIRA_FALAS, "fogareiro": FOGAREIRO_FALAS}[MOVEIS[tuple(tile)]]
+    return [falas[world.clock.dia % len(falas)]]
+
+
+def lixeira_cheia(world) -> int:
+    """0 vazia, 1 pela metade, 2 cheia: o quadro da arte."""
+    return 0 if feito(world) == 0 else 2 if arrumado(world) else 1
+
+
+def convite(world) -> tuple[str, tuple[int, int]] | None:
+    """O que o cartão do objetivo oferece enquanto se espera, e onde fica."""
+    if arrumado(world) or not liberado(world):
+        return None
+    if na_mao(world):
+        return "jogue na lixeira (E)", LIXEIRA
+    return f"arrume o quarto ({feito(world)}/{len(PECAS)}): pegue a bagunça (E)", PECAS[no_chao(world)[0]][0]

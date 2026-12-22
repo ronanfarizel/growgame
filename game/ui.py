@@ -16,13 +16,14 @@ TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", 
          ("semente:lenta", "Semente Lenta"), ("tesoura", "Tesoura")]
 BASE_SLOTS = len(TOOLS)               # sempre na barra; semente do site só ocupa slot enquanto você tem (barra())
 TOOLS += [("saco", "Saco zip lock grande")]     # único: veio com o tijolinho e vai embora na 1ª venda
+TOOLS += [("vaso", "Vaso: escolha o lugar")]    # chegou da Loja e ainda não foi para o chão
 TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in (*SITE_GENES, "santa_marta")]
 TECLAS = "1234567890-="               # a tecla de cada slot
 
 
 def do_site(world) -> list[str]:
     """As sementes do site (e a Santa Marta) que você tem, na ordem do site."""
-    return (["saco"] if world.stats.get("saco") else []) + [
+    return (["saco"] if world.stats.get("saco") else []) + (["vaso"] if world.inv.vasos > 0 else []) + [
         tid for tid, _ in TOOLS[BASE_SLOTS:] if world.inv.seeds.get(tid.split(":")[-1], 0) > 0]
 
 
@@ -80,8 +81,8 @@ def tool_icon(tool: str) -> pygame.Surface:
             bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
             png = SEED_PNG.get(gen, f"semente_{gen}")         # sem desenho próprio: cai no gerado por código
         img = hud_png(png) if png else None
-        if img is None and tool in ("tesoura", "saco"):       # reserva: o desenho da Loja
-            img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock"}[tool])
+        if img is None and tool in ("tesoura", "saco", "vaso"):       # reserva: o desenho da Loja
+            img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "vaso": "loja_vaso"}[tool])
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]
 
@@ -193,7 +194,7 @@ def tool_count(tid: str, world) -> int | None:
 
 def visible_tool_ids(world) -> list[str]:
     """Os itens da barra, na ordem de TOOLS: as ferramentas e o que você tem pelo menos 1."""
-    tem = {"tesoura": world.inv.tesoura, "saco": bool(world.stats.get("saco"))}
+    tem = {"tesoura": world.inv.tesoura, "saco": bool(world.stats.get("saco")), "vaso": world.inv.vasos > 0}
     return [tid for tid, _ in TOOLS if tid in ALWAYS or tem.get(tid) or (tool_count(tid, world) or 0) > 0]
 
 

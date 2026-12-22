@@ -136,6 +136,8 @@ def test_dias_0_a_3_pela_tela():
     j.manda(s, "atravessador")
     j.fecha_pc()
     j.ate(lambda: roteiro.etapa(w) == "plantar1")
+    assert w.inv.vasos == 1
+    j.usa(w.lugares_do_vaso()[0], "vaso")                 # escolhe onde bate sol
     pot = w.pots[0]
     j.usa((pot.col, pot.row), "terra")
     j.usa((pot.col, pot.row), "semente:prensado")

@@ -109,8 +109,14 @@ def opcional(world) -> Objetivo | None:
         if m.tipo == "banco":
             return Objetivo("op_banco", m.convite, "pc", app="banco", itens=("chorar",))
         return Objetivo(f"op_{m.id}", m.convite, "porta")
+    from game import quarto
+    arruma = quarto.convite(world)
+    if arruma and (roteiro.etapa(world) == "crescer1" or quarto.na_mao(world)):       # a 1ª espera é da arrumação
+        return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
     if momentos.vista(world) and not momentos.olhou_hoje(world) and not roteiro.pode_inspecionar(world, "janela"):
         return Objetivo("op_janela", "olhe a janela (Q)", "janela")
+    if arruma:
+        return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))
     return None
 
 
@@ -300,9 +306,17 @@ def _divida(world) -> Objetivo | None:
     return None
 
 
+def por_vaso(world) -> Objetivo:
+    """Tem vaso na mão: escolher o lugar dele no claro da janela."""
+    return Objetivo("por_vaso", f"Escolha onde o vaso pega sol: vaso na mão ({tecla(world, 'vaso')}) e E no claro",
+                    ("piso", *world.lugares_do_vaso()[0]))
+
+
 def _montar(world) -> Objetivo | None:
     """Vaso, terra e semente: deixar o canto do cultivo plantado."""
     inv, pots = world.inv, world.pots
+    if inv.vasos > 0 and world.lugares_do_vaso():
+        return por_vaso(world)
     if not pots:
         if _pending(world, "vaso"):
             return None                     # chega pelo correio: _esperar avisa a hora
@@ -396,7 +410,7 @@ def _melhorar(world) -> Objetivo | None:
                 and money >= LAMPS[nivel]["preco"] + RESERVA:
             return Objetivo("lampada", f"Dá pra pôr {LAMPS[nivel]['nome']} em mais um vaso: mais estrela (Loja, Grow)",
                             "pc", app="loja", itens=(item,))
-    if len(world.pots) + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
+    if len(world.pots) + world.inv.vasos + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
             and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE \
             and (len(world.pots) < 3 or world.lamp_level >= 1):      # com 3 vasos, junta pra HPS antes do 4º
         return Objetivo("mais_vaso", "Mais um vaso = mais colheita: compre vaso e terra na Loja", "pc", app="loja",

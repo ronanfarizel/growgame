@@ -17,7 +17,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 ## Dona Marta (vizinha)
 - É uma senhora de uns 70 anos que mora no fim do corredor. Fuma cigarro, tem cabelo grisalho de senhora e está sempre de camisola e tem **muitos gatos**, tantos que chega a ser engraçado. É uma boa senhora.
 - No dia 0, quando o Ronnie está esperando o Antonio, ela bate na porta (ele acha que já é o tijolinho): sente o "cheirinho herbal" todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
-- **Ela nunca vem pedir de novo, porque o Ronnie nunca contou que vende.** Quando tem flor, é ele que vai até a porta dela oferecer (a partir do dia 3).
+- **Ela nunca vem pedir de novo, porque o Ronnie nunca contou que vende.** Quando termina o óleo, é ele que bate na porta dela: "Lembra daquele dia que a senhora perguntou se eu tinha?" (a partir do dia 4). Flor ela não compra.
 - Pode virar **amiga ou inimiga**. Enquanto o Ronnie ajuda, ela vai se abrindo e contando mais da própria história. (O aprofundamento fica para depois da demo.)
 
 ## Antonio (motoboy)
@@ -40,14 +40,14 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 | Dia | O que acontece |
 |---|---|
 | **0 · Sexta** | Fim do expediente no atacadão, 3 horas de ônibus, o elevador. O Ronnie entra no quarto, joga a mochila na cama, procura algo na mesa e não tem nada: odeia fazer corre nessa cidade. No PC: Vitin, depois Antonio, que pede a localização antes de dizer que vem. Batem na porta e é a Dona Marta. Uma hora depois o Antonio traz o tijolinho ($ 70): "Agora sim! Sexta, finalmente relaxar." O Ronnie fuma na janela, vê as sementes, assiste aos vídeos de cultivo e decide plantar: vaso e terra **no cartão**. Dorme. |
-| **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Tutorial do cultivo em 5 cartões (fases, água, nutriente, luz e cor, tricomas). A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
-| **2 · Domingo** | Chega a tesoura. Primeira colheita (10 g verdes), vendida ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
-| **3 · Segunda** | Demitido do atacadão. Volta para casa às 13h: agora o grow paga as contas. Abre a Vitrine, o Vitin faz o primeiro pedido e a Dona Marta pode virar cliente. Missão: 2º vaso. |
+| **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Ele escolhe onde o vaso pega sol. As dicas do cultivo aparecem na hora da ação. Enquanto espera, pode arrumar o quarto. A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
+| **2 · Domingo** | Chega a tesoura. Vê o ponto na lupa, faz a primeira colheita (10 g verdes), ensaca no saco grande do tijolinho e vende ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
+| **3 · Segunda** | Despertador às 4h50, ônibus, atacadão: demitido. "Voltei pra casa no meio da tarde. Sem salário. Agora eu vou precisar cair firme nisso." Abre a Vitrine e o Vitin faz o primeiro pedido. Missão: 2º vaso. |
 | **4 · Terça** | Carta do banco por baixo da porta: a fatura fechou e sobe **10% por dia** até ser paga no app Banco. |
 | **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. |
 
 ## Depois da demo (ideias do Ronan, ainda não fazer)
-- **O óleo da Dona Marta** (feito em 21/12): depois da 1ª flor ela conta do óleo; com um frasco da
+- **O óleo da Dona Marta** (feito em 21/12): a ideia vem do Ronnie, a partir do dia 4; com um frasco da
   Loja e 5 g ele faz o óleo na escrivaninha. Ela paga $ 200 e dá uma semente de Santa Marta, genética única.
 - **Depois da demo o jogo é livre:** aumentar o patrimônio, com genéticas novas, encomendas e uma lâmpada por planta. A
   ideia antiga de "Compre um grow" com tenda foi trocada pelo Ronan em 21/12.

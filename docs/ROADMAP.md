@@ -3,21 +3,10 @@
 Antes de pegar uma tarefa, ponha seu nome nela (`[Ronan]`, `[<amigo>]`) no seu pull request.
 Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md).
 
-## Parou aqui (21/12, noite): partida do Ronan ao vivo
-Tudo abaixo de "Feito" está no código, mas a suíte completa não rodou depois da última mudança: começar por ela.
-
-Feito nesta leva: batida na porta com som; janela no centro, nítida e livre para olhar; TuboVídeos com distração e ideia; objetivo no canto de cima à direita; tesoura e saco zip lock grande na barra; lupa com plântula; régua do ponto e lupa obrigatória na 1ª colheita; água que baixa aos poucos e semente em terra seca; planta com sede também na inspeção; Q para inspecionar tudo; segurar T acelera a espera; menu de opções na escrivaninha; noite e manhã antes da demissão; Dona Marta só com o óleo pronto; prensado dá 2 ou 3 sementes.
-
-Falta:
-- [ ] Rodar a suíte e os bots. O bot distraído ficou preso em "Inspecione sua casa (3 de 3)", na cama com Q: descobrir por quê
-- [ ] Save automático ao dormir e ao sair, e "Salvar jogo" no menu de pausa (hoje só F5/F9)
-- [ ] Um save pronto no dia 4 para o Ronan
-- [ ] Luz da janela: ao colocar o vaso, o chão mostra os quadrados que pegam sol; fora deles, só com lâmpada
-- [ ] Arrumar o quarto numa espera: recolher latas, pizza e roupas e jogar na lixeira. No `quarto_tapete.png` elas já são peças separadas
-- [ ] Geladeira humilde, fogareiro de uma boca e lata de lixo no quarto (arte pedida ao Gemini, não chegou)
-- [ ] Arte que falta do Gemini: tesoura e saco grande 24x24 (usam os ícones da Loja), miniaturas dos vídeos
-- [ ] DECISOES, HISTORIA e SENSACAO com as mudanças desta leva
-- [ ] Gerar a demo nova
+## Agora (21/12, noite): o que falta da partida ao vivo do Ronan
+- [ ] Arte do Gemini: geladeira, fogareiro e lixeira (hoje desenhados por código em `procedural._movel`; basta pôr
+  `world/quarto_geladeira.png`, `quarto_fogareiro.png` e `quarto_lixeira_0..2.png`), saco grande 24x24, miniaturas dos vídeos
+- [ ] O Ronan jogar a demo nova e dizer o que ainda incomoda
 
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:
@@ -49,6 +38,13 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Dona Marta: aliança que abre conversas novas aos poucos.
 
 ## Feito
+- **Partida ao vivo do Ronan (21/12):** batida na porta com som; janela no centro, nítida e livre para olhar; TuboVídeos com
+  distração e ideia; objetivo no alto à direita; tesoura e saco grande na barra; plântula na lupa; ponto da planta obrigatório
+  na 1ª colheita; água que baixa aos poucos e semente em terra seca; Q inspeciona tudo; segurar T acelera a espera; opções na
+  escrivaninha; noite e manhã antes da demissão; Dona Marta só com o óleo pronto; prensado dá 2 ou 3 sementes.
+- **Save automático** ao acordar e ao sair, "Salvar jogo" no menu, `tools/gerar_save.py --dia N` (21/12).
+- **O jogador escolhe onde pôr o vaso**, no claro da janela; a Loja só vende vaso se sobrar para a terra (21/12).
+- **Arrumar o quarto** na espera do dia 1, com lixeira, geladeira e fogareiro (`game/quarto.py`, 21/12).
 - 21/12: revisão dos 7 dias (`game/momentos.py`, luz do quarto pela hora); óleo da Dona Marta; genéticas famosas com planta
   própria; cenas de história com mais quadros (`game/cenas_anim.py`, `tools/ver_cenas.py`).
 - 19/12: abertura nova: menu na janela com a cortina balançando (novo jogo, continuar, tela cheia, sair; Esc volta para

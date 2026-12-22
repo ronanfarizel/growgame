@@ -6,13 +6,13 @@ import random
 
 import pygame
 
-from game import embalar, guia, momentos, oleo, patrimonio, procedural, roteiro, sons, ui
+from game import embalar, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
 from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, OLEO_GRAMS, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
-                         WINDOW_PIECE, PLAYER_SPEED)
+                         WINDOW_PIECE, PLAYER_SPEED, TILE_W, TILE_H, ESCURO_TILES)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
 from game.player import Player
 from game.world import World, Pot
@@ -63,6 +63,9 @@ class GameScene(Scene):
         self.chair_seated = procedural.chair_seated(self.sprites.player_idle["n"][0])
         self.sit: list | None = None        # no PC: [fase ("sentando"|"no_pc"|"levantando"), segundos]
         self.fan_img = procedural.fan()
+        self.sujeira = procedural.sujeira()
+        self.moveis = {(n, q): procedural.movel(n, q) for n, q in
+                       (("geladeira", 0), ("fogareiro", 0), ("lixeira", 0), ("lixeira", 1), ("lixeira", 2))}
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
@@ -115,6 +118,7 @@ class GameScene(Scene):
         self.brilhos: list[list[float]] = []                  # [gx, gy, idade, força] brilho de fase nova
         self.world = world
         self.player = Player(world.player_pos)
+        self._unstick()                           # save de antes da geladeira: não acorda dentro de um móvel
         self.camera.follow(self.player.x, self.player.y)     # já começa enquadrado (cenas abrem antes do 1º passo)
 
     @property
@@ -160,6 +164,11 @@ class GameScene(Scene):
         """Tudo o que o E pode fazer daqui, na ordem da roda do mouse: "fumar" (prensado na mão) e os objetos
         ao alcance, do mais perto ao mais longe. Com o prensado, os vasos saem (ele não faz nada no vaso)."""
         p = self.player
+        if self.tool_id == "vaso":                             # escolhendo o lugar do vaso: só o chão no claro
+            d = {t: p.dist_to_tile(*t) for t in self.world.lugares_do_vaso()}
+            perto = sorted((t for t in d if d[t] <= REACH), key=d.get)
+            if perto:
+                return perto
         smoke = self.tool_id == "prensado" and self.world.inv.prensado > 0
         near = sorted((p.dist_to_tile(c, r), (c, r)) for c, r in self.world.interactables())
         tiles = [t for d, t in near if d <= REACH and not (smoke and isinstance(self.world.object_at(*t), Pot))]
@@ -168,7 +177,10 @@ class GameScene(Scene):
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
         if self.near_door() and momentos.na_porta(self.world) and not self.world.pending_encounter:
             marta = ["abrir_porta"] + marta
-        return (["fumar"] if smoke else []) + marta + pack + tiles
+        lixo = [t for t in quarto.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
+        moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO) if p.dist_to_tile(*t) <= REACH]
+        com_lixo = lixo if quarto.na_mao(self.world) else []       # com algo na mão, a lixeira vem primeiro
+        return com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if com_lixo else lixo) + moveis
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
@@ -264,6 +276,24 @@ class GameScene(Scene):
             return
         obj = self.world.object_at(*t)
         cx, cy = t[0] + 0.5, t[1] + 0.5
+        if quarto.rotulo(self.world, t):
+            if isinstance(obj, str) and t != quarto.LIXEIRA:
+                self.pensar(quarto.falas_do_movel(self.world, t))
+                return
+            msg = quarto.jogar(self.world) if obj else quarto.pegar(self.world, t)
+            self.float_at(msg, cx, cy, 62)
+            sons.play("mochila")
+            self.pick = None
+            return
+        if obj is None and self.tool_id == "vaso":
+            msg = self.world.por_vaso(*t)
+            self.float_at(msg, cx, cy, 62)
+            sons.play(sons.for_message(msg))
+            self.pick = None
+            self._unstick()
+            if self.world.inv.terra > 0:
+                self.tool = "terra"
+            return
         if obj == "pc":
             self.held.clear()
             if self.chair_seated:                          # senta, vira pro PC e aí abre a tela
@@ -286,6 +316,7 @@ class GameScene(Scene):
                 if self.world.clock.day == dia and self.world.clock.hour > 8:
                     self.say(msg)                              # não dormiu: diz por quê
                 noite.texto = momentos.bom_dia(self.world)
+                self.salvar_ao_acordar = self.world.clock.day != dia
                 self.acordou_t = self.t
             noite = TransicaoScene(self.game, "Zzz...", acorda)
             noite.SECONDS = 4.0 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
@@ -308,6 +339,7 @@ class GameScene(Scene):
 
     RESPIRO = 2.5                                     # segundos no quarto entre acordar e a cena da demissão
     acordou_t = -99.0
+    salvar_ao_acordar = False                         # o dia virou: salva no 1º quadro de volta ao quarto
     SIT_SECONDS = 0.45                                # sentado antes de a tela do PC abrir
     STAND_SECONDS = 0.35                              # ainda sentado depois de fechar o PC
 
@@ -465,6 +497,10 @@ class GameScene(Scene):
             return "Ligar o PC"
         if obj == "cama":
             return "Dormir" if roteiro.pode_dormir(self.world)[0] else "Cama"
+        if quarto.rotulo(self.world, t):
+            return quarto.rotulo(self.world, t)
+        if obj is None and self.tool_id == "vaso":
+            return "Pôr o vaso aqui"
         if not isinstance(obj, Pot):
             return ""
         tool, pl = self.tool_id, obj.plant
@@ -518,10 +554,10 @@ class GameScene(Scene):
                 self.say(f"Velocidade do tempo x{self.speed}")
             elif ev.key == pygame.K_F5:
                 self.sync_world()
-                p = savefile.save(self.world)
+                p = savefile.save(self.world, savefile.DEFAULT)
                 self.say(f"Jogo salvo ({p.name})")
             elif ev.key == pygame.K_F9:
-                w = savefile.load()
+                w = savefile.load(savefile.DEFAULT)
                 if w:
                     self.set_world(w)
                     self.say("Jogo carregado")
@@ -638,11 +674,17 @@ class GameScene(Scene):
         self.t += dt
         self._dinheiro_step(dt)
         self._fases_step(dt)
-        pots, hora = len(self.world.pots), self.world.abs_hour
+        if self.salvar_ao_acordar and self.game.scenes[-1] is self:
+            self.salvar_ao_acordar = False
+            if savefile.auto(self.game):
+                self.avisar("Jogo salvo")
+        pots, hora, na_mao = len(self.world.pots), self.world.abs_hour, self.world.inv.vasos
         self.world.update(dt, self.speed)
         if self.world.abs_hour == hora + 1 and not self.busy() and self.door is None:
             som = momentos.som_do_bairro(self.world.clock.dia, self.world.clock.hour)
             self.float_at(som or "", WINDOW_PIECE + 1.0, 0.0, 60)          # o bairro marca a hora
+        if self.world.inv.vasos > na_mao:
+            self.tool = "vaso"                                         # chegou um vaso: já na mão, é só escolher o lugar
         if len(self.world.pots) > pots:
             self._unstick()
         if self.world.events:
@@ -830,6 +872,11 @@ class GameScene(Scene):
         elif isinstance(alvo, tuple) and alvo[0] == "vaso" and alvo[1] < len(w.pots):
             p = w.pots[alvo[1]]
             pos = self._anchors.get((p.col, p.row))
+        elif isinstance(alvo, tuple) and alvo[0] == "piso":
+            if self.tool_id == "vaso" and self.target():
+                return None                                   # já está mirando no claro
+            x, y = self.camera.to_screen(alvo[1] + 0.5, alvo[2] + 0.5)
+            return x // A, y // A - 8
         elif alvo == "porta":
             from game.procedural import DOOR_PIECE
             x, y = self.camera.to_screen(0.0, DOOR_PIECE + 0.5)
@@ -988,6 +1035,13 @@ class GameScene(Scene):
             dx, dy = procedural.door_offset()
             surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
         self._draw_glow(surf)
+        for pid in quarto.no_chao(w):                               # a bagunça que ainda está no chão
+            if pid in self.sujeira:
+                img, rects = self.sujeira[pid]
+                area = rects[0].unionall(rects[1:])
+                surf.blit(img, (x0 - 6 * TILE_W // 2 + area.x, y0 + area.y))
+        if self.tool_id == "vaso" and not self.busy():
+            self._draw_lugares(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.sit is None else None
         if self.mouse_tile and self.mouse_tile != t:
@@ -997,6 +1051,9 @@ class GameScene(Scene):
         # objetos e jogador por profundidade
         self._anchors.clear()
         self._bubbles.clear()
+        if t and w.object_at(*t) is None:                           # lugar do vaso: a dica fica em cima do tile
+            x, y = cam.to_screen(t[0] + 0.5, t[1] + 0.5)
+            self._anchors[t] = (x, y - 6 * A)
         items = []
         for p in w.pots:
             d = depth(p.col + 0.5, p.row + 0.5)
@@ -1007,6 +1064,8 @@ class GameScene(Scene):
         items.append((depth(BED_TILES[-1][0] + 0.5, BED_TILES[-1][1] + 0.5) - 0.5, "bed", None))
         items.append((depth(DESK_POS[0] + 0.5, DESK_POS[1] + 0.5), "desk", None))
         items.append((depth(CHAIR_POS[0] + 0.5, CHAIR_POS[1] + 0.5), "chair", None))
+        for (c, r), nome in quarto.MOVEIS.items():
+            items.append((depth(c + 0.5, r + 0.5), "movel", ((c, r), nome)))
         if self.fan_img is not None:
             items.append((depth(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5), "fan", None))
         if self.sit is None and self._no_quarto():
@@ -1078,6 +1137,20 @@ class GameScene(Scene):
     def _foot(self, gx, gy):
         return self.camera.to_screen(gx, gy)
 
+    def _draw_lugares(self, surf) -> None:
+        """Vaso na mão: o claro da janela aceso no piso e, em volta, o que fica no escuro."""
+        livres = self.world.lugares_do_vaso()
+        forca = 0.75 + 0.25 * math.sin(self.t * 3)
+        for tiles, cor, alfa in (([t for t in ESCURO_TILES if t not in livres and self.world.object_at(*t) is None],
+                                  (40, 48, 96), 70), (livres, (255, 214, 96), round(110 * forca))):
+            for c, r in tiles:
+                x, y = self.camera.to_screen(c + 0.5, r + 0.5)
+                tmp = pygame.Surface((TILE_W, TILE_H), pygame.SRCALPHA)
+                pts = [(TILE_W // 2, 4), (TILE_W - 8, TILE_H // 2), (TILE_W // 2, TILE_H - 4), (8, TILE_H // 2)]
+                pygame.draw.polygon(tmp, (*cor, alfa), pts)
+                pygame.draw.polygon(tmp, (*cor, min(255, alfa + 90)), pts, A)
+                surf.blit(tmp, (x - TILE_W // 2, y - TILE_H // 2))
+
     def _draw_pot(self, surf, pot: Pot) -> None:
         x, y = self._foot(pot.col + 0.5, pot.row + 0.5)
         surf.blit(self.shadow_pot, self.shadow_pot.get_rect(center=(x + 2 * A, y + 5 * A)))
@@ -1134,6 +1207,14 @@ class GameScene(Scene):
         else:
             self._blit_furniture(surf, self.chair_img, *CHAIR_POS)
 
+    def _draw_movel(self, surf, obj):
+        tile, nome = obj
+        img = self.moveis[nome, quarto.lixeira_cheia(self.world) if nome == "lixeira" else 0]
+        x, y = self._foot(tile[0] + 0.5, tile[1] + 0.5)
+        rect = img.get_rect(midbottom=(x, y + round(TILE_H * 0.34)))
+        surf.blit(img, rect)
+        self._anchors[tile] = (x, rect.top - 2 * A)
+
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)
         surf.blit(self.fan_img, self.fan_img.get_rect(midbottom=(x, y + 4 * A)))
@@ -1159,6 +1240,10 @@ class GameScene(Scene):
         else:
             img = self.sprites.idle(p.facing, self.t)
         surf.blit(img, img.get_rect(midbottom=(x, y + A)))
+        lixo = quarto.na_mao(self.world)
+        if lixo in self.sujeira:                                    # levando a peça para a lixeira
+            peca = self.sujeira[lixo][0]
+            surf.blit(peca, peca.get_rect(midbottom=(x, y - 22)))
 
     def _smoke_frame(self) -> pygame.Surface:
         """Dichava (se tiver a arte), acende, traga, solta a fumaça e relaxa."""

@@ -100,6 +100,7 @@ def test_ligar_pro_banco_nao_mexe_nos_juros():
 
 def test_janela_tem_um_pensamento_por_parte_do_dia():
     w = _livre(6, 13)
+    w.stats["quarto"] = {"lixo": ["latas", "pizza", "roupa"], "mao": None}      # já arrumou: só a janela
     assert guia.opcional(w).alvo == "janela"
     assert momentos.olhar_janela(w) == [momentos.VISTAS[(6, "tarde")]]
     assert momentos.olhar_janela(w) is None and guia.opcional(w) is None      # o convite é um por dia

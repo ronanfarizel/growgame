@@ -6,11 +6,11 @@ import random
 from dataclasses import dataclass
 
 from game.clock import Clock, light_on
-from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, GENETICS, LAMP_HOURS,
+from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_TILES, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, orders, roteiro
+from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, orders, quarto, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
@@ -91,6 +91,8 @@ class World:
             return "cadeira"
         if (c, r) == FAN_POS:
             return "ventilador"
+        if (c, r) in quarto.MOVEIS:
+            return quarto.MOVEIS[c, r]
         return None
 
     def blocked(self, c: int, r: int) -> bool:
@@ -133,9 +135,39 @@ class World:
     def has_lamp(self) -> bool:
         return self.lamp_level >= 1
 
-    def add_pot(self) -> None:
+    def lugares_do_vaso(self) -> list[tuple[int, int]]:
+        """Os tiles onde dá para pôr um vaso: os do sol da janela. Com lâmpada guardada (ela vai junto), os escuros também."""
+        if len(self.pots) >= len(POT_SLOTS):
+            return []
+        tiles = JANELA_TILES + (ESCURO_TILES if self.stats.get("hps_guardada") else [])
+        return [t for t in tiles if self.object_at(*t) is None and self._da_para_passar(t)]
+
+    def _da_para_passar(self, vaso: tuple[int, int]) -> bool:
+        """Com um vaso neste tile ainda se anda por todo o chão livre? (três vasos lado a lado fechavam a janela)"""
+        livres = {(c, r) for c in range(ROOM_COLS) for r in range(ROOM_ROWS)
+                  if (c, r) != vaso and self.object_at(c, r) is None}
+        vistos, fila = set(), [next(iter(livres))]
+        while fila:
+            c, r = fila.pop()
+            if (c, r) in vistos:
+                continue
+            vistos.add((c, r))
+            fila += [t for t in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)) if t in livres]
+        return vistos == livres
+
+    def por_vaso(self, c: int, r: int) -> str:
+        """Põe no chão um vaso que está na mão."""
+        if self.inv.vasos <= 0:
+            return "Sem vaso na mão."
+        if (c, r) not in self.lugares_do_vaso():
+            return "Aqui não bate sol. Só com lâmpada." if (c, r) in ESCURO_TILES else "Aqui não dá."
+        self.inv.vasos -= 1
+        self.add_pot((c, r))
+        return "Vaso no lugar. Agora a terra."
+
+    def add_pot(self, lugar: tuple[int, int] | None = None) -> None:
         used = {(p.col, p.row) for p in self.pots}
-        for slot in POT_SLOTS:
+        for slot in [lugar] if lugar else POT_SLOTS:
             if slot not in used:
                 pot = Pot(*slot)
                 if self.stats.get("hps_guardada"):          # tinha uma HPS sobrando de quando comprou LED

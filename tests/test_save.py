@@ -32,7 +32,9 @@ def test_loop_de_compra_e_venda():
     assert len(w.pots) == 1                       # vem pelo correio
     for _ in range(SHOP_DELIVERY_HOURS):
         w.update(HORA)
-    assert len(w.pots) == 2
+    assert len(w.pots) == 1 and w.inv.vasos == 1  # chega na mão: o Ronnie escolhe o lugar
+    w.por_vaso(*w.lugares_do_vaso()[0])
+    assert len(w.pots) == 2 and w.inv.vasos == 0
 
 
 def test_save_antigo_vai_para_o_quarto():
@@ -44,3 +46,75 @@ def test_save_antigo_vai_para_o_quarto():
     w2 = World.from_dict(d)
     assert [(p.col, p.row) for p in w2.pots] == [(2, 1), (2, 2)]
     assert w2.inv.prensado >= 0
+
+
+def _partida(tmp_path, monkeypatch):
+    from main import Game
+    monkeypatch.setattr(save, "DEFAULT", tmp_path / "save.json")
+    g = Game(headless=True)
+    g.salva_sozinho = True
+    g.step([], 1 / 60)
+    return g
+
+
+def test_salva_sozinho_ao_acordar_e_ao_sair(tmp_path, monkeypatch):
+    g = _partida(tmp_path, monkeypatch)
+    gs = g.scenes[0]
+    gs.salvar_ao_acordar = True
+    g.step([], 1 / 60)
+    assert save.DEFAULT.exists() and not gs.salvar_ao_acordar
+    gs.world.inv.money = 321
+    assert save.auto(g) and save.load(save.DEFAULT).inv.money == 321
+
+
+def test_nao_salva_no_menu_inicial_nem_no_meio_de_uma_cena(tmp_path, monkeypatch):
+    from game.historia import TransicaoScene
+    g = _partida(tmp_path, monkeypatch)
+    g.abrir_menu()                                 # menu de abertura: a partida de baixo ainda não é de ninguém
+    assert not save.auto(g)
+    g.pop()
+    g.push(TransicaoScene(g, "...", lambda: None))
+    assert not save.auto(g) and not save.DEFAULT.exists()
+
+
+def test_bot_e_teste_nao_gravam(tmp_path, monkeypatch):
+    g = _partida(tmp_path, monkeypatch)
+    g.salva_sozinho = False
+    assert not save.auto(g) and not save.DEFAULT.exists()
+
+
+def test_menu_salva_e_avisa_antes_de_apagar(tmp_path, monkeypatch):
+    from game.menu import MenuScene
+    g = _partida(tmp_path, monkeypatch)
+    g.abrir_menu(pausa=True)
+    m = g.scenes[-1]
+    ids = [o for o, _ in m.opcoes()]
+    assert ids == ["continuar", "salvar", "novo", "opcoes", "sair"]
+    m.i = ids.index("salvar")
+    m.escolher()
+    assert save.DEFAULT.exists() and dict(m.opcoes())["salvar"] == "Jogo salvo!"
+    g.pop()
+    g.abrir_menu()                                 # com partida salva, "novo" pede para confirmar
+    m = g.scenes[-1]
+    assert isinstance(m, MenuScene)
+    m.i = [o for o, _ in m.opcoes()].index("novo")
+    m.escolher()
+    assert m.certeza == "novo" and g.scenes[-1] is m
+    g.draw()
+
+
+def test_loja_nao_vende_vaso_sem_sobrar_para_a_terra():
+    from game.config import POT_PRICE, TERRA_PRICE
+    from game.economy import buy, shop_items
+    w = World()
+    w.pots[0].soil, w.inv.terra = "vegetal", 0
+    vaso = lambda: next(i for i in shop_items(w) if i["id"] == "vaso")
+    w.inv.money = POT_PRICE + TERRA_PRICE - 1
+    assert not vaso()["ok"] and str(POT_PRICE + TERRA_PRICE) in vaso()["desc"]
+    w.inv.money = 2 * POT_PRICE + TERRA_PRICE
+    assert vaso()["ok"]
+    buy(w, "vaso")                                 # sobra para outro vaso, mas não para a terra dos dois
+    assert not vaso()["ok"]
+    buy(w, "terra")
+    w.inv.money = POT_PRICE + TERRA_PRICE
+    assert vaso()["ok"]

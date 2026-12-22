@@ -15,7 +15,7 @@ LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "f
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
              "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
-             "ziplock", "tesoura", "varal", "terra"] + ["loja_" + i for i in (
+             "ziplock", "tesoura", "saco", "saco_cheio", "varal", "terra"] + ["loja_" + i for i in (
                  "semente_rapida", "semente_lenta", "adubo", "adubo_premium", "ziplock", "tesoura", "varal",
                  "terra", "super_solo", "vaso", "lampada", "lampada_led", "frasco")] + ["semente_" + g for g in SITE]
 
@@ -57,6 +57,9 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_cadeira_sentado_[01]", (128, 144), "Ronnie sentado na cadeira virada pro PC"),
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
+    (r"world/quarto_geladeira", (128, 160), "geladeira velha"),
+    (r"world/quarto_fogareiro", (128, 96), "fogareiro de uma boca no caixote"),
+    (r"world/quarto_lixeira_[0-2]", (64, 64), "lata de lixo: vazia, meio, cheia"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
     (r"hud/conta_(?:banco|aluguel|luz|internet|mercado|salario|boleto_vencido|notificacao|calendario)", (24, 24),
      "ícone das contas do mês (pronto, ainda sem uso no jogo)"),
@@ -66,6 +69,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"pc/monitor", (500, 332), "moldura do monitor (tela em x=40, y=26, 420x252)"),
     (r"pc/app_(?:papo|feira|loja|genes|videos|banco|desligar)", (24, 24), "ícone da área de trabalho"),
     (rf"inspecao/{_G}_(?:{'|'.join(INSPECT_PHASES)})", (256, 384), "planta de perto, por fase"),
+    (rf"inspecao/folha_muda(?:_(?:{'|'.join(LEAF_STATES)}|morta))?", (160, 160), "plântula na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
     (r"inspecao/lupa", (288, 288), "lupa com cabo (vidro transparente de raio 80, centro em 112,112)"),

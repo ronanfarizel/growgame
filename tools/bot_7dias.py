@@ -156,6 +156,7 @@ class Bot:
         self.pc_job = None
         self.op_visto: set = set()   # (dia, opcional) que ele já viu: faz ou deixa para lá, uma vez
         self.fuca = 0
+        self.arruma: bool | None = None      # vai arrumar o quarto? decide na primeira oferta
         self.pc_wait = None          # ("contato", cid) | ("video",): fica no PC até acabar
         if CENARIOS.get(cenario):
             CENARIOS[cenario](self)
@@ -205,6 +206,9 @@ class Bot:
         if self.w.clock.dia != self.skip_dia:    # dia novo: tenta de novo o que não deu ontem
             self.skip_dia = self.w.clock.dia
             self.skip.clear()
+        from game import quarto
+        if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira
+            return self.arrumar(quarto.LIXEIRA, "jogou no lixo")
         if obj.espera or obj.id in self.skip:
             feito = self.fazer_opcional()
             if feito is not None:
@@ -272,6 +276,12 @@ class Bot:
             gs.pick, gs.mouse_tile = (pot.col, pot.row), None
             self.act_note("olhou os tricomas na lupa")
             return self.press(pygame.K_q)
+        if obj.id == "por_vaso":
+            lugar = self.sorte.choice(w.lugares_do_vaso())           # cada um põe num canto
+            self.near(*lugar)
+            gs.tool, gs.pick, gs.mouse_tile = "vaso", lugar, None
+            self.act_note("escolheu o lugar do vaso")
+            return self.press(pygame.K_e)
         if obj.alvo in ("janela", "prensado"):
             self.act_note(f"inspecionou {obj.alvo}")
             gs.pensar(roteiro.inspecionar(w, obj.alvo))
@@ -297,7 +307,13 @@ class Bot:
         """O que o cartão do objetivo oferece enquanto espera (guia.opcional). Quase sempre topa; None: só espera."""
         gs, w = self.gs, self.w
         op = guia.opcional(w)
-        if op is None or (w.clock.dia, op.id) in self.op_visto:
+        if op is not None and op.id == "op_quarto" and self.arruma is not False:
+            if self.arruma is None:
+                self.arruma = self.sorte.random() >= 0.15              # quem topa, arruma tudo
+            if self.arruma:
+                self.r.extras.append((w.abs_hour, op.id))
+                return self.arrumar(op.alvo[1:], op.texto)
+        if op is None or op.id == "op_quarto" or (w.clock.dia, op.id) in self.op_visto:
             return None
         self.op_visto.add((w.clock.dia, op.id))
         if self.sorte.random() < 0.15:                             # nem todo mundo liga
@@ -318,6 +334,12 @@ class Bot:
         gs.player.x, gs.player.y = 2.5, 0.6                        # a janela
         gs.pick, gs.mouse_tile = None, None
         return self.press(pygame.K_q)
+
+    def arrumar(self, tile, nota: str) -> list:
+        self.near(*tile)
+        self.gs.speed_i, self.gs.mouse_tile, self.gs.pick, self.cool = 0, None, tuple(tile), 40
+        self.act_note(nota)
+        return self.press(pygame.K_e)
 
     def fora_da_linha(self) -> list | None:
         """Uma besteira de jogador de verdade no quarto. None: desta vez segue o objetivo."""

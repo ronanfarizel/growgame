@@ -62,6 +62,16 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Depois da história o relógio anda 2x** (12x quando só dá para esperar, 6x se alguém chamou); o guia junta as compras numa
   ida só à Loja; o Antonio conversa uma vez por dia; quem já embalou 20 fecha 5 por vez. (21/12)
 - **O calor cai 3 por hora** (era 2): com o ritmo novo saem mais entregas por dia, e o Antonio rodava demais. (21/12)
+- **O vaso só vai onde bate sol**, e o jogador escolhe o quadrado; no escuro, só com lâmpada guardada. O jogo recusa o lugar
+  que fecharia o caminho. (Ronan, 21/12)
+- **Vaso sem terra não se vende:** a Loja só libera o vaso extra se sobrar dinheiro para a terra. (Ronan, 21/12)
+- **Um prensado dichavado dá 2 ou 3 sementes**, para encher três vasos sem comprar. (Ronan, 21/12)
+- **A água baixa aos poucos** e a semente nasce em terra seca. (Ronan, 21/12)
+- **A Dona Marta só entra quando o óleo está pronto:** quem procura é o Ronnie. Ela não compra flor. (Ronan, 21/12)
+- **A Vitrine só aparece no dia 3**; antes, a venda é com o Atravessador. (21/12)
+- **Q inspeciona, E faz.** Vale para planta, janela, prensado e cama. (Ronan, 21/12)
+- **Arrumar o quarto é opcional** e mostra a vida difícil: geladeira velha, fogareiro de uma boca. (Ronan, 21/12)
+- **Uma partida só, salva sozinha** ao acordar e ao sair; no meio de uma conversa vale o último save. (21/12)
 
 ## Arte
 - **O Ronnie tem que ser sempre o mesmo.** O boneco de moletom do Gemini não parecia ele; ficou com a cabeça do sprite do

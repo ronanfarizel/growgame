@@ -267,6 +267,9 @@ def _room_png(night: bool = False):
             s.blit(img or rnd.choice(base), (ox + (c - r) * hw - hw, oy + (c + r) * hh))
     rug = world_png("quarto_tapete")                # tapete e roupa no chão: uma imagem do tamanho do quarto
     if rug is not None:
+        for img, pos in sujeira().values():         # a bagunça é desenhada à parte: dá para jogar fora
+            for r in pos:
+                rug.fill((0, 0, 0, 0), r)
         s.blit(rug, rug.get_rect(midtop=(ox, oy)))
     return s, (ox, oy)
 
@@ -405,6 +408,61 @@ def _bed():
     _box(s, P, 1.2, 0.4, 0.3, 0.45, 16, 2, FABRIC, 0.55, 0.4, 0.25)        # dobra amassada
     _box(s, P, 0, 0.05, 0.1, 0.9, 0, 26, WOOD, 0.8, 0.6, 0.38)             # cabeceira
     return finish(s, rim=0), o
+
+
+def sujeira() -> dict[str, tuple[pygame.Surface, tuple]]:
+    """As peças da bagunça do chão, recortadas de quarto_tapete.png: {id: (imagem recortada, retângulos na arte)}."""
+    from game.quarto import PECAS
+    chao = world_png("quarto_tapete")
+    if chao is None:
+        return {}
+    out = {}
+    for pid, (_tile, rects, _rotulo, _fala) in PECAS.items():
+        rects = tuple(pygame.Rect(r) for r in rects)
+        area = rects[0].unionall(rects[1:])
+        img = pygame.Surface(area.size, pygame.SRCALPHA)
+        for r in rects:
+            img.blit(chao, (r.x - area.x, r.y - area.y), r)
+        out[pid] = (img, rects)
+    return out
+
+
+def movel(nome: str, quadro: int = 0) -> pygame.Surface:
+    """Geladeira, fogareiro e lixeira (quadro: 0 vazia, 1 meio, 2 cheia). A base fica no centro embaixo da imagem."""
+    img = world_png(f"quarto_{nome}_{quadro}" if nome == "lixeira" else f"quarto_{nome}")
+    if img is None:
+        img = _movel(nome, quadro)
+    return img.subsurface(img.get_bounding_rect()).copy()
+
+
+@_x2
+def _movel(nome: str, quadro: int):
+    """Reserva por código, enquanto o PNG não chega."""
+    s, P, _o = _canvas(1, 1, 80)
+    if nome == "geladeira":
+        _box(s, P, 0.16, 0.14, 0.62, 0.66, 0, 44, BEIGE, 0.8, 0.62, 0.45)
+        _box(s, P, 0.16, 0.14, 0.62, 0.66, 45, 19, BEIGE, 0.88, 0.68, 0.5)      # congelador
+        for z0, z1 in ((28, 38), (50, 58)):                                    # puxadores na porta
+            pygame.draw.line(s, METAL[1], P(0.79, 0.7, z0), P(0.79, 0.7, z1), 1)
+        for z, r in ((6, 0.3), (9, 0.36), (20, 0.62), (4, 0.6)):                # ferrugem
+            s.set_at(P(0.79, r, z), POT[3])
+    elif nome == "fogareiro":
+        _box(s, P, 0.18, 0.18, 0.6, 0.6, 0, 18, WOOD, 0.75, 0.55, 0.35)         # caixote
+        for z in (6, 12):
+            pygame.draw.line(s, WOOD[0], P(0.78, 0.18, z), P(0.78, 0.78, z))
+            pygame.draw.line(s, WOOD[0], P(0.18, 0.78, z), P(0.78, 0.78, z))
+        _box(s, P, 0.26, 0.26, 0.44, 0.44, 18, 4, METAL, 0.7, 0.5, 0.35)
+        x, y = P(0.48, 0.48, 23)
+        pygame.draw.ellipse(s, METAL[0], (x - 6, y - 3, 12, 6))
+        pygame.draw.ellipse(s, METAL[4], (x - 6, y - 3, 12, 6), 1)
+    else:
+        _box(s, P, 0.3, 0.3, 0.4, 0.4, 0, 17, METAL, 0.2, 0.62, 0.42)
+        x, y = P(0.5, 0.5, 17)
+        if quadro:
+            for i in range(5 * quadro):
+                cor = (PAPER[3], CLOTH[3], BLUE[3])[i % 3]
+                s.fill(cor, (x - 6 + (i * 5) % 11, y - 1 - (i % (2 * quadro)), 3, 2))
+    return finish(s, rim=0)
 
 
 def desk(screen_on: bool = True) -> tuple[pygame.Surface, tuple[int, int]]:

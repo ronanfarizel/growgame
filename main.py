@@ -32,6 +32,7 @@ class Game:
         self.hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)   # HUD, ampliado x2
         self.clock = pygame.time.Clock()
         self.running = True
+        self.salva_sozinho = not headless       # save automático (game/save.auto)
         self.scenes: list[Scene] = []
         from game.musica import Music
         self.music = Music()
@@ -135,6 +136,8 @@ class Game:
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000, 0.1)
             self.step(pygame.event.get(), dt)
+        from game import save
+        save.auto(self)                                 # saiu pelo menu ou fechou a janela
         pygame.quit()
 
 

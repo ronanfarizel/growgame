@@ -162,3 +162,29 @@ def test_ciclo_completo_planta_colhe_vende():
     m0 = w.inv.money
     sell(w)
     assert w.inv.money == m0 + 100                  # 10 g verde no atravessador: metade de $ 20/g
+
+
+def test_vaso_vai_para_o_lugar_escolhido_no_claro_da_janela():
+    from game.config import ESCURO_TILES
+    w = World()
+    w.inv.vasos = 2
+    assert (3, 1) in w.lugares_do_vaso() and not set(ESCURO_TILES) & set(w.lugares_do_vaso())
+    assert "sol" in w.por_vaso(*ESCURO_TILES[0]) and w.inv.vasos == 2     # no escuro não vai
+    w.por_vaso(3, 1)
+    assert w.object_at(3, 1) is w.pots[-1] and (3, 1) not in w.lugares_do_vaso()
+    w.stats["hps_guardada"] = 1                                           # com lâmpada guardada, o escuro serve
+    w.por_vaso(*ESCURO_TILES[0])
+    assert w.pots[-1].lamp == 1 and w.inv.vasos == 0
+
+
+def test_colocar_o_vaso_no_quarto():
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.world.inv.vasos, gs.tool = 1, "vaso"
+    gs.player.x, gs.player.y = 3.5, 2.9
+    g.draw()
+    assert gs.target() == (3, 2) and gs.action_label((3, 2)) == "Pôr o vaso aqui"
+    gs.act()
+    assert gs.world.object_at(3, 2) is gs.world.pots[-1] and gs.tool != "vaso"
+    g.draw()

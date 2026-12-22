@@ -174,11 +174,13 @@ ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esquenta
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
-POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # posições possíveis dos vasos (o 1º já vem, na luz da janela)
+POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
+JANELA_TILES = POT_SLOTS + [(3, 1), (3, 2)]   # onde bate o sol da janela: o vaso só vai para um destes
+ESCURO_TILES = [(2, 3), (3, 3), (4, 2), (4, 3)]   # sem sol: só serve para vaso que já ganha uma lâmpada guardada
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)
-CHAIR_POS = (1, 4)
+CHAIR_POS = (1, 4)                # lixeira, geladeira e fogareiro: game/quarto.py
 FAN_POS = (0, 5)              # ventilador de chão, ao lado da escrivaninha
 WINDOW_PIECE = 2              # 1º pedaço da parede da direita com a janela grande (ocupa este e o seguinte)
 # Vão (vidro) da janela por onde o sol entra: ao longo da parede (c) e altura em fração da parede (0 piso, 1 teto)

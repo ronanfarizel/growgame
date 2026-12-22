@@ -109,7 +109,7 @@ def _comprou(w, item: str) -> bool:
     have = {"terra": inv.terra > 0 or any(p.soil for p in w.pots if not p.plant),
             "semente:rapida": inv.seeds.get("rapida", 0) > 0 or _tem_planta(w, "rapida"),
             "ziplock": inv.ziplock > 0 or inv.packed_grams() > 0,
-            "tesoura": inv.tesoura, "vaso": len(w.pots) > 0}.get(item, False)
+            "tesoura": inv.tesoura, "vaso": len(w.pots) + inv.vasos > 0}.get(item, False)
     return have or _vindo(w, item)
 
 
@@ -153,7 +153,7 @@ ETAPAS = [
     ("dormir2", "Amanhã é segunda", "Vá dormir (cama)", lambda w: _dia(w) >= 3),
     ("demissao", "", "", lambda w: has(w, "demissao")),
     ("vaso2", "Agora o grow paga as contas", "Compre um 2º vaso pra aumentar a produção (Loja)",
-     lambda w: len(w.pots) + sum(1 for d in w.market.deliveries if d["item"] == "vaso") >= 2),
+     lambda w: len(w.pots) + w.inv.vasos + sum(1 for d in w.market.deliveries if d["item"] == "vaso") >= 2),
     ("livre", "", "", lambda w: False),
 ]
 IDS = [e[0] for e in ETAPAS]
@@ -456,6 +456,8 @@ def _alguma(world, cond) -> bool:
 TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora em que a ação aparece (Ronan, 21/12)
     ("tempo", lambda w: etapa(w) == "crescer1" and _alguma(w, lambda p: not p.thirsty), "Dá pra acelerar o tempo",
      "Agora é esperar ela crescer. Segure T e as horas voam. Se ela precisar de algo, o tempo volta ao normal."),
+    ("quarto", lambda w: etapa(w) == "crescer1" and has(w, "tut_tempo"), "Que chiqueiro",
+     "Enquanto ela cresce, dá pra arrumar o quarto. E pega a bagunça do chão, E na lixeira joga fora."),
     ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
      "Terra seca não brota. Regador na mão e E no vaso. A água baixa aos poucos: olhe a barra no painel da planta."),
     ("nutriente", lambda w: _alguma(w, lambda p: p.hungry), "Falta nutriente",
@@ -497,8 +499,8 @@ def acelera(world) -> int:
     base = ritmo(world)
     if any(o.status == "novo" for o in world.market.orders):
         return base
-    from game import guia, momentos
-    if not guia.atual(world).espera:
+    from game import guia, momentos, quarto
+    if not guia.atual(world).espera or quarto.na_mao(world):         # levando lixo: o tempo não voa
         return base
     com_opcao = any(m.tipo != "banco" for m in momentos.abertos(world))       # alguém chamou: dá tempo de ver
     return ACELERA_CHAMADO if com_opcao else ACELERA
@@ -608,6 +610,10 @@ def missao(world):
             return O(e, "Espere a entrega da Loja", espera=True, titulo=titulo)
         if e.startswith("plantar"):
             gen = "prensado" if e == "plantar1" else "rapida"
+            if world.inv.vasos > 0 and world.lugares_do_vaso():
+                obj = guia.por_vaso(world)
+                obj.titulo = titulo
+                return obj
             for i, p in enumerate(world.pots):
                 if p.plant is None and not p.soil and world.inv.terra + world.inv.super_solo > 0:
                     return O(e, f"Encha o vaso com terra (tecla {guia.SLOT['terra']}) e E", ("vaso", i),

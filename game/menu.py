@@ -30,6 +30,7 @@ class MenuScene(WindowScene):
         self.pausa = pausa                     # aberto com Esc: a partida está parada embaixo
         self.pagina = "principal"
         self.i = 0
+        self.salvou = False
         self.certeza: str | None = None        # opção que perde a partida: pede para apertar de novo
 
     # ---------- opções ----------
@@ -49,7 +50,13 @@ class MenuScene(WindowScene):
         ops = []
         if self.pausa or savefile.DEFAULT.exists():
             ops.append(("continuar", "Continuar"))
-        return ops + [("novo", "Começar novo jogo"), ("opcoes", "Opções"), ("sair", "Sair")]
+        if self.pausa:
+            ops.append(("salvar", "Jogo salvo!" if self.salvou else "Salvar jogo"))
+        return ops + [("novo", "Começar novo jogo"), ("opcoes", "Opções"),
+                      ("sair", "Salvar e sair" if self.pausa and self.salvavel() else "Sair")]
+
+    def salvavel(self) -> bool:
+        return self.game.salva_sozinho and savefile.da_para_salvar(self.game)
 
     def ir(self, pagina: str, em: str | None = None) -> None:
         """Troca de página; em = a opção que fica marcada."""
@@ -93,7 +100,9 @@ class MenuScene(WindowScene):
 
     def escolher(self) -> None:
         op = self.opcoes()[self.i][0]
-        if self.pausa and op in ("novo", "sair") and self.certeza != op:
+        perde = (op == "novo" and (self.pausa or savefile.DEFAULT.exists())) \
+            or (op == "sair" and self.pausa and not self.salvavel())
+        if perde and self.certeza != op:
             self.certeza = op
             return
         sons.play("meta" if op == "novo" else "chat")
@@ -102,6 +111,11 @@ class MenuScene(WindowScene):
                 self.game.pop()
             else:
                 self.continuar_save()
+        elif op == "salvar":
+            gs = self.game.scenes[0]
+            gs.sync_world()
+            savefile.save(gs.world, savefile.DEFAULT)
+            self.salvou = True
         elif op == "novo":
             self.game.novo_jogo()
         elif op in ("opcoes", "video"):
@@ -144,7 +158,7 @@ class MenuScene(WindowScene):
             r = self.rect(i)
             on = i == self.i
             hud.blit(frame("papel" if on else "placa", r.w, r.h), r)
-            txt = "Perder o que não salvou?" if self.certeza == op else label
+            txt = {"novo": "Apagar a partida atual?", "sair": "Perder o que não salvou?"}[op] if self.certeza == op else label
             if on:
                 ui.ink(hud, txt, (r.centerx, r.y + (r.h - 12) // 2), anchor="midtop")
             else:
