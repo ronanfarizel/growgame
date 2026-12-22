@@ -134,7 +134,7 @@ class GameScene(Scene):
         self.game.push(HistoriaScene(self.game, self, [(None, f) for f in casa.mudanca(self.world)], on_done=chegou))
 
     def despejar(self) -> None:
-        """Manhã do dia 8: o síndico no olho mágico, a rua, e o quartinho em cima da borracharia."""
+        """Manhã do dia 8: o síndico e os policiais no olho mágico, a delegacia, a rua, a chama e o quartinho da borracharia."""
         from game.historia import HistoriaScene
         self.held.clear()
         self.movendo = self.pick = None
@@ -144,9 +144,18 @@ class GameScene(Scene):
             despejo.aplicar(self.world)
             self.set_world(self.world)
             self.tool = "mao"
+            self.chama()
+        self.game.push(HistoriaScene(self.game, self, despejo.cartoes(self.world), on_done=chegou))
+
+    def chama(self) -> None:
+        """A última semente da Dona Marta (game/chama.py); depois dela o jogo recomeça."""
+        from game.chama import ChamaScene
+
+        def recomeca() -> None:
+            despejo.dar_semente(self.world)
             for f in despejo.CHEGOU:
                 roteiro.fala(self.world, f)
-        self.game.push(HistoriaScene(self.game, self, despejo.cartoes(self.world), on_done=chegou))
+        self.game.push(ChamaScene(self.game, self, recomeca))
 
     def set_world(self, world: World) -> None:
         if casa.lugar(world) != self.fundo_novo:
@@ -922,6 +931,9 @@ class GameScene(Scene):
             return
         if despejo.devido(self.world) and not self.busy() and self.door is None:
             self.despejar()
+            return
+        if despejo.chama_pendente(self.world) and not self.busy() and self.door is None:
+            self.chama()
             return
         if self._sit_step(dt):
             return

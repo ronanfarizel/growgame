@@ -14,7 +14,7 @@ VIRADA = 6               # hora em que os juros entram (só acontece dormindo)
 
 
 def new_state() -> dict:
-    return {"cartao": [], "fatura": 0.0, "fechou": None, "valor": 0.0, "paga": False}
+    return {"cartao": [], "fatura": 0.0, "fechou": None, "valor": 0.0, "paga": False, "multa": 0.0}
 
 
 def open_card(world, *item_ids: str) -> None:
@@ -60,6 +60,24 @@ def tick(world, now: int) -> list[str]:
         return []
     d["valor"] = amanha(world)
     return [f"A fatura do cartão subiu 10%: agora $ {d['valor']:.0f}."]
+
+
+def multar(world, valor: float) -> None:
+    """O que faltou da multa da Lei Seis Pés (game/despejo.py): sem juros e sem prazo."""
+    world.divida["multa"] = round(world.divida.get("multa", 0.0) + max(0.0, valor), 2)
+
+
+def pagar_multa(world, valor: float) -> str:
+    d, inv = world.divida, world.inv
+    val = round(min(inv.money, d["multa"], valor), 2)
+    if val <= 0:
+        return "Sem dinheiro para pagar."
+    inv.money, d["multa"] = round(inv.money - val, 2), round(d["multa"] - val, 2)
+    if d["multa"] <= 0.009:
+        d["multa"] = 0.0
+        world.stats["quitou_multa"] = world.clock.dia
+        return "Multa quitada! Nome limpo."
+    return f"Pagou $ {val:.0f}. Faltam $ {d['multa']:.0f}, sem juros."
 
 
 def pay(world, amount: float | None = None) -> str:

@@ -58,6 +58,19 @@ def _wrap(text: str, width: int) -> list[str]:
     return lines + ([cur] if cur else [])
 
 
+def linha_com_destaque(hud, linha: str, centro: tuple[int, int], escala: int, alpha: int, aceso: bool) -> bool:
+    """Uma linha centralizada em que o trecho entre asteriscos sai dourado, sem os asteriscos. Devolve se o destaque
+    continua na linha seguinte."""
+    x = centro[0] - pixfont.width(linha.replace("*", "")) * escala // 2
+    for k, parte in enumerate(linha.split("*")):
+        if k:
+            aceso = not aceso
+        if parte:
+            ui.text(hud, parte, (x, centro[1]), ui.GOLD if aceso else ui.CREAM, escala, alpha=alpha)
+            x += pixfont.width(parte) * escala + (escala if not parte.endswith(" ") else 0)
+    return aceso
+
+
 LEGENDA_W = 400          # largura máxima do texto da legenda (camada do HUD, 640 de largura)
 
 
@@ -66,7 +79,7 @@ def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Re
     sem placa. O E (e o 1/4, se tiver) ficam pequenos à direita da última linha."""
     s = ui.TEXTO
     lines = _wrap(fala, (LEGENDA_W if s == 1 else 580) // s)
-    larg = max(pixfont.width(l) for l in lines) * s if lines else 0
+    larg = max(pixfont.width(l.replace("*", "")) for l in lines) * s if lines else 0
     k = keycap("E")
     extra = k.get_width() + 6 + (pixfont.width(contador) + 6 if contador else 0)
     h = 13 * s * len(lines) + 10
@@ -77,8 +90,9 @@ def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Re
     hud.blit(fundo, r)
     a = int(255 * alpha)
     cx = r.centerx - extra // 2
+    aceso = False
     for n, line in enumerate(lines):
-        ui.text(hud, line, (cx, r.y + 5 + 13 * s * n), ui.CREAM, s, anchor="midtop", alpha=a)
+        aceso = linha_com_destaque(hud, line, (cx, r.y + 5 + 13 * s * n), s, a, aceso)
     y = r.bottom - 5 - k.get_height()
     if contador:
         ui.text(hud, contador, (r.right - 8 - k.get_width() - 4, y + 1), ui.SOFT, anchor="topright", alpha=a)

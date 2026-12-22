@@ -218,7 +218,7 @@ class PCScene(Scene):
         baseado e o Banco quando a fatura do cartão fecha."""
         w = self.world
         show = {"vitrine": orders.vitrine_open(w), "videos": roteiro.has(w, "janela0") or roteiro.livre(w),
-                "banco": w.divida["fechou"] is not None, "genes": bool(w.stats.get("site_genes"))}
+                "banco": w.divida["fechou"] is not None or w.divida["multa"] > 0, "genes": bool(w.stats.get("site_genes"))}
         return [a for a in APPS if show.get(a[0], True)]
 
     def items(self) -> list[dict]:
@@ -239,7 +239,7 @@ class PCScene(Scene):
     def bank_rows(self) -> list[dict]:
         w = self.world
         if not divida.ativa(w):
-            return []
+            return self.multa_rows()
         d, money = w.divida, w.inv.money
         rows = [{"kind": "pagar", "valor": None, "label": f"Pagar tudo ($ {d['valor']:.0f})",
                  "ok": money >= d["valor"], "why": "falta grana"}]
@@ -249,6 +249,16 @@ class PCScene(Scene):
                          "why": ""})
         if momentos.pode_chorar(w):
             rows.append({"kind": "chorar", "label": "Ligar pro banco e chorar um desconto", "ok": True, "why": ""})
+        return rows + self.multa_rows()
+
+    def multa_rows(self) -> list[dict]:
+        """A multa da Lei Seis Pés: paga aos poucos, sem juros."""
+        money, falta = self.world.inv.money, self.world.divida["multa"]
+        if falta <= 0:
+            return []
+        rows = [{"kind": "multa", "valor": falta, "label": f"Quitar a multa ($ {falta:.0f})", "ok": money >= falta, "why": "falta grana"}]
+        if money < falta:
+            rows.insert(0, {"kind": "multa", "valor": 100, "label": "Pagar $ 100 da multa", "ok": money >= 100, "why": "falta grana"})
         return rows
 
     def switch_cat(self, step: int) -> None:
@@ -357,7 +367,7 @@ class PCScene(Scene):
                 self.sel = 0
                 self.gs.pensar(falas, titulo="Ligação pro banco")
                 return
-            self.msg = divida.pay(w, it["valor"])
+            self.msg = divida.pagar_multa(w, it["valor"]) if it["kind"] == "multa" else divida.pay(w, it["valor"])
         elif self.app == "videos":
             if self.video is None:
                 self.video, self.video_t, self.sel = it["id"], 0.0, 0
@@ -1035,6 +1045,12 @@ class PCScene(Scene):
         self.rows = []
         _ink(s, "Cartão de crédito", (body.x + 6, body.y + 5), INK)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
+        if d["multa"] > 0 and not divida.ativa(w):
+            _ink(s, f"Multa da Lei Seis Pés: $ {d['multa']:.0f}", (body.x + 8, body.y + 26), RED)
+            _ink(s, "Sem juros e sem prazo.", (body.x + 8, body.y + 39), MUTED)
+            self._linhas_banco(s, body, body.y + 54)
+            self._draw_patrimonio(s, body, body.y + 104)
+            return
         if d["paga"]:
             _ink(s, "Fatura paga. Nada em aberto.", (body.x + 8, body.y + 26), GREEN)
             self._draw_patrimonio(s, body, body.y + 46)
@@ -1042,8 +1058,11 @@ class PCScene(Scene):
         _ink(s, f"Fatura em atraso: $ {d['valor']:.2f}", (body.x + 8, body.y + 26), RED, scale=2)
         _ink(s, f"Amanhã: $ {divida.amanha(w):.2f} (juros de 10% ao dia)", (body.x + 8, body.y + 48), MUTED)
         _ink(s, f"Seu dinheiro: $ {w.inv.money:.0f}", (body.x + 8, body.y + 60), INK)
+        self._linhas_banco(s, body, body.y + 78)
+
+    def _linhas_banco(self, s, body, y0: int) -> None:
         for i, it in enumerate(self.items()):
-            row = self._row(s, body, i, 22, body.y + 78)
+            row = self._row(s, body, i, 22, y0)
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED

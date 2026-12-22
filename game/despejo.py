@@ -1,12 +1,17 @@
-"""O despejo (ideia do Ronan, 22/12): na manhã do dia 8 o síndico bota o Ronnie para fora do prédio.
+"""O despejo (ideia do Ronan, 22/12): na manhã do dia 8 o síndico aparece na porta com dois policiais.
 
-O jogo não avisa; só o síndico dá pistas (sindico.PISTAS, os bilhetes e o quadro do corredor). O dinheiro vira multa e o que
+Delegacia: pela Lei Seis Pés (inventada para o jogo), quem planta até 6 pés não é traficante; leva uma multa alta (MULTA). O dinheiro
+que ele tem paga uma parte e o resto fica no Banco, sem juros e sem prazo (divida.multa). Quem arruma onde dormir é a Dona Marta: o
+filho dela, o Marcão, é dono da borracharia e empresta o quartinho de cima. À noite, a cena da chama (game/chama.py): a última
+semente de Santa Marta, que ela pôs no bolso dele. O jogo recomeça na manhã seguinte.
+
+O jogo não avisa; só o síndico dá pistas (sindico.PISTAS, os bilhetes e o quadro do corredor). O dinheiro vai na multa e o que
 está no chão ou na despensa fica para trás. Vai junto o que ele carrega e o que está na mochila (15 bolsos, em cima da cama): vaso e lâmpada guardados (R duas vezes num vaso sem planta),
 sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, recomeça do zero com um vaso rachado e a moral do Antonio:
 5 g de um pedido que o cara pagou e nunca recebeu.
 Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
 
-Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral"}; moral = None (não pediu),
+Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral", "chama"}; moral = None (não pediu),
 a hora em que o Antonio chega, ou "ok" (já entregou).
 """
 from __future__ import annotations
@@ -14,9 +19,11 @@ from __future__ import annotations
 from game.config import DEMO_DAYS, GENETICS, POT_PRICE, TERRA_PRICE
 
 DIA = DEMO_DAYS + 1
-HORA_CHEGADA = 13                 # sai às 7h, arruma o quartinho de tarde
+HORA_CHEGADA = 8                  # recomeça na manhã seguinte à delegacia
+MULTA = 5000                      # a Lei Seis Pés
+LIMITE_PES = 6
 MORAL_GRAMS = 5
-OLHO_MAGICO = ["Três batidas secas. Sete da manhã.", "Seu Nivaldo. Com as chaves na mão. As *minhas* chaves."]
+OLHO_MAGICO = ["Três batidas secas. Sete da manhã.", "Seu Nivaldo. E dessa vez ele não veio *sozinho*."]
 
 
 def estado(world) -> dict | None:
@@ -68,29 +75,59 @@ def conta(world) -> dict:
         perdeu.append(f"{guardada:.0f} g da despensa")
     if world.market.deliveries:                                  # chega no endereço antigo
         perdeu.append("as compras a caminho")
-    return {"multa": round(inv.money, 2), "levou": levou, "perdeu": perdeu}
+    return {"multa": round(min(inv.money, MULTA), 2), "levou": levou, "perdeu": perdeu}
+
+
+def _pes(world) -> str:
+    """A delegada contando os pés (o que está plantado no quarto)."""
+    n = sum(1 for p in world.pots if p.plant and p.plant.alive)
+    if n == 0:
+        return "\"Vaso com terra e nenhum pé. Conta como *intenção*.\""
+    return f"\"{'Um pé' if n == 1 else f'{n} pés'}. Contei duas vezes, que a noite foi parada.\""
 
 
 def cartoes(world) -> list[tuple]:
-    """A cena do jogo completo, depois do olho mágico: [(imagem, fala)]."""
+    """A cena do jogo completo, até a rua: [(imagem, fala)]. Depois dela vem a chama (game/chama.py)."""
     c = conta(world)
-    multa = f"$ {c['multa']:.0f}"
+    pago, resto = f"$ {c['multa']:.0f}", MULTA - c["multa"]
+    paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
+            else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
+        else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]
     return [*(("fim_demo", f) for f in OLHO_MAGICO),
-            ("fim_demo", "\"Assembleia extraordinária. O senhor foi *votado*. Votei eu.\""),
-            ("fim_demo", f"\"Multa de movimento, de corrimão e de gráfico em três cores. Total: *{multa}*.\""),
-            ("fim_demo", "\"É tudo o que eu tenho.\" \"Eu sei. Eu *anotei*. Tem uma hora pra desocupar.\""),
-            ("mudanca", "Uma hora. Não dá tempo de tirar nada do chão."),
-            *([("mudanca", "E a encomenda da Loja chega às 8h. Quem vai assinar é *ele*.")] if world.market.deliveries else []),
+            ("fim_demo", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\""),
+            ("delegacia_0", "Duas horas de banco duro. O ventilador fazia mais barulho que eu."),
+            ("delegacia_1", _pes(world)),
+            ("delegacia_1", f"\"Lei Seis Pés: até *{LIMITE_PES}*, não é tráfico. O senhor não vai preso.\""),
+            ("delegacia_1", "\"Então eu tô livre?\" \"Livre, tá.\""),
+            ("delegacia_2", f"\"Mas tem a multa. *$ {MULTA:,}*.\"".replace(",", ".")),
+            *paga,
+            ("mudanca", "O Seu Nivaldo já tinha trocado a fechadura. O que ficou lá dentro, ficou."),
+            *([("mudanca", "E quem vai assinar a encomenda da Loja é *ele*.")] if world.market.deliveries else []),
             ("mudanca", "Saí com " + (", ".join(c["levou"]) if c["levou"] else "a roupa do corpo e a tesoura no bolso") + "."),
-            ("mudanca", "O Antonio conhece um cara que aluga um quartinho em cima de uma borracharia. É pra lá que eu vou.")]
+            ("mudanca", "\"Meu filho, senta aí que eu tô ligando pro *Marcão*.\" Era a Dona Marta."),
+            ("mudanca", "O Marcão é filho dela. Tem uma borracharia, e um quartinho vazio em cima."),
+            ("mudanca", "\"Mãe pediu, tá pedido. Mas é *temporário*, hein?\"")]
 
 
-CHEGOU = ["Parede rosa, barulho de borracharia. Serve.", "Dessa vez, sem síndico."]
+CHEGOU = ["Parede rosa, barulho de borracharia. Serve.", "Bora. *Um pé de cada vez.*"]
+
+
+def chama_pendente(world) -> bool:
+    """Save de quem mudou antes de a cena existir: ele ainda vê a chama e ganha a semente, uma vez."""
+    st = estado(world)
+    return bool(st) and not st.get("chama")
+
+
+def dar_semente(world) -> None:
+    """A última Santa Marta, do bolso para o inventário (uma vez)."""
+    if chama_pendente(world):
+        estado(world)["chama"] = True
+        world.inv.seeds["santa_marta"] = world.inv.seeds.get("santa_marta", 0) + 1
 
 
 def aplicar(world) -> dict:
     """Muda de casa: leva o que ele carrega e zera o resto."""
-    from game import inventario, quarto
+    from game import divida, inventario, quarto
     inv, c = world.inv, conta(world)
     for item, n in list(inv.despensa.items()):                   # o que estava na despensa ficou
         if item in ("flor", "flor_zip"):
@@ -110,7 +147,8 @@ def aplicar(world) -> dict:
     inv.prensado_lacrado = min(inv.prensado_lacrado, inv.prensado)
     world.pots.clear()
     world.market.deliveries.clear()
-    inv.money, inv.varal, inv.agua = 0.0, False, 0
+    inv.money, inv.varal, inv.agua = round(inv.money - c["multa"], 2), False, 0
+    divida.multar(world, MULTA - c["multa"])
     inv.tesoura = inv.regador = True                             # as ferramentas foram no bolso: sem elas não tem recomeço
     if inv.vasos <= 0:
         inv.vasos = 1                                            # o vaso rachado que já estava no quartinho
@@ -127,8 +165,8 @@ def aplicar(world) -> dict:
     world.pending_encounter = None
     q = quarto.estado(world)
     q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
-    world.clock.minutes = max(world.clock.minutes, HORA_CHEGADA * 60)
-    world.stats["despejo"] = {**c, "moral": None}
+    world.clock.day, world.clock.minutes = max(world.clock.day, DIA + 1), HORA_CHEGADA * 60      # passou o dia na delegacia
+    world.stats["despejo"] = {**c, "moral": None, "chama": False}
     inventario.slots(world)
     return c
 

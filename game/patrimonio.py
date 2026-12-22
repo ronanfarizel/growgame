@@ -20,7 +20,7 @@ def partes(world) -> list[tuple[str, float]]:
         + (TESOURA_PRICE if inv.tesoura else 0) + (VARAL_PRICE if inv.varal else 0)
     deve = 0 if d["paga"] else d["valor"] if d["fechou"] is not None else d["fatura"]
     out = [("Dinheiro", inv.money), ("Equipamento", equip), ("Estoque", fence_value(inv))]
-    return out + ([("Cartão", -deve)] if deve > 0 else [])
+    return out + ([("Cartão", -deve)] if deve > 0 else []) + ([("Multa", -d["multa"])] if d["multa"] > 0 else [])
 
 
 def total(world) -> float:

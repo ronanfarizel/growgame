@@ -1,4 +1,4 @@
-"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o síndico despeja o Ronnie (game/despejo.py) e a demo acaba no resumo.
+"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o síndico aparece com dois policiais (game/despejo.py) e a demo acaba no resumo.
 
 Enter ou Esc fecham o jogo. Não dá para voltar a jogar a partir daqui (nem carregando um save depois do corte).
 """
@@ -40,7 +40,7 @@ def summary(world) -> list[tuple[str, str]]:
         ("Colheitas", f"{s['colheitas']}  ({s['colhido_g']:.0f} g)"),
         ("Vendas", f"{s['vendas']}  ({s['vendido_g']:.0f} g)"),
         ("Faturado", f"$ {s['faturado']:.0f}"),
-        ("Multa do síndico", f"- $ {inv.money:.0f}"),
+        ("No bolso", f"$ {inv.money:.0f}"),
         ("Ficou pra trás", _cabe(c["perdeu"]) or "nada"),
         ("Você salvou", _cabe(c["levou"]) or "nada"),
         ("Reputação", f"{m.rep}"),
@@ -66,7 +66,7 @@ def verdict(world) -> str:
     return "Começo de corre. Ainda tem muito chão."
 
 
-GANCHOS = ("Três batidas secas. Sete da manhã.", "\"Bom dia. O senhor tem *uma hora* pra desocupar.\"")
+GANCHOS = ("Três batidas secas. Sete da manhã.", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\"")
 
 
 class DemoEndScene(Scene):

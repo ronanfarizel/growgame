@@ -142,7 +142,7 @@ def test_resumo_da_demo_mostra_o_que_salvou():
     w = _dia8(World(), vasos=3)
     w.stats["vasos_guardados"] = 3
     r = dict(demo.summary(w))
-    assert r["Multa do síndico"] == "- $ 1043" and "3 vasos" in r["Você salvou"] and "Rato" in demo.verdict(w)
+    assert r["No bolso"] == "$ 1043" and "3 vasos" in r["Você salvou"] and "Rato" in demo.verdict(w)
 
 
 def test_depois_do_despejo_ele_vai_de_onibus_ate_a_dona_marta():

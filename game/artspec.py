@@ -89,6 +89,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
     (r"cenas/mudanca", (640, 360), "a calçada, na manhã do despejo (game/despejo.py)"),
+    (r"cenas/delegacia_[0-3]", (640, 360), "a delegacia e a Lei Seis Pés (game/despejo.py)"),
+    (r"cenas/chama_(?:(?:colchao|mao|olhos|punho|levanta|heroi)_[0-3]|semente_0)", (640, 360), "poses da cena da chama (game/chama.py)"),
     (r"cenas/corredor", (640, 360), "o corredor até a Dona Marta (game/corredor.py)"),
     (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
     (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-5]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|meio|abatido_[0-2]))", (640, 360),

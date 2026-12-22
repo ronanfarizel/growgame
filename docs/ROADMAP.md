@@ -80,6 +80,8 @@ Pronta quando tudo isto estiver marcado:
   recorde. E faz um saquinho inteiro. Arte do Gemini em `assets/png/embalar/` (`tools/embalar_arte.py`); `tools/testar_embalar.py`
   abre só o minijogo. Saquinho voa até a caixa, sequência de acertos.
 - 21/12: fim da demo abre com o comprador pelo olho mágico (arte nova do Gemini em `cenas/fim_demo.png`) antes do resumo.
+- 22/12: **a cena da chama** (`game/chama.py`): poses do Gemini cortadas por `tools/prancha.py`, fogo, aura, raios e câmera por código, música
+  própria (`tools/compor_chama.py`). `tools/ver_chama.py` abre só a cena ou grava uma folha de quadros. Antes dela, a delegacia e a Lei Seis Pés.
 - 22/12: **o despejo** (`game/despejo.py`): a demo acaba com o síndico no olho mágico; no jogo completo o Ronnie recomeça num
   quartinho em cima de uma borracharia. Vaso sem planta pode ser guardado (R duas vezes). Arte nova: `fim_demo` e `mudanca`.
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
