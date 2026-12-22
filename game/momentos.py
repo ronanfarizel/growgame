@@ -107,7 +107,7 @@ MOMENTOS = [
                                 ("Já tá na tua porta. O dinheiro tá embaixo.",), calor=CAIXA_CALOR, grana=CAIXA_PAGA),
                        Resposta("nao", "Não sou depósito", "Aqui não é depósito.",
                                 ("Direto. Gostei. Não se acostume.",)))),
-    Momento("bolo", 6, (17, 21), "porta", "cheiro de bolo na porta", "Cheiro de bolo no corredor.",
+    Momento("bolo", 6, (17, 21), "porta", "a Dona Marta trouxe bolo (porta)", "Dona Marta na porta, com um prato coberto.",
             se=_conhece_a_marta),
     Momento("caixa_fim", 7, (8, 13), "chat", "o Atravessador buscou a caixa (PC)", "O Atravessador te chamou no DarkChat.",
             quem="atravessador", se=lambda w: escolha(w, "caixa") == "guardo",
@@ -123,6 +123,7 @@ MOMENTOS = [
                        Resposta("quem", "Que cara?", "Que cara, Vitin?",
                                 ("Boné preto, camisa listrada, sorrisão. Simpático demais pro meu gosto.",)))),
 ]
+SINDICO = Momento("sindico", 0, (0, 24), "porta", "o síndico tá batendo na porta", "")      # game/sindico.py
 POR_ID = {m.id: m for m in MOMENTOS}
 
 
@@ -161,8 +162,9 @@ def tick(world, now: int) -> list[str]:
 
 
 def abertos(world) -> list[Momento]:
+    from game import sindico
     st = world.stats.get("momentos", {})
-    return [m for m in MOMENTOS if st.get(m.id) == "aberto" and (m.tipo != "banco" or _fatura_aberta(world))]
+    return ([SINDICO] if sindico.na_porta(world) else []) + [m for m in MOMENTOS if st.get(m.id) == "aberto" and (m.tipo != "banco" or _fatura_aberta(world))]
 
 
 def na_porta(world) -> Momento | None:
@@ -195,7 +197,7 @@ def responder(world, cid: str, key: str) -> str:
 
 
 def _efeito(world, rep: int = 0, calor: int = 0, grana: int = 0) -> str:
-    """Aplica e devolve só o que mudou de verdade ("Calor -12")."""
+    """Aplica e devolve só o que mudou de verdade ("Movimento -12")."""
     mk, partes = world.market, []
     antes = mk.heat
     mk.heat = max(0.0, min(100.0, mk.heat + calor))
@@ -203,7 +205,7 @@ def _efeito(world, rep: int = 0, calor: int = 0, grana: int = 0) -> str:
         world.inv.money += grana
         partes.append(f"+ $ {grana}")
     if round(mk.heat - antes):
-        partes.append(f"Calor {mk.heat - antes:+.0f}")
+        partes.append(f"Movimento {mk.heat - antes:+.0f}")
     antes_rep, mk.rep = mk.rep, max(0, min(100, mk.rep + rep))
     if mk.rep != antes_rep:
         partes.append(f"Reputação {mk.rep - antes_rep:+d}")
@@ -236,7 +238,7 @@ def encontro(world, mid: str):
     def aceitar(w):
         st["bolo"] = "aceitou"
         _efeito(w, calor=-8)
-        return [say("npc", "Come, que você tá magro. E hoje, se sentirem cheiro, é de *bolo*.", "esperta")]
+        return [say("npc", "Come, que você tá magro. E se o síndico perguntar desse entra e sai, vieram buscar *bolo*.", "esperta")]
 
     def perguntar(w):
         st["bolo"] = "perguntou"
@@ -282,7 +284,7 @@ def periodo(hora: int) -> str:
 
 VISTAS = {
     (1, "manhã"): "Sábado. O vizinho já tá lavando o carro que ninguém dirige.",
-    (1, "tarde"): "Cheiro de churrasco. Não me chamaram. Nem conheço eles, mas não me chamaram.",
+    (1, "tarde"): "Fumaça de churrasco. Não me chamaram. Nem conheço eles, mas não me chamaram.",
     (1, "noite"): "Sábado à noite, todo mundo na rua. E eu vigiando um vaso.",
     (2, "tarde"): "Domingo de tarde: a mesma TV ligada em cinco apartamentos.",
     (2, "noite"): "Falei que ia chover. Nem isso.",
@@ -323,7 +325,7 @@ def olhou_hoje(world) -> bool:
 
 # ---------------------------------------------------------------- o bairro marca a hora
 BAIRRO = {7: ("Um galo. No meio da cidade.", "O portão da escola abrindo."),
-          12: ("Panela de pressão no vizinho.", "Cheiro de feijão no corredor."),
+          12: ("Panela de pressão no vizinho.", "Alguém batendo bife."),
           15: ("Olha o carro do ovo...", "Alguém varrendo a calçada."),
           18: ("O ônibus das seis, lotado.", "Dona Marta chamando os gatos."),
           22: ("O bairro apagando as luzes.", "Um cachorro responde outro.")}

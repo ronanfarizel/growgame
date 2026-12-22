@@ -35,10 +35,10 @@ ROOM_COLS, ROOM_ROWS = 6, 6        # quarto pequeno
 # Sprites
 SPRITE_W, SPRITE_H = 64, 96
 
-# Tempo: 1 segundo real = 3 minutos de jogo na velocidade 1 (1 dia = 8 min reais)
-GAME_MINUTES_PER_SECOND = 3.0
+# Tempo: 1 segundo real = 1 minuto de jogo, sempre (Ronan, 21/12). Só corre mais segurando T (roteiro.ACELERA).
+GAME_MINUTES_PER_SECOND = 1.0
 FIM_DO_DIA = 5               # acordado, o relógio para às 5h: o dia só vira quando ele dorme
-SPEEDS = [1, 10, 60]          # F2 alterna (debug)
+SPEEDS = [1, 30, 180]        # F2 alterna (debug)
 LIGHTS_ON_HOUR = 6            # dia lá fora e lâmpada acesa a partir das 06:00 (só visual: a planta não depende disso)
 LAMP_HOURS = 18               # a lâmpada fica acesa 18 h por dia (visual)
 START_DAY, START_HOUR = 0, 19 # o jogo começa na sexta (dia 0) às 19h, o Ronnie chegando do atacadão
@@ -98,20 +98,15 @@ WINDOW_PHOTOPERIOD = 12       # dia lá fora: 12 h (só visual)
 # Economia (escassa, estilo tycoon). Preço fixo: não tem variação de mercado.
 START_MONEY = 70              # o que sobrou do mês: exatamente o tijolinho
 START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
-START_FERT = 0
 START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 2 ou 3 sementes
 START_TERRA = 0               # sem terra e sem vaso: o vaso e a terra vêm no cartão (história do dia 0)
 START_POTS = 0
 SMOKE_SECONDS = 4.0           # duração da animação de fumar
 # Antonio: o tijolinho do cliente que deu pra trás (game/antonio.py)
 TIJOLO_PRICE, TIJOLO_PIECES, ANTONIO_HOURS = 70, 3, 1
-# Terra e adubo. O vaso vem vazio: a terra dura N colheitas e já tem o nutriente de um ciclo.
-# Adubo: a planta cresce ADUBO_SPEED vezes mais rápido naquele ciclo (premium: 3 ciclos no mesmo vaso).
+# Terra. O vaso vem vazio: a terra dura N colheitas inteiras, de qualquer genética.
 TERRA_PRICE, SUPER_SOLO_PRICE = 25, 70
 SOIL_CYCLES = {"vegetal": 1, "super": 3}
-SOIL_NUTRIENTS = {"vegetal": 1.0, "super": 1.0}     # nutriente que a terra sozinha dá a uma planta nova
-ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES = 20, 50, 3
-ADUBO_SPEED = 1.25
 POT_PRICE = 80
 RESCISAO = 105               # o que cai na demissão (dia 3): o 2º vaso ($ 80) com terra ($ 25)
 FIRST_POT_PRICE = 25          # o primeiro vaso (de barro), no cartão
@@ -139,9 +134,10 @@ SHOP_DELIVERY_HOURS = 4
 DELIVERY_HOURS = (8, 21)
 ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 20      # saquinhos 1x1: 1 g embalada em cada (game/embalar.py)
 TESOURA_PRICE = 35                        # só colhe com a tesoura de poda
+REGADOR_PRICE, REGADOR_CABE = 15, 3       # comprado na Loja; cada enchida na pia rega 3 vezes (Ronan, 21/12)
 START_ZIPLOCK = 0
 
-# Feira: pedidos de compradores, entrega pelo Antonio, reputação e calor.
+# Feira: pedidos de compradores, entrega pelo Antonio, reputação e movimento.
 MOTOBOY_FEE = 30                          # cada corrida do Antonio: valor fixo
 MOTOBOY_PAGA = "ronnie"                   # "ronnie": sai do que o cliente paga; "cliente": o cliente paga por fora
 MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pagar)
@@ -154,24 +150,22 @@ REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, 
 ORDER_CHANCE_BASE, ORDER_CHANCE_REP = 0.08, 1 / 300   # chance por hora com produto anunciado e embalado
 ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX = 0.03, 0.7      # + por grama embalada livre: a demanda segue a produção
 REP_SMALL_ORDERS = 40                     # abaixo disso só chegam pedidos pequenos (5 ou 10 g)
-HEAT_PER_DISPATCH, HEAT_DECAY = 10, 3     # calor sobe a cada despacho (+ gramas/2) e cai 3 por hora
+HEAT_PER_DISPATCH, HEAT_DECAY = 10, 3     # movimento (heat): sobe a cada despacho (+ gramas/2) e cai 3 por hora
 HEAT_RISK_FROM = 60                       # acima disso o motoboy pode rodar numa blitz
 DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
                   (1, 9, "amanhã de manhã"), (1, 15, "amanhã à tarde")]   # (dias depois, hora, rótulo)
 ENCOMENDA_SLOTS = [(1, 20, "amanhã à noite"), (2, 9, "em 2 dias, de manhã"), (2, 15, "em 2 dias, à tarde"),
                    (2, 20, "em 2 dias, à noite")]
-BUYERS = ["Magrão", "Tia Cida", "DJ Brisa", "Careca", "Dona Neide", "Rasta", "Professor", "Baixinho",
+BUYERS = ["Magrão", "Cabelo", "DJ Brisa", "Careca", "Gringo", "Rasta", "Professor", "Baixinho",
           "Biscoito", "Playboy da 7", "Fumaça", "Galego"]
 
 # Encontros no quarto (cena de diálogo): quem bate na porta, quando e o que muda.
 ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
-ENC_VIZINHA_HEAT = 35                     # a vizinha só sente o cheiro com o calor a partir daqui
-ENC_VIZINHA_CHANCE, ENC_VIZINHA_COOLDOWN = 0.12, 48    # chance por hora; horas até ela poder voltar
 # Óleo da Dona Marta (game/oleo.py): 5 g viram 1 frasco, que ela compra por OLEO_PRICE, seja qual for a flor
 FRASCO_PRICE, OLEO_GRAMS, OLEO_PRICE, OLEO_DIAS = 15, 5, 200, 2
 ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação
 ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
-ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta esquenta
+ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta é movimento
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
 POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)

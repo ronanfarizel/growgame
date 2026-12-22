@@ -91,17 +91,19 @@ def test_barra_slots_fixos_item_so_quando_tem():
     gs = g.scenes[0]
     w = gs.world
     w.inv.seeds = {k: 0 for k in w.inv.seeds}
-    w.inv.fert = w.inv.fert_premium = w.inv.terra = w.inv.super_solo = w.inv.prensado = 0
+    w.inv.terra = w.inv.super_solo = w.inv.prensado = 0
     w.inv.tesoura = False
     assert ui.visible_tool_ids(w) == ["mao", "regador"]
-    w.inv.tesoura = True                                       # a tesoura aparece na barra, na tecla 9
-    assert ui.visible_tool_ids(w) == ["mao", "regador", "tesoura"] and ui.barra(w)[8] == "tesoura"
-    gs.select_slot(7)                                           # 8: semente lenta, slot vazio
-    assert gs.tool == "semente:lenta" and gs.tool_id == "mao"
+    w.inv.tesoura = True                                       # a tesoura aparece na barra, na tecla 8
+    assert ui.visible_tool_ids(w) == ["mao", "regador", "tesoura"] and ui.barra(w)[7] == "tesoura"
+    gs.select_slot(5)                                           # slot vazio funciona como a mão
+    assert gs.tool_id == "mao" and gs.slot_na_mao() == 5
     w.inv.seeds["lenta"] = 1
-    assert gs.tool_id == "semente:lenta"                       # comprou: aparece no mesmo slot
+    gs.select_slot(6)
+    assert gs.tool_id == "semente:lenta"                       # comprou: aparece no slot dela
     w.inv.seeds["lenta"] = 0                                    # plantou a última: slot vazio de novo
     assert gs.tool_id == "mao"
+
 
 
 def test_roda_alterna_entre_dois_vasos():

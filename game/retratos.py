@@ -16,6 +16,7 @@ POSES = {
     "vizinha": ("neutro", "esperta", "brava"),
     "comprador": ("neutro", "sem_graca", "feliz"),
     "atravessador": ("neutro",),
+    "sindico": ("neutro", "bravo", "desconfiado"),
 }
 C = pygame.Color
 _cache: dict[tuple[str, str], pygame.Surface] = {}
@@ -26,6 +27,7 @@ LOOKS = {
     "motoboy": {"pele": "#9a6440", "roupa": "#c8601e", "cabelo": "#1f2430", "extra": "capacete"},
     "vizinha": {"pele": "#e2b28a", "roupa": "#7a4a8c", "cabelo": "#b9b4ae", "extra": "oculos"},
     "comprador": {"pele": "#b47a50", "roupa": "#2f4f7a", "cabelo": "#3a2a1e", "extra": "bone"},
+    "sindico": {"pele": "#d8a884", "roupa": "#b8a47c", "cabelo": "#9a958e", "extra": "oculos"},
     "atravessador": {"pele": "#c99a72", "roupa": "#26262a", "cabelo": "#2a2a2c", "extra": "bone"},
 }
 

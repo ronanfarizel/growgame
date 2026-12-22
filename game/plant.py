@@ -4,14 +4,15 @@ Regras (decisões do Ronan, 18/12/2026):
 - A planta passa pelas fases só pelo tempo: não tem timer nem ciclo de luz. A luz só define a cor.
 - Ela rende sempre as gramas da genética (GENETICS[...]["gramas"]). Só praga sem cuidado vai tirar grama
   (as pragas ainda não entraram no jogo).
-- Descuido (sede, sem nutriente) só deixa crescer mais devagar. Na demo (até o dia 7) ela não morre.
+- A terra alimenta a planta até a colheita, qualquer genética: não há nutriente para cuidar (Ronan, 21/12).
+- Descuido (sede) só deixa crescer mais devagar. Na demo (até o dia 7) ela não morre.
 - A cor vem da luz que mais iluminou a floração: janela verde, HPS azul, LED roxa. O varal sobe 1 cor depois.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict, field
 
-from game.config import GENETICS, LIGHT_TIER_CAP, ADUBO_SPEED
+from game.config import GENETICS, LIGHT_TIER_CAP
 
 STAGES = ["semente", "muda", "vegetativo", "pre_floracao", "floracao", "pronta", "passou", "morta"]
 STAGE_NAMES = {
@@ -30,18 +31,15 @@ FIXED_HOURS = {"semente": 1, "muda": 2, "pre_floracao": 1, "pronta": 18}
 # ciclo. São duas regas por planta, curta ou longa (Ronan, 21/12). Dá para completar antes de acabar.
 SECA, DA_PARA_REGAR = 0.1, 0.7                       # água de quem acabou de plantar; e abaixo de quanto aceita rega
 REGA_DURA = 0.55                                     # quanto do ciclo uma rega aguenta
-# Nutrientes: a terra já vem com o de um ciclo; a planta gasta CYCLE_NUTRIENTS do começo da vega até colher.
-NUTRIENT_STAGES = ("vegetativo", "pre_floracao", "floracao")
-NUTRIENT_USE = dict.fromkeys(NUTRIENT_STAGES)       # compatibilidade: as fases que comem nutriente
-CYCLE_NUTRIENTS = 0.8
-SLOW_THIRSTY, SLOW_HUNGRY = 0.3, 0.5                 # com sede / com fome cresce mais devagar
+SLOW_ESCURO = 0.5                                   # sem sol e sem lâmpada
+SLOW_THIRSTY = 0.3                                  # com sede cresce mais devagar
 
 # Tricomas (vistos na lupa; decisão do Ronan, 21/12): transparentes no meio da floração, leitosos (bem brancos) na reta
 # final, como transição, e âmbar quando ela está pronta. Passada continua âmbar: só o efeito fica mais pesado.
 EARLY_FROM = 0.4          # progresso da floração a partir do qual os tricomas ficam transparentes
 LEITOSO_FROM = 0.7        # e a partir daqui ficam leitosos: falta pouco
 
-LOW = 0.15        # abaixo disso falta água/nutriente
+LOW = 0.15        # abaixo disso falta água
 SOAKED = 1.0      # acima disso está encharcado / queimando
 
 
@@ -51,11 +49,9 @@ class Plant:
     stage: str = "semente"
     hours_in_stage: float = 0.0
     water: float = 1.0
-    nutrients: float = 1.0
     health: float = 1.0
     health_sum: float = 0.0
     health_n: int = 0
-    adubada: bool = False                              # adubo neste ciclo: cresce ADUBO_SPEED vezes mais rápido
     flower_light: dict = field(default_factory=dict)   # horas na floração por fonte de luz (0 janela, 1 HPS, 2 LED)
 
     # ---------- regras ----------
@@ -71,12 +67,12 @@ class Plant:
         return FIXED_HOURS.get(self.stage, 0)
 
     def cycle_hours(self) -> int:
-        """Do plantio até ficar pronta, sem descuido e sem adubo."""
+        """Do plantio até ficar pronta, sem descuido."""
         g = self.gen
         return FIXED_HOURS["semente"] + FIXED_HOURS["muda"] + g["veg_h"] + FIXED_HOURS["pre_floracao"] + g["flor_h"]
 
     def horas_ate_pronta(self) -> float:
-        """Horas de jogo até ficar pronta, no ritmo de agora (adubo acelera; sede e fome não entram na conta)."""
+        """Horas de jogo até ficar pronta, sem contar a sede."""
         ordem = ["semente", "muda", "vegetativo", "pre_floracao", "floracao"]
         if self.stage not in ordem:
             return 0.0
@@ -84,11 +80,7 @@ class Plant:
         i = ordem.index(self.stage)
         left = self.stage_hours() - self.hours_in_stage
         left += sum(dur.get(st, FIXED_HOURS.get(st, 0)) for st in ordem[i + 1:])
-        return max(0.0, left) / (ADUBO_SPEED if self.adubada else 1.0)
-
-    def nutrient_rate(self) -> float:
-        """Nutriente gasto por hora nas fases que comem (a terra dá o de um ciclo)."""
-        return CYCLE_NUTRIENTS / (self.gen["veg_h"] + FIXED_HOURS["pre_floracao"] + self.gen["flor_h"])
+        return max(0.0, left)
 
     def water_rate(self) -> float:
         """Água gasta por hora, enquanto ela cresce."""
@@ -97,10 +89,6 @@ class Plant:
     @property
     def thirsty(self) -> bool:
         return self.water < LOW
-
-    @property
-    def hungry(self) -> bool:
-        return self.nutrients < LOW and self.stage in NUTRIENT_STAGES
 
     @property
     def alive(self) -> bool:
@@ -121,16 +109,13 @@ class Plant:
         h = self.stage_hours()
         return 1.0 if h <= 0 else min(1.0, self.hours_in_stage / h)
 
-    def tick_hour(self, source: int = 0, can_die: bool = False) -> None:
+    def tick_hour(self, source: int = 0, can_die: bool = False, escuro: bool = False) -> None:
         """Avança uma hora de jogo. source = a luz de agora (0 janela, 1 HPS, 2 LED). can_die: depois da demo."""
         if not self.alive:
             return
 
-        if self.stage in NUTRIENT_STAGES:
-            self.nutrients = max(0.0, self.nutrients - self.nutrient_rate())
-
-        # Saúde: cai com sede ou fome, volta quando está tudo bem
-        dmg = (0.012 * PACE if self.thirsty else 0.0) + (0.012 * PACE if self.hungry else 0.0)
+        # Saúde: cai com sede, volta quando está tudo bem
+        dmg = 0.012 * PACE if self.thirsty else 0.0
         if dmg:
             self.health = max(0.0 if can_die else 0.05, self.health - dmg)
         else:
@@ -144,12 +129,8 @@ class Plant:
             k = str(source)                         # str: o save em JSON guarda as chaves como texto
             self.flower_light[k] = self.flower_light.get(k, 0) + 1
 
-        # Crescimento: só pelo tempo; descuido deixa mais devagar, adubo acelera
-        rate = ADUBO_SPEED if self.adubada else 1.0
-        if self.thirsty:
-            rate = SLOW_THIRSTY
-        elif self.hungry:
-            rate = SLOW_HUNGRY
+        # Crescimento: só pelo tempo; a sede deixa mais devagar
+        rate = SLOW_THIRSTY if self.thirsty else SLOW_ESCURO if escuro else 1.0
         if self.stage in ("pronta", "passou"):
             rate = 1.0                              # o ponto de colheita não acelera
         self.hours_in_stage += rate
@@ -176,11 +157,6 @@ class Plant:
             return False
         self.water = 1.0
         return True
-
-    def give_nutrients(self, amount: float = 1.0) -> None:
-        """Adubo: enche os nutrientes e acelera o resto do ciclo."""
-        self.nutrients = min(1.0, self.nutrients + amount)
-        self.adubada = True
 
     def avg_health(self) -> float:
         return self.health_sum / self.health_n if self.health_n else self.health
@@ -214,7 +190,7 @@ class Plant:
         """Estado legível para o HUD e para a tela de inspeção."""
         return {
             "genetica": self.gen["nome"], "fase": STAGE_NAMES[self.stage], "progresso": self.progress(),
-            "agua": self.water, "nutrientes": self.nutrients, "saude": self.health,
+            "agua": self.water, "saude": self.health,
             "luz": 1.0, "encharcada": False,
-            "com_sede": self.thirsty, "com_fome": self.hungry,
+            "com_sede": self.thirsty,
         }

@@ -37,6 +37,7 @@ from game.economy import buy  # noqa: E402
 
 DT = 1 / 60
 WAIT_SPEED = 2                 # índice de SPEEDS (x60) quando só dá para esperar
+SEG_ACAO = 6.0                 # segundos de verdade por ação no quarto (andar até lá, trocar o item, o gesto)
 STUCK_TRIES = 25               # o mesmo objetivo de ação tentado tantas vezes sem mudar = travou
 
 
@@ -172,7 +173,7 @@ class Bot:
         for dx in (-1, 0, 1, -0.5, 0.5):
             for dy in (-1, 0, 1, -0.5, 0.5):
                 x, y = c + 0.5 + dx, r + 0.5 + dy
-                if p._hits(x, y, 0.25, w.blocked):
+                if w.bate(x, y):
                     continue
                 d = ((x - c - 0.5) ** 2 + (y - r - 0.5) ** 2) ** 0.5
                 if d <= REACH - 0.1 and (best is None or d < best[0]):
@@ -195,6 +196,11 @@ class Bot:
             return False
         return not any(p.plant and p.plant.harvestable for p in w.pots)
 
+    def vel(self, obj) -> int:
+        """O jogador atento segura T quando só dá para esperar; no resto o relógio anda em 1x."""
+        novo = any(o.status == "novo" for o in self.w.market.orders)
+        return roteiro.acelera(self.w) if (obj.espera or obj.id in self.skip) and not novo else 1
+
     # ---------- decisões ----------
     def decide(self) -> list:
         gs, w = self.gs, self.w
@@ -202,13 +208,20 @@ class Bot:
         h = self.r.horas.setdefault(w.abs_hour, {"acao": [], "evento": [], "obj": "", "texto": "", "espera": True})
         h["obj"], h["texto"] = obj.id, obj.texto
         h["espera"] = h["espera"] and (obj.espera or obj.id in self.skip)
-        h["vel"] = min(h.get("vel", 99), roteiro.acelera(w))      # o relógio acelerado: quanto dura de verdade
+        h["vel"] = min(h.get("vel", 99), self.vel(obj))           # quanto dura de verdade
         if self.w.clock.dia != self.skip_dia:    # dia novo: tenta de novo o que não deu ontem
             self.skip_dia = self.w.clock.dia
             self.skip.clear()
         from game import quarto
         if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira
             return self.arrumar(quarto.LIXEIRA, "jogou no lixo")
+        if obj.id == "despensa":
+            from game import inventario
+            inventario.abrir_espaco(w, obj.itens[0])
+            self.act_note("pegou na despensa")
+            return []
+        if obj.id == "encher":
+            return self.arrumar(obj.alvo[1:], "encheu o regador")
         if obj.espera or obj.id in self.skip:
             feito = self.fazer_opcional()
             if feito is not None:
@@ -242,7 +255,7 @@ class Bot:
             gs.pick, gs.mouse_tile = DESK_POS, None
             return self.press(pygame.K_e)
         if obj.alvo == "eu":                                     # fumar / dichavar
-            gs.select_slot(guia.SLOT["prensado"] - 1)
+            gs.tool = "prensado"
             gs.pick, gs.mouse_tile = None, None
             self.act_note("dichavou e fumou")
             self.cool = 300
@@ -288,7 +301,7 @@ class Bot:
             return []
         if isinstance(obj.alvo, tuple):
             pot = w.pots[obj.alvo[1]]
-            tool = {"regar": "regador", "adubar": "adubo", "terra": "terra", "colher": "mao", "morta": "mao",
+            tool = {"regar": "regador", "terra": "terra", "colher": "mao", "morta": "mao",
                     "plantar1": "terra", "plantar2": "terra"}.get(obj.id)
             if obj.id == "plantar":
                 tool = next((i for i in obj.itens if str(i).startswith("semente:")), None) or guia._seed_tool(w.inv)
@@ -355,7 +368,7 @@ class Bot:
         if op == "ferramenta" and w.pots:                       # item qualquer em vaso qualquer
             pot = s.choice(w.pots)
             self.near(pot.col, pot.row)
-            gs.select_slot(s.randrange(12))
+            gs.select_slot(s.randrange(9))
             gs.pick, gs.mouse_tile = (pot.col, pot.row), None
             return self.press(s.choice([pygame.K_e, pygame.K_e, pygame.K_q]))
         if op == "andar":
@@ -549,7 +562,7 @@ class Bot:
         if not obj.espera:
             self._seguida = self._vazia = 0.0
             return
-        seg = passo / (config.GAME_MINUTES_PER_SECOND * roteiro.acelera(w))
+        seg = passo / (config.GAME_MINUTES_PER_SECOND * self.vel(obj))
         tem = getattr(guia, "opcional", lambda _w: None)(w) is not None
         dia, r = w.clock.dia, self.r
         self._seguida = getattr(self, "_seguida", 0.0) + seg
@@ -594,6 +607,7 @@ class Bot:
 
     def run(self, max_frames: int = 600_000) -> Resultado:
         from game.demo import DemoEndScene
+        from game.despensa import DespensaScene
         from game.dialogo import DialogScene
         from game.embalar import EmbalarScene, can_pack
         from game.historia import HistoriaScene, TransicaoScene
@@ -624,6 +638,8 @@ class Bot:
                 elif isinstance(top, EmbalarScene):
                     if frame % 4 == 0:
                         evs = self.press(pygame.K_e if can_pack(self.w)[0] else pygame.K_ESCAPE)
+                elif isinstance(top, DespensaScene):
+                    evs = self.press(pygame.K_q) if frame % 20 == 0 else []
                 elif isinstance(top, InspectScene):
                     insp_t += 1
                     if insp_t > 30:
@@ -682,8 +698,13 @@ def tira(r: Resultado, day: int) -> str:
 
 
 def segundos_reais(r: Resultado, start: int, n: int) -> float:
-    """Quanto um trecho de n horas do jogo dura de verdade, com o relógio acelerado (roteiro.acelera)."""
-    return sum(60 / (config.GAME_MINUTES_PER_SECOND * r.horas.get(t, {}).get("vel", 1)) for t in range(start, start + n))
+    """Quanto um trecho de n horas do jogo dura de verdade: cada ação leva SEG_ACAO em 1x e no resto ele segura T."""
+    hora = 60 / config.GAME_MINUTES_PER_SECOND
+    total = 0.0
+    for t in range(start, start + n):
+        agindo = min(hora, SEG_ACAO * len(r.horas.get(t, {}).get("acao", ())))
+        total += agindo + (hora - agindo) / roteiro.ACELERA
+    return total
 
 
 def minutos_dia(r: Resultado, day: int) -> float:

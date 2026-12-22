@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 
-from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, START_PRENSADO, START_ZIPLOCK,
-                         START_TERRA, ADUBO_PRICE, ADUBO_PREMIUM_PRICE, ADUBO_PREMIUM_CYCLES, TERRA_PRICE,
+from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRICE, START_PRENSADO, START_ZIPLOCK,
+                         START_TERRA, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, TIER_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
                          CURE_DAYS, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
@@ -20,8 +20,6 @@ from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, START_FERT, 
 class Inventory:
     money: float = START_MONEY
     seeds: dict = field(default_factory=lambda: dict(START_SEEDS))
-    fert: int = START_FERT                          # adubo comum
-    fert_premium: int = 0
     terra: int = START_TERRA                        # terra vegetal
     super_solo: int = 0
     harvest: list = field(default_factory=list)     # lotes da gaveta (veja o topo do arquivo)
@@ -30,6 +28,10 @@ class Inventory:
     vasos: int = 0                                 # vasos na mão, esperando lugar no chão
     prensado_lacrado: int = 0                       # tijolinhos ainda fechados no saco grande
     tesoura: bool = False
+    regador: bool = False
+    agua: int = 0                                   # regas que ainda tem no regador (enche na pia)
+    slots: list = field(default_factory=list)       # os 8 slots depois da mão (game/inventario.py)
+    despensa: dict = field(default_factory=dict)    # {item: quanto está guardado}
     varal: bool = False
     frasco: int = 0                                 # frascos vazios
     oleo: int = 0                                   # frascos de óleo da Dona Marta (game/oleo.py)
@@ -150,11 +152,10 @@ def _agricultura(world) -> list[dict]:
         items.append({"id": f"semente:{gen}", "rotulo": f"Semente {info['nome']}",
                       "desc": f"Pronta em ~{hours} h · {info['gramas']} g",
                       "preco": info["preco_semente"], "ok": True})
-    items.append({"id": "adubo", "rotulo": "Húmus de minhoca",
-                  "desc": f"Adubo: cresce mais rápido, 1 ciclo (tem {inv.fert})", "preco": ADUBO_PRICE, "ok": True})
-    items.append({"id": "adubo_premium", "rotulo": "Bokashi",
-                  "desc": f"Adubo forte: dura {ADUBO_PREMIUM_CYCLES} ciclos no mesmo vaso (tem {inv.fert_premium})",
-                  "preco": ADUBO_PREMIUM_PRICE, "ok": True})
+    if not inv.regador:
+        coming = _pending(world, "regador")
+        items.append({"id": "regador", "rotulo": "Regador", "desc": "A caminho" if coming else "Enche na pia do quarto",
+                      "preco": REGADOR_PRICE, "ok": not coming})
     items.append({"id": "ziplock", "rotulo": f"Zip lock 1x1 (x{ZIPLOCK_PACK})",
                   "desc": f"1 g em cada saquinho (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
     if not inv.tesoura:
@@ -224,7 +225,7 @@ def _grow(world) -> list[dict]:
 def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
-    return {"adubo": "húmus de minhoca", "adubo_premium": "bokashi", "terra": "terra vegetal",
+    return {"terra": "terra vegetal", "regador": "regador",
             "super_solo": "super solo", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
             "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
 
@@ -269,16 +270,14 @@ def receive(world, item_id: str) -> str:
     if item_id.startswith("semente:"):
         gen = item_id.split(":", 1)[1]
         inv.seeds[gen] = inv.seeds.get(gen, 0) + 1
-    elif item_id == "adubo":
-        inv.fert += 1
-    elif item_id == "adubo_premium":
-        inv.fert_premium += 1
     elif item_id == "terra":
         inv.terra += 1
     elif item_id == "super_solo":
         inv.super_solo += 1
     elif item_id == "ziplock":
         inv.ziplock += ZIPLOCK_PACK
+    elif item_id == "regador":
+        inv.regador = True
     elif item_id == "tesoura":
         inv.tesoura = True
     elif item_id == "varal":

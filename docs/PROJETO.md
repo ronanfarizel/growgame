@@ -24,13 +24,17 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
 ## Como se joga (estado atual)
 - **Começo:** sexta-feira (dia 0), 19h, $ 70, quarto 6x6 sem vaso e sem terra. Os dias 0 a 3 seguem o roteiro
   ([HISTORIA.md](HISTORIA.md), `game/roteiro.py`): uma missão por vez, sempre mostrada pelo guia.
-- **Tempo:** 1 s real = 3 min de jogo (1 dia = 8 min). Quando só dá para esperar, corre 12x no roteiro e 6x depois.
+- **Tempo:** 1 s real = 1 min de jogo, sempre. Segurar **T** avança o tempo a qualquer momento.
   Acordado, o relógio para às 5h; **o dia só vira dormindo** (cama, a partir das 20h).
 - **Prensado:** 3 pedaços, trazidos pelo Antonio por $ 70. Dichavar um pedaço (fumar) solta 1–2 sementes.
 - **Vaso:** vem vazio. Terra vegetal ($ 25, 1 colheita) ou super solo ($ 70, 3 colheitas). O 1º vaso custa $ 25, os
   outros $ 80; cabem 4.
-- **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. Adubo (húmus de minhoca $ 20, bokashi $ 50 para 3 ciclos)
-  faz crescer 1,25x mais rápido. Sede e falta de nutriente só atrasam.
+- **Ciclo:** prensado 12 h, rápida 10 h, lenta 20 h. Só o tempo conta. A terra dura o ciclo inteiro e não existe adubo.
+  Sede e escuro só atrasam.
+- **Água:** o regador se compra ($ 15), enche na pia e dá 3 regas.
+- **Inventário:** 9 slots de até 20 cada; o resto vai para a despensa.
+- **Janela:** F abre e fecha. Aberta, o vaso sem lâmpada só vai no claro; fechada ou com lâmpada, em qualquer canto. R muda o vaso de lugar.
+- **Movimento:** cada entrega que sai chama atenção, e o síndico vem reclamar. Não existe cheiro no jogo.
 - **Rendimento fixo:** prensado 10 g, rápida 10 g, lenta 22 g. Só colhe com a **tesoura de poda** ($ 35).
 - **Qualidade em 5 cores** ($ por grama): vermelha 18, verde 30, azul 48, roxa 68, dourada 98. A luz da floração decide:
   janela = verde, HPS ($ 250) = azul, LED ($ 900) = roxa. A lenta paga 1,3x.
@@ -39,7 +43,7 @@ A demo publicada sai pelo GitHub Actions (`.github/workflows/demo.yml`) a cada t
 - **Embalar** (escrivaninha): 1 bud = 1 g = 1 zip lock (10 por $ 20). O cliente só compra embalado.
 - **Vender:**
   - **DarkChat:** anuncie na **Vitrine**; chegam pedidos de 5 g ou mais, só do que está anunciado e embalado. O Antonio
-    entrega em 1 h e fica com $ 30. Reputação traz mais pedidos; calor acima de 60 pode dar blitz.
+    entrega em 1 h e fica com $ 30. Reputação traz mais pedidos; movimento acima de 60 pode dar blitz.
   - **Atravessador Sinistro:** 1 vez por dia, leva tudo por um terço do preço (verde: $ 10 a grama).
   - **Dona Marta:** o Ronnie vai até a porta e oferece 2 g (1 vez por dia). Paga em dobro pela flor que passou do ponto.
 - **Loja (Correio Verde, PC):** abas Agricultura e Grow. O Antonio entrega em 4 h, das 8h às 21h.
@@ -62,7 +66,7 @@ Todos os números estão em `game/config.py` (fonte única do balanço).
 | `game/plant.py` | simulação da planta (puro Python, testável) |
 | `game/world.py` | estado do jogo: vasos, inventário, relógio, mercado; salva/carrega como dict |
 | `game/economy.py` | Loja (itens por aba), inventário, preços |
-| `game/orders.py` | pedidos do DarkChat, motoboy, reputação, calor |
+| `game/orders.py` | pedidos do DarkChat, motoboy, reputação, movimento |
 | `game/roteiro.py` | **o roteiro dos dias 0 a 3**: etapas, missões, cartões da história, tutorial, dormir, tempo acelerado |
 | `game/guia.py` | o objetivo de agora e as metas de cada dia |
 | `game/contatos.py` | as conversas do DarkChat (Vitin, Antonio, Atravessador), com o tempo de digitação |

@@ -9,7 +9,7 @@ aconchegante pede: cada ação do dia a dia tem que responder na hora, com som e
 | Momento | Onde | Retorno hoje | Falta |
 |---|---|---|---|
 | Andar | `game/scenes.py` `_walk_step` | animação de andar ligada à velocidade | nada (passo com som cansaria) |
-| Regar, adubar, plantar | `scenes.py` `act` + `TOOL_GESTURES` | gesto de 4 quadros, som "rega", aviso | variação de tom |
+| Regar, plantar | `scenes.py` `act` + `TOOL_GESTURES` | gesto de 4 quadros, som "rega", aviso | variação de tom |
 | Colher | `scenes.py` (aviso "Colheu") | gesto, som "colher", texto flutuante | variação de tom |
 | Embalar | `game/embalar.py` | bud pula, saco voa até a caixa, "zip", sequência "N seguidos" | **variação de tom**: o mesmo "zip" 10 vezes seguidas |
 | Dinheiro entrando | `game/ui.py` `draw_top` | o número troca de uma vez | **contagem subindo e brilho** |

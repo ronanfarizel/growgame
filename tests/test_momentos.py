@@ -67,7 +67,7 @@ def test_o_vitin_lembra_do_que_voce_respondeu():
 def test_efeitos_pequenos_e_so_o_que_mudou_aparece():
     w = _livre()
     w.market.heat = 5
-    assert momentos._efeito(w, calor=-12) == "Calor -5" and w.market.heat == 0
+    assert momentos._efeito(w, calor=-12) == "Movimento -5" and w.market.heat == 0
     assert momentos._efeito(w, calor=-12) == ""
     _abre(w, "caixa")
     antes = w.inv.money
@@ -165,12 +165,11 @@ def test_sacola_nao_passa_do_dinheiro():
     assert obj.app == "loja" and sum(preco[i] for i in obj.itens) <= 80
 
 
-def test_ritmo_livre_e_antonio_conversa_uma_vez_por_dia():
+def test_antonio_conversa_uma_vez_por_dia():
     from game.antonio import so_deixa
     w = _livre()
     w.pots[0].soil, w.pots[0].plant = "vegetal", Plant("rapida")
     w.inv.terra = 0
-    assert roteiro.ritmo(w) == roteiro.RITMO_LIVRE
     w.entregue = ["terra vegetal", "terra vegetal"]
     enc = encounters.build(w, "entrega")
     assert "2x terra vegetal" in enc.steps[1]["text"] and so_deixa(w)

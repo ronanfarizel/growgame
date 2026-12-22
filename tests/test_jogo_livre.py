@@ -125,7 +125,7 @@ def test_guia_manda_comprar_a_genetica_da_encomenda():
     assert obj.app == "genes" and obj.itens == ("semente:purple_haze",)
     w.inv.seeds["purple_haze"] = 1
     obj = guia.atual(w)
-    assert obj.id == "plantar" and "(tecla 0)" in obj.texto
+    assert obj.id == "plantar" and "(tecla 9)" in obj.texto
 
 
 def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
@@ -147,10 +147,9 @@ def test_pc_mostra_o_site_e_nenhum_icone_sai_da_tela():
         g.draw()
     g.pop()
     w.inv.seeds.update({"green_crack": 1, "og_kush": 1, "sour_diesel": 1, "colombian_gold": 2, "purple_haze": 1})
-    for _ in range(5):                                       # a última tecla alterna até chegar nela
-        g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_EQUALS, unicode="=", mod=0)], 1 / 60)
-        if gs.tool_id == "semente:purple_haze":
-            break
+    from game import inventario, ui
+    inventario.abrir_espaco(w, "semente:purple_haze")
+    gs.select_slot(ui.barra(w).index("semente:purple_haze"))
     assert gs.tool_id == "semente:purple_haze"
     g.draw()
 
@@ -168,33 +167,14 @@ def test_primeira_venda_nao_da_para_perder():
     assert ops()[1]["label"] == "Deixa pra outro dia"                    # depois da 1ª, recusar volta a valer
 
 
-def test_barra_com_todas_as_sementes_do_site():
-    """São mais genéticas que teclas livres: a última tecla alterna entre as que sobram, e todas são alcançáveis."""
-    from game import ui
-    from main import Game
-    g = Game(headless=True)
-    gs = g.scenes[0]
-    for gen in SITE_GENES:
-        gs.world.inv.seeds[gen] = 1
-    assert len(ui.barra(gs.world)) == len(ui.TECLAS)
-    vistas = set()
-    for i in (9, 10, *[11] * 8):
-        gs.select_slot(i)
-        assert gs.tool_id in ui.barra(gs.world, gs.tool)
-        vistas.add(gs.tool_id)
-    assert vistas == {f"semente:{x}" for x in SITE_GENES}
-    assert "até ela" in guia.tecla(gs.world, f"semente:{SITE_GENES[-1]}")
-
-
-def test_adubar_de_novo_quando_o_nutriente_acaba():
-    """Genética longa gasta o adubo antes do fim: o guia pedia mais e o jogo recusava (bot curioso, semente 5)."""
-    from game.plant import Plant
+def test_barra_cheia_manda_o_que_sobra_para_a_despensa():
+    """São mais genéticas que slots: o que não cabe vai para a despensa e o guia manda buscar."""
+    from game import inventario, ui
     w = World()
-    w.add_pot()
-    pot = w.pots[-1]
-    pot.soil = "terra"
-    pot.plant = Plant("colombian_gold", stage="floracao", adubada=True, nutrients=0.9)
-    w.inv.fert = 1
-    assert "já está adubada" in w._fertilize(pot) and w.inv.fert == 1
-    pot.plant.nutrients = 0.05
-    assert w._fertilize(pot).startswith("Adubou") and w.inv.fert == 0 and pot.plant.nutrients > 0.5
+    for gen in SITE_GENES:
+        w.inv.seeds[gen] = 1
+    ids = ui.barra(w)
+    assert len(ids) == 9 and all(ids) and w.inv.despensa
+    assert any("despensa" in e for e in w.events)
+    for item in list(w.inv.despensa):
+        assert inventario.abrir_espaco(w, item) and item in ui.barra(w)

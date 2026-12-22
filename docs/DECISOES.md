@@ -17,16 +17,15 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Preço e gramas fixos.** Sem variação de mercado. Cada genética rende sempre o mesmo (prensado 10 g, rápida 10 g,
   lenta 22 g). Crescer vem de mais vasos, luz melhor e varal. (18/12)
 - **Qualidade em 5 cores**: vermelha, verde, azul, roxa, dourada. **A cor vem da luz da floração**: janela = verde, HPS =
-  azul, LED = roxa. Descuido (sede, sem nutriente) só atrasa a planta. (18/12)
+  azul, LED = roxa. Descuido (sede, escuro) só atrasa a planta. (18/12)
 - **Dourada só curando uma roxa no varal.** Cada lote sobe uma cor só, uma vez. O varal é um ITEM DA LOJA, não um objeto
   no quarto (o Ronan foi enfático), e libera depois da 1ª colheita azul. (17/12, 18/12)
 - **Sem timer nem ciclo de luz.** A planta cresce só com o tempo. (18/12)
 - **Só colhe com a tesoura de poda.** (18/12)
 - **Na demo a planta não morre**; a regra de morte volta no dia 8. (18/12)
 - **Plantar e colher em menos de 1 dia de jogo** (prensado 12 h, rápida 10 h, lenta 20 h). (17/12, 18/12)
-- **Rega só na mudança de fase**, 2 vezes por ciclo. **Vaso vem vazio**: terra vegetal (1 colheita) ou super solo (3).
-  Adubo faz crescer mais rápido; o bokashi dura 3 ciclos. (17/12, 18/12)
-  Nada de "adubo comum" e "adubo premium" na Loja: nomes de verdade, húmus de minhoca e bokashi. (Ronan, 21/12)
+- **Rega só na mudança de fase**, 2 vezes por ciclo. **Vaso vem vazio**: terra vegetal (1 colheita) ou super solo (3). (17/12, 18/12)
+- **A terra dura o ciclo inteiro e não existe adubo.** (Ronan, 21/12)
 - **Loja em categorias**: Agricultura e Grow. (17/12)
 - **O dia só vira quando o Ronnie dorme.** Acordado, o relógio para às 5h, e a madrugada ainda conta como o dia
   anterior. (18/12)
@@ -59,9 +58,9 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **No DarkChat o botão mostra um resumo**; a mensagem inteira aparece na conversa. (21/12)
 - **Espera tem sempre uma opção, nunca uma obrigação:** os momentos (`game/momentos.py`) duram segundos, somem quando o dia
   vira e não dão castigo. Novo momento: um item na lista `MOMENTOS`, com `curto` que caiba no botão. (21/12, revisão dos 7 dias)
-- **Depois da história o relógio anda 2x** (12x quando só dá para esperar, 6x se alguém chamou); o guia junta as compras numa
+- **1 segundo de verdade é 1 minuto do jogo, sempre**; só segurar T avança, a qualquer momento. (Ronan, 21/12) O guia junta as compras numa
   ida só à Loja; o Antonio conversa uma vez por dia; quem já embalou 20 fecha 5 por vez. (21/12)
-- **O calor cai 3 por hora** (era 2): com o ritmo novo saem mais entregas por dia, e o Antonio rodava demais. (21/12)
+- **O movimento cai 3 por hora** (era 2): com o ritmo novo saem mais entregas por dia, e o Antonio rodava demais. (21/12)
 - **O vaso só vai onde bate sol**, e o jogador escolhe o quadrado; no escuro, só com lâmpada guardada. O jogo recusa o lugar
   que fecharia o caminho. (Ronan, 21/12)
 - **Vaso sem terra não se vende:** a Loja só libera o vaso extra se sobrar dinheiro para a terra. (Ronan, 21/12)
@@ -89,3 +88,10 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Push, tag e qualquer apagamento só com o "sim" de quem é dono.** Merge na `main` só por pull request revisado.
 - A branch `arte/retratos` foi reprovada: não juntar.
 - O repositório é **público**: nada de dado pessoal, senha ou arquivo de terceiros.
+- **Sem moldura no HUD:** texto em negrito basta. Só os slots do inventário têm quadro. (Ronan, 21/12)
+- **O regador se compra e se enche na pia.** (Ronan, 21/12)
+- **Inventário de 9 slots, 20 por slot**, com a flor dentro dele; o que sobra vai para a despensa. (Ronan, 21/12)
+- **Nada de cheiro no jogo.** O que chama o síndico é o movimento das entregas, e ele perturba bastante. (Ronan, 21/12)
+- **A janela abre e fecha.** Aberta, o vaso na mão mostra os lugares com sol; fechada, não há marcação e o vaso vai em qualquer canto. Com lâmpada o sol não importa. (Ronan, 21/12)
+- **A paisagem da janela tem profundidade:** longe, meio e perto andam em passos diferentes. (Ronan, 21/12)
+- **O nome do comprador combina com o retrato** que aparece na porta. (Ronan, 21/12)

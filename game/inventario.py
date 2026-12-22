@@ -1,0 +1,148 @@
+"""O inventário de 9 slots e a despensa (Ronan, 21/12). Python puro, sem pygame.
+
+O slot 1 é a mão; os outros 8 guardam qualquer item, até PILHA por slot (a flor em gramas). Cada coisa fica no slot em
+que caiu até acabar. O que não cabe vai sozinho para a despensa, com aviso: nada se perde. inv.despensa diz quanto de
+cada item está guardado lá; as contas do jogo (vender, embalar) seguem valendo para tudo o que está em casa.
+"""
+from __future__ import annotations
+
+import math
+
+SLOTS, PILHA = 9, 20
+LIVRES = SLOTS - 1
+# onde cada item prefere cair (0 = slot 2); o que não está aqui prefere o último
+PREFERE = {"regador": 0, "terra": 1, "prensado": 2, "semente:prensado": 3, "semente:rapida": 4, "semente:lenta": 5,
+           "tesoura": 6}
+
+
+def itens(world) -> dict[str, float]:
+    """Tudo o que existe em casa, por item: {id: quantidade}."""
+    inv = world.inv
+    saco = world.stats.get("saco")
+    d = {"regador": int(inv.regador), "terra": inv.terra + inv.super_solo, "prensado": inv.prensado,
+         "tesoura": int(inv.tesoura), "saco": int(bool(saco)), "vaso": inv.vasos,
+         "flor": 0 if saco == "cheio" else round(inv.harvest_grams(), 1)}          # a 1ª colheita está dentro do saco
+    d.update({f"semente:{g}": n for g, n in inv.seeds.items()})
+    return {k: v for k, v in d.items() if v > 0}
+
+
+def guardado(world, item: str) -> float:
+    return min(world.inv.despensa.get(item, 0), itens(world).get(item, 0))
+
+
+def carregado(world, item: str) -> float:
+    return round(itens(world).get(item, 0) - guardado(world, item), 1)
+
+
+def _guardar(world, item: str, n: float) -> None:
+    d = world.inv.despensa
+    d[item] = round(d.get(item, 0) + n, 1)
+    if d[item] <= 0:
+        del d[item]
+
+
+def slots(world) -> list[str]:
+    """Os 8 slots depois da mão ("" = vazio), acertados com o que ele carrega agora."""
+    inv, tudo = world.inv, itens(world)
+    for k in list(inv.despensa):
+        inv.despensa[k] = min(inv.despensa[k], tudo.get(k, 0))
+        if inv.despensa[k] <= 0:
+            del inv.despensa[k]
+    leva = {k: round(n - inv.despensa.get(k, 0), 1) for k, n in tudo.items()}
+    falta = {k: math.ceil(n / PILHA) for k, n in leva.items() if n > 0}
+    s = (list(inv.slots) + [""] * LIVRES)[:LIVRES]
+    for i, k in enumerate(s):
+        if k and falta.get(k, 0) > 0:
+            falta[k] -= 1
+        else:
+            s[i] = ""
+    sobrou = []
+    for k in sorted(falta, key=lambda k: k == "flor"):              # a flor por último: é ela que transborda
+        for _ in range(falta[k]):
+            pref = PREFERE.get(k, LIVRES - 1)
+            if "" in s:
+                s[pref if not s[pref] else s.index("")] = k
+            elif k != "flor" and "flor" in s:                       # ferramenta e semente têm vez sobre a flor
+                s[len(s) - 1 - s[::-1].index("flor")] = k
+                sobrou.append("flor")
+            else:
+                sobrou.append(k)
+    for k in dict.fromkeys(sobrou):
+        _guardar(world, k, leva[k] - PILHA * s.count(k))
+        world.events.append(f"Inventário cheio: {nome(k)} foi pra despensa.")
+    inv.slots = s
+    return s
+
+
+def no_slot(world, i: int) -> float:
+    """Quanto tem no slot i (0 a 7): as pilhas cheias primeiro, a última com o resto."""
+    s = slots(world)
+    k = s[i]
+    return min(PILHA, round(carregado(world, k) - PILHA * s[:i].count(k), 1)) if k else 0
+
+
+def guardar_slot(world, i: int) -> str:
+    """Do inventário para a despensa: a pilha do slot i."""
+    k = slots(world)[i]
+    if not k:
+        return ""
+    n = no_slot(world, i)
+    ultimo = max(j for j, x in enumerate(world.inv.slots) if x == k)
+    _guardar(world, k, n)
+    if n >= PILHA and ultimo != i:                                  # esvazia o slot clicado, não o último
+        world.inv.slots[i] = ""
+    slots(world)
+    return k
+
+
+def pegar(world, item: str) -> bool:
+    """Da despensa para o inventário: até uma pilha. False se não tem lugar."""
+    n = guardado(world, item)
+    if n <= 0:
+        return False
+    s = slots(world)
+    cabe = PILHA * s.count(item) - carregado(world, item) if item in s else 0
+    if cabe <= 0:
+        if "" not in s:
+            return False
+        cabe = PILHA
+    _guardar(world, item, -min(n, cabe))
+    slots(world)
+    return True
+
+
+def abrir_espaco(world, item: str) -> bool:
+    """Pega o item mesmo com tudo cheio: guarda a última pilha de flor (ou o último slot) no lugar."""
+    if pegar(world, item):
+        return True
+    s = slots(world)
+    guardar_slot(world, len(s) - 1 - s[::-1].index("flor") if "flor" in s else LIVRES - 1)
+    return pegar(world, item)
+
+
+def nome(item: str) -> str:
+    from game.config import GENETICS
+    if item.startswith("semente:"):
+        return f"a semente {GENETICS[item.split(':', 1)[1]]['nome']}"
+    return {"flor": "a flor", "terra": "a terra", "vaso": "o vaso", "saco": "o saco grande", "regador": "o regador",
+            "tesoura": "a tesoura", "prensado": "o prensado"}.get(item, item)
+
+
+def precisa(world, obj) -> str | None:
+    """O item que o objetivo do guia pede na mão (None: nenhum)."""
+    from game import guia
+    if obj.id in ("encher", "por_vaso", "fumar", "dichavar"):
+        return {"encher": "regador", "por_vaso": "vaso"}.get(obj.id, "prensado")
+    if obj.alvo == "prensado":
+        return "prensado"
+    if obj.espera or obj.id in ("lupa", "mudar_vaso") or not (isinstance(obj.alvo, tuple) and obj.alvo[0] == "vaso"):
+        return None
+    pot = world.pots[obj.alvo[1]]
+    if pot.plant is None:
+        if not pot.soil:
+            return "terra"
+        return next((str(i) for i in obj.itens if str(i).startswith("semente:")), None) \
+            or guia._seed_tool(world.inv, guia._falta_plantar(world))
+    if not pot.plant.alive:
+        return None
+    return "tesoura" if pot.plant.harvestable else "regador" if pot.plant.thirsty else None

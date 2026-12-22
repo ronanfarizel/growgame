@@ -13,21 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from game import oleo, orders
-from game.config import (TIJOLO_PRICE, TERRA_PRICE, ADUBO_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
+from game.config import (TIJOLO_PRICE, TERRA_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
                          LAMPS, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game.economy import LAMPADAS, lampadas_faltando
-from game.plant import LOW, NUTRIENT_STAGES, FIXED_HOURS, STAGE_NAMES
-
-# Teclas da barra (mesma ordem de game/ui.py TOOLS)
-SLOT = {"mao": 1, "regador": 2, "terra": 3, "adubo": 4, "prensado": 5,
-        "semente:prensado": 6, "semente:rapida": 7, "semente:lenta": 8, "tesoura": 9}
-
+from game.plant import STAGE_NAMES
 
 def tecla(world, item: str) -> str:
-    """Como pegar o item na barra: a tecla dele. As sementes do site só ocupam slot quando você tem."""
+    """Como pegar o item na barra: a tecla do slot em que ele está."""
     from game.ui import TECLAS, barra
     ids = barra(world)
-    return f"tecla {TECLAS[ids.index(item)]}" if item in ids else f"tecla {TECLAS[-1]} até ela aparecer"
+    return f"tecla {TECLAS[ids.index(item)]}" if item in ids else "na despensa"
 
 
 RESERVA = 30           # o guia só sugere a lâmpada se sobrar isso
@@ -74,23 +69,17 @@ def _seed_tool(inv, antes: list | tuple = ()) -> str | None:
     return None
 
 
-def _starving(pl) -> bool:
-    """A planta vai ficar sem nutriente antes de colher (precisa de adubo no estoque)."""
-    if pl.stage not in ("semente", "muda") + NUTRIENT_STAGES:
-        return False
-    left = pl.gen["veg_h"] + FIXED_HOURS["pre_floracao"] + pl.gen["flor_h"]
-    if pl.stage in NUTRIENT_STAGES:
-        done = {"vegetativo": 0, "pre_floracao": pl.gen["veg_h"],
-                "floracao": pl.gen["veg_h"] + FIXED_HOURS["pre_floracao"]}[pl.stage]
-        left = max(0.0, left - done - pl.hours_in_stage)
-    return pl.nutrients - pl.nutrient_rate() * left < LOW
-
-
 # ---------------------------------------------------------------- o objetivo de agora
 def atual(world) -> Objetivo:
     """O objetivo de agora. Depois da história, tudo o que falta da Loja vai numa ida só (_sacola)."""
     from game import roteiro
+    from game import inventario
     obj = _agora(world)
+    item = inventario.precisa(world, obj)
+    if item and inventario.carregado(world, item) <= 0 < inventario.guardado(world, item):
+        from game.quarto import DESPENSA
+        return Objetivo("despensa", f"Pegue {inventario.nome(item)} na despensa (E)", ("piso", *DESPENSA), itens=(item,),
+                        titulo=obj.titulo)
     if world.parado or world.pending_encounter or not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
         return obj
     return _sacola(world, obj)
@@ -137,9 +126,7 @@ def _precisa(world) -> list[tuple[str, int]]:
         - sum(d["item"].startswith("semente:") for d in world.market.deliveries)
     flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots if p.plant and p.plant.alive)
     zips = -(-(inv.loose_grams() + flor - inv.ziplock) // ZIPLOCK_PACK) - vindo("ziplock")
-    adubo = sum(bool(p.plant and p.plant.alive and _starving(p.plant)) for p in world.pots) \
-        - inv.fert - inv.fert_premium - vindo("adubo", "adubo_premium")
-    falta = (("terra", terra), ("semente:rapida", semente), ("ziplock", zips), ("adubo", adubo))
+    falta = (("terra", terra), ("semente:rapida", semente), ("ziplock", zips))
     return [(i, int(n)) for i, n in falta if n > 0]
 
 
@@ -165,7 +152,7 @@ def _sacola(world, obj: Objetivo) -> Objetivo:
     if not itens or (na_loja and len(itens) == len(obj.itens)):
         return obj
     nomes = {"terra": "terra", "semente:rapida": "semente Rápida", "ziplock": "zip lock", "vaso": "vaso",
-             "lampada": "HPS", "lampada_led": "LED", "tesoura": "tesoura", "adubo": "adubo",
+             "lampada": "HPS", "lampada_led": "LED", "tesoura": "tesoura", "regador": "regador",
              "frasco": "frasco pro óleo"}
     lista = ", ".join(f"{itens.count(i)}x {nomes.get(i, i)}" if itens.count(i) > 1 else nomes.get(i, i)
                       for i in dict.fromkeys(itens))
@@ -203,7 +190,7 @@ def _planta(world) -> Objetivo | None:
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and not pl.alive:
-            return Objetivo("morta", f"A planta morreu: tire do vaso com a mão (tecla {SLOT['mao']})", ("vaso", i))
+            return Objetivo("morta", f"A planta morreu: tire do vaso com a mão ({tecla(world, 'mao')})", ("vaso", i))
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and pl.harvestable:
@@ -213,20 +200,22 @@ def _planta(world) -> Objetivo | None:
                 return Objetivo("tesoura", "A planta tá pronta: compre a tesoura de poda na Loja", "pc", app="loja",
                                 itens=("tesoura",))
             what = "passou do ponto" if pl.stage == "passou" else "tá pronta"
-            return Objetivo("colher", f"A planta {what}: tesoura (tecla {SLOT['tesoura']}) e E", ("vaso", i))
+            return Objetivo("colher", f"A planta {what}: tesoura ({tecla(world, 'tesoura')}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
         pl = p.plant
         if pl and pl.alive and pl.thirsty:
-            return Objetivo("regar", f"A planta tá com sede: regador (tecla {SLOT['regador']}) e E", ("vaso", i))
-    has_fert = inv.fert + inv.fert_premium > 0
+            if not inv.regador:
+                return Objetivo("regador", "Sem regador ela não bebe: compre na Loja", "pc", app="loja", itens=("regador",))
+            if inv.agua <= 0:
+                from game.quarto import PIA
+                return Objetivo("encher", "A planta tá com sede: encha o regador na pia (E)", ("piso", *PIA))
+            return Objetivo("regar", f"A planta tá com sede: regador ({tecla(world, 'regador')}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
-        pl = p.plant
-        if pl and pl.alive and pl.stage in NUTRIENT_STAGES and pl.nutrients < LOW:
-            if has_fert:
-                return Objetivo("adubar", f"Falta nutriente: adubo (tecla {SLOT['adubo']}) e E", ("vaso", i))
-            if not _pending(world, "adubo", "adubo_premium") and inv.money - reserva(world) >= ADUBO_PRICE:
-                return Objetivo("comprar_adubo", "Falta nutriente: compre adubo na Loja (Agricultura)", "pc",
-                                app="loja", itens=("adubo",))
+        if p.plant and p.plant.alive and not p.plant.harvestable and world.no_escuro(p):
+            if world.janela_fechada:
+                return Objetivo("abrir_janela", "A planta tá no escuro: chegue na janela e abra (F)", "janela")
+            if world.lugares_do_vaso(p):
+                return Objetivo("mudar_vaso", "A planta tá no escuro: leve o vaso pro claro (R no vaso)", ("vaso", i))
     return None
 
 
@@ -237,7 +226,7 @@ def _pedidos(world) -> Objetivo | None:
     if novos:
         o = novos[0]
         que = f" de {GENETICS[o.genetic]['nome']} (encomenda)" if o.encomenda else ""
-        quente = ". Bairro quente: marque pra depois" if m.heat >= HEAT_RISK_FROM and not o.encomenda else ""
+        quente = ". Muito movimento: marque pra depois" if m.heat >= HEAT_RISK_FROM and not o.encomenda else ""
         return Objetivo("pedido", f"{o.buyer} quer {o.grams} g{que}: responda no DarkChat até {_hh(o.answer_by)}{quente}",
                         "pc", app="papo", itens=(("pedido", o.id),))
     for o in sorted((o for o in m.orders if o.status == "aceito"), key=lambda o: o.slot or 0):
@@ -331,7 +320,7 @@ def _montar(world) -> Objetivo | None:
     soil_in_hand = inv.terra + inv.super_solo > 0
     for i, p in enumerate(pots):
         if p.plant is None and not p.soil and soil_in_hand:
-            return Objetivo("terra", f"Encha o vaso com terra (tecla {SLOT['terra']}) e E", ("vaso", i))
+            return Objetivo("terra", f"Encha o vaso com terra ({tecla(world, 'terra')}) e E", ("vaso", i))
     enc = _falta_plantar(world)
     seed = _seed_tool(inv, enc)
     for i, p in enumerate(pots):
@@ -345,7 +334,7 @@ def _montar(world) -> Objetivo | None:
             if seed:
                 return Objetivo("plantar", f"Plante: semente na mão ({tecla(world, seed)}) e E no vaso", ("vaso", i))
             if inv.prensado > 0:
-                return Objetivo("dichavar", f"Sem semente: dichave mais prensado (tecla {SLOT['prensado']} e E)",
+                return Objetivo("dichavar", f"Sem semente: dichave mais prensado ({tecla(world, 'prensado')} e E)",
                                 "eu")
             if not _pending(world, "semente:rapida", "semente:lenta") \
                     and inv.money - _zip_reserva(world) >= GENETICS["rapida"]["preco_semente"]:
@@ -401,10 +390,6 @@ def _melhorar(world) -> Objetivo | None:
     """Com dinheiro sobrando: o que deixa o próximo ciclo melhor."""
     inv, money = world.inv, world.inv.money - reserva(world)
     plants = [p.plant for p in world.pots if p.plant and p.plant.alive]
-    if any(_starving(pl) for pl in plants) and inv.fert + inv.fert_premium == 0 \
-            and not _pending(world, "adubo", "adubo_premium") and money >= ADUBO_PRICE:
-        return Objetivo("adubo_antes", "A terra não segura a planta até colher: compre adubo na Loja", "pc",
-                        app="loja", itens=("adubo",))
     if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))

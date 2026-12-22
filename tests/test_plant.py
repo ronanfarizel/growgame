@@ -61,9 +61,20 @@ def test_conta_a_luz_que_mais_iluminou_a_floracao():
     assert p.main_light() == 2
 
 
-def test_adubo_faz_crescer_mais_rapido():
-    normal, adubada = Plant("lenta"), Plant("lenta", adubada=True)
-    assert ate_pronta(adubada) < ate_pronta(normal)
+def test_a_terra_segura_a_planta_ate_o_fim():
+    """Qualquer genética, mesmo passando sede no caminho: nunca falta nada além de água (Ronan, 21/12)."""
+    from game import diagnose
+    from game.config import GENETICS
+    for gen in GENETICS:
+        p = Plant(gen)
+        for h in range(400):
+            if p.thirsty and h % 5 == 0:
+                p.give_water()
+            p.tick_hour(0)
+            assert diagnose.leaf_state(p) in ("saudavel", "sede", "encharcada"), gen
+            if p.harvestable:
+                break
+        assert p.harvestable, gen
 
 
 def test_ambar_nao_perde_grama_nem_cor():
@@ -101,7 +112,7 @@ def test_a_agua_baixa_aos_poucos_e_sao_duas_regas_por_ciclo():
 
 
 def test_dict_ida_e_volta():
-    p = Plant("rapida", adubada=True)
+    p = Plant("rapida")
     grow(p, 5, 1)
     q = Plant.from_dict(p.to_dict())
     assert q.to_dict() == p.to_dict()

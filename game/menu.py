@@ -25,6 +25,8 @@ SUBTITULO = {"principal": "um vaso, uma janela e um salário mínimo", "opcoes":
 
 
 class MenuScene(WindowScene):
+    fechada = False                    # no menu a vista está sempre aberta
+
     def __init__(self, game, game_scene, pausa: bool = False) -> None:
         super().__init__(game, game_scene, minutos=MINUTOS)
         self.pausa = pausa                     # aberto com Esc: a partida está parada embaixo

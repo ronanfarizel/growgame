@@ -137,12 +137,12 @@ class DialogScene(Scene):
             self._apply_pose()
 
     def finish(self) -> None:
-        """Fim da conversa: mostra no HUD o que mudou (calor, dinheiro, reputação)."""
+        """Fim da conversa: mostra no HUD o que mudou (movimento, dinheiro, reputação)."""
         w = self.world
         heat, money, rep = self.before
         parts = []
         if round(w.market.heat - heat):
-            parts.append(f"Calor {w.market.heat - heat:+.0f}")
+            parts.append(f"Movimento {w.market.heat - heat:+.0f}")
         if round(w.inv.money - money):
             parts.append(f"$ {w.inv.money - money:+.0f}")
             if w.inv.money > money:

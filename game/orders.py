@@ -1,4 +1,4 @@
-"""Feira: pedidos de compradores, respostas (pronta entrega ou horário marcado), motoboy, reputação e calor.
+"""Feira: pedidos de compradores, respostas (pronta entrega ou horário marcado), motoboy, reputação e movimento.
 
 Python puro (sem pygame), para dar para testar. O tempo é contado em "hora absoluta" (dia * 24 + hora).
 
@@ -17,7 +17,7 @@ Como funciona:
 - Com SITE_VENDAS vendas alguém passa o link do site das genéticas. Dali em diante parte dos clientes aceita
   qualquer flor daquela cor e outros encomendam uma genética (Order.encomenda): prazo de 2 dias, dá tempo de
   plantar, e pagam ENCOMENDA_BONUS a mais. Recusar encomenda não custa nada.
-- Cada despacho esquenta o "calor". Calor alto: menos pedidos e o motoboy pode rodar numa blitz (perde tudo).
+- Cada despacho aumenta o "movimento" (heat). Alto: menos pedidos e o motoboy pode rodar numa blitz (perde tudo).
 """
 from __future__ import annotations
 
@@ -284,12 +284,14 @@ def cancel(world, order_id: int) -> str:
 
 
 def dispatch(world, o: Order, rnd: random.Random | None = None, lower: bool = False) -> str:
-    """O Antonio leva o embalado. Pode rodar numa blitz se o calor estiver alto."""
+    """O Antonio leva o embalado. Pode rodar numa blitz se o movimento estiver alto."""
     m, inv, now = world.market, world.inv, world.abs_hour
     rnd = rnd or random.Random(m.seed * 31 + o.id * 7 + now)
     _take(inv, o, lower)
     risk = max(0.0, (m.heat - HEAT_RISK_FROM) / 80)
     m.heat = min(100.0, m.heat + HEAT_PER_DISPATCH + o.grams / 2)
+    dia, n = world.stats.get("saidas_hoje", [0, 0])
+    world.stats["saidas_hoje"] = [world.clock.dia, n + 1 if dia == world.clock.dia else 1]      # o síndico conta
     if rnd.random() < risk:
         o.status, o.closed = "rodou", now
         _rep(m, REP_SEIZED)
@@ -405,7 +407,7 @@ def new_order(m: Market, now: int, rnd: random.Random, product: dict | None = No
     o = Order(id=m.next_id, buyer=buyer or rnd.choice(BUYERS), grams=grams, min_stars=min_stars, genetic=genetic,
               price_g=gram_price(genetic, min_stars), created=now, answer_by=now + ORDER_ANSWER_HOURS,
               deliver_by=now + rnd.choice([10, 14, 20, 26]))
-    if m.heat >= HEAT_RISK_FROM:                             # bairro quente: ele aceita esperar até amanhã à tarde, senão
+    if m.heat >= HEAT_RISK_FROM:                             # muito movimento: ele aceita esperar até amanhã à tarde, senão
         o.deliver_by = max(o.deliver_by, (now // 24 + 1) * 24 + 15)      # "marque pra depois" não teria como
     m.next_id += 1
     m.orders.append(o)

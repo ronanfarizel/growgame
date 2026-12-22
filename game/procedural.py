@@ -240,6 +240,42 @@ def door_offset() -> tuple[int, int]:
     return -(DOOR_PIECE + 1) * hw, DOOR_PIECE * hh - (wh - 1)
 
 
+_tecido: dict[int, pygame.Surface] = {}
+
+
+def tecido(w: int, h: int, copias: int) -> pygame.Surface | None:
+    """O pano da cortina fechada: as dobras da arte (janela_hora_*_cortina) espelhadas lado a lado."""
+    p = ASSETS / "png" / "inspecao" / "janela_hora_manha_cortina.png"
+    if not p.exists():
+        return None
+    faixa = pygame.image.load(str(p)).subsurface((26, 40, 66, 34)).copy()
+    out = pygame.Surface((66 * copias, 34), pygame.SRCALPHA)
+    for i in range(copias):
+        out.blit(pygame.transform.flip(faixa, bool(i % 2), False), (66 * i, 0))
+    return pygame.transform.scale(out, (w, h))
+
+
+def cortina_fechada(surf, x0: int, y0: int, noite: float) -> None:
+    """A cortina fechada em cima da janela grande do quarto (parede da direita, inclinada). (x0, y0): canto de trás."""
+    tom = round(max(0.0, min(1.0, noite)) * 4)
+    if tom not in _tecido:
+        larg, alt = 117, 104
+        pano = tecido(larg, alt, 4)
+        if pano is None:
+            pano = pygame.Surface((larg, alt), pygame.SRCALPHA)
+            pano.fill((126, 38, 54))
+        img = pygame.Surface((larg, alt + larg // 2 + 4), pygame.SRCALPHA)
+        for x in range(larg):
+            barra = alt - 2 + (x // 6) % 2 * 2                         # a barra de baixo ondula
+            img.blit(pano, (x, x // 2), (x, 0, 1, barra))
+            img.fill((60, 16, 28), (x, x // 2 + barra - 1, 1, 1))
+        f = 235 - 26 * tom
+        img.fill((f, f, min(255, f + 8)), special_flags=pygame.BLEND_RGB_MULT)
+        _tecido[tom] = img
+    hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
+    surf.blit(_tecido[tom], (x0 + WINDOW_PIECE * hw + 5, y0 + WINDOW_PIECE * hh - (wh - 1) + 29))
+
+
 def _room_png(night: bool = False):
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
@@ -477,6 +513,17 @@ def _movel(nome: str, quadro: int):
             pygame.draw.line(s, METAL[1], P(0.79, 0.7, z0), P(0.79, 0.7, z1), 1)
         for z, r in ((6, 0.3), (9, 0.36), (20, 0.62), (4, 0.6)):                # ferrugem
             s.set_at(P(0.79, r, z), POT[3])
+    elif nome == "despensa":
+        _box(s, P, 0.1, 0.1, 0.8, 0.6, 0, 30, WOOD, 0.8, 0.62, 0.45)
+        pygame.draw.line(s, WOOD[0], P(0.5, 0.7, 2), P(0.5, 0.7, 28))              # as duas portas
+        for u in (0.44, 0.56):
+            pygame.draw.rect(s, METAL[4], (*P(u, 0.7, 17), 2, 3))
+    elif nome == "pia":
+        _box(s, P, 0.24, 0.24, 0.5, 0.5, 0, 24, METAL, 0.5, 0.45, 0.3)           # pé de concreto
+        _box(s, P, 0.12, 0.12, 0.7, 0.74, 24, 10, SHEET, 0.85, 0.7, 0.52)        # cuba de louça
+        pygame.draw.polygon(s, METAL[1], [P(0.26, 0.24, 34), P(0.7, 0.24, 34), P(0.7, 0.74, 34), P(0.26, 0.74, 34)])
+        pygame.draw.line(s, METAL[4], P(0.16, 0.5, 34), P(0.16, 0.5, 44), 2)     # torneira
+        pygame.draw.line(s, METAL[4], P(0.16, 0.5, 44), P(0.4, 0.5, 44), 2)
     elif nome == "fogareiro":
         _box(s, P, 0.18, 0.18, 0.6, 0.6, 0, 18, WOOD, 0.75, 0.55, 0.35)         # caixote
         for z in (6, 12):

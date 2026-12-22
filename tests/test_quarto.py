@@ -41,6 +41,33 @@ def test_no_quarto_com_o_E():
     g.draw()
 
 
+def test_regador_compra_enche_e_esvazia():
+    from game.config import REGADOR_CABE
+    from game.economy import buy, receive
+    from game.plant import Plant
+    from game import guia
+    w = World()
+    w.inv.regador, w.inv.agua, w.inv.money = False, 0, 100
+    pot = w.pots[0]
+    pot.soil, pot.soil_cycles, pot.plant = "vegetal", 1, Plant("rapida", water=0.0)
+    assert guia.atual(w).id == "regador" and buy(w, "regador").startswith("Comprou")
+    receive(w, "regador")
+    assert guia.atual(w).id == "encher" and "vazio" in w.use_tool("regador", pot)
+    assert quarto.encher(w) and w.inv.agua == REGADOR_CABE and quarto.encher(w) == ""
+    assert guia.atual(w).id == "regar" and w.use_tool("regador", pot) == "Regou." and w.inv.agua == REGADOR_CABE - 1
+    velho = w.to_dict()
+    del velho["inv"]["regador"], velho["inv"]["agua"]
+    assert World.from_dict(velho).inv.regador               # save antigo não perde o regador
+
+
+def test_flor_colhida_aparece_na_barra():
+    from game import ui
+    w = World()
+    assert "flor" not in ui.barra(w)
+    w.inv.harvest.append({"genetic": "rapida", "grams": 10.0, "stars": 2})
+    assert "flor" in ui.barra(w) and "flor" in ui.visible_tool_ids(w) and ui.tool_count("flor", w) == 10
+
+
 def test_a_bagunca_sai_do_chao():
     from game import procedural
     fundo, (ox, oy) = procedural.room_background()

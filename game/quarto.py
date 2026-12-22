@@ -5,8 +5,10 @@ E na lixeira joga fora, uma por vez. As peças saem da arte do chão (quarto_tap
 """
 from __future__ import annotations
 
-LIXEIRA, GELADEIRA, FOGAREIRO = (1, 5), (0, 0), (0, 1)
-MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro"}
+from game.config import REGADOR_CABE
+
+LIXEIRA, GELADEIRA, FOGAREIRO, PIA, DESPENSA = (1, 5), (0, 0), (0, 1), (0, 2), (1, 0)
+MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro", PIA: "pia", DESPENSA: "despensa"}
 
 # id: (tile, retângulos em quarto_tapete.png, "Pegar ...", o que ele diz ao pegar)
 PECAS = {
@@ -20,6 +22,7 @@ GELADEIRA_FALAS = ["Meia cebola e uma garrafa d'água.", "Ela faz mais barulho d
                    "Vazia. Mas a luzinha acende."]
 FOGAREIRO_FALAS = ["Uma boca só. Macarrão ou café, nunca os dois.", "O gás tá no fim. Quando não tá?",
                    "Um dia eu tenho um fogão de quatro bocas."]
+PIA_FALAS = ["Pinga a noite toda. Já virou companhia.", "A água sai. Um dia sai quente."]
 PRONTO = ["Olha só. Dá pra ver o chão.", "Quarto arrumado, cabeça no lugar. Agora é cuidar da planta."]
 
 
@@ -30,6 +33,19 @@ def estado(world) -> dict:
 def no_chao(world) -> list[str]:
     q = world.stats.get("quarto") or {"lixo": [], "mao": None}
     return [p for p in PECAS if p not in q["lixo"] and p != q["mao"]]
+
+
+def pode_encher(world) -> bool:
+    from game import inventario
+    return inventario.carregado(world, "regador") > 0 and world.inv.agua < REGADOR_CABE
+
+
+def encher(world) -> str:
+    """A pia enche o regador: REGADOR_CABE regas."""
+    if not pode_encher(world):
+        return ""
+    world.inv.agua = REGADOR_CABE
+    return f"Regador cheio: {REGADOR_CABE} regas"
 
 
 def na_mao(world) -> str | None:
@@ -72,7 +88,9 @@ def rotulo(world, tile) -> str:
     movel = MOVEIS.get(tuple(tile))
     if movel == "lixeira":
         return "Jogar no lixo" if na_mao(world) else ""
-    return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro"}.get(movel, "")
+    if movel == "pia":
+        return "Encher o regador" if pode_encher(world) else "Abrir a torneira"
+    return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro", "despensa": "Abrir a despensa"}.get(movel, "")
 
 
 def pegar(world, tile) -> str:
@@ -99,7 +117,7 @@ def jogar(world) -> str:
 
 
 def falas_do_movel(world, tile) -> list[str]:
-    falas = {"geladeira": GELADEIRA_FALAS, "fogareiro": FOGAREIRO_FALAS}[MOVEIS[tuple(tile)]]
+    falas = {"geladeira": GELADEIRA_FALAS, "fogareiro": FOGAREIRO_FALAS, "pia": PIA_FALAS}[MOVEIS[tuple(tile)]]
     return [falas[world.clock.dia % len(falas)]]
 
 

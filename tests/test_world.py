@@ -91,16 +91,27 @@ def test_super_solo_dura_tres_colheitas():
         assert ("A terra cansou" in msg) == (i == 2)
 
 
-def test_adubo_comum_um_ciclo_premium_tres():
+def test_entre_dois_vasos_na_diagonal_da_para_passar():
+    """O Ronan não alcançava o gato: dois vasos na diagonal fechavam o caminho (21/12)."""
+    from game.player import Player
+    from game.world import Pot
     w = World()
-    pot = _soil(w)
-    w.inv.fert, w.inv.fert_premium, w.inv.seeds["rapida"] = 1, 0, 2
-    assert w.use_tool("adubo", pot).startswith("Adubou") and pot.fert_cycles == 1
-    assert w.use_tool("adubo", pot).startswith("Sem adubo")
-    w.use_tool("semente:rapida", pot)
-    assert pot.plant.adubada and pot.fert_cycles == 0
-    w.inv.fert_premium = 1
-    assert w.use_tool("adubo", pot).startswith("Essa planta já está adubada")
+    for a, b, inicio, tecla, passou in [((2, 1), (1, 2), (1.35, 1.35), "s", lambda p: p.x > 2.6),
+                                        ((1, 1), (2, 2), (1.35, 2.65), "l", lambda p: p.x > 2.6)]:
+        w.pots = [Pot(*a), Pot(*b)]
+        p = Player(inicio)
+        assert not w.bate(p.x, p.y)
+        for _ in range(60):
+            p.update(1 / 60, {tecla}, w.anda)
+            assert not w.bate(p.x, p.y)
+        assert passou(p), (a, b, p.x, p.y)
+
+
+def test_save_com_adubo_devolve_o_dinheiro():
+    w = World()
+    d = w.to_dict()
+    d["inv"].update(fert=1, fert_premium=1)
+    assert World.from_dict(d).inv.money == w.inv.money + 70
 
 
 def test_prensado_solta_sementes():
@@ -168,10 +179,10 @@ def test_vaso_vai_para_o_lugar_escolhido_no_claro_da_janela():
     from game.config import ESCURO_TILES
     w = World()
     w.inv.vasos = 2
-    assert (3, 1) in w.lugares_do_vaso() and not set(ESCURO_TILES) & set(w.lugares_do_vaso())
+    assert (3, 2) in w.lugares_do_vaso() and not set(ESCURO_TILES) & set(w.lugares_do_vaso())
     assert "sol" in w.por_vaso(*ESCURO_TILES[0]) and w.inv.vasos == 2     # no escuro não vai
-    w.por_vaso(3, 1)
-    assert w.object_at(3, 1) is w.pots[-1] and (3, 1) not in w.lugares_do_vaso()
+    w.por_vaso(3, 2)
+    assert w.object_at(3, 2) is w.pots[-1] and (3, 2) not in w.lugares_do_vaso()
     w.stats["hps_guardada"] = 1                                           # com lâmpada guardada, o escuro serve
     w.por_vaso(*ESCURO_TILES[0])
     assert w.pots[-1].lamp == 1 and w.inv.vasos == 0

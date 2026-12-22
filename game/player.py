@@ -18,7 +18,7 @@ class Player:
     def frame(self) -> int:
         return int(self.anim_t * 8) % 4 if self.moving else 0
 
-    def update(self, dt: float, held: set[str], blocked) -> None:
+    def update(self, dt: float, held: set[str], anda) -> None:
         dx = dy = 0.0
         for d in ("n", "s", "l", "o"):
             if d in held:
@@ -35,21 +35,8 @@ class Player:
         for d in ("l", "o", "n", "s"):
             if d in held:
                 self.facing = d
-        # anda por eixo para deslizar nas paredes e móveis
-        r = 0.25    # "raio" dos pés
-        if not self._hits(self.x + dx, self.y, r, blocked):
-            self.x += dx
-        if not self._hits(self.x, self.y + dy, r, blocked):
-            self.y += dy
+        self.x, self.y = anda(self.x, self.y, dx, dy)          # World.anda: paredes, móveis e vasos
         self.anim_t += dt
-
-    @staticmethod
-    def _hits(x: float, y: float, r: float, blocked) -> bool:
-        for ox in (-r, r):
-            for oy in (-r, r):
-                if blocked(math.floor(x + ox), math.floor(y + oy)):
-                    return True
-        return False
 
     def dist_to_tile(self, c: int, r: int) -> float:
         return math.dist((self.x, self.y), (c + 0.5, r + 0.5))

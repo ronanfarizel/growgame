@@ -24,10 +24,10 @@ MOVE_KEYS = {
 
 
 # gesto do Ronnie conforme a resposta da ferramenta (game/world.py use_tool)
-TOOL_GESTURES = [("Regou", "regar"), ("Adubou", "adubar"), ("Plantou", "plantar"), ("Colheu", "colher"),
+TOOL_GESTURES = [("Regou", "regar"), ("Plantou", "plantar"), ("Colheu", "colher"),
                  ("Tirou a planta", "plantar"), ("Encheu", "plantar")]
 GESTURE_SECONDS = 0.3       # por quadro, contando no máximo 2 (com 4 quadros o gesto dura o mesmo, mais fluido)
-HEAT_WORRY = (40, 70)       # calor cruzando esses valores: o Ronnie coça a nuca
+HEAT_WORRY = (40, 70)       # movimento cruzando esses valores: o Ronnie coça a nuca
 
 
 class Scene:
@@ -67,7 +67,7 @@ class GameScene(Scene):
         self.gatos_img = {g: procedural.gato(g) for g in gatos.GATOS}
         self._miau = 3.0                          # segundos até o próximo miado de um gato escondido
         self.moveis = {(n, q): procedural.movel(n, q) for n, q in
-                       (("geladeira", 0), ("fogareiro", 0), ("lixeira", 0), ("lixeira", 1), ("lixeira", 2))}
+                       (("geladeira", 0), ("fogareiro", 0), ("pia", 0), ("despensa", 0), ("lixeira", 0), ("lixeira", 1), ("lixeira", 2))}
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
@@ -92,6 +92,7 @@ class GameScene(Scene):
         self.held: set[str] = set()
         self.tool = "mao"                 # id do item na mão (ui.TOOLS); só vale se ainda estiver no inventário
         self.speed_i = 0
+        self.t_vale = True               # False: aconteceu algo com o T apertado; só volta a correr apertando de novo
         self.floaters: list[ui.Floater] = []
         self.banner = ""
         self.banner_t = 0.0
@@ -126,9 +127,7 @@ class GameScene(Scene):
     @property
     def speed(self) -> int:
         ocupado = self.door is not None or self.busy()         # porta abrindo ou gesto: tempo normal
-        corre = 1 if ocupado else roteiro.acelera(self.world)
-        if corre > roteiro.RITMO_LIVRE and self.segurando_t():
-            corre *= roteiro.ACELERA_T
+        corre = roteiro.acelera(self.world) if self.t_vale and not ocupado and self.segurando_t() else 1
         return max(SPEEDS[self.speed_i], corre)
 
     @staticmethod
@@ -166,8 +165,8 @@ class GameScene(Scene):
         """Tudo o que o E pode fazer daqui, na ordem da roda do mouse: "fumar" (prensado na mão) e os objetos
         ao alcance, do mais perto ao mais longe. Com o prensado, os vasos saem (ele não faz nada no vaso)."""
         p = self.player
-        if self.tool_id == "vaso":                             # escolhendo o lugar do vaso: só o chão no claro
-            d = {t: p.dist_to_tile(*t) for t in self.world.lugares_do_vaso()}
+        if self.pondo():                                       # escolhendo o lugar do vaso
+            d = {t: p.dist_to_tile(*t) for t in self.world.lugares_do_vaso(self.movendo)}
             perto = sorted((t for t in d if d[t] <= REACH), key=d.get)
             if perto:
                 return perto
@@ -180,12 +179,41 @@ class GameScene(Scene):
         if self.near_door() and momentos.na_porta(self.world) and not self.world.pending_encounter:
             marta = ["abrir_porta"] + marta
         lixo = [t for t in quarto.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
-        moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO) if p.dist_to_tile(*t) <= REACH]
+        moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO, quarto.PIA, quarto.DESPENSA) if p.dist_to_tile(*t) <= REACH]
         com_lixo = lixo if quarto.na_mao(self.world) else []       # com algo na mão, a lixeira vem primeiro
+        if self.world.inv.agua <= 0 and self.world.inv.regador and quarto.PIA in moveis:       # vazio: a pia primeiro
+            moveis.remove(quarto.PIA)
+            com_lixo = com_lixo + [quarto.PIA]
         bichos = [t for t in gatos.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
         if bichos:
             tiles, moveis = [t for t in tiles if t not in bichos], [t for t in moveis if t not in bichos]
-        return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if com_lixo else lixo) + moveis
+        return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if quarto.na_mao(self.world) else lixo) + moveis
+
+    movendo: Pot | None = None                        # o vaso que ele pegou (R) para mudar de lugar
+
+    def pondo(self) -> bool:
+        return self.movendo is not None or self.tool_id == "vaso"
+
+    def pegar_vaso(self) -> None:
+        """R: pega o vaso mais perto para mudar de lugar; R de novo desiste."""
+        if self.busy():
+            return
+        if self.movendo is not None:
+            self.movendo = None
+            return
+        perto = sorted((self.player.dist_to_tile(q.col, q.row), i) for i, q in enumerate(self.world.pots))
+        if not perto or perto[0][0] > REACH:
+            self.float_at("Chegue perto de um vaso", self.player.x, self.player.y, 52)
+            return
+        t = self.target()
+        obj = self.world.object_at(*t) if t else None
+        self.movendo, self.pick = obj if isinstance(obj, Pot) else self.world.pots[perto[0][1]], None
+        self.float_at("Pegou o vaso: escolha o lugar", self.player.x, self.player.y, 62)
+
+    def mexer_janela(self) -> None:
+        if self.near_window() and not self.busy():
+            self.float_at(self.world.mexe_janela(), self.player.x, self.player.y, 62)
+            sons.play("mochila")
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
@@ -236,14 +264,17 @@ class GameScene(Scene):
         return self.tool if self.tool in ui.visible_tool_ids(self.world) else "mao"
 
     def select_slot(self, i: int) -> None:
-        ids = ui.barra(self.world, self.tool)
-        if not 0 <= i < len(ids):
-            return
-        resto = ui.do_site(self.world)[i - ui.BASE_SLOTS:] if i == len(ui.TECLAS) - 1 else []
-        if self.tool == ids[i] and len(resto) > 1:              # última tecla de novo: a próxima semente que sobrou
-            self.tool = resto[(resto.index(self.tool) + 1) % len(resto)]
-        else:
-            self.tool = ids[i]
+        ids = ui.barra(self.world)
+        if 0 <= i < len(ids):
+            self.tool, self.slot = ids[i], i
+
+    slot = 0                                          # o slot escolhido (a flor pode ocupar vários)
+
+    def slot_na_mao(self) -> int:
+        ids = ui.barra(self.world)
+        if ids[self.slot] != self.tool:               # o item mudou de slot, ou a mão pegou outro sozinha
+            self.slot = ids.index(self.tool) if self.tool in ids else self.slot
+        return self.slot
 
     def smoke_aim(self) -> bool:
         """O alvo escolhido é fumar o prensado."""
@@ -287,6 +318,17 @@ class GameScene(Scene):
             self.pensar([gatos.pegar(self.world, t)])
             return
         if quarto.rotulo(self.world, t):
+            if t == quarto.PIA and quarto.pode_encher(self.world):
+                self.float_at(quarto.encher(self.world), cx, cy, 62)
+                self.play("regar", dur=1.0)
+                sons.play("rega")
+                self.tool, self.pick = "regador", None
+                return
+            if t == quarto.DESPENSA:
+                from game.despensa import DespensaScene
+                self.held.clear()
+                self.game.push(DespensaScene(self.game, self))
+                return
             if isinstance(obj, str) and t != quarto.LIXEIRA:
                 self.pensar(quarto.falas_do_movel(self.world, t))
                 return
@@ -294,6 +336,12 @@ class GameScene(Scene):
             self.float_at(msg, cx, cy, 62)
             sons.play("mochila")
             self.pick = None
+            return
+        if obj is None and self.movendo is not None:
+            self.float_at(self.world.muda_vaso(self.movendo, *t), cx, cy, 62)
+            sons.play("mochila")
+            self.movendo = self.pick = None
+            self._unstick()
             return
         if obj is None and self.tool_id == "vaso":
             msg = self.world.por_vaso(*t)
@@ -459,8 +507,11 @@ class GameScene(Scene):
         if self.near_window():                    # encostado na janela: Q é a janela (o vaso se olha de outro lado)
             from game.janela import WindowScene
             self.held.clear()
-            falas = roteiro.inspecionar(w, "janela") if roteiro.pode_inspecionar(w, "janela") \
-                else momentos.olhar_janela(w)
+            if roteiro.pode_inspecionar(w, "janela"):
+                w.stats["janela_fechada"] = False               # para ver a vista, ele abre
+                falas = roteiro.inspecionar(w, "janela")
+            else:
+                falas = None if w.janela_fechada else momentos.olhar_janela(w)
             self.game.push(WindowScene(self.game, self, falas))
             return
         t = self.target()
@@ -498,7 +549,8 @@ class GameScene(Scene):
     def near_window(self) -> bool:
         """Encostado na parede da janela: na faixa da primeira fileira de tiles, embaixo dos 2 pedaços dela."""
         p = self.player
-        return p.y <= self.WINDOW_NEAR and WINDOW_PIECE - 0.1 <= p.x <= WINDOW_PIECE + 2.1
+        colado = any(q.plant and p.dist_to_tile(q.col, q.row) <= 0.7 for q in self.world.pots)     # Q é da planta
+        return p.y <= self.WINDOW_NEAR and WINDOW_PIECE - 0.1 <= p.x <= WINDOW_PIECE + 2.1 and not colado
 
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
@@ -512,7 +564,7 @@ class GameScene(Scene):
             return "Dormir" if roteiro.pode_dormir(self.world)[0] else "Cama"
         if quarto.rotulo(self.world, t):
             return quarto.rotulo(self.world, t)
-        if obj is None and self.tool_id == "vaso":
+        if obj is None and self.pondo():
             return "Pôr o vaso aqui"
         if not isinstance(obj, Pot):
             return ""
@@ -524,7 +576,7 @@ class GameScene(Scene):
         if tool.startswith("semente:"):
             return "Vaso ocupado" if pl else f"Plantar {GENETICS[tool.split(':', 1)[1]]['nome']}"
         if pl is None:
-            return "Adubar a terra" if tool == "adubo" else "Vaso vazio: escolha uma semente"
+            return "Vaso vazio: escolha uma semente"
         if tool == "saco":
             return "Saco grande: guarde pra colheita"
         if tool == "tesoura" and not pl.alive:
@@ -535,7 +587,7 @@ class GameScene(Scene):
             return "Limpar vaso" if not pl.alive else "Ainda crescendo"
         if not pl.alive:
             return "Planta morta: use a mão"
-        return {"regador": "Regar", "adubo": "Adubar"}.get(tool, "")
+        return "Regar" if tool == "regador" else ""
 
     # ---------- eventos ----------
     def handle(self, ev) -> None:
@@ -548,6 +600,10 @@ class GameScene(Scene):
                 self.act()
             elif ev.key == pygame.K_q:
                 self.inspect()
+            elif ev.key == pygame.K_r:
+                self.pegar_vaso()
+            elif ev.key == pygame.K_f:
+                self.mexer_janela()
             elif ev.key == pygame.K_h:
                 self.show_help = not self.show_help
             elif ev.key == pygame.K_g:
@@ -602,11 +658,11 @@ class GameScene(Scene):
     def _unstick(self) -> None:
         """Um vaso chegou pelo correio no tile em que o Ronnie estava: tira ele de dentro (senão não anda mais)."""
         p, w = self.player, self.world
-        if not p._hits(p.x, p.y, 0.25, w.blocked):
+        if not w.bate(p.x, p.y):
             return
         spots = [(c + 0.5, r + 0.5) for c in range(-1, 2) for r in range(-1, 2)]
         spots = [(math.floor(p.x) + dx, math.floor(p.y) + dy) for dx, dy in spots]
-        free = [s for s in spots if not p._hits(s[0], s[1], 0.25, w.blocked)]
+        free = [s for s in spots if not w.bate(*s)]
         if free:
             p.x, p.y = min(free, key=lambda s: math.dist(s, (p.x, p.y)))
 
@@ -700,6 +756,10 @@ class GameScene(Scene):
             self.tool = "vaso"                                         # chegou um vaso: já na mão, é só escolher o lugar
         if len(self.world.pots) > pots:
             self._unstick()
+        if not self.segurando_t():
+            self.t_vale = True
+        elif self.world.events or self.world.pending_encounter:
+            self.t_vale = False                                        # algo aconteceu: o tempo volta ao normal
         if self.world.events:
             if any("recebeu e pagou" in e for e in self.world.events) and not self.busy():
                 self.play("comemora", dur=1.2)
@@ -719,7 +779,7 @@ class GameScene(Scene):
                 sons.play("miau")
         heat = self.world.market.heat
         if any(self._heat_seen < lim <= heat for lim in HEAT_WORRY) and not self.busy():
-            self.play("ansioso", dur=1.4)                           # o bairro esquentou
+            self.play("ansioso", dur=1.4)                           # movimento demais
         self._heat_seen = heat
         from game import demo
         if demo.over(self.world):                                   # acabou a demo: resumo e fim
@@ -758,7 +818,7 @@ class GameScene(Scene):
             if self.action[1] >= self.action[2]:
                 self.action = None
         else:
-            self.player.update(dt, self.held, self.world.blocked)
+            self.player.update(dt, self.held, self.world.anda)
         self._update_puffs(dt)
         self.sync_world()
         self.camera.follow(self.player.x, self.player.y)
@@ -850,6 +910,8 @@ class GameScene(Scene):
             sons.play("meta")
         obj = guia.atual(self.world)
         if obj.id != self.guia_id:
+            if not obj.espera and self.segurando_t():
+                self.t_vale = False                                    # tem coisa nova para fazer
             if self.guia_id is not None:
                 self.guia_flash = 1.2
             self.guia_id = obj.id
@@ -894,7 +956,7 @@ class GameScene(Scene):
             p = w.pots[alvo[1]]
             pos = self._anchors.get((p.col, p.row))
         elif isinstance(alvo, tuple) and alvo[0] == "piso":
-            if self.tool_id == "vaso" and self.target():
+            if self.pondo() and self.target():
                 return None                                   # já está mirando no claro
             x, y = self.camera.to_screen(alvo[1] + 0.5, alvo[2] + 0.5)
             return x // A, y // A - 8
@@ -990,6 +1052,7 @@ class GameScene(Scene):
         if d < 0.06 or self.walk_t > self.WALK_MAX:
             p.moving, p.facing, p.anim_t = False, "n", 0.0
             self.walk_to = None
+            self.world.stats["janela_fechada"] = False
             from game.janela import WindowScene
             self.game.push(WindowScene(self.game, self, ["Ufa... pelo menos agora eu tenho mais um dia de descanso "
                                                          "na semana."], on_done=self.story_done, fumaca=True))
@@ -1008,10 +1071,7 @@ class GameScene(Scene):
         mx, my = dx / d * step, dy / d * step
         p.facing = max(SCREEN_DIRS, key=lambda k: SCREEN_DIRS[k][0] * dx + SCREEN_DIRS[k][1] * dy)
         p.moving = True
-        if not p._hits(p.x + mx, p.y, 0.25, self.world.blocked):
-            p.x += mx
-        if not p._hits(p.x, p.y + my, 0.25, self.world.blocked):
-            p.y += my
+        p.x, p.y = self.world.anda(p.x, p.y, mx, my)
         p.anim_t += dt * vel / PLAYER_SPEED
         return False
 
@@ -1051,6 +1111,8 @@ class GameScene(Scene):
         if noite > 0:
             self.bg_night.set_alpha(round(255 * noite))
             surf.blit(self.bg_night, canto)
+        if w.janela_fechada:
+            procedural.cortina_fechada(surf, x0, y0, noite)
         k = self.door_frame()
         if k:                                                       # porta abrindo (o fundo tem ela fechada)
             dx, dy = procedural.door_offset()
@@ -1061,7 +1123,7 @@ class GameScene(Scene):
                 img, rects = self.sujeira[pid]
                 area = rects[0].unionall(rects[1:])
                 surf.blit(img, (x0 - 6 * TILE_W // 2 + area.x, y0 + area.y))
-        if self.tool_id == "vaso" and not self.busy():
+        if self.pondo() and not self.busy() and not w.janela_fechada and not (self.movendo and self.movendo.lamp):       # sem sol, sem marcação
             self._draw_lugares(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.sit is None else None
@@ -1132,10 +1194,11 @@ class GameScene(Scene):
                            roda=roda)
         elif self.near_window() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54, key="Q")
+            ui.draw_prompt(hud, "Olhar pela janela", px // A, py // A - 54,
+                           ("F", "abrir" if w.janela_fechada else "fechar"), key="Q")
         ui.draw_floaters(hud, self.floaters, lambda gx, gy: tuple(v // A for v in cam.to_screen(gx, gy)),
                          self.banner if self.banner_t > 0 and self.game.scenes[-1] is self else "")
-        ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso, roteiro.ritmo(w))
+        ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso)
         self._draw_guia(hud)
         from game import demo
         if demo.active():
@@ -1143,7 +1206,7 @@ class GameScene(Scene):
         pot = w.object_at(*t) if t else None
         if isinstance(pot, Pot) and pot.plant and not self.show_help:
             ui.draw_plant_tooltip(hud, pot.plant)
-        ui.draw_hotbar(hud, self.tool_id, w)
+        ui.draw_hotbar(hud, w, self.slot_na_mao())
         if self.game.scenes[-1] is self:                 # um cartão por cima já tem o título dele
             ui.draw_banner(hud, self.banner, int(255 * min(1.0, self.banner_t / 0.4)))
         if self.show_help:
@@ -1160,7 +1223,7 @@ class GameScene(Scene):
 
     def _draw_lugares(self, surf) -> None:
         """Vaso na mão: o claro da janela aceso no piso e, em volta, o que fica no escuro."""
-        livres = self.world.lugares_do_vaso()
+        livres = self.world.lugares_do_vaso(self.movendo)
         forca = 0.75 + 0.25 * math.sin(self.t * 3)
         for tiles, cor, alfa in (([t for t in ESCURO_TILES if t not in livres and self.world.object_at(*t) is None],
                                   (40, 48, 96), 70), (livres, (255, 214, 96), round(110 * forca))):
@@ -1181,7 +1244,7 @@ class GameScene(Scene):
         pl = pot.plant
         if pl:
             st = pl.inspect_state()
-            mood = "sede" if st["com_sede"] else "fome" if st["com_fome"] else "ok"
+            mood = "sede" if st["com_sede"] else "ok"
             frame = int(self.t * 1.6 + pot.col + pot.row * 2)
             img = self.sprites.plant(pl.genetic, pl.sprite_phase(), frame, mood)
             ir = img.get_rect(midbottom=(x, r.top + 6 * A))
@@ -1296,7 +1359,7 @@ class GameScene(Scene):
         O raio entra descendo: cada SUN_DROP px de altura na parede viram 1 tile para dentro do quarto (r),
         e escorrega ao longo de c conforme a hora (de manhã para um lado, à tarde para o outro)."""
         t = self.world.clock.minutes / 60
-        k = math.sin(math.pi * (t - 6) / 12) if 6 <= t < 18 else 0.0
+        k = math.sin(math.pi * (t - 6) / 12) if 6 <= t < 18 and not self.world.janela_fechada else 0.0
         if k <= 0:
             return None
         c0, c1, h0, h1 = WINDOW_OPENING

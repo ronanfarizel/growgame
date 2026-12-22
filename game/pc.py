@@ -43,7 +43,7 @@ APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "V
 VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar o vídeo de verdade (assets/video/cultivo)
     ("semente", "1. A semente vai na terra úmida, 1 dedo de fundo."),
     ("muda", "2. Brotou: as primeiras folhas serrilhadas aparecem."),
-    ("vega", "3. Regue quando a terra secar. Adubo faz crescer mais rápido."),
+    ("vega", "3. Regue quando a terra secar. O resto a terra resolve."),
     ("flor", "4. Na flora, olhe os tricomas: leitoso é quase, âmbar é a hora."),
     ("colher", "5. Colha com tesoura de poda e embale: 1 bud, 1 grama."),
 ]
@@ -659,7 +659,7 @@ class PCScene(Scene):
         m, inv = w.market, w.inv
         heat_col = RED if m.heat >= 60 else C("#b86a1a") if m.heat >= 30 else GREEN
         _ink(s, f"Reputação {m.rep}", (body.x + 6, body.y + 4), GREEN if m.rep >= 50 else RED)
-        _ink(s, f"Calor {m.heat:.0f}%", (body.x + 104, body.y + 4), heat_col)
+        _ink(s, f"Movimento {m.heat:.0f}%", (body.x + 104, body.y + 4), heat_col)
         _ink(s, f"embalado {inv.packed_grams():.0f} g", (body.right - 6, body.y + 4), INK, "topright")
         tes = "tesoura ok" if inv.tesoura else "sem tesoura"
         x = body.x + 6
@@ -842,8 +842,8 @@ class PCScene(Scene):
             return ui.tool_icon(item_id)
         if item_id == "frasco":
             return icon("gota", 2)
-        if item_id.startswith("adubo"):
-            return ui.tool_icon("adubo")
+        if item_id == "regador":
+            return ui.tool_icon("regador")
         if item_id in ("terra", "super_solo"):
             return ui.tool_icon("terra")
         if item_id in ("ziplock", "tesoura", "varal") and hud_png(item_id):

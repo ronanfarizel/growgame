@@ -4,13 +4,11 @@ Python puro (sem pygame), para dar para testar.
 """
 from __future__ import annotations
 
-from game.plant import LOW, SOAKED, NUTRIENT_USE, Plant
+from game.plant import LOW, SOAKED, Plant
 
 LEAF_TEXT = {
     "saudavel": "Folhas firmes e verdes.",
-    "fome": "Folhas de baixo amarelando: falta nutriente.",
     "sede": "Folhas murchas e caídas: falta água.",
-    "queimada": "Pontas queimadas: adubo demais.",
     "encharcada": "Folhas pálidas e pesadas: água demais.",
     "acaro": "Pontinhos e teia fina nas folhas: ácaro.",        # pragas: arte pronta, mecânica ainda não
     "fungo": "Pó branco por cima das folhas: fungo (oídio).",
@@ -33,12 +31,8 @@ def leaf_state(p: Plant) -> str:
         return "morta"
     if p.water > SOAKED:
         return "encharcada"
-    if p.nutrients > SOAKED:
-        return "queimada"
     if p.water < LOW:
         return "sede"
-    if p.nutrients < LOW and p.stage in NUTRIENT_USE:
-        return "fome"
     return "saudavel"
 
 
@@ -58,8 +52,7 @@ def advice(p: Plant) -> str:
         return "Tire a planta do vaso com a mão."
     if p.harvestable:
         return "Pronta: colha com a tesoura de poda." if p.stage == "pronta" else "Passou do ponto: o efeito fica mais pesado. Colha."
-    tips = {"encharcada": "Pare de regar até secar.", "queimada": "Pare o adubo por um tempo.",
-            "sede": "Regue agora.", "fome": "Adube agora."}
+    tips = {"encharcada": "Pare de regar até secar.", "sede": "Regue agora."}
     if leaf in tips:
         return tips[leaf]
     if p.water < 0.4:

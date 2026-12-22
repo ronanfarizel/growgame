@@ -5,7 +5,7 @@ Python puro (sem pygame), para dar para testar. Um encontro é um roteiro: uma l
 - escolha: {"choices": [{"label", "ok", "why", "do"}]}; "do(world)" aplica o efeito e devolve os próximos passos.
 
 Encontros de agora:
-- marta0:   dia 0, a Dona Marta (70 anos, dor nas costas) bate na porta: sente o cheiro e pede (game/roteiro.py).
+- marta0:   dia 0, a Dona Marta (70 anos, dor nas costas) bate na porta: viu a fumaça e pede (game/roteiro.py).
 - vizinha:  o Ronnie vai até a porta oferecer pra Dona Marta (1 vez por dia; paga o dobro pelo âmbar).
 - antonio / entrega: o Antonio com o tijolinho e com as compras da Loja (game/antonio.py).
 - atravessador: o Atravessador Sinistro (game/atravessador.py).
@@ -48,7 +48,7 @@ def motoboy(world) -> Encounter:
     """Antonio: motoboy, cria de Curitiba (corta-vento branco, óculos juliete), malandro e gente boa. Conhece todo mundo e não arrisca a moto à toa."""
     def fechou(w):
         return [say("npc", "Tamo junto. Encomenda, tu combina pelo *DarkChat* que eu passo na hora.", "neutro"),
-                say("npc", "Só uma coisa: bairro quente, eu não arrisco. Fica esperto com o *calor*.", "negociando")]
+                say("npc", "Só uma coisa: movimento demais, eu não arrisco. Fica esperto com o *movimento*.", "negociando")]
 
     def chorar(w):
         return [say("npc", "Dez? Hahaha! Gasolina tá cara, parceiro.", "rindo"),
@@ -78,7 +78,7 @@ def _take_grams(inv, grams: float) -> None:
 
 
 def marta0(world) -> Encounter:
-    """Dia 0: a Dona Marta bate na porta. Sente o cheirinho toda noite e quer óleo pra dor nas costas."""
+    """Dia 0: a Dona Marta bate na porta. Vê a fumaça toda noite e quer óleo pra dor nas costas."""
     from game import roteiro
 
     def resto(w):
@@ -99,12 +99,12 @@ def marta0(world) -> Encounter:
         return [say("eu", "Eu? Imagina, Dona Marta... deve ser do vizinho de baixo.", "sem_graca"), *resto(w)]
 
     def desentendido(w):
-        return [say("eu", "Cheirinho? Que cheirinho?", "desconfiado"), *resto(w)]
+        return [say("eu", "Fumacinha? Que fumacinha?", "desconfiado"), *resto(w)]
 
     return Encounter("marta0", NPCS["vizinha"]["nome"], "vizinha", [
         say("eu", "(Já é o Antonio? Que rápido... Ué, não é ele não.)", "desconfiado"),
         say("npc", "Ei, vizinho! Oi, Ronnie, tudo bem?", "neutro"),
-        say("npc", "Você fuma, né? Sinto um *cheirinho herbal* entrando pela minha janela todo começo de noite, "
+        say("npc", "Você fuma, né? Vejo uma *fumacinha* saindo da sua janela todo começo de noite, "
                    "no mesmo horário.", "esperta"),
         {"choices": [choice("Desconversar", desconversar), choice("Me fazer de desentendido", desentendido)]},
     ])
@@ -183,7 +183,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
         return [say("npc", f"Valeu! Tá aqui os *$ {total:.0f}*.", "feliz"),
-                say("eu", "(Gente batendo na porta chama atenção... o *calor* subiu.)", "sem_graca", act="drag")]
+                say("eu", "(Gente batendo na porta chama atenção... mais *movimento*.)", "sem_graca", act="drag")]
 
     def papo(w):
         prods = [p for p in orders.products(inv) if p.get("emb", 0) >= orders.ORDER_MIN_GRAMS]
@@ -205,7 +205,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         say("eu", "(Quem deu meu endereço pra esse cara?)", "desconfiado", act="drink"),
         say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *$ {total:.0f}* na mão.", "sem_graca"),
         {"choices": [
-            choice(f"Tenho, toma. (+$ {total:.0f}, esquenta)", vender, not why, why),
+            choice(f"Tenho, toma. (+$ {total:.0f}, mais movimento)", vender, not why, why),
             choice("Aqui não. Me chama no DarkChat.", papo),
             choice("Nunca mais aparece aqui.", expulsar),
         ]},
@@ -257,6 +257,9 @@ def build(world, kind: str) -> Encounter:
     if kind in ("gatos", "gatos_fim"):
         from game import gatos
         return gatos.encontro(world, kind)
+    if kind == "sindico":
+        from game import sindico
+        return sindico.encontro(world)
     if kind in ("gato", "bolo"):
         from game import momentos
         return momentos.encontro(world, kind)

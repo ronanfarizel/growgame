@@ -6,7 +6,8 @@ Arte, na ordem de preferência:
 2. inspecao/janela_00..11.png (12 quadros prontos da cortina; janela_noite_* de noite);
 3. a janela desenhada por código.
 A janela fica no centro. Depois das falas a caixa some e dá para ficar olhando o quanto quiser (pássaros de dia, um avião
-de noite); Q, Esc, E ou clique = voltar. O tempo fica parado.
+de noite); Q, Esc, E ou clique = voltar; F abre e fecha.
+Profundidade: a cidade de longe, os prédios do meio e os telhados de perto andam em passos diferentes com o mouse. O tempo fica parado.
 """
 from __future__ import annotations
 
@@ -82,6 +83,73 @@ def load_hour(minutes: float) -> tuple[pygame.Surface, pygame.Surface] | None:
     return cena, cortina
 
 
+# Profundidade (Ronan, 21/12): recortes da paisagem em pixels da arte (331x347; a composição é a mesma nos 8 horários)
+VISTA = [(88, 164), (249, 164), (249, 278), (281, 296), (281, 298), (72, 298), (88, 279)]    # o vão livre
+FRENTE = [(85, 164, 7, 32), (244, 164, 6, 32), (224, 283, 26, 16)]                            # trincos e o vasinho
+MEIO = [[(60, 199), (113, 199), (114, 224), (127, 227), (129, 218), (136, 213), (165, 214), (166, 240), (190, 236),
+         (208, 240), (224, 232), (290, 224), (290, 300), (60, 300)]]
+PERTO = [[(60, 236), (90, 238), (102, 243), (118, 256), (134, 259), (150, 272), (164, 284), (168, 300), (60, 300)],
+         [(157, 262), (166, 245), (180, 245), (185, 249), (198, 249), (200, 261), (228, 270), (224, 277), (222, 300),
+          (164, 300), (166, 280)],
+         [(222, 256), (226, 243), (250, 233), (290, 230), (290, 300), (222, 300)]]
+PASSOS = (5, 12, 24)                     # quanto cada camada anda (px de tela): longe, meio, perto
+
+
+def _espelha(img: pygame.Surface, mask: pygame.mask.Mask) -> pygame.Surface:
+    """Tapa o recorte com o que está logo acima dele, espelhado: é o que aparece quando a camada da frente anda."""
+    out = img.copy()
+    w, h = img.get_size()
+    for x in range(60, 290):
+        topo = None
+        for y in range(160, min(h, 300)):
+            if mask.get_at((x, y)):
+                topo = y if topo is None else topo
+                out.set_at((x, y), out.get_at((x, max(150, topo - 1 - (y - topo) % 24))))
+            else:
+                topo = None
+    return out
+
+
+def camadas(plate: pygame.Surface) -> tuple[list[pygame.Surface], pygame.Surface]:
+    """(longe, meio, perto) do tamanho da arte e a máscara do vão (branco onde a paisagem aparece)."""
+    size = plate.get_size()
+    base = plate.copy()
+    for y in range(164, 300):                           # a paisagem continua por trás das folhas, do vasinho e do batente
+        for x in (*range(91, 59, -1), *range(245, 290)):
+            base.set_at((x, y), base.get_at((184 - x if x < 92 else 488 - x, y)))
+    for x in range(60, 290):
+        for y in range(283 if 220 <= x <= 252 else 297, 300):
+            base.set_at((x, y), base.get_at((x, (566 if 220 <= x <= 252 else 592) - y)))
+
+    def recorte(poligonos) -> pygame.mask.Mask:
+        s = pygame.Surface(size, pygame.SRCALPHA)
+        for p in poligonos:
+            pygame.draw.polygon(s, (255, 255, 255, 255), p)
+        return pygame.mask.from_surface(s)
+
+    m_meio, m_perto = recorte(MEIO), recorte(PERTO)
+    sem_perto = _espelha(base, m_perto)
+    todo = m_meio.copy()
+    todo.draw(m_perto, (0, 0))
+    longe = _espelha(base, todo)
+    nevoa = pygame.Surface((230, 136), pygame.SRCALPHA)               # o ar entre a cidade e os prédios do meio
+    nevoa.fill((*pygame.transform.average_color(base, (100, 160, 140, 12))[:3], 46))
+    longe.blit(nevoa, (60, 164))
+    branco = pygame.Surface(size, pygame.SRCALPHA)
+    pygame.draw.rect(branco, (255, 255, 255, 255), (60, 172, 230, 128))
+    for i in range(8):
+        branco.fill((255, 255, 255, 32 * i), (60, 164 + i, 230, 1))   # o horizonte começa macio
+    longe.blit(branco, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    meio = m_meio.to_surface(setsurface=sem_perto, unsetcolor=(0, 0, 0, 0))
+    perto = m_perto.to_surface(setsurface=base, unsetcolor=(0, 0, 0, 0))
+    perto.fill((226, 226, 232), special_flags=pygame.BLEND_RGB_MULT)
+    vao = pygame.Surface(size, pygame.SRCALPHA)
+    pygame.draw.polygon(vao, (255, 255, 255, 255), VISTA)
+    for r in FRENTE:
+        vao.fill((0, 0, 0, 0), r)
+    return [longe, meio, perto], vao
+
+
 def sway_curtain(layer: pygame.Surface) -> list[pygame.Surface]:
     """12 quadros da cortina: cada linha anda para o lado; pouco perto do varão, mais na ponta solta."""
     box = layer.get_bounding_rect()
@@ -121,10 +189,26 @@ class WindowScene:
         self.scene_img: pygame.Surface | None = None
         self.curtain: list[pygame.Surface] = []
         self.frames: list[pygame.Surface] = []
+        self.camadas, self.vao, self.pano = [], None, None
+        self.olhar = [0.0, 0.0]                          # para onde ele olha (-1 a 1), seguindo o mouse aos poucos
+        self.mouse = (0.0, 0.0)
         hour = load_hour(self.minutos)
         if hour is not None:
             plate, layer = (pygame.transform.scale_by(i, SCREEN_H / i.get_height()) for i in hour)
             self.scene_img = plate
+            k = SCREEN_H / hour[0].get_height()
+            cams, vao = camadas(hour[0])
+            corte = pygame.Rect(60, 160, 230, 140)
+            self.vao_pos = (round(corte.x * k), round(corte.y * k))
+            self.camadas = [pygame.transform.scale_by(c.subsurface(corte), k) for c in cams]
+            self.vao = pygame.transform.scale_by(vao.subsurface(corte), k)
+            from game.procedural import tecido
+            self.pano = tecido(round(292 * k), round(302 * k), 4)
+            if self.pano is not None:
+                de, para = pygame.transform.average_color(_hora("manha", "_cortina"), consider_alpha=True), \
+                    pygame.transform.average_color(hour[1], consider_alpha=True)
+                self.pano.fill([min(255, round(235 * b / max(1, a))) for a, b in zip(de[:3], para[:3])],
+                               special_flags=pygame.BLEND_RGB_MULT)
             self.curtain = sway_curtain(layer)
             self.art_x = (INTERNAL_W * 2 - plate.get_width()) // 2
             self.bg = self._wall_from(hour[0], self.art_x)
@@ -163,7 +247,19 @@ class WindowScene:
                 out.fill((f, f, f), (x, 0, 1, SCREEN_H), special_flags=pygame.BLEND_RGB_MULT)
         return out
 
+    @property
+    def fechada(self) -> bool:
+        return self.gs is not None and self.gs.world.janela_fechada
+
     def handle(self, ev) -> None:
+        if ev.type == pygame.MOUSEMOTION:
+            x, y = self.game.to_world(ev.pos)
+            self.mouse = (max(-1.0, min(1.0, x / INTERNAL_W - 1)), max(-1.0, min(1.0, y / INTERNAL_H - 1)))
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_f and not self.falando() and self.gs is not None:
+            from game import sons
+            self.gs.world.mexe_janela()
+            sons.play("mochila")
+            return
         if (ev.type == pygame.KEYDOWN and ev.key in (pygame.K_q, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE)) \
                 or (ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1):
             sair = getattr(ev, "key", None) in (pygame.K_ESCAPE, pygame.K_q)
@@ -183,6 +279,9 @@ class WindowScene:
 
     def update(self, dt: float) -> None:
         self.t += dt
+        puxa = min(1.0, dt * 3)
+        alvo = (self.mouse[0] + (0.35 if ui.MOVIMENTO else 0) * math.sin(self.t * 0.5), self.mouse[1] + (0.2 if ui.MOVIMENTO else 0) * math.sin(self.t * 0.7))
+        self.olhar = [o + (a - o) * puxa for o, a in zip(self.olhar, alvo)]
         if not self.falando():
             self.livre_t += dt
         if self.fumaca:                                  # fumaça saindo pela janela (o baseado na mão)
@@ -212,6 +311,11 @@ class WindowScene:
         k = sun_strength(self.minutos)
         if self.scene_img is not None:                              # a arte já tem a luz da hora
             surf.blit(self.scene_img, (self.art_x, 0))
+            if self.fechada and self.pano is not None:
+                surf.blit(self.pano, (self.art_x + round(12 * SCREEN_H / 347), round(28 * SCREEN_H / 347)))
+                self._draw_hud(hud, k)
+                return
+            self._draw_camadas(surf)
             self._draw_passando(surf, k > 0)
             surf.blit(self.curtain[int(self.t * FPS) % FRAMES], (self.art_x, 0))
             self._draw_hud(hud, k)
@@ -228,6 +332,15 @@ class WindowScene:
                                  (WIN.right + 160, INTERNAL_H * 2), (WIN.x + 260, INTERNAL_H * 2)])
             surf.blit(beam, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         self._draw_hud(hud, k)
+
+    def _draw_camadas(self, surf) -> None:
+        """Paralaxe: quem está perto anda mais. O vão da janela recorta tudo."""
+        tela = pygame.Surface(self.vao.get_size(), pygame.SRCALPHA)
+        tela.blit(surf, (0, 0), (self.art_x + self.vao_pos[0], self.vao_pos[1], *tela.get_size()))
+        for img, passo in zip(self.camadas, PASSOS):
+            tela.blit(img, (round(-self.olhar[0] * passo), round(max(-1.0, min(0.0, -self.olhar[1])) * passo / 4)))
+        tela.blit(self.vao, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        surf.blit(tela, (self.art_x + self.vao_pos[0], self.vao_pos[1]))
 
     def _draw_passando(self, surf, dia: bool) -> None:
         """De tempos em tempos algo cruza o céu: três pássaros de dia, um avião piscando de noite."""
@@ -312,7 +425,7 @@ class WindowScene:
             linhas = _wrap(fala, INTERNAL_W - 350)                # sem passar por cima da tecla E
             fh = max(44, 20 + 13 * len(linhas))
             fr = pygame.Rect(150, INTERNAL_H - 24 - fh, INTERNAL_W - 300, fh)
-            hud.blit(frame("placa", fr.w, fr.h), fr)
+            hud.blit(frame("placa", fr.w, fr.h), fr)            # a fala dele, como nas outras cenas
             for i, linha in enumerate(linhas):
                 ui.text(hud, linha, (fr.x + 12, fr.y + 10 + 13 * i), CREAM)
             kk = keycap("E")
@@ -320,3 +433,7 @@ class WindowScene:
         k_img = keycap("Q")
         hud.blit(k_img, (12, INTERNAL_H - 20))
         ui.text(hud, "voltar", (12 + k_img.get_width() + 5, INTERNAL_H - 19), CREAM)
+        if self.gs is not None and not self.falando() and self.pano is not None:
+            f_img, x = keycap("F"), 12 + k_img.get_width() + 5 + 60
+            hud.blit(f_img, (x, INTERNAL_H - 20))
+            ui.text(hud, "abrir" if self.fechada else "fechar a janela", (x + f_img.get_width() + 5, INTERNAL_H - 19), CREAM)

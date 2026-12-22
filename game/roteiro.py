@@ -63,7 +63,7 @@ INSPECAO = {
 # Fumou o tijolinho todo antes do dia 2: o que sobra é o saco vazio na escrivaninha (a missão não trava)
 INSPECAO_VAZIO = ["O saco do tijolinho, vazio.", "Melhor assim. Não aguento mais fumar isso."]
 COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na cama e aperte Q",
-                    "prensado": "prensado na mão (tecla 5) e Q", "prensado_vazio": "saco do prensado: Q na escrivaninha"}
+                    "prensado": "prensado na mão (tecla 4) e Q", "prensado_vazio": "saco do prensado: Q na escrivaninha"}
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
@@ -94,7 +94,7 @@ COMPRAS2 = ("terra", "semente:rapida", "ziplock")
 
 def reserva(w, precos: dict[str, int]) -> tuple[int, str, tuple[str, ...]]:
     """Dinheiro que a Loja segura para a missão não travar: (valor, para quê, ids que a missão compra).
-    Sem isso, quem gasta os $ 70 antes do Antonio ou os $ 100 do dia 2 em adubo fica sem saída."""
+    Sem isso, quem gasta os $ 70 antes do Antonio ou os $ 100 do dia 2 em outra coisa fica sem saída."""
     e = w.roteiro["etapa"]
     if e in IDS and IDS.index(e) < IDS.index("fumar"):
         return TIJOLO_PRICE, "o tijolinho do Antonio", ()
@@ -104,12 +104,15 @@ def reserva(w, precos: dict[str, int]) -> tuple[int, str, tuple[str, ...]]:
     return 0, "", ()
 
 
+COMPRAS0 = ("vaso", "terra", "regador")          # o que ele põe no cartão no dia 0
+
+
 def _comprou(w, item: str) -> bool:
     inv = w.inv
     have = {"terra": inv.terra > 0 or any(p.soil for p in w.pots if not p.plant),
             "semente:rapida": inv.seeds.get("rapida", 0) > 0 or _tem_planta(w, "rapida"),
             "ziplock": inv.ziplock > 0 or inv.packed_grams() > 0,
-            "tesoura": inv.tesoura, "vaso": len(w.pots) + inv.vasos > 0}.get(item, False)
+            "tesoura": inv.tesoura, "regador": inv.regador, "vaso": len(w.pots) + inv.vasos > 0}.get(item, False)
     return have or _vindo(w, item)
 
 
@@ -124,8 +127,8 @@ ETAPAS = [
     ("fumar", "Enfim sexta... Aproveite o momento", "Fume sua erva", lambda w: has(w, "janela0")),
     ("videos", "Enfim sexta... Aproveite o momento", "Vá se distrair no PC: veja uns vídeos",
      lambda w: has(w, "videos")),
-    ("cartao0", "Vou plantar!", "Compre o vaso e a terra no cartão (Loja)",
-     lambda w: _comprou(w, "vaso") and _comprou(w, "terra")),
+    ("cartao0", "Vou plantar!", "Compre vaso, terra e regador no cartão (Loja)",
+     lambda w: all(_comprou(w, i) for i in COMPRAS0)),
     ("dormir0", "Vou plantar!", "Vá dormir (cama)", lambda w: _dia(w) >= 1),
     ("entrega1", "Sábado", "Espere a entrega da Loja", lambda w: has(w, "antonio_d1")),
     ("atrav_intro", "Contato novo", "Fale com o Atravessador Sinistro no DarkChat", lambda w: has(w, "atrav")),
@@ -220,7 +223,7 @@ def _enter(world, eid: str) -> None:
     elif eid == "fumar":
         fala(world, FALA_TIJOLINHO)
     elif eid == "cartao0":
-        divida.open_card(world, "vaso", "terra")
+        divida.open_card(world, *COMPRAS0)
     elif eid == "tesoura1":
         divida.open_card(world, "tesoura")
         fala(world, FALA_TESOURA)
@@ -455,13 +458,13 @@ def _alguma(world, cond) -> bool:
 
 TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora em que a ação aparece (Ronan, 21/12)
     ("tempo", lambda w: etapa(w) == "crescer1" and _alguma(w, lambda p: not p.thirsty), "Dá pra acelerar o tempo",
-     "Agora é esperar ela crescer. Segure T e as horas voam. Se ela precisar de algo, o tempo volta ao normal."),
+     "Segure T e as horas voam, quando você quiser. Se algo precisar de você, o tempo volta ao normal: solte e aperte de novo."),
     ("quarto", lambda w: etapa(w) == "crescer1" and has(w, "tut_tempo"), "Que chiqueiro",
      "Enquanto ela cresce, dá pra arrumar o quarto. E pega a bagunça do chão, E na lixeira joga fora."),
+    ("hps", lambda w: w.has_lamp, "Longe da janela",
+     "Vaso com lâmpada não precisa de sol. R pega o vaso e E põe em qualquer canto do quarto."),
     ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
-     "Terra seca não brota. Regador na mão e E no vaso. A água baixa aos poucos: olhe a barra no painel da planta."),
-    ("nutriente", lambda w: _alguma(w, lambda p: p.hungry), "Falta nutriente",
-     "A terra não deu conta: sem nutriente ela só atrasa. Use adubo (vende na Loja)."),
+     "Encha o regador na pia (E) e regue o vaso (E). Cada enchida rega 3 vezes. A água baixa aos poucos."),
     ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
      "Chegue no vaso e aperte Q. Tricoma leitoso, bem branco: tá quase. Âmbar: hora de colher."),
     ("cor", lambda w: w.stats["colheitas"] > 0 and w.lamp_level == 0 and w.inv.money >= LAMPS[1]["preco"]
@@ -485,30 +488,12 @@ def _tutorial(world) -> None:
             world.stats.setdefault("dicas", []).append([titulo, texto])
 
 
-ACELERA = 12          # quando só dá para esperar, o tempo corre 12x
-ACELERA_T = 3          # segurando T na espera: 3x mais rápido ainda
-ACELERA_CHAMADO = 6   # alguém chamou e a conversa é opcional (game/momentos.py): corre menos, dá tempo de ver
-RITMO_LIVRE = 2       # depois da história o relógio anda 2x mesmo com tarefa: ler, comprar e embalar já param o tempo
+ACELERA = 60          # segurando T: 1 hora de jogo por segundo
 
 
 def acelera(world) -> int:
-    """Quanto o tempo corre mais rápido agora: só quando o guia diz que não há nada a fazer além de esperar
-    (ninguém na porta, nenhum pedido sem resposta)."""
-    if world.pending_encounter:
-        return 1
-    base = ritmo(world)
-    if any(o.status == "novo" for o in world.market.orders):
-        return base
-    from game import gatos, guia, momentos, quarto
-    if not guia.atual(world).espera or quarto.na_mao(world) or gatos.procurando(world):         # levando lixo: o tempo não voa
-        return base
-    com_opcao = any(m.tipo != "banco" for m in momentos.abertos(world))       # alguém chamou: dá tempo de ver
-    return ACELERA_CHAMADO if com_opcao else ACELERA
-
-
-def ritmo(world) -> int:
-    """O passo normal do relógio: 1 na história, RITMO_LIVRE depois dela."""
-    return RITMO_LIVRE if livre(world) or etapa(world) in ABERTAS else 1
+    """Quanto o tempo corre segurando T. Vale a qualquer hora, menos com alguém na porta. Sem o T é sempre 1x."""
+    return 1 if world.pending_encounter or world.parado else ACELERA
 
 
 def tick(world, now: int) -> list[str]:
@@ -570,7 +555,7 @@ def missao(world):
     if e in ("espera_antonio", "entrega1", "entrega2"):
         return O(e, sub, espera=True, titulo=titulo)
     if e == "fumar":
-        return O(e, f"{sub}: pegue o prensado (tecla {guia.SLOT['prensado']}) e aperte E", "eu", titulo=titulo)
+        return O(e, f"{sub}: pegue o prensado ({guia.tecla(world, 'prensado')}) e aperte E", "eu", titulo=titulo)
     if e == "videos":
         from game import videos
         return O(e, "Veja o vídeo que o site recomendou" if videos.vistos(world) else sub, "pc", app="videos", titulo=titulo)
@@ -582,7 +567,7 @@ def missao(world):
                      espera=True, titulo=titulo)
         return O(e, sub, "pc", app="loja", itens=("vaso", "terra"), titulo=titulo)
     if e in ("cartao0", "tesoura1", "comprar2"):
-        itens = {"cartao0": ("vaso", "terra"), "tesoura1": ("tesoura",),
+        itens = {"cartao0": tuple(i for i in COMPRAS0 if not _comprou(world, i)), "tesoura1": ("tesoura",),
                  "comprar2": tuple(i for i in ("terra", "semente:rapida", "ziplock") if not _comprou(world, i))}[e]
         return O(e, sub, "pc", app="loja", itens=itens, titulo=titulo)
     if e.startswith("dormir"):
@@ -616,10 +601,10 @@ def missao(world):
                 return obj
             for i, p in enumerate(world.pots):
                 if p.plant is None and not p.soil and world.inv.terra + world.inv.super_solo > 0:
-                    return O(e, f"Encha o vaso com terra (tecla {guia.SLOT['terra']}) e E", ("vaso", i),
+                    return O(e, f"Encha o vaso com terra ({guia.tecla(world, 'terra')}) e E", ("vaso", i),
                              titulo=titulo)
                 if p.plant is None and p.soil and world.inv.seeds.get(gen, 0) > 0:
-                    return O("plantar", f"Plante a semente (tecla {guia.SLOT['semente:' + gen]}) e E no vaso",
+                    return O("plantar", f"Plante a semente ({guia.tecla(world, 'semente:' + gen)}) e E no vaso",
                              ("vaso", i), itens=("semente:" + gen,), titulo=titulo)
         if e.startswith("crescer"):
             aviso = guia._aviso_colheita(world)

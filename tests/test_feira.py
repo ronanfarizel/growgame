@@ -219,7 +219,7 @@ def test_save_guarda_pedidos_e_entregas(tmp_path):
     w = _world()
     o = _order(w)
     answer(w, o.id, slots(o, w.abs_hour)[0][1])
-    buy(w, "adubo")
+    buy(w, "terra")
     w.market.heat = 33
     w2 = load(save(w, tmp_path / "s.json"))
     assert w2.market.get(o.id).status == "aceito" and w2.market.deliveries == w.market.deliveries

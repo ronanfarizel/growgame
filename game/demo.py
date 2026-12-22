@@ -42,7 +42,7 @@ def summary(world) -> list[tuple[str, str]]:
         ("Dinheiro no bolso", f"$ {inv.money:.0f}  ({'+' if lucro >= 0 else '-'}$ {abs(lucro):.0f})"),
         ("Patrimônio", f"$ {patrimonio.total(world):.0f}"),
         ("Reputação", f"{m.rep}"),
-        ("Calor", f"{m.heat:.0f}"),
+        ("Movimento", f"{m.heat:.0f}"),
     ]
 
 

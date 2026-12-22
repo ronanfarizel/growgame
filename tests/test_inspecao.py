@@ -19,10 +19,6 @@ def test_folha_mostra_o_problema_mais_grave():
     assert diagnose.leaf_state(p) == "saudavel"
     p.water = 0.05
     assert diagnose.leaf_state(p) == "sede" and diagnose.advice(p) == "Regue agora."
-    p.water, p.nutrients = 0.6, 0.05
-    assert diagnose.leaf_state(p) == "fome" and diagnose.advice(p) == "Adube agora."
-    p.nutrients = 1.2
-    assert diagnose.leaf_state(p) == "queimada"
     p.water = 1.2
     assert diagnose.leaf_state(p) == "encharcada"
     p.stage = "morta"
@@ -48,7 +44,7 @@ def test_tricomas_seguem_a_fase():
 def test_todos_os_estados_tem_texto_e_arte_provisoria():
     pygame.init()
     for st in LEAF_STATES:
-        assert st in diagnose.LEAF_TEXT
+        assert st in diagnose.LEAF_TEXT or st in ("fome", "queimada")       # arte de quando havia adubo
         assert inspect_art.leaf(st).get_size() == (160, 160)
     for st in BUD_STATES:
         assert st in diagnose.BUD_TEXT

@@ -49,8 +49,11 @@ def ate(w, cond, horas: int = 30) -> None:
 
 
 def regar(w):
+    from game import quarto
     for p in w.pots:
         if p.plant and p.plant.thirsty:
+            if w.inv.agua == 0:
+                quarto.encher(w)
             w.use_tool("regador", p)
 
 
@@ -92,7 +95,9 @@ def dia0(w):
     roteiro.cena_vista(w, "ideia")
     assert roteiro.etapa(w) == "cartao0"
     assert "Comprou no cartão" in buy(w, "vaso") and "Comprou no cartão" in buy(w, "terra")
-    assert w.inv.money == 0 and w.divida["fatura"] == 50
+    roteiro.check(w)
+    assert roteiro.etapa(w) == "cartao0" and "Comprou no cartão" in buy(w, "regador")
+    assert w.inv.money == 0 and w.divida["fatura"] == 65
     roteiro.check(w)
     assert roteiro.etapa(w) == "dormir0"
     roteiro.dormir(w)
@@ -173,9 +178,9 @@ def test_dias_0_a_3():
     ate(w, lambda: any(o.buyer == "Vitin" for o in w.market.orders), 2)
     # a carta do banco no dia 4
     ate(w, lambda: w.divida["fechou"] is not None, 30)
-    assert w.clock.day == 4 and w.divida["valor"] == 85
+    assert w.clock.day == 4 and w.divida["valor"] == 100
     assert roteiro.cena_atual(w) == "carta"
-    assert divida.amanha(w) == pytest.approx(93.5)
+    assert divida.amanha(w) == pytest.approx(110.0)
 
 
 def test_atravessador_uma_vez_por_dia():
@@ -238,33 +243,28 @@ def test_tutorial_so_na_hora_da_acao():
     assert ordem == ["Ela tá com sede", "Dá pra acelerar o tempo", "Que chiqueiro", "Olhe a flor de perto"]
 
 
-def test_tempo_acelera_so_na_espera_da_planta():
-    from game import guia, momentos
-    w = World()
-    dia0(w)
-    ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
-    assert roteiro.acelera(w) == 1                    # diálogos e chat: tempo normal
-    manda(w, "atravessador")
-    w.por_vaso(2, 1)
-    pot = w.pots[0]
-    w.use_tool("terra", pot)
-    w.use_tool("semente:prensado", pot)
-    roteiro.check(w)
-    assert roteiro.etapa(w) == "crescer1"
-    vistos = set()
-    for _ in range(14 * 60):
-        if roteiro.etapa(w) != "crescer1":
-            break
-        regar(w)
-        a = roteiro.acelera(w)
-        chamou = any(m.tipo != "banco" for m in momentos.abertos(w))        # alguém chamou: corre menos, dá pra ver
-        assert a == ((roteiro.ACELERA_CHAMADO if chamou else roteiro.ACELERA) if guia.atual(w).espera else 1)
-        vistos.add(a)
-        roteiro.skip_minutes(w, 1)
-    assert {1, roteiro.ACELERA} <= vistos             # acelera na espera, volta ao normal quando pede algo
-    w.roteiro["etapa"] = "crescer1"
+def test_relogio_um_segundo_por_minuto_e_o_t_acelera():
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.door, gs.chegada = None, None
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    antes = w.clock.minutes
+    for _ in range(100):
+        w.update(0.1, gs.speed)
+    assert round(w.clock.minutes - antes) == 10            # 10 segundos, 10 minutos: sem o T nunca corre
+    gs.segurando_t = lambda: True
+    assert gs.speed == roteiro.ACELERA                     # a qualquer hora
+    w.events.append("Mensagem nova")
+    gs.update(0.01)
+    assert gs.speed == 1                                   # algo aconteceu: precisa soltar e apertar de novo
+    gs.segurando_t = lambda: False
+    gs.update(0.01)
+    gs.segurando_t = lambda: True
+    assert gs.speed == roteiro.ACELERA
     w.pending_encounter = "entrega"
-    assert roteiro.acelera(w) == 1                    # alguém na porta: normal
+    assert gs.speed == 1                                   # alguém na porta
 
 
 def test_todos_os_cartoes_da_historia_tem_arte():

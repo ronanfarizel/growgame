@@ -306,17 +306,17 @@ def test_inspecionar_o_prensado_com_ou_sem_prensado(jogo, monkeypatch, pedacos):
 
 @pytest.mark.comeco_real
 def test_loja_segura_o_dinheiro_da_missao(jogo):
-    """Gastar em adubo os $ 70 do tijolinho ou os $ 100 do dia 2 deixava a história sem saída."""
+    """Gastar em outra coisa os $ 70 do tijolinho ou os $ 100 do dia 2 deixava a história sem saída."""
     from game.economy import buy, shop_items
     w = jogo.scenes[0].world
     w.roteiro["etapa"] = "pc_antonio"
-    assert w.inv.money == 70 and buy(w, "adubo") == "Indisponível." and w.inv.money == 70
-    adubo = next(i for i in shop_items(w) if i["id"] == "adubo")
-    assert "tijolinho" in adubo["desc"]
+    assert w.inv.money == 70 and buy(w, "semente:lenta") == "Indisponível." and w.inv.money == 70
+    item = next(i for i in shop_items(w) if i["id"] == "semente:lenta")
+    assert "tijolinho" in item["desc"]
     w.roteiro["etapa"], w.inv.money = "comprar2", 100
-    assert buy(w, "adubo") == "Indisponível."
+    assert buy(w, "semente:lenta") == "Indisponível."
     for item in ("terra", "semente:rapida", "ziplock"):
         assert buy(w, item).startswith("Comprou")
     assert w.inv.money == 5
     w.roteiro["etapa"], w.inv.money = "livre", 100
-    assert buy(w, "adubo").startswith("Comprou")          # fora dessas missões, a Loja é livre
+    assert buy(w, "semente:lenta").startswith("Comprou")          # fora dessas missões, a Loja é livre

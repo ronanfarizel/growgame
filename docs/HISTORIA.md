@@ -16,7 +16,7 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 
 ## Dona Marta (vizinha)
 - É uma senhora de uns 70 anos que mora no fim do corredor. Fuma cigarro, tem cabelo grisalho de senhora e está sempre de camisola e tem **muitos gatos**, tantos que chega a ser engraçado. É uma boa senhora.
-- No dia 0, quando o Ronnie está esperando o Antonio, ela bate na porta (ele acha que já é o tijolinho): sente o "cheirinho herbal" todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
+- No dia 0, quando o Ronnie está esperando o Antonio, ela bate na porta (ele acha que já é o tijolinho): vê a "fumacinha" saindo da janela dele todo começo de noite e pergunta se ele arranja um pouco, porque toma óleo de cannabis para a dor nas costas. O Ronnie admite que fuma, mas diz que está sem.
 - **Ela nunca vem pedir de novo, porque o Ronnie nunca contou que vende.** Quando termina o óleo, é ele que bate na porta dela: "Lembra daquele dia que a senhora perguntou se eu tinha?" (a partir do dia 4). Flor ela não compra.
 - Pode virar **amiga ou inimiga**. Enquanto o Ronnie ajuda, ela vai se abrindo e contando mais da própria história. (O aprofundamento fica para depois da demo.)
 

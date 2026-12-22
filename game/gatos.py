@@ -8,7 +8,7 @@ from __future__ import annotations
 from game.config import BED_TILES
 from game.quarto import GELADEIRA, LIXEIRA
 
-ALIVIO = -12                    # ela convence o síndico de que o cheiro é da caixa de areia
+ALIVIO = -12                    # ela explica o movimento para o síndico
 
 # id: (tile, nome, o que ele diz ao achar)
 GATOS = {
@@ -76,7 +76,7 @@ def encontro(world, kind: str):
     def devolver(w):
         from game import momentos
         momentos._efeito(w, calor=ALIVIO)
-        return [say("npc", "E o síndico veio falar de cheiro no andar. Eu disse que é da caixa de areia.", "esperta"),
+        return [say("npc", "E o síndico veio perguntar desse entra e sai. Eu disse que é entrega de ração.", "esperta"),
                 say("eu", "(Ela sabe. Ela sempre soube.)", "sem_graca")]
 
     if kind == "gatos":

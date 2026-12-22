@@ -22,7 +22,7 @@ def test_horas_ate_pronta_bate_com_o_crescimento():
     assert previsto == p.cycle_hours()
     h = 0
     while not p.harvestable:
-        p.water, p.nutrients = 1.0, 1.0
+        p.water = 1.0
         p.tick_hour()
         h += 1
     assert h == previsto and p.horas_ate_pronta() == 0
@@ -39,7 +39,7 @@ def test_de_noite_vira_durma_pra_colher():
     w.clock.day, w.clock.minutes = 3, 21 * 60
     pl = w.pots[0].plant
     while pl.horas_ate_pronta() > 5:
-        pl.water, pl.nutrients = 1.0, 1.0
+        pl.water = 1.0
         pl.tick_hour()
     pl.water = 1.0                                      # mudou de fase com sede: regar vem antes (certo)
     obj = guia.atual(w)

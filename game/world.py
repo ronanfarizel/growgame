@@ -8,12 +8,15 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_TILES, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
-                         TIER_NAMES, SOIL_CYCLES, SOIL_NUTRIENTS, ADUBO_PREMIUM_CYCLES, START_POTS,
+                         TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, orders, quarto, roteiro
+from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, sindico, orders, quarto, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
+
+
+VASO_RAIO = 0.46          # do centro do vaso até o centro dos pés: menos que meio tile, então ninguém fica cercado
 
 
 @dataclass
@@ -23,12 +26,11 @@ class Pot:
     plant: Plant | None = None
     soil: str | None = None        # None = vaso vazio; "vegetal" ou "super"
     soil_cycles: int = 0           # colheitas que a terra ainda aguenta
-    fert_cycles: int = 0           # plantas novas que já nascem com nutriente cheio (adubo na terra)
     lamp: int = 0                  # a luz deste vaso: 0 janela, 1 HPS, 2 LED (sempre uma lâmpada para uma planta)
 
     def to_dict(self) -> dict:
         return {"col": self.col, "row": self.row, "plant": self.plant.to_dict() if self.plant else None,
-                "soil": self.soil, "soil_cycles": self.soil_cycles, "fert_cycles": self.fert_cycles,
+                "soil": self.soil, "soil_cycles": self.soil_cycles,
                 "lamp": self.lamp}
 
     @classmethod
@@ -36,7 +38,7 @@ class Pot:
         plant = Plant.from_dict(d["plant"]) if d.get("plant") else None
         if "soil" not in d:            # save antigo: o vaso já tinha terra
             return cls(d["col"], d["row"], plant, "vegetal", 1)
-        return cls(d["col"], d["row"], plant, d["soil"], d.get("soil_cycles", 0), d.get("fert_cycles", 0),
+        return cls(d["col"], d["row"], plant, d["soil"], d.get("soil_cycles", 0),
                    d.get("lamp", 0))
 
 
@@ -98,6 +100,28 @@ class World:
     def blocked(self, c: int, r: int) -> bool:
         return not self.inside(c, r) or self.object_at(c, r) is not None
 
+    def bate(self, x: float, y: float, r: float = 0.25) -> bool:
+        """Os pés em (x, y) encostam em parede, móvel ou vaso? O vaso é redondo: entre dois na diagonal dá para passar."""
+        for ox in (-r, r):
+            for oy in (-r, r):
+                c, l = math.floor(x + ox), math.floor(y + oy)
+                if self.blocked(c, l) and not isinstance(self.object_at(c, l), Pot):
+                    return True
+        return any(math.dist((x, y), (p.col + 0.5, p.row + 0.5)) < VASO_RAIO - 1e-6 for p in self.pots)
+
+    def anda(self, x: float, y: float, dx: float, dy: float) -> tuple[float, float]:
+        """Um passo: desliza nas paredes e móveis (por eixo) e em volta dos vasos."""
+        for mx, my in ((dx, 0.0), (0.0, dy)):
+            nx, ny = x + mx, y + my
+            for p in self.pots:
+                cx, cy = p.col + 0.5, p.row + 0.5
+                d = math.dist((nx, ny), (cx, cy))
+                if 0 < d < VASO_RAIO:                       # empurra para fora do vaso
+                    nx, ny = cx + (nx - cx) / d * VASO_RAIO, cy + (ny - cy) / d * VASO_RAIO
+            if not self.bate(nx, ny):
+                x, y = nx, ny
+        return x, y
+
     def interactables(self) -> list[tuple[int, int]]:
         return [(p.col, p.row) for p in self.pots] + [DESK_POS, BED_TILES[0]]
 
@@ -135,17 +159,47 @@ class World:
     def has_lamp(self) -> bool:
         return self.lamp_level >= 1
 
-    def lugares_do_vaso(self) -> list[tuple[int, int]]:
-        """Os tiles onde dá para pôr um vaso: os do sol da janela. Com lâmpada guardada (ela vai junto), os escuros também."""
-        if len(self.pots) >= len(POT_SLOTS):
+    def lugares_do_vaso(self, mudando: Pot | None = None) -> list[tuple[int, int]]:
+        """Os tiles onde dá para pôr um vaso: os do sol da janela. Com lâmpada (guardada, ou no vaso que está mudando de
+        lugar) ou com a janela fechada o sol não importa: qualquer canto do chão, menos o caminho da porta e o da janela."""
+        if mudando is None and len(self.pots) >= len(POT_SLOTS):
             return []
-        tiles = JANELA_TILES + (ESCURO_TILES if self.stats.get("hps_guardada") else [])
-        return [t for t in tiles if self.object_at(*t) is None and self._da_para_passar(t)]
+        com_luz = self.janela_fechada or (mudando.lamp if mudando else self.stats.get("hps_guardada"))
+        resto = [(c, r) for r in range(1, ROOM_ROWS) for c in range(1, ROOM_COLS)
+                 if (c, r) not in JANELA_TILES and (c, r) != (1, 3)] if com_luz else []
+        if mudando:
+            self.pots.remove(mudando)
+        try:
+            return [t for t in JANELA_TILES + resto if self.object_at(*t) is None and self._da_para_passar(t)]
+        finally:
+            if mudando:
+                self.pots.append(mudando)
+
+    @property
+    def janela_fechada(self) -> bool:
+        return bool(self.stats.get("janela_fechada"))
+
+    def mexe_janela(self) -> str:
+        """Abre ou fecha a janela com a cortina. Fechada não entra sol: some a luz do piso e a marcação do lugar do vaso."""
+        self.stats["janela_fechada"] = not self.janela_fechada
+        return "Janela fechada" if self.janela_fechada else "Janela aberta"
+
+    def no_escuro(self, pot: Pot) -> bool:
+        """Sem lâmpada e sem sol: a planta cresce pela metade."""
+        return not pot.lamp and (self.janela_fechada or (pot.col, pot.row) not in JANELA_TILES)
+
+    def muda_vaso(self, pot: Pot, c: int, r: int) -> str:
+        """Leva um vaso para outro canto (a planta e a estrutura vão junto)."""
+        if (c, r) not in self.lugares_do_vaso(pot):
+            return "Aqui não dá."
+        pot.col, pot.row = c, r
+        return "Vaso no lugar novo."
 
     def _da_para_passar(self, vaso: tuple[int, int]) -> bool:
         """Com um vaso neste tile ainda se anda por todo o chão livre? (três vasos lado a lado fechavam a janela)"""
         livres = {(c, r) for c in range(ROOM_COLS) for r in range(ROOM_ROWS)
                   if (c, r) != vaso and self.object_at(c, r) is None}
+        vasos = {vaso} | {(p.col, p.row) for p in self.pots}
         vistos, fila = set(), [next(iter(livres))]
         while fila:
             c, r = fila.pop()
@@ -153,6 +207,8 @@ class World:
                 continue
             vistos.add((c, r))
             fila += [t for t in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)) if t in livres]
+            fila += [(c + a, r + b) for a in (1, -1) for b in (1, -1) if (c + a, r + b) in livres      # entre dois vasos
+                     and all(t in livres or t in vasos for t in ((c + a, r), (c, r + b)))]
         return vistos == livres
 
     def por_vaso(self, c: int, r: int) -> str:
@@ -223,7 +279,7 @@ class World:
         can_die = now // 24 >= PLANT_DEATH_FROM_DAY
         for p in self.pots:
             if p.plant:
-                p.plant.tick_hour(p.lamp, can_die)
+                p.plant.tick_hour(p.lamp, can_die, self.no_escuro(p))
         self.events += cure.tick(self)
         self.events += divida.tick(self, now)
         self.events += antonio.tick(self, now)
@@ -231,6 +287,7 @@ class World:
         self.events += orders.tick(self, now)
         self.events += roteiro.tick(self, now)
         self.events += momentos.tick(self, now)
+        self.events += sindico.tick(self, now)
         self.pending_encounter = self.pending_encounter or encounters.tick(self, now)
 
     # ---------- ações ----------
@@ -253,7 +310,7 @@ class World:
         """A planta saiu do vaso: a terra perde uma colheita. Devolve o aviso se ela cansou."""
         pot.soil_cycles = max(0, pot.soil_cycles - 1)
         if pot.soil_cycles == 0:
-            pot.soil, pot.fert_cycles = None, 0
+            pot.soil = None
             return " · A terra cansou: troque."
         return ""
 
@@ -274,38 +331,10 @@ class World:
         pot.soil, pot.soil_cycles = kind, SOIL_CYCLES[kind]
         return f"Encheu o vaso com {name}."
 
-    def _fertilize(self, pot: Pot) -> str:
-        inv, pl = self.inv, pot.plant
-        if not pot.soil:
-            return "Vaso sem terra. Coloque terra antes."
-        if inv.fert_premium <= 0 and inv.fert <= 0:
-            return "Sem adubo. Compre húmus ou bokashi no PC (Agricultura)."
-        if pl is not None and not pl.alive:
-            return "Essa planta morreu. Use a mão para tirar."
-        if pl is None and pot.fert_cycles > 0:
-            return "A terra já está adubada."
-        if pl is not None and pl.adubada and pl.nutrients >= LOW:      # genética longa gasta tudo: pode repor
-            return "Essa planta já está adubada neste ciclo."
-        if pl is not None and pl.harvestable:
-            return "Já está pronta: não precisa mais de adubo."
-        premium = inv.fert_premium > 0
-        if premium:
-            inv.fert_premium -= 1
-        else:
-            inv.fert -= 1
-        cycles = ADUBO_PREMIUM_CYCLES if premium else 1
-        if pl is not None:
-            pl.give_nutrients()
-            cycles -= 1                    # um ciclo vai para a planta de agora
-        pot.fert_cycles += cycles
-        return "Adubou: cresce mais rápido" + (f" ({ADUBO_PREMIUM_CYCLES} ciclos)." if premium else ".")
-
     def use_tool(self, tool: str, pot: Pot) -> str:
         pl = pot.plant
         if tool == "terra":
             return self._fill_soil(pot)
-        if tool == "adubo":
-            return self._fertilize(pot)
         if tool.startswith("semente:"):
             gen = tool.split(":", 1)[1]
             if pl is not None:
@@ -319,13 +348,12 @@ class World:
                     return "Sem sementes. Dichave o prensado."
                 return f"Sem sementes {GENETICS[gen]['nome']}. Compre no PC."
             self.inv.seeds[gen] -= 1
-            adubada = pot.fert_cycles > 0
-            if adubada:
-                pot.fert_cycles -= 1
-            pot.plant = Plant(gen, water=SECA, nutrients=SOIL_NUTRIENTS[pot.soil], adubada=adubada)
+            pot.plant = Plant(gen, water=SECA)
             return f"Plantou {GENETICS[gen]['nome']}."
         if pl is None:
             return "Vaso sem terra. Coloque terra antes." if not pot.soil else "Vaso vazio. Escolha uma semente."
+        if tool == "flor":
+            return "Embale na escrivaninha ou venda no DarkChat."
         if tool == "saco":
             return "Saco grande: guarde pra colheita."
         if tool == "tesoura" and not pl.alive:
@@ -360,7 +388,12 @@ class World:
         if not pl.alive:
             return "Essa planta morreu. Use a mão para tirar."
         if tool == "regador":
-            return "Regou." if pl.give_water() else "A terra ainda tá molhada."
+            if self.inv.agua <= 0:
+                return "Regador vazio: encha na pia."
+            if not pl.give_water():
+                return "A terra ainda tá molhada."
+            self.inv.agua -= 1
+            return "Regou."
         return ""
 
     # ---------- save ----------
@@ -387,7 +420,8 @@ class World:
     def from_dict(cls, d: dict) -> "World":
         w = cls()
         w.clock = Clock(**d["clock"])
-        w.inv = Inventory(**d["inv"])
+        w.inv = Inventory(**{k: v for k, v in d["inv"].items() if k in Inventory.__dataclass_fields__})
+        w.inv.money += sum(d["inv"].get(k, 0) * v for k, v in (("fert", 20), ("fert_premium", 50)))   # saiu do jogo
         w.pots = [Pot.from_dict(p) for p in d["pots"]]
         if "lamp_level" in d:                 # save antigo: uma lâmpada valia para todos os vasos
             w.lamp_level = d["lamp_level"]
@@ -395,8 +429,15 @@ class World:
         w.player_pos = list(d["player_pos"])
         if "market" in d:
             w.market = Market.from_dict(d["market"])
+            adubo = {"adubo": 20, "adubo_premium": 50}       # save de quando a Loja vendia adubo: o dinheiro volta
+            w.inv.money += sum(adubo.get(x["item"], 0) for x in w.market.deliveries)
+            w.market.deliveries = [x for x in w.market.deliveries if x["item"] not in adubo]
         w.enc = d.get("enc", {"last": {}, "seen": []})
         w.pending_encounter = d.get("pending_encounter")
+        if "regador" not in d["inv"]:            # save de quando o regador vinha de graça
+            etapa = (d.get("roteiro") or {}).get("etapa", "livre")
+            w.inv.regador = etapa not in roteiro.IDS[:roteiro.IDS.index("dormir0")]
+            w.inv.agua = REGADOR_CABE if w.inv.regador else 0
         w.stats = {**new_stats(), **d.get("stats", {})}
         w.contatos = {**contatos.new_state(), **d.get("contatos", {})}
         w.atrav = {**atravessador.new_state(), **d.get("atrav", {})}

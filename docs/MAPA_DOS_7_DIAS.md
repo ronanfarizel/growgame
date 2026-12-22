@@ -11,7 +11,7 @@ rodando quadro a quadro. Cada hora do jogo vira um quadradinho:
 ![mapa](mapa_7dias.png)
 
 Nem todo vermelho é espera de verdade: no dia 0 o jogo só começa às 19h, depois das 20h o bot vai dormir e na manhã do
-dia 3 o Ronnie está no trabalho. Nas outras horas vermelhas o tempo corre sozinho, 12x (6x se alguém chamou).
+dia 3 o Ronnie está no trabalho. Nas outras horas vermelhas o jogador segura T para avançar.
 
 Para gerar de novo (a partir da pasta do projeto):
 
@@ -44,7 +44,7 @@ cronometrar alguém jogando.
 | 2 | noite | o Vitin sofrendo pela segunda-feira |
 | 3 | noite | o Vitin conta do moleque que entrou no lugar dele, e lembra da resposta do sábado |
 | 4 | dia | ligar pro banco e chorar um desconto |
-| 5 | dia | o que o Antonio fala pro porteiro da frente (mexe no calor) |
+| 5 | dia | o que o Antonio fala pro porteiro da frente (mexe no movimento) |
 | 6 | dia | guardar uma caixa do Atravessador |
 | 6 | fim da tarde | bolo da Dona Marta, para quem foi gentil com ela |
 | 7 | manhã | o que tinha na caixa |

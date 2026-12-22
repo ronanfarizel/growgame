@@ -81,7 +81,9 @@ class Jogo:
         while not any(p.plant and p.plant.harvestable for p in self.w.pots):
             for p in self.w.pots:
                 if p.plant and p.plant.thirsty:
-                    self.w.use_tool("regador", p)
+                    from game import quarto
+                    quarto.encher(self.w)
+                    assert self.w.use_tool("regador", p) == "Regou."
             roteiro.skip_minutes(self.w, 20)
             self.quadro()
             self.ate(lambda: self.g.scenes[-1] is self.gs or False, 60)
@@ -124,6 +126,7 @@ def test_dias_0_a_3_pela_tela():
     s.app = "loja"
     buy(w, "vaso")
     buy(w, "terra")
+    buy(w, "regador")
     j.quadro()
     j.fecha_pc()
     j.ate(lambda: roteiro.etapa(w) == "dormir0")

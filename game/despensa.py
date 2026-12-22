@@ -1,0 +1,103 @@
+"""A despensa do quarto: em cima o que está guardado, embaixo o inventário. Clique (ou setas e E) passa de um lado
+para o outro, uma pilha por vez. Q ou Esc fecha."""
+from __future__ import annotations
+
+import pygame
+
+from game import inventario, sons, ui
+from game.config import INTERNAL_H, INTERNAL_W
+from game.hudart import CREAM, GOLD, frame, keycap
+
+COLS, LINHAS, SW, GAP = 9, 2, 36, 4
+X0 = INTERNAL_W // 2 - (COLS * SW + (COLS - 1) * GAP) // 2
+Y_DESP, Y_INV = 112, 246
+
+
+class DespensaScene:
+    overlay = True
+
+    def __init__(self, game, game_scene) -> None:
+        self.game, self.gs = game, game_scene
+        self.cur = COLS * LINHAS + 1                    # 0..17 a despensa, 18 a mão, 19..26 o inventário
+        self.aviso, self.aviso_t = "", 0.0
+
+    @property
+    def world(self):
+        return self.gs.world
+
+    def guardados(self) -> list[str]:
+        """Um quadro por item (a despensa não tem limite de quantidade)."""
+        inventario.slots(self.world)
+        return list(self.world.inv.despensa)[:COLS * LINHAS]
+
+    @staticmethod
+    def rect(i: int) -> pygame.Rect:
+        n = COLS * LINHAS
+        x, y = (i % COLS, Y_DESP + (i // COLS) * (SW + GAP)) if i < n else (i - n, Y_INV)
+        return pygame.Rect(X0 + x * (SW + GAP), y, SW, SW)
+
+    def item(self, i: int) -> str:
+        n, g = COLS * LINHAS, self.guardados()
+        if i < n:
+            return g[i] if i < len(g) else ""
+        return "mao" if i == n else inventario.slots(self.world)[i - n - 1]
+
+    def passar(self, i: int) -> None:
+        k, n = self.item(i), COLS * LINHAS
+        if k in ("", "mao"):
+            return
+        if i >= n:
+            inventario.guardar_slot(self.world, i - n - 1)
+        elif not inventario.pegar(self.world, k):
+            self.aviso, self.aviso_t = "Inventário cheio: guarde algo antes", 1.8
+            return
+        sons.play("mochila")
+
+    def handle(self, ev) -> None:
+        total = COLS * (LINHAS + 1)
+        if ev.type == pygame.KEYDOWN:
+            passo = {pygame.K_LEFT: -1, pygame.K_a: -1, pygame.K_RIGHT: 1, pygame.K_d: 1,
+                     pygame.K_UP: -COLS, pygame.K_w: -COLS, pygame.K_DOWN: COLS, pygame.K_s: COLS}.get(ev.key)
+            if ev.key in (pygame.K_q, pygame.K_ESCAPE):
+                self.game.pop()
+            elif passo is not None:
+                self.cur = (self.cur + passo) % total
+            elif ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
+                self.passar(self.cur)
+        elif ev.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+            x, y = self.game.to_world(ev.pos)
+            alvo = next((i for i in range(total) if self.rect(i).collidepoint(x // 2, y // 2)), None)
+            if alvo is not None:
+                self.cur = alvo
+                if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                    self.passar(alvo)
+
+    def update(self, dt: float) -> None:
+        self.aviso_t = max(0.0, self.aviso_t - dt)
+
+    def draw(self, surf, hud) -> None:
+        fundo = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+        fundo.fill((12, 9, 12, 215))
+        hud.blit(fundo, (0, 0))
+        w, n = self.world, COLS * LINHAS
+        ui.text(hud, "Despensa", (INTERNAL_W // 2, 66), GOLD, 2, "midtop")
+        ui.text(hud, "Inventário", (X0, Y_INV - 18), ui.SOFT)
+        ui.text(hud, f"até {inventario.PILHA} por slot", (X0 + COLS * (SW + GAP) - GAP, Y_INV - 18), ui.SOFT, anchor="topright")
+        for i in range(n + COLS):
+            r, k = self.rect(i), self.item(i)
+            hud.blit(frame("slot_sel" if i == self.cur else "slot", SW, SW), r)
+            if not k:
+                continue
+            ic = ui.item_icon(k, w)
+            hud.blit(ic, ic.get_rect(center=r.center))
+            q = inventario.guardado(w, k) if i < n else inventario.no_slot(w, i - n - 1) if i > n else 0
+            if q and k not in ui.UNICOS:
+                ui.text(hud, f"{q:.0f}", (r.right - 3, r.bottom - 1), CREAM, anchor="bottomright")
+        k = self.item(self.cur)
+        msg = self.aviso if self.aviso_t > 0 else ui.item_nome(k, w) if k else "Vazio"
+        ui.text(hud, msg, (INTERNAL_W // 2, 204), GOLD if self.aviso_t > 0 else CREAM, anchor="midtop")
+        x, y = X0, INTERNAL_H - 44
+        for tecla, oque in (("E", "pegar" if self.cur < n else "guardar"), ("Q", "fechar")):
+            kk = keycap(tecla)
+            hud.blit(kk, (x, y))
+            x = ui.text(hud, oque, (x + kk.get_width() + 5, y + 1), CREAM).right + 14

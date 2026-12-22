@@ -50,7 +50,7 @@ class InspectScene(Scene):
         p = self.plant
         gen = p.genetic
         mood = "ok" if not p.alive else diagnose.leaf_state(p)
-        mood = {"sede": "sede", "fome": "fome"}.get(mood, "ok")
+        mood = {"sede": "sede"}.get(mood, "ok")
         big = art.plant_png(gen, p.stage)
         if big is not None:
             big = animate.mood(big, mood)
@@ -170,8 +170,6 @@ class InspectScene(Scene):
         st = p.inspect_state()
         # título
         title = f"{st['genetica']} · {st['fase']}"
-        w = ui.pixfont.width(title, 2) + 28
-        hud.blit(frame("placa", w, 30), (10, 10))
         ui.text(hud, title, (24, 17), CREAM, scale=2)
         # painel de diagnóstico embaixo, à direita
         r = pygame.Rect(0, 0, 300, 92)
@@ -209,7 +207,6 @@ class InspectScene(Scene):
 
     def _regua(self, hud, painel) -> None:
         """Os três pontos do tricoma em cima do painel, com o de agora aceso: ensina quando colher."""
-        hud.blit(frame("placa", painel.w, 24), (painel.x, painel.y - 27))
         x = painel.x + 10
         for nome, estados, cor in self.PONTOS:
             aceso = self.bud_state in estados

@@ -14,10 +14,10 @@ INSPECT_PHASES = ["muda", "vegetativo", "floracao", "pronta", "morta"]
 LEAF_STATES = ["saudavel", "fome", "sede", "queimada", "encharcada", "acaro", "fungo", "mofo"]   # pragas: ainda sem mecânica
 BUD_STATES = ["cedo", "transparente", "leitoso", "ambar"]
 HUD_ICONS = ["adubo", "coracao", "estrela", "folha", "gota", "lampada_acesa", "lampada_apagada", "lua", "mao",
-             "moeda", "pote", "regador", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
+             "moeda", "pote", "regador", "regador_vazio", "semente_roxa", "semente_verde", "sol", "prensado", "semente_prensado",
              "ziplock", "tesoura", "saco", "saco_cheio", "varal", "terra"] + ["loja_" + i for i in (
                  "semente_rapida", "semente_lenta", "adubo", "adubo_premium", "ziplock", "tesoura", "varal",
-                 "terra", "super_solo", "vaso", "lampada", "lampada_led", "frasco")] + ["semente_" + g for g in SITE]
+                 "terra", "super_solo", "vaso", "regador", "lampada", "lampada_led", "frasco")] + ["semente_" + g for g in SITE]
 
 _G = "(?:" + "|".join(["default"] + GENS) + ")"
 
@@ -61,6 +61,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"videos/(?:gato|piscina|chuva)", (160, 90), "miniatura do TuboVídeos"),
     (r"world/quarto_geladeira", (128, 160), "geladeira velha"),
     (r"world/quarto_fogareiro", (128, 96), "fogareiro de uma boca no caixote"),
+    (r"world/quarto_despensa", (128, 128), "armário baixo: guarda itens"),
+    (r"world/quarto_pia", (128, 128), "pia velha: enche o regador"),
     (r"world/quarto_lixeira_[0-2]", (64, 64), "lata de lixo: vazia, meio, cheia"),
     (rf"hud/(?:{'|'.join(HUD_ICONS)})", (24, 24), "ícone do HUD"),
     (r"hud/conta_(?:banco|aluguel|luz|internet|mercado|salario|boleto_vencido|notificacao|calendario)", (24, 24),
@@ -75,7 +77,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (rf"inspecao/(?:{_G}_)?folha_(?:{'|'.join(LEAF_STATES)})", (160, 160), "folha na lupa, por estado"),
     (rf"inspecao/(?:{_G}_)?bud_(?:{'|'.join(BUD_STATES)})", (160, 160), "bud e tricomas na lupa"),
     (r"inspecao/lupa", (288, 288), "lupa com cabo (vidro transparente de raio 80, centro em 112,112)"),
-    (r"retratos/(?:eu|motoboy|vizinha|comprador)(?:_(?:neutro|desconfiado|sem_graca|negociando|rindo|esperta|brava|feliz))?",
+    (r"retratos/(?:eu|motoboy|vizinha|comprador|sindico)(?:_(?:neutro|desconfiado|bravo|sem_graca|negociando|rindo|esperta|brava|feliz))?",
      (160, 224), "retrato do diálogo: meio corpo com gesto, olhando para a direita"),
     (r"retratos/(?:eu|motoboy|vizinha|comprador|atravessador)_anim", (640, 448),
      "retrato animado: 4x2 quadros de 160x224 (tools/retrato_anim.py gera junto o .json)"),

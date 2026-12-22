@@ -2,40 +2,27 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 import pygame
 
-from game import hudart, pixfont
+from game import hudart, inventario, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP, SITE_GENES
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
-ALWAYS = {"mao", "regador"}           # ferramentas: sempre na barra; o resto só aparece quando você tem
-TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("adubo", "Adubo"), ("prensado", "Prensado"),
+TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta"), ("tesoura", "Tesoura")]
-BASE_SLOTS = len(TOOLS)               # sempre na barra; semente do site só ocupa slot enquanto você tem (barra())
-TOOLS += [("saco", "Saco zip lock grande")]     # único: veio com o tijolinho e vai embora na 1ª venda
-TOOLS += [("vaso", "Vaso: escolha o lugar")]    # chegou da Loja e ainda não foi para o chão
+TOOLS += [("saco", "Saco zip lock grande"), ("flor", "Flor"), ("vaso", "Vaso: escolha o lugar")]
 TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in (*SITE_GENES, "santa_marta")]
-TECLAS = "1234567890-="               # a tecla de cada slot
+TECLAS = "123456789"                  # a tecla de cada slot
+UNICOS = {"mao", "regador", "tesoura", "saco"}      # sem número de quantidade
 
 
-def do_site(world) -> list[str]:
-    """As sementes do site (e a Santa Marta) que você tem, na ordem do site."""
-    return (["saco"] if world.stats.get("saco") else []) + (["vaso"] if world.inv.vasos > 0 else []) + [
-        tid for tid, _ in TOOLS[BASE_SLOTS:] if world.inv.seeds.get(tid.split(":")[-1], 0) > 0]
-
-
-def barra(world, na_mao: str = "") -> list[str]:
-    """Os slots da barra: os fixos e as sementes do site que você tem. Se não couberem nas teclas, a última tecla (=)
-    alterna entre as que sobram; na_mao diz qual delas está no slot."""
-    fixos = [tid for tid, _ in TOOLS[:BASE_SLOTS]]
-    site, cabem = do_site(world), len(TECLAS) - BASE_SLOTS
-    if len(site) > cabem:
-        resto = site[cabem - 1:]
-        site = site[:cabem - 1] + [na_mao if na_mao in resto else resto[0]]
-    return fixos + site
+def barra(world) -> list[str]:
+    """Os 9 slots: a mão e o que ele carrega ("" = vazio). Quem arruma é o inventario.slots."""
+    return ["mao"] + inventario.slots(world)
 
 C = pygame.Color
 GOOD, WARN, BAD = C("#7fd06a"), C("#e8c34a"), C("#e0604a")
@@ -54,6 +41,31 @@ def text(surf, s: str, pos, color=CREAM, scale: int = 1, anchor: str = "topleft"
     img = pixfont.render(s, color, scale, outline=outline, shadow=shadow)
     if alpha < 255:
         img = img.copy()
+        img.set_alpha(alpha)
+    rect = img.get_rect(**{anchor: pos})
+    surf.blit(img, rect)
+    return rect
+
+
+def largura_negrito(s: str) -> int:
+    return pixfont.width(s) + len(s) + 1
+
+
+def negrito(surf, s: str, pos, color=CREAM, anchor: str = "topleft", alpha: int = 255) -> pygame.Rect:
+    """Texto grosso com contorno: o que antes tinha moldura (Ronan, 21/12). Um pixel a mais entre as letras, para não embolar."""
+    letras, x = [], 0
+    for ch in re.findall("★[1-5]|.", s):                 # "★3" é uma letra só: a estrela do nível
+        letras.append((x, pixfont.render(ch, color), pixfont.render(ch, OUTLINE, 1, outline=OUTLINE)))
+        x += pixfont.width(ch) + pixfont.SPACING + 1
+    alto = max((f.get_height() for _, _, f in letras), default=1)
+    img = pygame.Surface((largura_negrito(s) + 3, alto), pygame.SRCALPHA)
+    for lx, _, fundo in letras:
+        img.blit(fundo, (lx, 0))
+        img.blit(fundo, (lx + 1, 0))
+    for lx, letra, _ in letras:
+        img.blit(letra, (lx + 1, 1))
+        img.blit(letra, (lx + 2, 1))
+    if alpha < 255:
         img.set_alpha(alpha)
     rect = img.get_rect(**{anchor: pos})
     surf.blit(img, rect)
@@ -81,6 +93,10 @@ def tool_icon(tool: str) -> pygame.Surface:
             bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
             png = SEED_PNG.get(gen, f"semente_{gen}")         # sem desenho próprio: cai no gerado por código
         img = hud_png(png) if png else None
+        if tool == "flor":
+            img = hud_png("pote")
+        if img is None and tool == "regador_vazio":
+            return tool_icon("regador")
         if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso"):       # reserva: o desenho da Loja
             img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "saco_cheio": "loja_ziplock",
                            "vaso": "loja_vaso"}[tool])
@@ -114,7 +130,6 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     """mostrado: o dinheiro que o HUD está mostrando (sobe contando até o real); pulso > 0: entrou dinheiro
     (fica claro), < 0: saiu (fica vermelho-claro). O módulo do pulso cai de 0,4 até 0."""
     # relógio
-    surf.blit(frame("placa", 128, 44), (6, 6))
     surf.blit(hudart.clock_face(world.clock.minutes), (13, 14))
     day = 6 * 60 <= world.clock.minutes < 18 * 60
     surf.blit(icon("sol" if day else "lua"), (34, 13))
@@ -123,7 +138,6 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     text(surf, f"{m // 60:02d}:{m % 60:02d}", (45, 21), CREAM, scale=2)
     # luz
     on = world.lamp_on
-    surf.blit(frame("placa", 156, 44), (138, 6))
     tier = LIGHT_TIER_CAP[world.lamp_level]
     if world.has_lamp:
         surf.blit(icon("lampada" if on else "lampada_off", 2), (147, 19))
@@ -136,14 +150,12 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     text(surf, "flor", (172, 25), SOFT)
     text(surf, TIER_NAMES[tier], (172 + pixfont.width("flor") + 4, 25), C(TIER_COLORS[tier]))
     if speed > normal:                               # correndo mais que o passo normal deste momento do jogo
-        surf.blit(frame("placa", 54, 26), (298, 6))
         surf.blit(icon("relampago"), (305, 15))
         text(surf, f"x{speed}", (318, 12), GOLD)
     # dinheiro e colheita
     money = f"{world.inv.money if mostrado is None else mostrado:.0f}"
     w = 18 + 8 + max(pixfont.width(f"{world.inv.money:.0f}", 2), pixfont.width(money, 2)) + 16
     x = INTERNAL_W - 6 - w
-    surf.blit(frame("placa", w, 36), (x, 6))
     surf.blit(icon("moeda", 2), (x + 8, 15))
     cor = GOLD if not pulso else C("#fff3b0") if pulso > 0 else C("#ff9a80")
     pulo = -1 if pulso > 0.2 and MOVIMENTO else 0
@@ -151,84 +163,66 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
     global FIM_DOS_AVISOS, FIM_DO_GUIA
     FIM_DOS_AVISOS = FIM_DO_GUIA = 42
     GUIA_RECT.update(0, 0, 0, 0)
-    g = world.inv.harvest_grams()
-    if g:                                           # gaveta: gramas de cada cor, com a estrela da cor
-        parts = []
-        for tier in sorted({h["stars"] for h in world.inv.harvest}, reverse=True):
-            tg = sum(h["grams"] for h in world.inv.harvest if h["stars"] == tier)
-            parts.append((f"{tg:.0f} {TIER_NAMES[tier]}", C(TIER_COLORS[tier])))
-        tw = sum(pixfont.width(t) for t, _ in parts) + 4 * (len(parts) - 1)
-        w2 = 9 + 6 + tw + 18
-        x2 = INTERNAL_W - 6 - w2
-        surf.blit(frame("placa", w2, 24), (x2, 44))
-        FIM_DOS_AVISOS = 68
-        surf.blit(icon("pote"), (x2 + 7, 51))
-        tx = x2 + 21
-        for t, col in parts:
-            tx = text(surf, t, (tx, 50), col).right + 4
     from game import contatos
     novos = sum(1 for o in world.market.orders if o.status == "novo" or o.unread) + contatos.total_unread(world)
     if novos:                                       # conversas esperando no DarkChat (PC)
         label = f"{novos} conversa{'s' if novos > 1 else ''} no DarkChat"
         w3 = 9 + 6 + pixfont.width(label) + 18
-        x3, y3 = INTERNAL_W - 6 - w3, 44 + (26 if g else 0)
-        surf.blit(frame("placa", w3, 24), (x3, y3))
-        FIM_DOS_AVISOS = y3 + 24
+        x3, y3 = INTERNAL_W - 6 - w3, 44
+        FIM_DOS_AVISOS = y3 + 16
         surf.blit(icon("folha"), (x3 + 7, y3 + 7))
         text(surf, label, (x3 + 21, y3 + 6), GOLD)
 
 
 # ---------------------------------------------------------------- hotbar
 def tool_count(tid: str, world) -> int | None:
-    """Quantos você tem do item (None para as ferramentas, que não acabam)."""
-    inv = world.inv
-    if tid == "adubo":
-        return inv.fert + inv.fert_premium
-    if tid == "terra":
-        return inv.terra + inv.super_solo
-    if tid == "prensado":
-        return inv.prensado
-    if tid.startswith("semente:"):
-        return inv.seeds.get(tid.split(":", 1)[1], 0)
-    return None
+    """Quanto você carrega do item (None para o que é um só)."""
+    if tid == "regador":
+        return world.inv.agua if world.inv.regador else None
+    return None if tid in UNICOS else round(inventario.carregado(world, tid))
 
 
 def visible_tool_ids(world) -> list[str]:
-    """Os itens da barra, na ordem de TOOLS: as ferramentas e o que você tem pelo menos 1."""
-    tem = {"tesoura": world.inv.tesoura, "saco": bool(world.stats.get("saco")), "vaso": world.inv.vasos > 0}
-    return [tid for tid, _ in TOOLS if tid in ALWAYS or tem.get(tid) or (tool_count(tid, world) or 0) > 0]
+    """Os itens que estão na barra, sem repetir."""
+    return list(dict.fromkeys(t for t in barra(world) if t))
 
 
-def draw_hotbar(surf, selected_id: str, world) -> None:
-    """Os 8 slots ficam sempre no lugar; o item só aparece no slot quando você tem."""
-    ids = barra(world, selected_id)
-    have = set(visible_tool_ids(world))
-    names = dict(TOOLS)
-    selected = ids.index(selected_id) if selected_id in ids else 0
+def item_icon(tid: str, world) -> pygame.Surface:
+    return tool_icon("saco_cheio" if tid == "saco" and world.stats.get("saco") == "cheio" else
+                     "regador_vazio" if tid == "regador" and not world.inv.agua else tid)
+
+
+def item_nome(tid: str, world) -> str:
+    inv = world.inv
+    if tid == "flor":                                   # gramas de cada cor, com a estrela da cor
+        cores = sorted({h["stars"] for h in inv.harvest}, reverse=True)
+        partes = [f"{sum(h['grams'] for h in inv.harvest if h['stars'] == c):.0f} g {TIER_NAMES[c]}" for c in cores]
+        emb = inv.packed_grams()
+        return "Flor: " + "  ".join(partes) + (f" ({emb:.0f} em zip lock)" if emb else "")
+    if tid == "regador":
+        return f"Regador ({inv.agua} rega{'s' if inv.agua != 1 else ''})" if inv.agua else "Regador vazio: pia"
+    if tid == "terra" and inv.super_solo:
+        return "Super solo"
+    return dict(TOOLS)[tid]
+
+
+def draw_hotbar(surf, world, selected: int = 0) -> None:
+    """Os 9 slots ficam sempre no lugar; selected = o slot na mão."""
+    ids = barra(world)
     n, sw, gap = len(ids), 36, 4
     x0 = INTERNAL_W // 2 - (n * sw + (n - 1) * gap) // 2
     y = INTERNAL_H - sw - 8
     for i, tid in enumerate(ids):
-        sel = i == selected
-        if tid not in have:                                  # slot vazio: só o quadro e o número
-            x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
-            surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
-            text(surf, TECLAS[i], (x + 4, yy + 1), C("#b8a888"))
-            continue
-        x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
-        surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
-        ic = tool_icon("saco_cheio" if tid == "saco" and world.stats.get("saco") == "cheio" else tid)
-        surf.blit(ic, ic.get_rect(center=(x + sw // 2, yy + sw // 2)))
-        count = tool_count(tid, world)
-        if count is not None:
-            text(surf, str(count), (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
+        x, yy = x0 + i * (sw + gap), y - (4 if i == selected else 0)
+        surf.blit(frame("slot_sel" if i == selected else "slot", sw, sw), (x, yy))
+        if tid:
+            ic = item_icon(tid, world)
+            surf.blit(ic, ic.get_rect(center=(x + sw // 2, yy + sw // 2)))
+            count = world.inv.agua if tid == "regador" else None if tid in UNICOS else inventario.no_slot(world, i - 1)
+            if count is not None:
+                text(surf, f"{count:.0f}", (x + sw - 3, yy + sw - 1), CREAM if count else BAD, anchor="bottomright")
         text(surf, TECLAS[i], (x + 4, yy + 1), C("#b8a888"))
-    sel_id = ids[selected]
-    name = names[sel_id] if sel_id in have else "Vazio"
-    if sel_id == "adubo" and world.inv.fert_premium:
-        name = "Bokashi"
-    elif sel_id == "terra" and world.inv.super_solo:
-        name = "Super solo"
+    name = item_nome(ids[selected], world) if ids[selected] else "Vazio"
     cx = x0 + selected * (sw + gap) + sw // 2
     text(surf, name, (cx, y - 7), CREAM, anchor="midbottom")
     # dica de ajuda no canto
@@ -251,7 +245,7 @@ FIM_DOS_AVISOS = 42        # onde acabam as placas do canto de cima à direita (
 
 def draw_plant_tooltip(surf, plant) -> None:
     """Painel da planta destacada: embaixo do objetivo ou, se não couber, na lateral esquerda."""
-    w, h = 158, 124
+    w, h = 158, 111
     x, y = INTERNAL_W - w - 6, max(74, FIM_DO_GUIA + 4)
     if y + h > INTERNAL_H - 50:                                # encostaria na barra de itens
         x, y = 6, 56
@@ -282,7 +276,6 @@ def draw_plant_tooltip(surf, plant) -> None:
         surf.blit(img, (cx, ty))
     # barras
     rows = [("gota", "Água", st["agua"], level_color(st["agua"])),
-            ("folha", "Nutrientes", st["nutrientes"], level_color(st["nutrientes"])),
             ("sol", f"Flor {TIER_NAMES[LIGHT_TIER_CAP[plant.main_light()]]}", 1.0,
              C(TIER_COLORS[LIGHT_TIER_CAP[plant.main_light()]])),
             ("coracao", "Saúde", st["saude"], level_color(st["saude"]))]
@@ -294,7 +287,7 @@ def draw_plant_tooltip(surf, plant) -> None:
     status = plant_status(plant)
     msg = {"pronta": ("Pronta para colher!", GREEN_INK), "sede": ("Com sede: regue", C("#a0402a")),
            "encharcada": ("Encharcada: espere secar", C("#a0402a")),
-           "fome": ("Com fome: adube", C("#a0402a")), "fraca": ("Saúde baixa", C("#a0402a")),
+           "fraca": ("Saúde baixa", C("#a0402a")),
            "morta": ("Morreu. Limpe o vaso.", C("#a0402a"))}.get(status)
     if msg:
         ink(surf, msg[0], (x + 10, y + h - 18), msg[1])
@@ -311,14 +304,12 @@ def plant_status(plant) -> str | None:
         return "sede"
     if st["encharcada"]:
         return "encharcada"
-    if st["com_fome"]:
-        return "fome"
     if st["saude"] < 0.45:
         return "fraca"
     return None
 
 
-BUBBLE_ICON = {"pronta": "estrela", "sede": "gota", "encharcada": "encharcada", "fome": "folha_amarela",
+BUBBLE_ICON = {"pronta": "estrela", "sede": "gota", "encharcada": "encharcada",
                "fraca": "coracao_fraco", "morta": "folha_morta"}
 
 
@@ -339,10 +330,10 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
     """Dica de ação: [E] label, e opcionalmente uma segunda tecla (ex.: [Q] inspecionar).
     roda=(i, n): há n alvos ao alcance e este é o i-ésimo; embaixo aparece "roda do mouse: i/n"."""
     k = keycap(key)
-    w = k.get_width() + pixfont.width(label) + 18
+    w = k.get_width() + largura_negrito(label) + 18
     k2 = keycap(extra[0]) if extra else None
     if extra:
-        w += k2.get_width() + pixfont.width(extra[1]) + 14
+        w += k2.get_width() + largura_negrito(extra[1]) + 14
     h = 22
     r = pygame.Rect(0, 0, w, h)
     r.midbottom = (x, y)
@@ -350,13 +341,12 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
     if r.colliderect(GUIA_RECT):
         r.right = GUIA_RECT.left - 3
     OCUPADO.append(r.inflate(0, 14 if roda else 0).move(0, 7 if roda else 0))   # os textos que sobem desviam dela
-    surf.blit(frame("placa", w, h), r)
     surf.blit(k, (r.x + 6, r.y + 5))
-    text(surf, label, (r.x + 10 + k.get_width(), r.y + 4), CREAM)
+    negrito(surf, label, (r.x + 10 + k.get_width(), r.y + 4), CREAM)
     if extra:
-        x2 = r.x + 10 + k.get_width() + pixfont.width(label) + 12
+        x2 = r.x + 10 + k.get_width() + largura_negrito(label) + 12
         surf.blit(k2, (x2, r.y + 5))
-        text(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
+        negrito(surf, extra[1], (x2 + k2.get_width() + 4, r.y + 4), SOFT)
     if roda:
         text(surf, f"roda do mouse: {roda[0]}/{roda[1]}", (r.centerx, r.bottom + 1), SOFT, anchor="midtop")
 
@@ -364,20 +354,18 @@ def draw_prompt(surf, label: str, x: int, y: int, extra: tuple[str, str] | None 
 def draw_opcoes(surf, nomes: list[str], i: int, x: int, y: int) -> None:
     """Várias coisas para fazer no mesmo lugar: uma por linha, a escolhida acesa com a tecla E; a roda do mouse troca."""
     k = keycap("E")
-    w = k.get_width() + max(pixfont.width(n) for n in nomes) + 22
+    w = k.get_width() + max(largura_negrito(n) for n in nomes) + 22
     r = pygame.Rect(0, 0, max(w, pixfont.width("roda do mouse troca") + 14), 17 * len(nomes) + 20)
     r.midbottom = (x, y)
     r.clamp_ip(pygame.Rect(2, 50, INTERNAL_W - 4, INTERNAL_H - 100))
     if r.colliderect(GUIA_RECT):
         r.right = GUIA_RECT.left - 3
     OCUPADO.append(r)
-    surf.blit(frame("placa", r.w, r.h), r)
     for j, nome in enumerate(nomes):
         yy = r.y + 5 + 17 * j
         if j == i:
-            pygame.draw.rect(surf, C("#6a4a26"), (r.x + 4, yy - 1, r.w - 8, 16))
             surf.blit(k, (r.x + 7, yy))
-        text(surf, nome, (r.x + 13 + k.get_width(), yy + 1), GOLD if j == i else SOFT)
+        (negrito if j == i else text)(surf, nome, (r.x + 13 + k.get_width(), yy + 1), GOLD if j == i else SOFT)
     text(surf, "roda do mouse troca", (r.centerx, r.bottom - 14), SOFT, anchor="midtop")
 
 
@@ -398,7 +386,7 @@ def floater_color(msg: str) -> pygame.Color:
         return GOLD
     if msg.startswith("Regou"):
         return C("#8bd0ff")
-    if msg.startswith(("Adubou", "Plantou", "Encheu")):
+    if msg.startswith(("Plantou", "Encheu")):
         return C("#a8e07a")
     if msg.startswith("Timer"):
         return C("#ffd9a0")
@@ -413,7 +401,7 @@ def banner_rect(msg: str) -> pygame.Rect | None:
     """Onde o aviso do topo (draw_banner) fica, para os textos que sobem não passarem por trás dele."""
     if not msg:
         return None
-    return pygame.Rect(0, 0, pixfont.width(msg) + 24, 22).move(INTERNAL_W // 2 - (pixfont.width(msg) + 24) // 2, 56)
+    return pygame.Rect(0, 0, largura_negrito(msg) + 24, 22).move(INTERNAL_W // 2 - (largura_negrito(msg) + 24) // 2, 56)
 
 
 def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> None:
@@ -447,20 +435,18 @@ def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> No
 def draw_banner(surf, msg: str, alpha: int) -> None:
     if not msg:
         return
-    w = pixfont.width(msg) + 24
-    s = frame("placa", w, 22).copy()
-    s.set_alpha(alpha)
-    r = s.get_rect(midtop=(INTERNAL_W // 2, 56))
+    w = largura_negrito(msg) + 24
+    r = pygame.Rect(0, 0, w, 22)
+    r.midtop = ((INTERNAL_W // 2, 56))
     if r.colliderect(GUIA_RECT):
         r.right = max(r.w + 4, GUIA_RECT.left - 4)
-    surf.blit(s, r)
-    text(surf, msg, (r.centerx, r.y + 5), CREAM, anchor="midtop", alpha=alpha)
+    negrito(surf, msg, (r.centerx, r.y + 5), CREAM, anchor="midtop", alpha=alpha)
 
 
 # ---------------------------------------------------------------- ajuda
 HELP = [("WASD", "andar (ou setas)"), ("1-9", "trocar o item na mão"), ("Roda", "escolher o alvo (vaso, PC, fumar...)"),
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
-        ("T", "segure para acelerar a espera"), ("F5", "salvar"), ("F9", "carregar"),
+        ("R", "mudar o vaso de lugar"), ("F", "abrir ou fechar a janela (perto dela)"), ("T", "segure para o tempo correr"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
         ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("F11", "tela cheia"), ("Esc", "menu")]
 
@@ -498,8 +484,8 @@ GUIA_W = 190
 
 def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0,
               extra: str = "") -> None:
-    """Cartão do objetivo no canto de cima à direita, embaixo do dinheiro: o que fazer agora e a meta do dia.
-    flash > 0: o objetivo acabou de mudar (a borda pisca em dourado). extra: o opcional de agora (guia.opcional)."""
+    """Objetivo no canto de cima à direita, embaixo do dinheiro, sem moldura (Ronan, 21/12): o que fazer agora e a meta do dia.
+    flash > 0: o objetivo acabou de mudar (o texto pisca). extra: o opcional de agora (guia.opcional)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
     lines = wrap_px(obj.texto, (gw - 20) // esc)[:4 if esc == 1 else 6]
@@ -512,26 +498,24 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     x, y = INTERNAL_W - 6 - gw, FIM_DOS_AVISOS + 4
     FIM_DO_GUIA = y + h
     GUIA_RECT.update(x, y, gw, h)
-    surf.blit(frame("placa", gw, h), (x, y))
-    if flash > 0 and int(flash * 6) % 2 == 0:          # 3 piscadas por segundo, no máximo
-        pygame.draw.rect(surf, GOLD, (x, y, gw, h), 2)
+    pisca = flash > 0 and int(flash * 6) % 2 == 0      # 3 piscadas por segundo, no máximo
     label = "ESPERANDO · segure T" if obj.espera else "OBJETIVO"
-    text(surf, label, (x + 9, y + 6), SOFT if obj.espera else GOLD)
     livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
-    text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (x + gw - 9, y + 6), SOFT, anchor="topright")
+    dir_ = x + gw - 9                                  # sem moldura e à direita: o texto fica no fundo escuro
+    regua = text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (dir_, y + 6), SOFT, anchor="topright")
+    text(surf, label, (regua.x - 8, y + 6), SOFT if obj.espera else GOLD, anchor="topright")
     yy = y + 18
     for ln in lines:
-        text(surf, ln, (x + 9, yy), CREAM, esc)
+        text(surf, ln, (dir_, yy), GOLD if pisca else CREAM, esc, anchor="topright")
         yy += lh
     yy += 3 if extra_lines else 0
     for ln in extra_lines:
-        text(surf, ln, (x + 9, yy), C("#a8e07a"), esc)
+        text(surf, ln, (dir_, yy), C("#a8e07a"), esc, anchor="topright")
         yy += lh
-    pygame.draw.line(surf, C("#6a5a46"), (x + 8, yy + 2), (x + gw - 9, yy + 2))
-    yy += 6
+    yy += 4
     late = meta and meta[2]
     for ln in meta_lines:
-        text(surf, ln, (x + 9, yy), BAD if late else SOFT)
+        text(surf, ln, (dir_, yy), BAD if late else SOFT, anchor="topright")
         yy += 11
 
 
