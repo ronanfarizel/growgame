@@ -32,7 +32,7 @@ CENAS = {
     "saida": [
         ("cabisbaixo", 3.8, "Pediram o crachá de volta.", []),
         ("solta", 3.4, "Vão ter que *procurar*.", [(1.5, "pedaco"), (2.5, "impacto")]),
-        ("anda", 5.4, "Segunda-feira, e eu vendo o *sol*. Nem lembrava que ele trabalhava nesse horário.", [(0.2, "brilho")]),
+        ("anda", 5.4, "Segunda-feira, e eu vendo o *sol*. Fazia tempo.", [(0.2, "brilho")]),
     ],
     "cartao": [
         ("encara", 3.4, "Você me custou caro.", [(0.2, "coracao"), (1.4, "coracao")]),
@@ -43,21 +43,21 @@ CENAS = {
     ],
     "luz": [                                               # na casa nova, depois do despejo
         ("escuro", 4.0, "Do zero de novo. E de novo pendurado num *fio*.", [(3.2, "pedaco")]),
-        ("falha", 2.4, "...", [(0.3, "bip"), (1.1, "bip")]),
+        ("falha", 2.4, "", [(0.3, "bip"), (1.1, "bip")]),
         ("acende", 3.2, "*VOLTOU*!", [(0.0, "impacto"), (0.2, "chama")]),
         ("sol", 4.4, "Levaram tudo. O *sol* eu comprei de volta.", [(0.2, "brilho")]),
         ("conta", 3.6, "Agora é explicar a conta de luz pro Marcão.", []),
     ],
     "luzape": [                                            # a primeira de todas, no apartamento
         ("escuro", 3.8, "Tudo que eu juntei tá pendurado nesse fio. Acende, por favor.", [(3.0, "pedaco")]),
-        ("falha", 2.4, "...", [(0.3, "bip"), (1.1, "bip")]),
+        ("falha", 2.4, "", [(0.3, "bip"), (1.1, "bip")]),
         ("acende", 3.2, "MEU *DEUS*.", [(0.0, "impacto"), (0.2, "chama")]),
         ("sol", 4.2, "É o *sol*. Dentro do meu quarto.", [(0.2, "brilho")]),
         ("conta", 3.4, "A conta de luz eu vejo depois.", []),
     ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.62, 0.34), "saida": (0.72, 0.36), "cartao": (0.50, 0.40), "luz": (0.645, 0.31), "luzape": (0.645, 0.31)}
+FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.40), "luz": (0.67, 0.34), "luzape": (0.665, 0.30)}
 
 
 # ---------------------------------------------------------------- a fila
@@ -125,10 +125,10 @@ def _saida(tela, nome: str, t: float, d: float) -> None:
     elif nome == "solta":
         n = 1 if t < 1.5 else 2
         bate = max(0.0, 1 - _entre(t, 2.5, 2.8)) if t >= 2.5 else 0.0
-        _foto(tela, "saida", n, 1.18 + 0.16 * k, (0.5, 0.5), tremor(t, 3 * bate))
+        _foto(tela, "saida", n, 1.30 + 0.20 * k, (0.27, 0.40), tremor(t, 3 * bate))
         escurece(tela, 0.82, (214, 222, 255))
         if bate:
-            _grito(tela, "CLANG", W // 2, 92, 4, t, (236, 236, 226))
+            _grito(tela, "CLANG", W // 2 + 120, 210, 4, t, (236, 236, 226))
     else:                                                      # o sol toma conta do quadro enquanto ele anda
         luz = _suave(_entre(t, 0, 2.4))
         z = 1.0 + 0.16 * k

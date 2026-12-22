@@ -136,3 +136,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Missão nova é um cartão embaixo do objetivo,** com o que fazer e como. Some depois do tempo de ler, e a missão fica no canto de cima à direita com o nome dela, como uma quest. (Ronan, 22/12)
 - **Mensagem nova do DarkChat aparece com o PC aberto:** bolinha no ícone, aviso no alto da tela e balão ao lado do relógio; os dois últimos se clicam. (Ronan, 22/12)
 - **Os gatos da Dona Marta ficam deitados em pãozinho:** geladeira, travesseiro e lixeira. (Ronan, 22/12)
+- **Cenas animadas nos momentos-chave** (`game/cenas_vivas.py`): primeira colheita, saída do atacadão, cartão quitado, primeira HPS (no apê) e HPS da casa nova. Curtas (até 18 s), uma vez por jogo, no meio do jogo, na hora em que a coisa acontece; Esc pula. (Ronan, 22/12) O que aparece na cena tem que ser igual ao do jogo: a HPS foi refeita porque não parecia a do quarto. (Ronan, 22/12)
