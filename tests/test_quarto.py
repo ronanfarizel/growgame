@@ -36,8 +36,8 @@ def test_no_quarto_com_o_E():
     gs.player.x, gs.player.y = 2.4, 5.3
     assert gs.target() != quarto.LIXEIRA                   # roupa não é lixo
     gs.player.x, gs.player.y = 4.5, 1.4
-    assert gs.target() == quarto.BED_TILES[0] and gs.action_label(gs.target()) == "Deixar a roupa na cama"
-    assert gs.options().count(quarto.BED_TILES[0]) == 1
+    assert gs.target() == quarto.PREDIO.cama[0] and gs.action_label(gs.target()) == "Deixar a roupa na cama"
+    assert gs.options().count(quarto.PREDIO.cama[0]) == 1
     gs.act()
     assert quarto.feito(w) == 1 and w.stats["quarto"]["na_cama"] and quarto.lixeira_cheia(w) == 0
     g.draw()

@@ -78,8 +78,7 @@ def atual(world) -> Objetivo:
     obj = _agora(world)
     item = inventario.precisa(world, obj)
     if item and inventario.carregado(world, item) <= 0 < inventario.guardado(world, item):
-        from game.quarto import DESPENSA
-        return Objetivo("despensa", f"Pegue {inventario.nome(item)} na despensa (E)", ("piso", *DESPENSA), itens=(item,),
+        return Objetivo("despensa", f"Pegue {inventario.nome(item)} na despensa (E)", ("piso", *world.planta.lugar("despensa")), itens=(item,),
                         titulo=obj.titulo)
     if item and inventario.carregado(world, item) <= 0 < inventario.guardado(world, item, "mochila"):
         return Objetivo("mochila", f"Pegue {inventario.nome(item)} na mochila (E na cama)", "cama", itens=(item,), titulo=obj.titulo)
@@ -215,8 +214,7 @@ def _planta(world) -> Objetivo | None:
             if not inv.regador:
                 return Objetivo("regador", "Sem regador ela não bebe: compre na Loja", "pc", app="loja", itens=("regador",))
             if inv.agua <= 0:
-                from game.quarto import PIA
-                return Objetivo("encher", "A planta tá com sede: encha o regador na pia (E)", ("piso", *PIA))
+                return Objetivo("encher", "A planta tá com sede: encha o regador na pia (E)", ("piso", *world.planta.lugar("pia")))
             return Objetivo("regar", f"A planta tá com sede: regador ({tecla(world, 'regador')}) e E", ("vaso", i))
     for i, p in enumerate(world.pots):
         if p.plant and p.plant.alive and not p.plant.harvestable and world.no_escuro(p):

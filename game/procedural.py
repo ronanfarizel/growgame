@@ -229,9 +229,10 @@ def wall_pieces_left() -> list[str]:
 TINTAS = {"ape": ((70, 52, 52), (232, 208, 168)), "quartinho": ((44, 34, 46), (176, 122, 104))}      # (sombra, luz)
 
 
-def _pintada(img: pygame.Surface, verdes: set, novo: str) -> pygame.Surface:
+def _pintada(img: pygame.Surface, verdes: set, novo: str | None) -> pygame.Surface:
     """A parede pintada (TINTAS): o papel verde muda de cor; madeira, vidro e paisagem ficam. Parte das cores do pedaço
-    liso e se espalha pelos verdes apagados encostados nelas: a moldura da janela segura a tinta fora da paisagem."""
+    liso e se espalha pelos verdes apagados encostados nelas: a moldura da janela segura a tinta fora da paisagem.
+    novo None: em vez de pintar, tira a parede (sobra só a porta)."""
     img = img.copy()
     w, h = img.get_size()
 
@@ -246,7 +247,7 @@ def _pintada(img: pygame.Surface, verdes: set, novo: str) -> pygame.Surface:
         x, y = fila.pop()
         c = img.get_at((x, y))
         k = min(1.0, (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) / 135)
-        img.set_at((x, y), tuple(round(a + (b - a) * k) for a, b in zip(*TINTAS[novo])) + (c.a,))
+        img.set_at((x, y), tuple(round(a + (b - a) * k) for a, b in zip(*TINTAS[novo])) + (c.a,) if novo else (0, 0, 0, 0))
         for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if t not in vistos and 0 <= t[0] < w and 0 <= t[1] < h:
                 v = img.get_at(t)
@@ -269,14 +270,14 @@ def door_frames(novo: str = "") -> list[pygame.Surface]:
     portas = [world_png(f"quarto_parede_esq_porta_{k}", size) for k in range(DOOR_FRAMES)]
     if novo:
         verdes = _verdes(world_png("quarto_parede_esq_lisa", size))
-        portas = [_pintada(p, verdes, novo) for p in portas]
+        portas = [_pintada(p, verdes, None if novo == "quartinho" and _tem_quartinho() else novo) for p in portas]
     return portas
 
 
-def door_offset() -> tuple[int, int]:
+def door_offset(peca: int = DOOR_PIECE) -> tuple[int, int]:
     """Onde o pedaço da porta fica, relativo à origem do quarto (o canto de trás no chão)."""
     hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
-    return -(DOOR_PIECE + 1) * hw, DOOR_PIECE * hh - (wh - 1)
+    return -(peca + 1) * hw, peca * hh - (wh - 1)
 
 
 _tecido: dict[int, pygame.Surface] = {}
@@ -294,7 +295,7 @@ def tecido(w: int, h: int, copias: int) -> pygame.Surface | None:
     return pygame.transform.scale(out, (w, h))
 
 
-def cortina_fechada(surf, x0: int, y0: int, noite: float) -> None:
+def cortina_fechada(surf, x0: int, y0: int, noite: float, peca: float = WINDOW_PIECE) -> None:
     """A cortina fechada em cima da janela grande do quarto (parede da direita, inclinada). (x0, y0): canto de trás."""
     tom = round(max(0.0, min(1.0, noite)) * 4)
     if tom not in _tecido:
@@ -312,10 +313,33 @@ def cortina_fechada(surf, x0: int, y0: int, noite: float) -> None:
         img.fill((f, f, min(255, f + 8)), special_flags=pygame.BLEND_RGB_MULT)
         _tecido[tom] = img
     hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
-    surf.blit(_tecido[tom], (x0 + WINDOW_PIECE * hw + 5, y0 + WINDOW_PIECE * hh - (wh - 1) + 29))
+    surf.blit(_tecido[tom], (x0 + round(peca * hw) + 5, y0 + round(peca * hh) - (wh - 1) + 29))
+
+
+def _tem_quartinho() -> bool:
+    return all((WORLD_PNG / f"quartinho_{n}.png").exists() for n in ("esq", "dir_dia", "dir_noite", "piso"))
+
+
+def _quartinho_png(night: bool) -> tuple[pygame.Surface, tuple[int, int]]:
+    """O quartinho da borracharia: cada parede e o piso são uma imagem inteira (tools/quartinho.py), para as rachaduras não repetirem."""
+    from game.planta import QUARTINHO as pl
+    hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
+    ox, oy = pl.rows * hw + 4, wh + 4
+    s = pygame.Surface(((pl.cols + pl.rows) * hw + 8, (pl.cols + pl.rows) * hh + wh + 8), pygame.SRCALPHA)
+    s.blit(world_png("quartinho_dir_" + ("noite" if night else "dia")), (ox, oy - (wh - 1)))
+    s.blit(world_png("quartinho_esq"), (ox - pl.rows * hw, oy - (wh - 1)))
+    for y in range(wh):                          # quina escura onde as duas paredes se encontram
+        s.fill((22, 22, 22), pygame.Rect(ox - 1, oy - y, 2, 1), special_flags=pygame.BLEND_RGB_SUB)
+    dx, dy = door_offset(pl.porta)
+    if portas := door_frames("quartinho"):
+        s.blit(portas[0], (ox + dx, oy + dy))
+    s.blit(world_png("quartinho_piso"), (ox - pl.rows * hw, oy))
+    return s, (ox, oy)
 
 
 def _room_png(night: bool = False, novo: str = ""):
+    if novo == "quartinho" and _tem_quartinho():
+        return _quartinho_png(night)
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
     wsize = (hw, wh + hh)
@@ -493,6 +517,18 @@ def _bed():
     return finish(s, rim=0), o
 
 
+def virada(arte: tuple[pygame.Surface, tuple[int, int]]) -> tuple[pygame.Surface, tuple[int, int]]:
+    """O mesmo móvel encostado na outra parede: a arte espelhada, com a origem do outro lado."""
+    img, (ox, oy) = arte
+    return pygame.transform.flip(img, True, False), (img.get_width() - ox, oy)
+
+
+def colchao() -> tuple[pygame.Surface, tuple[int, int]] | None:
+    """O colchão no chão do quartinho, na mesma posição da cama (2 x 1 tile). None sem a arte."""
+    img = world_png("quarto_colchao")
+    return (img, (HW * ART_SCALE, img.get_height() - 3 * HH * ART_SCALE)) if img else None
+
+
 def sujeira() -> dict[str, tuple[pygame.Surface, tuple]]:
     """As peças da bagunça do chão, recortadas de quarto_tapete.png: {id: (imagem recortada, retângulos na arte)}."""
     from game.quarto import PECAS
@@ -548,7 +584,7 @@ def movel(nome: str, quadro: int = 0) -> pygame.Surface:
     """Geladeira, fogareiro e lixeira (quadro: 0 vazia, 1 meio, 2 cheia). A base fica no centro embaixo da imagem."""
     img = world_png(f"quarto_{nome}_{quadro}" if nome == "lixeira" else f"quarto_{nome}")
     if img is None:
-        img = _movel(nome, quadro)
+        img = world_png("quarto_despensa") if nome == "armario" else _movel("lixeira" if nome == "pneus" else nome, quadro)
     return img.subsurface(img.get_bounding_rect()).copy()
 
 

@@ -7,10 +7,11 @@ chão livre, E em cada montinho dá uma varrida (Ronan, 22/12), e só aí o quar
 from __future__ import annotations
 
 from game.casa import cabe_regador
-from game.config import BED_TILES
+from game.planta import PREDIO
 
-LIXEIRA, GELADEIRA, FOGAREIRO, PIA, DESPENSA = (1, 5), (0, 0), (0, 1), (0, 2), (1, 0)
-MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro", PIA: "pia", DESPENSA: "despensa"}
+# os lugares no prédio; no quartinho da borracharia são outros: quem pode mudar de casa pergunta para world.planta
+LIXEIRA, GELADEIRA, FOGAREIRO, PIA, DESPENSA = map(PREDIO.lugar, ("lixeira", "geladeira", "fogareiro", "pia", "despensa"))
+MOVEIS = PREDIO.moveis
 
 # id: (tile, retângulos em quarto_tapete.png, "Pegar ...", o que ele diz ao pegar)
 PECAS = {
@@ -25,6 +26,8 @@ GELADEIRA_FALAS = ["Meia cebola e uma garrafa d'água.", "Ela faz mais barulho d
 FOGAREIRO_FALAS = ["Duas bocas. Uma funciona.", "O gás tá no fim. Quando não tá?",
                    "Um dia eu tenho um fogão de quatro bocas."]
 PIA_FALAS = ["Pinga a noite toda. Já virou companhia.", "A água sai. Um dia sai quente."]
+PNEUS_FALAS = ["O Marcão jura que são meia-vida. Meia-vida de *quem*?", "Pneu na parede segura o frio. Acho.",
+               "Se tudo der errado, eu tenho cinco pneus que não são meus."]
 VASSOURA = "Agora aparece a sujeira. Cadê a vassoura?"
 PRONTO = ["Olha só. Dá pra ver o chão.", "Quarto arrumado, cabeça no lugar. Agora é cuidar da planta."]
 
@@ -103,7 +106,7 @@ def liberado(world) -> bool:
 
 def destino(world) -> tuple[int, int]:
     """Para onde vai o que está na mão: a roupa para a cama, o resto para a lixeira."""
-    return BED_TILES[0] if na_mao(world) == "roupa" else LIXEIRA
+    return world.planta.cama[0] if na_mao(world) == "roupa" else world.planta.lugar("lixeira") or world.planta.cama[0]
 
 
 def alvos(world) -> list[tuple[int, int]]:
@@ -132,19 +135,19 @@ def rotulo(world, tile) -> str:
         return PECAS[p][2]
     if po_em(world, tile):
         return "Varrer"
-    if na_mao(world) == "roupa" and tuple(tile) == BED_TILES[0]:
+    if na_mao(world) == "roupa" and tuple(tile) == world.planta.cama[0]:
         return "Deixar a roupa na cama"
-    movel = MOVEIS.get(tuple(tile))
+    movel = world.planta.moveis.get(tuple(tile))
     from game import tarefas
     if movel == "pia" and lava_louca(world):
         return "Lavar a louça"
     if movel == "fogareiro" and tarefas.pode_cafe(world):
         return "Passar um café"
     if movel == "lixeira":
-        return "Jogar no lixo" if na_mao(world) and destino(world) == LIXEIRA else ""
+        return "Jogar no lixo" if na_mao(world) and destino(world) == tuple(tile) else ""
     if movel == "pia":
         return "Encher o regador" if pode_encher(world) else "Abrir a torneira"
-    return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro", "despensa": "Abrir a despensa"}.get(movel, "")
+    return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro", "despensa": "Abrir a despensa", "pneus": "Olhar os pneus"}.get(movel, "")
 
 
 def pegar(world, tile) -> str:
@@ -174,7 +177,7 @@ def jogar(world) -> str:
 
 
 def falas_do_movel(world, tile) -> list[str]:
-    falas = {"geladeira": GELADEIRA_FALAS, "fogareiro": FOGAREIRO_FALAS, "pia": PIA_FALAS}[MOVEIS[tuple(tile)]]
+    falas = {"geladeira": GELADEIRA_FALAS, "fogareiro": FOGAREIRO_FALAS, "pia": PIA_FALAS, "pneus": PNEUS_FALAS}[world.planta.moveis[tuple(tile)]]
     return [falas[world.clock.dia % len(falas)]]
 
 

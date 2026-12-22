@@ -8,8 +8,6 @@ Python puro. Estado: world.stats["tarefas"] = ids feitas; world.stats["cafe"] = 
 """
 from __future__ import annotations
 
-from game.quarto import FOGAREIRO, PIA
-
 DIA, ETAPAS = 2, ("plantar2", "crescer2")
 RITMO_CAFE = 1.25
 
@@ -53,9 +51,9 @@ def convite(world) -> tuple[str, tuple] | None:
     """(texto, alvo) para o cartão do objetivo."""
     t = ativa(world)
     if t == "louca":
-        return "Lave a louça na pia (E)", ("piso", *PIA)
+        return "Lave a louça na pia (E)", ("piso", *world.planta.lugar("pia"))
     if t == "cafe":
-        return "Passe um café no fogareiro (E)", ("piso", *FOGAREIRO)
+        return "Passe um café no fogareiro (E)", ("piso", *world.planta.lugar("fogareiro"))
     if t == "foto":
         i = next(i for i, p in enumerate(world.pots) if p.plant)
         return "O Antonio quer ver: tire uma foto da planta (Q)", ("vaso", i)

@@ -6,6 +6,7 @@ Com os três, ela bate para buscar. Quem não achar todos não perde nada: de no
 from __future__ import annotations
 
 from game.config import BED_TILES
+from game.planta import PREDIO
 from game.quarto import GELADEIRA, LIXEIRA
 
 ALIVIO = -12                    # ela explica o movimento para o síndico
@@ -27,7 +28,7 @@ def achados(world) -> list[str]:
 
 
 def escondidos(world) -> list[str]:
-    return [g for g in GATOS if g not in achados(world)] if procurando(world) else []
+    return [g for g in GATOS if g not in achados(world)] if procurando(world) and world.planta is PREDIO else []
 
 
 def em(world, tile) -> str | None:

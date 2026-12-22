@@ -60,7 +60,10 @@ def pode_mudar(world) -> bool:
 def mudar(world) -> None:
     """Tudo vai junto; a bagunça do chão do quarto velho fica para trás."""
     from game import quarto
+    from game import planta
     world.stats["ape_novo"] = True
+    planta.arruma_vasos(world)
+    world.player_pos = list(world.planta.comeco)
     q = quarto.estado(world)
     q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
     q["po"] = []

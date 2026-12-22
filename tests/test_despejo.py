@@ -157,7 +157,7 @@ def test_depois_do_despejo_ele_vai_de_onibus_ate_a_dona_marta():
     w.clock.day += 1
     w.clock.minutes = 10 * 60
     w.inv.oleo, oleo.estado(w)["pediu"] = 1, True
-    gs.player.x, gs.player.y = 0.6, 3.5
+    gs.player.x, gs.player.y = 0.6, w.planta.porta + 0.5
     gs.pick = "marta"
     gs.act()
     for _ in range(300):

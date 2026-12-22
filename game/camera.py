@@ -1,20 +1,21 @@
 """Câmera: segue o jogador e para nos limites do cômodo (centraliza se o cômodo couber na tela)."""
 from __future__ import annotations
 
-from game.config import WORLD_W as INTERNAL_W, WORLD_H as INTERNAL_H, ROOM_COLS, ROOM_ROWS, WALL_H, TILE_W, TILE_H
+from game.config import WORLD_W as INTERNAL_W, WORLD_H as INTERNAL_H, WALL_H, TILE_W, TILE_H
 from game.iso import grid_to_screen
+from game.planta import PREDIO, Planta
 
 TOP_MARGIN = 88      # espaço do HUD em cima
 BOTTOM_MARGIN = 112   # espaço da barra de ferramentas embaixo
 
 
 class Camera:
-    def __init__(self) -> None:
+    def __init__(self, planta: Planta = PREDIO) -> None:
         # limites do cômodo em coordenadas "mundo-tela" (antes do deslocamento)
-        self.left = grid_to_screen(0, ROOM_ROWS)[0]
-        self.right = grid_to_screen(ROOM_COLS, 0)[0]
+        self.left = grid_to_screen(0, planta.rows)[0]
+        self.right = grid_to_screen(planta.cols, 0)[0]
         self.top = -WALL_H
-        self.bottom = grid_to_screen(ROOM_COLS, ROOM_ROWS)[1]
+        self.bottom = grid_to_screen(planta.cols, planta.rows)[1]
         self.ox = self.oy = 0.0
 
     def follow(self, gx: float, gy: float) -> None:

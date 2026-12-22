@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT))
 import pygame  # noqa: E402
 
 from game import config, contatos, divida, guia, orders, roteiro  # noqa: E402
-from game.config import BED_TILES, DESK_POS, REACH, DEMO_DAYS  # noqa: E402
+from game.config import REACH, DEMO_DAYS  # noqa: E402
 from game.economy import buy  # noqa: E402
 
 DT = 1 / 60
@@ -253,8 +253,8 @@ class Bot:
         self.cool = 12
         if obj.alvo == "pc":
             self.pc_job = obj
-            self.near(*DESK_POS)
-            gs.pick, gs.mouse_tile = DESK_POS, None
+            self.near(*self.w.planta.mesa)
+            gs.pick, gs.mouse_tile = self.w.planta.mesa, None
             return self.press(pygame.K_e)
         if obj.alvo == "eu":                                     # fumar / dichavar
             gs.tool = "prensado"
@@ -265,12 +265,11 @@ class Bot:
         if obj.alvo == "cama":
             return self.cama(obj.id)
         if obj.id == "inspecionar" and obj.alvo == "mesa":         # fumou o prensado todo: o saco na escrivaninha
-            self.near(*DESK_POS)
+            self.near(*self.w.planta.mesa)
             self.act_note("olhou o saco vazio do prensado")
             return self.press(pygame.K_q)
         if obj.id == "oleo_fazer":
-            from game.config import DESK_POS as MESA
-            self.near(*MESA)
+            self.near(*self.w.planta.mesa)
             gs.pick, gs.mouse_tile = "oleo", None
             self.act_note("fez óleo")
             return self.press(pygame.K_e)
@@ -280,8 +279,7 @@ class Bot:
             self.g.push(EmbalarScene(self.g, gs))
             return []
         if obj.alvo == "porta":
-            from game.procedural import DOOR_PIECE
-            gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
+            gs.player.x, gs.player.y = 0.6, self.w.planta.porta + 0.5
             gs.pick, gs.mouse_tile = "mudar" if obj.id == "mudar" else "marta", None
             self.act_note("mudou para o apê novo" if obj.id == "mudar" else "foi falar com a Dona Marta")
             return self.press(pygame.K_e)
@@ -350,12 +348,11 @@ class Bot:
         gs.speed_i, self.cool = 0, 12
         if op.alvo == "pc":
             self.pc_job = op
-            self.near(*DESK_POS)
-            gs.pick, gs.mouse_tile = DESK_POS, None
+            self.near(*self.w.planta.mesa)
+            gs.pick, gs.mouse_tile = self.w.planta.mesa, None
             return self.press(pygame.K_e)
         if op.alvo == "porta":
-            from game.procedural import DOOR_PIECE
-            gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
+            gs.player.x, gs.player.y = 0.6, self.w.planta.porta + 0.5
             gs.pick, gs.mouse_tile = "abrir_porta", None
             return self.press(pygame.K_e)
         gs.player.x, gs.player.y = 2.5, 0.6                        # a janela
@@ -386,8 +383,8 @@ class Bot:
             return self.press(s.choice([pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d]))
         if op == "pc":                                          # liga o PC sem motivo e fuça (do_pc com pc_job "fucar")
             self.pc_job, self.fuca = None, s.randrange(6, 30)
-            self.near(*DESK_POS)
-            gs.pick, gs.mouse_tile = DESK_POS, None
+            self.near(*self.w.planta.mesa)
+            gs.pick, gs.mouse_tile = self.w.planta.mesa, None
             return self.press(pygame.K_e)
         if op == "teclas":
             return self.press(*[s.choice([pygame.K_e, pygame.K_q, pygame.K_g, pygame.K_h, pygame.K_h, pygame.K_1,
@@ -410,8 +407,8 @@ class Bot:
                                              pygame.K_a, pygame.K_ESCAPE]))
 
     def cama(self, nota: str) -> list:
-        self.near(*BED_TILES[0])
-        self.gs.pick, self.gs.mouse_tile = BED_TILES[0], None
+        self.near(*self.w.planta.cama[0])
+        self.gs.pick, self.gs.mouse_tile = self.w.planta.cama[0], None
         self.act_note(nota)
         self.cool = 30
         return self.press(pygame.K_q if nota == "inspecionar" else pygame.K_e)

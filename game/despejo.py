@@ -172,6 +172,7 @@ def aplicar(world) -> dict:
     q["po"] = []
     world.clock.day, world.clock.minutes = max(world.clock.day, DIA + 1), HORA_CHEGADA * 60      # passou o dia na delegacia
     world.stats["despejo"] = {**c, "moral": None, "chama": False, "passos": [], "cartoes": []}
+    world.player_pos = list(world.planta.comeco)                 # acorda do lado do colchão
     inventario.slots(world)
     return c
 

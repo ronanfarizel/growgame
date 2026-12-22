@@ -6,11 +6,10 @@ import random
 from dataclasses import dataclass
 
 from game.clock import Clock, light_on
-from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_TILES, GENETICS, LAMP_HOURS,
-                         BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
+from game.config import (POT_SLOTS, GENETICS, LAMP_HOURS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS, LAMPS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, casa, contatos, cure, divida, encounters, inventario, momentos, pragas, sindico, orders, quarto, roteiro
+from game import antonio, atravessador, casa, contatos, cure, divida, encounters, inventario, momentos, planta, pragas, sindico, orders, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
@@ -78,24 +77,28 @@ class World:
         return self.clock.day * 24 + self.clock.hour
 
     # ---------- espaço ----------
+    @property
+    def planta(self) -> planta.Planta:
+        """Onde fica cada coisa na casa de agora (game/planta.py)."""
+        return planta.de(self)
+
     def inside(self, c: int, r: int) -> bool:
-        return 0 <= c < ROOM_COLS and 0 <= r < ROOM_ROWS
+        return 0 <= c < self.planta.cols and 0 <= r < self.planta.rows
 
     def object_at(self, c: int, r: int):
         for p in self.pots:
             if (p.col, p.row) == (c, r):
                 return p
-        if (c, r) == DESK_POS:
+        pl = self.planta
+        if (c, r) == pl.mesa:
             return "pc"
-        if (c, r) in BED_TILES:
+        if (c, r) in pl.cama:
             return "cama"
-        if (c, r) == CHAIR_POS:
+        if (c, r) == pl.cadeira:
             return "cadeira"
-        if (c, r) == FAN_POS:
+        if (c, r) == pl.ventilador:
             return "ventilador"
-        if (c, r) in quarto.MOVEIS:
-            return quarto.MOVEIS[c, r]
-        return None
+        return pl.moveis.get((c, r))
 
     def blocked(self, c: int, r: int) -> bool:
         return not self.inside(c, r) or self.object_at(c, r) is not None
@@ -123,7 +126,7 @@ class World:
         return x, y
 
     def interactables(self) -> list[tuple[int, int]]:
-        return [(p.col, p.row) for p in self.pots] + [DESK_POS, BED_TILES[0]]
+        return [(p.col, p.row) for p in self.pots] + [self.planta.mesa, self.planta.cama[0]]
 
     @property
     def lamp_level(self) -> int:
@@ -178,13 +181,14 @@ class World:
         lugar) ou com a janela fechada o sol não importa: qualquer canto do chão, menos o caminho da porta e o da janela."""
         if mudando is None and len(self.pots) >= casa.max_vasos(self):
             return []
-        com_luz = casa.morou(self) or self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada)
-        resto = [(c, r) for r in range(1, ROOM_ROWS) for c in range(1, ROOM_COLS)
-                 if (c, r) not in JANELA_TILES and (c, r) not in ((1, 1), (1, 3))] if com_luz else []
+        pl = self.planta
+        com_luz = pl.passagem is not None and (casa.morou(self) or self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada))
+        resto = [(c, r) for r in range(1, pl.rows) for c in range(1, pl.cols)
+                 if (c, r) not in pl.janela_tiles and (c, r) not in pl.passagem] if com_luz else []
         if mudando:
             self.pots.remove(mudando)
         try:
-            return [t for t in JANELA_TILES + resto if self.object_at(*t) is None]
+            return [t for t in [*pl.janela_tiles, *resto] if self.object_at(*t) is None]
         finally:
             if mudando:
                 self.pots.append(mudando)
@@ -200,7 +204,7 @@ class World:
 
     def no_escuro(self, pot: Pot) -> bool:
         """Sem lâmpada e sem sol: a planta cresce pela metade."""
-        return not pot.lamp and (self.janela_fechada or not (casa.morou(self) or (pot.col, pot.row) in (*JANELA_TILES, (1, 1))))      # (1, 1): save antigo
+        return not pot.lamp and (self.janela_fechada or not (casa.morou(self) or (pot.col, pot.row) in (*self.planta.janela_tiles, (1, 1))))      # (1, 1): save antigo
 
     def muda_vaso(self, pot: Pot, c: int, r: int) -> str:
         """Leva um vaso para outro canto (a planta e a estrutura vão junto)."""
@@ -240,16 +244,20 @@ class World:
         if self.inv.vasos <= 0:
             return "Sem vaso na mão."
         if (c, r) not in self.lugares_do_vaso():
-            return "Aqui não bate sol. Só com lâmpada." if (c, r) in ESCURO_TILES else "Aqui não dá."
+            return "Aqui não bate sol. Só com lâmpada." if (c, r) in self.planta.escuro else "Aqui não dá."
         self.inv.vasos -= 1
         self.stats["vasos_guardados"] = min(self.stats.get("vasos_guardados", 0), self.inv.vasos)
         self.add_pot((c, r))
         lamp = self.pots[-1].lamp
         return "Vaso no lugar" + (f", com a {LAMPS[lamp]['nome']}" if lamp else "") + ". Agora a terra."
 
+    def lugares_automaticos(self) -> list[tuple[int, int]]:
+        pl = self.planta
+        return list(dict.fromkeys(pl.vasos + pl.janela_tiles))[:casa.max_vasos(self)]
+
     def add_pot(self, lugar: tuple[int, int] | None = None) -> None:
         used = {(p.col, p.row) for p in self.pots}
-        for slot in [lugar] if lugar else JANELA_TILES[:casa.max_vasos(self)]:
+        for slot in [lugar] if lugar else self.lugares_automaticos():
             if slot not in used:
                 pot = Pot(*slot)
                 pot.lamp = self.lampada_guardada            # sobrou uma da troca por outra melhor
@@ -492,4 +500,7 @@ class World:
                 p.col, p.row = slot
             w.pots = w.pots[:len(POT_SLOTS)]
             w.player_pos = list(PLAYER_START)
+        planta.arruma_vasos(w)                # save de quando o quartinho tinha a planta do apê
+        if not w.inside(*(math.floor(v) for v in w.player_pos)):
+            w.player_pos = list(w.planta.comeco)
         return w
