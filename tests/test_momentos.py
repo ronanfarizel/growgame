@@ -225,3 +225,17 @@ def test_cartao_do_guia_com_opcional_cabe(escala, monkeypatch):
         assert len(linhas) <= 3 and all(pixfont.width(ln) * escala <= gw - 16 for ln in linhas)
     surf = pygame.Surface((640, 360))
     ui.draw_guia(surf, guia.Objetivo("x", "Texto", espera=True), None, 0, 9, 0.0, 0.0, 0, momentos.MOMENTOS[4].convite)
+
+
+def test_a_porta_nao_leva_o_lote_do_pedido_marcado():
+    import random
+    from test_feira import _order, _world
+    w = _world(grams=5)                                       # o lote mais barato é o do pedido
+    o = _order(w)
+    o.grams, o.status, o.slot = 5, "aceito", 200
+    w.inv.harvest.append({"genetic": "lenta", "grams": 6.0, "stars": 4, "emb": True})
+    venda = encounters.door_buyer(w, random.Random(3)).steps[-1]["choices"][0]
+    assert venda["ok"]
+    venda["do"](w)
+    from game import orders
+    assert orders.stock_for(w, o) >= 5

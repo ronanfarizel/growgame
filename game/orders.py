@@ -181,22 +181,24 @@ def livres(inv) -> list[tuple[dict, float]]:
     return out
 
 
-def _para(world, order: Order, reservar: bool = True) -> list[tuple[dict, float]]:
-    """[(lote, gramas)] que podem ir para este pedido. reservar: sem o que já é dos outros pedidos marcados."""
+def _para(world, order: Order | None, reservar: bool = True) -> list[tuple[dict, float]]:
+    """[(lote, gramas)] que podem ir para este pedido. reservar: sem o que já é dos outros pedidos marcados.
+    order None: o que não é de ninguém (porta, óleo)."""
     inv = world.inv
-    tem = [(h, h["grams"]) for h in inv.harvest] if order.encomenda else livres(inv)
+    tem = [(h, h["grams"]) for h in inv.harvest] if order is not None and order.encomenda else livres(inv)
     if reservar:
-        outros = [o for o in world.market.orders if o.status == "aceito" and not o.encomenda and o.id != order.id]
+        outros = [o for o in world.market.orders if o.status == "aceito" and not o.encomenda
+                  and (order is None or o.id != order.id)]
         for o in sorted(outros, key=lambda o: o.slot or 0):
             usado = {id(lot): use for lot, use in _escolhe(tem, o)}
             tem = [(lot, round(g - usado.get(id(lot), 0), 1)) for lot, g in tem]
     return [(lot, g) for lot, g in tem if g > 0.05]
 
 
-def tirar(inv, grams: float, emb: bool = False) -> None:
-    """Gasta gramas livres da gaveta, da pior cor para a melhor (emb: só o que está em zip lock)."""
-    falta = float(grams)
-    for lot, tem in sorted((x for x in livres(inv) if x[0].get("emb") or not emb), key=lambda x: (x[0]["stars"], x[1])):
+def tirar(world, grams: float, emb: bool = False) -> None:
+    """Gasta gramas que não são de nenhum pedido, da pior cor para a melhor (emb: só o que está em zip lock)."""
+    inv, falta = world.inv, float(grams)
+    for lot, tem in sorted((x for x in _para(world, None) if x[0].get("emb") or not emb), key=lambda x: (x[0]["stars"], x[1])):
         usa = min(falta, tem)
         lot["grams"] = round(lot["grams"] - usa, 1)
         falta -= usa
@@ -458,11 +460,9 @@ def reserved(m: "Market", genetic: str | None, tier: int) -> float:
 
 
 def nao_prometido(world) -> float:
-    """Gramas da gaveta que não são de pedido combinado (nem está guardado para encomenda).
-    Vender o prometido na porta faria furar com o cliente sem ninguém avisar."""
+    """Gramas da gaveta que não são de encomenda nem de pedido marcado."""
     acertar(world)
-    return sum(g for _, g in livres(world.inv)) \
-        - sum(o.grams for o in world.market.orders if o.status == "aceito" and not o.encomenda)
+    return sum(g for _, g in _para(world, None))
 
 
 def listed(world) -> list[dict]:

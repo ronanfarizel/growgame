@@ -2,7 +2,7 @@
 
 O jogo não avisa; só o síndico dá pistas (sindico.PISTAS, os bilhetes e o quadro do corredor). O dinheiro vira multa e o que
 está no chão ou na despensa fica para trás. Vai junto o que ele carrega: vaso guardado (R duas vezes num vaso sem planta),
-sementes, flor, e o que já está a caminho da Loja. Sem nada disso, recomeça do zero com um vaso rachado e a moral do Antonio:
+sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, recomeça do zero com um vaso rachado e a moral do Antonio:
 5 g de um pedido que o cara pagou e nunca recebeu.
 Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
 
@@ -51,8 +51,6 @@ def conta(world) -> dict:
     flor = leva.get("flor", 0) + leva.get("flor_zip", 0)
     if flor >= 1:
         levou.append(f"{flor:.0f} g de flor")
-    if world.market.deliveries:
-        levou.append(_plural(len(world.market.deliveries), "compra a caminho", "compras a caminho"))
     if world.pots:
         perdeu.append(_plural(len(world.pots), "vaso", "vasos"))
     lampadas = sum(1 for p in world.pots if p.lamp)
@@ -63,6 +61,8 @@ def conta(world) -> dict:
     guardada = sum(inventario.guardado(world, k) for k in ("flor", "flor_zip"))
     if guardada >= 1:
         perdeu.append(f"{guardada:.0f} g da despensa")
+    if world.market.deliveries:                                  # chega no endereço antigo
+        perdeu.append("as compras a caminho")
     return {"multa": round(inv.money, 2), "levou": levou, "perdeu": perdeu}
 
 
@@ -75,6 +75,7 @@ def cartoes(world) -> list[tuple]:
             ("fim_demo", f"\"Multa de movimento, de corrimão e de gráfico em três cores. Total: *{multa}*.\""),
             ("fim_demo", "\"É tudo o que eu tenho.\" \"Eu sei. Eu *anotei*. Tem uma hora pra desocupar.\""),
             ("mudanca", "Uma hora. Não dá tempo de tirar nada do chão."),
+            *([("mudanca", "E a encomenda da Loja chega às 8h. Quem vai assinar é *ele*.")] if world.market.deliveries else []),
             ("mudanca", "Saí com " + (", ".join(c["levou"]) if c["levou"] else "a roupa do corpo e a tesoura no bolso") + "."),
             ("mudanca", "O Antonio conhece um cara que aluga um quartinho em cima de uma borracharia. É pra lá que eu vou.")]
 
@@ -101,6 +102,7 @@ def aplicar(world) -> dict:
     inv.despensa.clear()
     inv.prensado_lacrado = min(inv.prensado_lacrado, inv.prensado)
     world.pots.clear()
+    world.market.deliveries.clear()
     inv.money, inv.varal, inv.frasco, inv.oleo, inv.agua = 0.0, False, 0, 0, 0
     inv.tesoura = inv.regador = True                             # as ferramentas foram no bolso: sem elas não tem recomeço
     if inv.vasos <= 0:

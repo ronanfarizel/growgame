@@ -159,7 +159,7 @@ def test_flor_da_encomenda_nao_vai_para_outro_cliente(w):
     outro = orders.new_order(w.market, w.abs_hour, random.Random(1), {"genetic": "og_kush", "tier": 3, "grams": 12, "emb": 12}, grams=5)
     assert orders.missing(w, outro) and not orders.missing(w, enc)      # só 2 g sobram para os outros
     assert orders.nao_prometido(w) == 2
-    orders.tirar(w.inv, 2)
+    orders.tirar(w, 2)
     assert not orders.missing(w, enc)
 
 

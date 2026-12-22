@@ -165,13 +165,13 @@ def varejo(world, rnd: random.Random) -> Encounter:
     buyer, grams = rnd.choice(BUYERS), rnd.randint(*VAREJO_GRAMS)
     from game import orders
     orders.acertar(world)
-    prontos = [x for x in orders.livres(inv) if x[0].get("emb")]
+    prontos = [x for x in orders._para(world, None) if x[0].get("emb")]
     lot = min((h for h, _ in prontos), key=lambda h: (h["stars"], h["grams"]), default=None)
     total = round(grams * gram_price(lot["genetic"], lot["stars"]) * VAREJO_BONUS) if lot else 0
-    why = "falta zip lock cheio" if sum(g for _, g in prontos) < grams else "já é de cliente" if orders.nao_prometido(world) < grams else ""
+    why = "" if sum(g for _, g in prontos) >= grams else "já é de cliente" if inv.packed_grams() >= grams else "falta zip lock cheio"
 
     def vender(w):
-        orders.tirar(inv, grams, emb=True)
+        orders.tirar(world, grams, emb=True)
         inv.money += total
         w.note_sale(grams, total)
         w.stats["varejo"] = w.stats.get("varejo", 0) + 1
@@ -199,7 +199,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
     why = "falta produto" if have < grams else "já é de cliente" if orders.nao_prometido(world) < grams else ""
 
     def vender(w):
-        orders.tirar(inv, grams)
+        orders.tirar(world, grams)
         inv.money += total
         world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)

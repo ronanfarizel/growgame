@@ -55,7 +55,7 @@ def fazer(world) -> str:
     if not ok:
         return why
     inv = world.inv
-    orders.tirar(inv, OLEO_GRAMS)                 # a pior cor primeiro
+    orders.tirar(world, OLEO_GRAMS)                 # a pior cor primeiro
     inv.frasco -= 1
     inv.oleo += 1
     return "Óleo pronto: leve pra Dona Marta (porta)"

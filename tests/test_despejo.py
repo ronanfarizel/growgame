@@ -22,6 +22,7 @@ def test_leva_so_o_que_carrega():
     w = _dia8(World(), vasos=2)
     w.add_pot()
     w.inv.varal = True
+    w.market.deliveries.append({"item": "super_solo", "arrive": w.abs_hour + 1})
     w.inv.seeds["prensado"] = 6
     w.inv.harvest = [{"genetic": "rapida", "grams": 30.0, "stars": 2, "emb": True}]
     inventario.slots(w)
@@ -30,6 +31,7 @@ def test_leva_so_o_que_carrega():
     assert c["multa"] == 1043 and "2 vasos" in c["levou"] and "4 sementes" in c["levou"] and "20 g de flor" in c["levou"]
     assert "2 vasos" in c["perdeu"] or "1 vaso" in c["perdeu"]
     despejo.aplicar(w)
+    assert "as compras a caminho" in c["perdeu"] and not w.market.deliveries
     assert w.inv.money == 0 and not w.pots and not w.inv.varal and w.inv.vasos == 2
     assert w.inv.seeds["prensado"] == 4 and w.inv.harvest_grams() == 20 and w.inv.tesoura
     assert not despejo.devido(w) and casa.lugar(w) == "quartinho"
