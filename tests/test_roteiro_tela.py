@@ -46,7 +46,7 @@ class Jogo:
                              f"tela {type(self.g.scenes[-1]).__name__}")
 
     def quarto(self):
-        self.ate(lambda: self.g.scenes[-1] is self.gs and not self.gs.busy())
+        self.ate(lambda: self.g.scenes[-1] is self.gs and not self.gs.busy() and self.gs.door is None)
 
     def pc(self, app="papo", detail=None):
         from game.pc import PCScene, BOOT_SECONDS
@@ -77,6 +77,7 @@ class Jogo:
         self.quadro()
 
     def cresce(self):
+        assert any(p.plant for p in self.w.pots), "nada plantado: a ação no vaso não pegou"
         while not any(p.plant and p.plant.harvestable for p in self.w.pots):
             for p in self.w.pots:
                 if p.plant and p.plant.thirsty:
@@ -165,7 +166,9 @@ def test_dias_0_a_3_pela_tela():
         buy(w, item)
     j.ate(lambda: roteiro.etapa(w) == "inspecionar")
     j.quarto()
-    j.usa(BED_TILES[0])                                           # cama desarrumada
+    j.gs.player.x, j.gs.player.y = 4.5, 1.4
+    j.quadro([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q)])     # cama desarrumada: Q olha
+    assert roteiro.has(w, "insp_cama")
     j.quarto()
     for alvo in ("janela", "prensado"):
         falas = roteiro.inspecionar(w, alvo)

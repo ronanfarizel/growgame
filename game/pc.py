@@ -124,6 +124,17 @@ def _chat_icon() -> pygame.Surface:
     return s
 
 
+_MINIS: dict = {}
+
+
+def _miniatura(vid: str, size) -> pygame.Surface | None:
+    """assets/png/videos/<id>.png no tamanho da lista. None: o desenho por código."""
+    if vid not in _MINIS:
+        p = ASSETS / "png" / "videos" / f"{vid}.png"
+        _MINIS[vid] = pygame.transform.smoothscale(pygame.image.load(str(p)).convert(24), size) if p.exists() else None
+    return _MINIS[vid]
+
+
 class PCScene(Scene):
     """Monitor em tela cheia. Teclado: W/S escolhem, E abre/compra/vende, Esc volta (ou desliga)."""
     overlay = True
@@ -952,7 +963,10 @@ class PCScene(Scene):
             self.rows.append(row)
             sel = i == self.sel
             mini = pygame.Rect(row.x + 4, row.y + 3, 66, 37)
-            if v.id == videos.CULTIVO:
+            thumb = _miniatura(v.id, mini.size)
+            if thumb is not None:
+                s.blit(thumb, mini)
+            elif v.id == videos.CULTIVO:
                 videos.desenhar(s, mini, v.id, 0.0)
             else:
                 videos.desenhar(s, mini, v.id, self.t % 3 if sel else 1.0)

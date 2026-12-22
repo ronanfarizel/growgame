@@ -57,6 +57,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"world/quarto_cadeira_sentado_[01]", (128, 144), "Ronnie sentado na cadeira virada pro PC"),
     (r"world/quarto_tapete", (768, 384), "tapete, roupa, pizza e latas no chão (piso inteiro)"),
     (r"world/quarto_ventilador", (64, 96), "ventilador de chão"),
+    (r"world/gato_(?:mingau|farofa|fiapo)", (48, 48), "gato da Dona Marta, escondido no quarto"),
+    (r"videos/(?:gato|piscina|chuva)", (160, 90), "miniatura do TuboVídeos"),
     (r"world/quarto_geladeira", (128, 160), "geladeira velha"),
     (r"world/quarto_fogareiro", (128, 96), "fogareiro de uma boca no caixote"),
     (r"world/quarto_lixeira_[0-2]", (64, 64), "lata de lixo: vazia, meio, cheia"),

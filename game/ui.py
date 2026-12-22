@@ -81,8 +81,9 @@ def tool_icon(tool: str) -> pygame.Surface:
             bud = sprites_gen.BUD[GENETICS[gen]["cor_bud"]]
             png = SEED_PNG.get(gen, f"semente_{gen}")         # sem desenho próprio: cai no gerado por código
         img = hud_png(png) if png else None
-        if img is None and tool in ("tesoura", "saco", "vaso"):       # reserva: o desenho da Loja
-            img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "vaso": "loja_vaso"}[tool])
+        if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso"):       # reserva: o desenho da Loja
+            img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "saco_cheio": "loja_ziplock",
+                           "vaso": "loja_vaso"}[tool])
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]
 
@@ -216,7 +217,7 @@ def draw_hotbar(surf, selected_id: str, world) -> None:
             continue
         x, yy = x0 + i * (sw + gap), y - (4 if sel else 0)
         surf.blit(frame("slot_sel" if sel else "slot", sw, sw), (x, yy))
-        ic = tool_icon(tid)
+        ic = tool_icon("saco_cheio" if tid == "saco" and world.stats.get("saco") == "cheio" else tid)
         surf.blit(ic, ic.get_rect(center=(x + sw // 2, yy + sw // 2)))
         count = tool_count(tid, world)
         if count is not None:

@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import embalar, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
+from game import embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -64,6 +64,8 @@ class GameScene(Scene):
         self.sit: list | None = None        # no PC: [fase ("sentando"|"no_pc"|"levantando"), segundos]
         self.fan_img = procedural.fan()
         self.sujeira = procedural.sujeira()
+        self.gatos_img = {g: procedural.gato(g) for g in gatos.GATOS}
+        self._miau = 3.0                          # segundos até o próximo miado de um gato escondido
         self.moveis = {(n, q): procedural.movel(n, q) for n, q in
                        (("geladeira", 0), ("fogareiro", 0), ("lixeira", 0), ("lixeira", 1), ("lixeira", 2))}
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
@@ -180,7 +182,10 @@ class GameScene(Scene):
         lixo = [t for t in quarto.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
         moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO) if p.dist_to_tile(*t) <= REACH]
         com_lixo = lixo if quarto.na_mao(self.world) else []       # com algo na mão, a lixeira vem primeiro
-        return com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if com_lixo else lixo) + moveis
+        bichos = [t for t in gatos.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
+        if bichos:
+            tiles, moveis = [t for t in tiles if t not in bichos], [t for t in moveis if t not in bichos]
+        return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if com_lixo else lixo) + moveis
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
@@ -276,6 +281,11 @@ class GameScene(Scene):
             return
         obj = self.world.object_at(*t)
         cx, cy = t[0] + 0.5, t[1] + 0.5
+        if gatos.em(self.world, t):
+            sons.play("miau")
+            self.pick = None
+            self.pensar([gatos.pegar(self.world, t)])
+            return
         if quarto.rotulo(self.world, t):
             if isinstance(obj, str) and t != quarto.LIXEIRA:
                 self.pensar(quarto.falas_do_movel(self.world, t))
@@ -493,6 +503,9 @@ class GameScene(Scene):
     def action_label(self, t: tuple[int, int]) -> str:
         """Texto da dica [E] para o alvo atual com a ferramenta na mão."""
         obj = self.world.object_at(*t)
+        bicho = gatos.em(self.world, t)
+        if bicho:
+            return f"Pegar {'a' if bicho == 'farofa' else 'o'} {gatos.GATOS[bicho][1]}"
         if obj == "pc":
             return "Ligar o PC"
         if obj == "cama":
@@ -696,6 +709,14 @@ class GameScene(Scene):
                 self.avisar(e)
             self.world.events.clear()
         self._guia_step(dt)
+        escondidos = gatos.escondidos(self.world)
+        if escondidos and not self.busy():
+            self._miau -= dt
+            if self._miau <= 0:                                        # a pista: um deles mia de onde está
+                self._miau = 6.0
+                c, r = gatos.GATOS[escondidos[int(self.t) % len(escondidos)]][0]
+                self.float_at("miau", c + 0.5, r + 0.5, 70)
+                sons.play("miau")
         heat = self.world.market.heat
         if any(self._heat_seen < lim <= heat for lim in HEAT_WORRY) and not self.busy():
             self.play("ansioso", dur=1.4)                           # o bairro esquentou
@@ -1184,6 +1205,7 @@ class GameScene(Scene):
         rect = self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
+        self._draw_gato(surf, BED_TILES[-1], (rect.centerx + 16 * A, rect.centery + 4 * A))
         self.mochila_pos = (rect.centerx + 8 * A, rect.top + 34 * A)
         if self.world.clock.dia == 0 and roteiro.etapa(self.world) != "intro" and self.mochila_img is not None \
                 and (self.chegada.mochila_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
@@ -1214,6 +1236,16 @@ class GameScene(Scene):
         rect = img.get_rect(midbottom=(x, y + round(TILE_H * 0.34)))
         surf.blit(img, rect)
         self._anchors[tile] = (x, rect.top - 2 * A)
+        self._draw_gato(surf, tile, (x, rect.top + (9 * A if nome == "geladeira" else 7 * A)))
+
+    def _draw_gato(self, surf, tile, pe) -> None:
+        """O gato escondido neste tile, com as patas em `pe`; de tempo em tempo ele se abaixa um pouco."""
+        g = gatos.em(self.world, tile)
+        if g:
+            img = self.gatos_img[g]
+            rect = img.get_rect(midbottom=(pe[0], pe[1] + (A if self.t % 2.4 < 0.5 else 0)))
+            surf.blit(img, rect)
+            self._anchors[tile] = (rect.centerx, rect.top - 2 * A)
 
     def _draw_fan(self, surf, _):
         x, y = self._foot(FAN_POS[0] + 0.5, FAN_POS[1] + 0.5)

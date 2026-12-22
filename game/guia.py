@@ -109,7 +109,10 @@ def opcional(world) -> Objetivo | None:
         if m.tipo == "banco":
             return Objetivo("op_banco", m.convite, "pc", app="banco", itens=("chorar",))
         return Objetivo(f"op_{m.id}", m.convite, "porta")
-    from game import quarto
+    from game import gatos, quarto
+    gato = gatos.convite(world)
+    if gato:
+        return Objetivo("op_gatos_acha", gato[0], ("piso", *gato[1]))
     arruma = quarto.convite(world)
     if arruma and (roteiro.etapa(world) == "crescer1" or quarto.na_mao(world)):       # a 1ª espera é da arrumação
         return Objetivo("op_quarto", arruma[0], ("piso", *arruma[1]))

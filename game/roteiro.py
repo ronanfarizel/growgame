@@ -499,8 +499,8 @@ def acelera(world) -> int:
     base = ritmo(world)
     if any(o.status == "novo" for o in world.market.orders):
         return base
-    from game import guia, momentos, quarto
-    if not guia.atual(world).espera or quarto.na_mao(world):         # levando lixo: o tempo não voa
+    from game import gatos, guia, momentos, quarto
+    if not guia.atual(world).espera or quarto.na_mao(world) or gatos.procurando(world):         # levando lixo: o tempo não voa
         return base
     com_opcao = any(m.tipo != "banco" for m in momentos.abertos(world))       # alguém chamou: dá tempo de ver
     return ACELERA_CHAMADO if com_opcao else ACELERA

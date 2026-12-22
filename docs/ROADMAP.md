@@ -4,8 +4,6 @@ Antes de pegar uma tarefa, ponha seu nome nela (`[Ronan]`, `[<amigo>]`) no seu p
 Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md).
 
 ## Agora (21/12, noite): o que falta da partida ao vivo do Ronan
-- [ ] Arte do Gemini: geladeira, fogareiro e lixeira (hoje desenhados por código em `procedural._movel`; basta pôr
-  `world/quarto_geladeira.png`, `quarto_fogareiro.png` e `quarto_lixeira_0..2.png`), saco grande 24x24, miniaturas dos vídeos
 - [ ] O Ronan jogar a demo nova e dizer o que ainda incomoda
 
 ## Demo redondinha (meta atual)
@@ -44,6 +42,8 @@ Pronta quando tudo isto estiver marcado:
   escrivaninha; noite e manhã antes da demissão; Dona Marta só com o óleo pronto; prensado dá 2 ou 3 sementes.
 - **Save automático** ao acordar e ao sair, "Salvar jogo" no menu, `tools/gerar_save.py --dia N` (21/12).
 - **O jogador escolhe onde pôr o vaso**, no claro da janela; a Loja só vende vaso se sobrar para a terra (21/12).
+- **Os gatos da Dona Marta** (ideia do Ronan): no dia 4 três deles entram pela janela e se escondem no quarto; achar os três
+  baixa o calor (`game/gatos.py`, 21/12).
 - **Arrumar o quarto** na espera do dia 1, com lixeira, geladeira e fogareiro (`game/quarto.py`, 21/12).
 - 21/12: revisão dos 7 dias (`game/momentos.py`, luz do quarto pela hora); óleo da Dona Marta; genéticas famosas com planta
   própria; cenas de história com mais quadros (`game/cenas_anim.py`, `tools/ver_cenas.py`).

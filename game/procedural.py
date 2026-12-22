@@ -435,6 +435,37 @@ def movel(nome: str, quadro: int = 0) -> pygame.Surface:
     return img.subsurface(img.get_bounding_rect()).copy()
 
 
+GATO_CORES = {"mingau": ((224, 142, 66), (240, 226, 204)), "farofa": ((134, 102, 74), (78, 58, 44)), "fiapo": ((58, 54, 66), (36, 32, 42))}
+
+
+def gato(nome: str) -> pygame.Surface:
+    """Um gato da Dona Marta espiando do esconderijo (game/gatos.py)."""
+    img = world_png(f"gato_{nome}")
+    if img is None:
+        img = _gato(nome)
+    return img.subsurface(img.get_bounding_rect()).copy()
+
+
+@_x2
+def _gato(nome: str):
+    """Reserva por código, enquanto o PNG não chega: a cabeça e as patas."""
+    cor, escuro = GATO_CORES[nome]
+    s = pygame.Surface((18, 16), pygame.SRCALPHA)
+    pygame.draw.ellipse(s, cor, (3, 4, 12, 9))
+    for x in (3, 11):
+        pygame.draw.polygon(s, cor, [(x, 6), (x + 1, 0), (x + 4, 5)])
+        s.fill(escuro, (x + 1, 3, 2, 2))
+    for x in (6, 11):
+        s.fill((236, 214, 84), (x, 7, 2, 2))
+        s.fill((20, 16, 20), (x + 1, 7, 1, 2))
+    s.fill((224, 140, 140), (9, 10, 1, 1))
+    for x in (5, 11):
+        s.fill(cor, (x, 12, 3, 3))
+    for x in (7, 9, 11):
+        s.fill(escuro, (x, 4, 1, 2))
+    return finish(s, rim=0)
+
+
 @_x2
 def _movel(nome: str, quadro: int):
     """Reserva por código, enquanto o PNG não chega."""

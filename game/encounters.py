@@ -254,6 +254,9 @@ def build(world, kind: str) -> Encounter:
         return motoboy(world)
     if kind == "vizinha":
         return vizinha(world, rnd)
+    if kind in ("gatos", "gatos_fim"):
+        from game import gatos
+        return gatos.encontro(world, kind)
     if kind in ("gato", "bolo"):
         from game import momentos
         return momentos.encontro(world, kind)

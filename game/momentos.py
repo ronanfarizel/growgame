@@ -64,7 +64,7 @@ def _vitin_segunda(w) -> tuple[str, ...]:
 
 
 def _conhece_a_marta(w) -> bool:
-    return escolha(w, "gato") == "carinho" or bool(w.stats.get("marta_cliente"))
+    return escolha(w, "gato") == "carinho" or escolha(w, "gatos") == "achou" or bool(w.stats.get("marta_cliente"))
 
 
 VITIN = {"convite": "o Vitin mandou mensagem (PC)", "aviso": "Vitin te chamou no DarkChat.", "quem": "vitin"}
@@ -90,6 +90,7 @@ MOMENTOS = [
                                 ("Autônomo kkkk. Deixa que eu falo bem do teu trabalho por aí.",), rep=3))),
     Momento("banco", 4, (9, 18), "banco", "ligue pro banco e chore um desconto (PC, Banco)", "",
             se=lambda w: _fatura_aberta(w)),
+    Momento("gatos", 4, (10, 20), "porta", "a Dona Marta tá na porta, aflita", "Dona Marta na porta: \"Ronnie, você viu meus gatos?\""),
     Momento("antonio_qua", 5, (9, 19), "chat", "o Antonio tá com um problema (PC)", "Antonio te chamou no DarkChat.",
             quem="antonio",
             falas=("Piá, o porteiro da frente quer saber o que eu tanto entrego aí. Falo o quê?",),
@@ -141,7 +142,7 @@ def tick(world, now: int) -> list[str]:
     from game import contatos, roteiro
     st, dia, msgs = estado(world), _dia(now), []
     for m in MOMENTOS:
-        if st.get(m.id) == "aberto" and m.dia != dia:
+        if st.get(m.id) in ("aberto", "procurando") and m.dia != dia:       # os gatos saem por onde entraram
             st[m.id] = "passou"
     if world.dormindo or not roteiro.has(world, "atrav"):       # antes disso a história ainda manda em tudo
         return msgs

@@ -307,6 +307,9 @@ class Bot:
         """O que o cartão do objetivo oferece enquanto espera (guia.opcional). Quase sempre topa; None: só espera."""
         gs, w = self.gs, self.w
         op = guia.opcional(w)
+        if op is not None and op.id == "op_gatos_acha":
+            self.r.extras.append((w.abs_hour, op.id))
+            return self.arrumar(op.alvo[1:], op.texto)
         if op is not None and op.id == "op_quarto" and self.arruma is not False:
             if self.arruma is None:
                 self.arruma = self.sorte.random() >= 0.15              # quem topa, arruma tudo
