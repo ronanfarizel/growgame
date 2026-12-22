@@ -153,3 +153,68 @@ def test_solta_e_bud_embalada_e_zip_lock():
     assert ui.item_nome("flor", w).startswith("Bud solto: 4 g") and ui.item_nome("flor_zip", w).startswith("No zip lock: 6 g")
     a, b = ui.tool_icon("flor"), ui.tool_icon("flor_zip")
     assert a.get_size() == b.get_size() == (24, 24) and pygame.image.tobytes(a, "RGBA") != pygame.image.tobytes(b, "RGBA")
+
+
+def test_oleo_e_frasco_aparecem_no_inventario():
+    w = World()
+    w.inv.frasco, w.inv.oleo = 1, 1
+    s = inventario.slots(w)
+    assert "frasco" in s and "oleo" in s
+    assert ui.item_nome("oleo", w) and ui.item_icon("oleo", w).get_size() == ui.item_icon("frasco", w).get_size()
+
+
+def test_mochila_tem_15_bolsos_e_nada_se_perde():
+    w = World()
+    w.inv.terra = 20 * 16 + 5                                    # 17 pilhas: 8 slots e 9 na despensa
+    inventario.slots(w)
+    total = inventario.itens(w)["terra"]
+    for _ in range(40):                                          # enche a mochila, sempre repondo da despensa
+        s = inventario.slots(w)
+        if "terra" not in s or not inventario.guardar_slot(w, s.index("terra"), "mochila"):
+            break
+        inventario.pegar(w, "terra")
+    assert len(inventario.bolsos(w)) == 15
+    assert inventario.guardado(w, "terra", "mochila") + inventario.guardado(w, "terra") + inventario.carregado(w, "terra") == total
+    assert inventario.pegar(w, "terra", "mochila") or "" not in inventario.slots(w)
+    w2 = World.from_dict(w.to_dict())
+    assert w2.inv.mochila == w.inv.mochila
+
+
+def test_tela_da_mochila_abre_na_cama_e_passa_dos_dois_lados():
+    from game import roteiro
+    from game.despensa import MochilaScene
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = 5, 10 * 60
+    w.inv.oleo = 1
+    gs.player.x, gs.player.y = 4.5, 1.4
+    assert "mochila" in gs.options() and gs.options().index("mochila") < gs.options().index((4, 0))
+    w.clock.minutes = 21 * 60                                     # de noite a cama vem primeiro
+    assert gs.options().index("mochila") > gs.options().index((4, 0))
+    gs.pick = "mochila"
+    g.draw()
+    gs.act()
+    s = g.scenes[-1]
+    assert isinstance(s, MochilaScene)
+    s.cur = 15 + ui.barra(w).index("oleo")
+    s.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e))
+    assert w.inv.mochila == {"oleo": 1} and "oleo" not in ui.barra(w)
+    g.draw()
+    s.cur = 0
+    for tecla in (pygame.K_DOWN, pygame.K_DOWN, pygame.K_DOWN):
+        s.handle(pygame.event.Event(pygame.KEYDOWN, key=tecla))
+    assert s.cur >= 15                                            # 3 fileiras abaixo está o inventário
+    s.cur = 0
+    s.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e))
+    assert not w.inv.mochila and "oleo" in ui.barra(w)
+
+
+def test_guia_acha_o_que_esta_na_mochila():
+    w = World()
+    w.pots[0].soil = None
+    w.inv.terra = 1
+    w.inv.mochila = {"terra": 1}
+    assert guia.tecla(w, "terra") == "na mochila"

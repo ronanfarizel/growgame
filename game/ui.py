@@ -16,6 +16,8 @@ TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("prensado
          ("semente:lenta", "Semente Lenta"), ("tesoura", "Tesoura")]
 TOOLS += [("saco", "Saco zip lock grande"), ("flor", "Bud"), ("flor_zip", "Zip lock"), ("vaso", "Vaso: escolha o lugar")]
 TOOLS += [(f"semente:{g}", f"Semente {GENETICS[g]['nome']}") for g in (*SITE_GENES, "santa_marta")]
+TOOLS += [("frasco", "Frasco vazio"), ("oleo", "Óleo da Dona Marta")]
+TOOLS += [(k, LAMPS[n]["nome"]) for k, n in inventario.LAMPADAS.items()]
 TECLAS = "123456789"                  # a tecla de cada slot
 UNICOS = {"mao", "regador", "tesoura", "saco"}      # sem número de quantidade
 
@@ -121,11 +123,16 @@ def tool_icon(tool: str) -> pygame.Surface:
         img = hud_png(png) if png else None
         if tool in ("flor", "flor_zip"):
             img = _bud_icon(tool == "flor_zip")
+        if tool in ("oleo", "frasco"):                     # cheio é o desenho da Loja; vazio, o mesmo em vidro claro
+            img = hud_png("loja_frasco")
+            if img is not None and tool == "frasco":
+                img = pygame.transform.grayscale(img)
+                img.fill((60, 72, 78), special_flags=pygame.BLEND_RGB_ADD)
         if img is None and tool == "regador_vazio":
             return tool_icon("regador")
-        if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso"):       # reserva: o desenho da Loja
+        if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso", *inventario.LAMPADAS):       # reserva: o desenho da Loja
             img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "saco_cheio": "loja_ziplock",
-                           "vaso": "loja_vaso"}[tool])
+                           "vaso": "loja_vaso"}.get(tool, f"loja_{tool}"))
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
     return _tool_icons[tool]
 
@@ -486,7 +493,7 @@ def draw_banner(surf, msg: str, alpha: int) -> None:
 # ---------------------------------------------------------------- ajuda
 HELP = [("WASD", "andar (ou setas)"), ("1-9", "trocar o item na mão"), ("Roda", "escolher o alvo (vaso, PC, fumar...)"),
         ("E", "usar no que está destacado"), ("Q", "olhar a planta (ou a janela) de perto"), ("Clique", "usar no que está sob o mouse"),
-        ("R", "mudar o vaso de lugar"), ("F", "abrir ou fechar a janela (perto dela)"), ("T", "segure para o tempo correr"), ("F5", "salvar"), ("F9", "carregar"),
+        ("R", "pegar o vaso; de novo, guardar"), ("F", "abrir ou fechar a janela (perto dela)"), ("T", "segure para o tempo correr"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
         ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("F11", "tela cheia"), ("Esc", "menu")]
 

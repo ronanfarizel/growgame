@@ -71,9 +71,9 @@ class Jogo:
         self.quarto()                                  # espera o gesto anterior acabar
         if tool:
             self.gs.tool = tool
-        self.gs.target = lambda: alvo
+        self.gs.selected = lambda: alvo
         self.gs.act()
-        del self.gs.target
+        del self.gs.selected
         self.quadro()
 
     def cresce(self):

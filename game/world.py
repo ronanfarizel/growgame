@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from game.clock import Clock, light_on
 from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_TILES, GENETICS, LAMP_HOURS,
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
-                         TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS,
+                         TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS, LAMPS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, casa, contatos, cure, divida, encounters, momentos, pragas, sindico, orders, quarto, roteiro
+from game import antonio, atravessador, casa, contatos, cure, divida, encounters, inventario, momentos, pragas, sindico, orders, quarto, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
@@ -151,12 +151,11 @@ class World:
         while antiga:                                   # a que saiu desce para o vaso com a luz mais fraca, e assim por diante
             pior = min((p for p in self.pots if p.lamp < antiga), key=lambda p: p.lamp, default=None)
             if pior is None:
-                k = self.GUARDADAS[antiga]
-                self.stats[k] = self.stats.get(k, 0) + 1
+                self.guarda_lampada(antiga)
                 break
             antiga, pior.lamp = pior.lamp, antiga
 
-    GUARDADAS = {2: "led_guardada", 1: "hps_guardada"}
+    GUARDADAS = {3: "quantum_guardada", 2: "led_guardada", 1: "hps_guardada"}      # no inventário: inventario.LAMPADAS
 
     @property
     def lampada_guardada(self) -> int:
@@ -203,19 +202,31 @@ class World:
         pot.col, pot.row = c, r
         return "Vaso no lugar novo."
 
+    def guarda_lampada(self, nivel: int, n: int = 1) -> None:
+        k = self.GUARDADAS[nivel]
+        self.stats[k] = max(0, self.stats.get(k, 0) + n)
+
+    def usa_lampada(self, nivel: int, pot: Pot) -> str:
+        """Da mão para o vaso; a que estava lá volta para o inventário."""
+        nome, antiga = LAMPS[nivel]["nome"], pot.lamp
+        if antiga == nivel:
+            return f"Esse vaso já tem {nome}."
+        self.guarda_lampada(nivel, -1)
+        if antiga:
+            self.guarda_lampada(antiga)
+        pot.lamp = nivel
+        return f"{nome} no vaso." + (f" A {LAMPS[antiga]['nome']} voltou pro inventário." if antiga else "")
+
     def guarda_vaso(self, pot: Pot) -> str:
         """Tira do chão um vaso sem planta: vaso e lâmpada ficam com ele, a terra se perde."""
         if pot not in self.pots or pot.plant is not None:
             return "Esse vaso tem planta."
-        if pot.lamp and pot.lamp not in self.GUARDADAS:
-            return "Com a Quantum em cima não dá para guardar."
         self.pots.remove(pot)
-        if pot.lamp in self.GUARDADAS:
-            k = self.GUARDADAS[pot.lamp]
-            self.stats[k] = self.stats.get(k, 0) + 1
+        if pot.lamp:
+            self.guarda_lampada(pot.lamp)
         self.inv.vasos += 1
         self.stats["vasos_guardados"] = self.stats.get("vasos_guardados", 0) + 1       # o guia não manda pôr de volta
-        return "Vaso guardado no inventário." + (" A terra ficou." if pot.soil else "")
+        return ("Vaso e lâmpada no inventário." if pot.lamp else "Vaso no inventário.") + (" A terra ficou." if pot.soil else "")
 
     def por_vaso(self, c: int, r: int) -> str:
         """Põe no chão um vaso que está na mão."""
@@ -226,7 +237,8 @@ class World:
         self.inv.vasos -= 1
         self.stats["vasos_guardados"] = min(self.stats.get("vasos_guardados", 0), self.inv.vasos)
         self.add_pot((c, r))
-        return "Vaso no lugar. Agora a terra."
+        lamp = self.pots[-1].lamp
+        return "Vaso no lugar" + (f", com a {LAMPS[lamp]['nome']}" if lamp else "") + ". Agora a terra."
 
     def add_pot(self, lugar: tuple[int, int] | None = None) -> None:
         used = {(p.col, p.row) for p in self.pots}
@@ -235,7 +247,7 @@ class World:
                 pot = Pot(*slot)
                 pot.lamp = self.lampada_guardada            # sobrou uma da troca por outra melhor
                 if pot.lamp:
-                    self.stats[self.GUARDADAS[pot.lamp]] -= 1
+                    self.guarda_lampada(pot.lamp, -1)
                 self.pots.append(pot)
                 return
 
@@ -345,6 +357,8 @@ class World:
         pl = pot.plant
         if tool == "terra":
             return self._fill_soil(pot)
+        if tool in inventario.LAMPADAS:
+            return self.usa_lampada(inventario.LAMPADAS[tool], pot)
         if tool.startswith("semente:"):
             gen = tool.split(":", 1)[1]
             if pl is not None:

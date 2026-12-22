@@ -165,3 +165,48 @@ def test_depois_do_despejo_ele_vai_de_onibus_ate_a_dona_marta():
         if isinstance(g.scenes[-1], DialogScene):
             break
     assert isinstance(g.scenes[-1], DialogScene) and g.scenes[-1].enc.kind == "vizinha"
+
+
+def test_lampada_guardada_aparece_no_inventario_e_volta_pro_vaso():
+    from game import ui
+    w = _dia8(World())
+    w.pots.clear()
+    w.add_pot()
+    w.add_pot()
+    a, b = w.pots
+    a.lamp, b.lamp = 1, 2
+    assert "lâmpada" in w.guarda_vaso(a)
+    assert "lampada" in inventario.slots(w) and "lampada" in ui.visible_tool_ids(w)
+    assert ui.item_nome("lampada", w) == "HPS" and ui.item_icon("lampada", w).get_width() > 0
+    assert "HPS" in w.use_tool("lampada", b) and b.lamp == 1                       # troca: a LED volta pra mão
+    assert "lampada_led" in inventario.slots(w) and "lampada" not in inventario.slots(w)
+    assert "já tem" in w.use_tool("lampada_led", b) or b.lamp == 2
+    w.guarda_vaso(b)
+    c = despejo.conta(w)
+    assert "2 vasos" in c["levou"] and "2 lâmpadas" in c["levou"]
+    inventario.guardar_slot(w, inventario.slots(w).index("lampada"))                 # na despensa: fica pra trás
+    despejo.aplicar(w)
+    assert w.stats["hps_guardada"] == 0 and w.stats["led_guardada"] == 1
+
+
+def test_quem_tem_lampada_guardada_nao_precisa_comprar_outra():
+    from game.economy import lampadas_faltando
+    w = _dia8(World())
+    w.pots.clear()
+    w.add_pot()
+    assert lampadas_faltando(w, "lampada") == 1
+    w.guarda_lampada(1)
+    assert lampadas_faltando(w, "lampada") == 0
+
+
+def test_a_mochila_vai_junto_no_despejo():
+    w = _dia8(World())
+    w.inv.seeds = {k: 0 for k in w.inv.seeds}
+    w.inv.vasos, w.inv.oleo, w.inv.seeds["prensado"] = 3, 1, 4
+    w.inv.mochila = {"vaso": 2, "oleo": 1}
+    w.inv.despensa = {"vaso": 1, "semente:prensado": 4}
+    inventario.slots(w)
+    c = despejo.conta(w)
+    assert "2 vasos" in c["levou"] and "o óleo da Dona Marta" in c["levou"]
+    despejo.aplicar(w)
+    assert w.inv.vasos == 2 and w.inv.oleo == 1 and w.inv.seeds["prensado"] == 0 and w.inv.mochila == {"vaso": 2, "oleo": 1}

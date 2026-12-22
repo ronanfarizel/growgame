@@ -12,8 +12,8 @@ def test_arrumar_o_quarto():
     assert len(quarto.no_chao(w)) == 3 and quarto.jogar(w) == ""
     for pid, (tile, *_resto) in quarto.PECAS.items():
         assert quarto.pegar(w, tile) and quarto.na_mao(w) == pid
-        assert quarto.alvos(w) == [quarto.LIXEIRA] and not quarto.peca_em(w, tile)       # uma por vez
-        assert "No lixo" in quarto.jogar(w)
+        assert quarto.alvos(w) == [quarto.destino(w)] and not quarto.peca_em(w, tile)       # uma por vez
+        assert ("Na cama" if pid == "roupa" else "No lixo") in quarto.jogar(w)
     assert quarto.arrumado(w) and quarto.convite(w) is None and quarto.lixeira_cheia(w) == 2
     assert w.inv.money == dinheiro + quarto.BOLSO and w.roteiro["falas"][-1] == quarto.PRONTO[-1]
     assert World.from_dict(w.to_dict()).stats["quarto"] == w.stats["quarto"]
@@ -27,13 +27,17 @@ def test_no_quarto_com_o_E():
     assert set(gs.sujeira) == set(quarto.PECAS)
     gs.player.x, gs.player.y = 4.5, 4.4
     gs.pick = (5, 5)
-    assert gs.action_label(gs.target()) == "Pegar a roupa velha"
+    assert gs.action_label(gs.target()) == "Pegar a roupa do chão"
     gs.act()
     g.draw()
     gs.player.x, gs.player.y = 2.4, 5.3
-    assert gs.target() == quarto.LIXEIRA
+    assert gs.target() != quarto.LIXEIRA                   # roupa não é lixo
+    gs.player.x, gs.player.y = 4.5, 1.4
+    assert gs.target() == quarto.BED_TILES[0] and gs.action_label(gs.target()) == "Deixar a roupa na cama"
+    assert gs.options().count(quarto.BED_TILES[0]) == 1
     gs.act()
-    assert quarto.feito(w) == 1
+    assert quarto.feito(w) == 1 and w.stats["quarto"]["na_cama"] and quarto.lixeira_cheia(w) == 0
+    g.draw()
     gs.player.x, gs.player.y = 1.5, 0.5
     gs.pick = quarto.GELADEIRA
     gs.act()

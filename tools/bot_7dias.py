@@ -215,8 +215,8 @@ class Bot:
             self.skip_dia = self.w.clock.dia
             self.skip.clear()
         from game import quarto
-        if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira
-            return self.arrumar(quarto.LIXEIRA, "jogou no lixo")
+        if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira ou a cama
+            return self.arrumar(quarto.destino(w), "guardou a bagunça")
         if obj.id == "despensa":
             from game import inventario
             inventario.abrir_espaco(w, obj.itens[0])

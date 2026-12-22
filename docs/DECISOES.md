@@ -121,3 +121,7 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O jogo não avisa do despejo.** Quem guardou vaso vazio (R duas vezes) e semente recomeça na frente. O síndico só dá pistas nos dias 5, 6 e 7. (Ronan, 22/12)
 - **Quem saiu sem nada fala com o Antonio** e ganha 5 g de um pedido que o cara pagou e não recebeu. (Ronan, 22/12) O Vitin compra, e no quartinho já tem um vaso rachado: sempre dá para recomeçar. (22/12)
 - **Save que já passou do dia 8 não é despejado.** (22/12)
+- **Lâmpada é item do inventário:** guardou o vaso, a lâmpada aparece num slot. Com ela na mão, E num vaso instala, e a que estava lá volta para o inventário. (Ronan, 22/12)
+- **Mochila em cima da cama:** 15 slots de 20, E na cama abre (de dia ela vem antes da cama; de noite, depois). (Ronan, 22/12) No despejo ela vai junto; a despensa fica. (22/12)
+- **Frasco e óleo da Dona Marta aparecem no inventário.** (Ronan, 22/12)
+- **A roupa do chão não vai pro lixo:** ele deixa em cima da cama. (Ronan, 22/12)

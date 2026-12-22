@@ -33,6 +33,7 @@ class Inventory:
     agua: int = 0                                   # regas que ainda tem no regador (enche na pia)
     slots: list = field(default_factory=list)       # os 8 slots depois da mão (game/inventario.py)
     despensa: dict = field(default_factory=dict)    # {item: quanto está guardado}
+    mochila: dict = field(default_factory=dict)     # {item: quanto está na mochila}: 15 pilhas, e vai junto no despejo
     prometido: dict = field(default_factory=dict)   # {genética: gramas guardadas para encomenda} (orders.acertar)
     varal: bool = False
     neem: int = 0                                   # usos contra praga (game/pragas.py)
@@ -115,13 +116,14 @@ def _pending(world, item_id: str) -> bool:
     return any(d["item"] == item_id for d in world.market.deliveries)
 
 
-LAMPADAS = {"lampada": 1, "lampada_led": 2, "lampada_quantum": 3}      # item da Loja -> nível da luz
+from game.inventario import LAMPADAS      # noqa: E402  item da Loja -> nível da luz
 
 
 def lampadas_faltando(world, item_id: str) -> int:
-    """Quantos vasos ainda pedem esta lâmpada, já descontando as que estão a caminho."""
+    """Quantos vasos ainda pedem esta lâmpada, já descontando as que estão a caminho e as guardadas."""
     return sum(p.lamp < LAMPADAS[item_id] for p in world.pots) \
-        - sum(d["item"] == item_id for d in world.market.deliveries)
+        - sum(d["item"] == item_id for d in world.market.deliveries) \
+        - sum(world.stats.get(k, 0) for n, k in world.GUARDADAS.items() if n >= LAMPADAS[item_id])
 
 
 SHOP_CATS = [("agricultura", "Agricultura"), ("grow", "Grow")]
@@ -233,7 +235,7 @@ def _grow(world) -> list[dict]:
         items.append({"id": item_id, "rotulo": LAMPS[nivel]["nome"],
                       "desc": f"1 por vaso ({tem}/{len(world.pots)}): flor {TIER_NAMES[LIGHT_TIER_CAP[nivel]]}" + (", vale 2 noites em 1" if nivel == 3 else "")
                       if falta > 0 else "A caminho" if _pending(world, item_id) else
-                      "Todo vaso já tem" if world.pots else "Precisa de um vaso",
+                      "Você tem uma guardada" if tem < len(world.pots) else "Todo vaso já tem" if world.pots else "Precisa de um vaso",
                       "preco": LAMPS[nivel]["preco"], "ok": falta > 0})
     for it in items:
         it["cat"] = "grow"

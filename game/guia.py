@@ -23,7 +23,7 @@ def tecla(world, item: str) -> str:
     """Como pegar o item na barra: a tecla do slot em que ele está."""
     from game.ui import TECLAS, barra
     ids = barra(world)
-    return f"tecla {TECLAS[ids.index(item)]}" if item in ids else "na despensa"
+    return f"tecla {TECLAS[ids.index(item)]}" if item in ids else "na mochila" if world.inv.mochila.get(item) else "na despensa"
 
 
 RESERVA = 30           # o guia só sugere a lâmpada se sobrar isso
@@ -81,6 +81,8 @@ def atual(world) -> Objetivo:
         from game.quarto import DESPENSA
         return Objetivo("despensa", f"Pegue {inventario.nome(item)} na despensa (E)", ("piso", *DESPENSA), itens=(item,),
                         titulo=obj.titulo)
+    if item and inventario.carregado(world, item) <= 0 < inventario.guardado(world, item, "mochila"):
+        return Objetivo("mochila", f"Pegue {inventario.nome(item)} na mochila (E na cama)", "cama", itens=(item,), titulo=obj.titulo)
     if world.parado or world.pending_encounter or not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
         return obj
     return _sacola(world, obj)

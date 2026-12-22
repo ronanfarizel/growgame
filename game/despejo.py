@@ -1,7 +1,7 @@
 """O despejo (ideia do Ronan, 22/12): na manhã do dia 8 o síndico bota o Ronnie para fora do prédio.
 
 O jogo não avisa; só o síndico dá pistas (sindico.PISTAS, os bilhetes e o quadro do corredor). O dinheiro vira multa e o que
-está no chão ou na despensa fica para trás. Vai junto o que ele carrega: vaso guardado (R duas vezes num vaso sem planta),
+está no chão ou na despensa fica para trás. Vai junto o que ele carrega e o que está na mochila (15 bolsos, em cima da cama): vaso e lâmpada guardados (R duas vezes num vaso sem planta),
 sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, recomeça do zero com um vaso rachado e a moral do Antonio:
 5 g de um pedido que o cara pagou e nunca recebeu.
 Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
@@ -41,7 +41,7 @@ def conta(world) -> dict:
     """O que sai com ele e o que fica, sem mudar nada: {"multa", "levou": [textos], "perdeu": [textos]}."""
     from game import inventario
     inv = world.inv
-    leva = {k: inventario.carregado(world, k) for k in inventario.itens(world)}
+    leva = {k: n - inventario.guardado(world, k) for k, n in inventario.itens(world).items()}      # no bolso e na mochila
     levou, perdeu = [], []
     if leva.get("vaso"):
         levou.append(_plural(leva["vaso"], "vaso", "vasos"))
@@ -51,9 +51,14 @@ def conta(world) -> dict:
     flor = leva.get("flor", 0) + leva.get("flor_zip", 0)
     if flor >= 1:
         levou.append(f"{flor:.0f} g de flor")
+    luzes = sum(leva.get(k, 0) for k in inventario.LAMPADAS)
+    if luzes:
+        levou.append(_plural(luzes, "lâmpada", "lâmpadas"))
+    if leva.get("oleo"):
+        levou.append("o óleo da Dona Marta")
     if world.pots:
         perdeu.append(_plural(len(world.pots), "vaso", "vasos"))
-    lampadas = sum(1 for p in world.pots if p.lamp)
+    lampadas = sum(1 for p in world.pots if p.lamp) + sum(inventario.guardado(world, k) for k in inventario.LAMPADAS)
     if lampadas:
         perdeu.append(_plural(lampadas, "lâmpada", "lâmpadas"))
     if inv.varal:
@@ -93,7 +98,9 @@ def aplicar(world) -> dict:
         elif item.startswith("semente:"):
             g = item.split(":", 1)[1]
             inv.seeds[g] = max(0, inv.seeds.get(g, 0) - int(n))
-        elif item in ("terra", "neem", "prensado", "vaso"):
+        elif item in inventario.LAMPADAS:
+            world.guarda_lampada(inventario.LAMPADAS[item], -int(n))
+        elif item in ("terra", "neem", "prensado", "vaso", "frasco", "oleo"):
             campo = {"vaso": "vasos"}.get(item, item)
             tira = min(int(n), getattr(inv, campo))
             setattr(inv, campo, getattr(inv, campo) - tira)
@@ -103,7 +110,7 @@ def aplicar(world) -> dict:
     inv.prensado_lacrado = min(inv.prensado_lacrado, inv.prensado)
     world.pots.clear()
     world.market.deliveries.clear()
-    inv.money, inv.varal, inv.frasco, inv.oleo, inv.agua = 0.0, False, 0, 0, 0
+    inv.money, inv.varal, inv.agua = 0.0, False, 0
     inv.tesoura = inv.regador = True                             # as ferramentas foram no bolso: sem elas não tem recomeço
     if inv.vasos <= 0:
         inv.vasos = 1                                            # o vaso rachado que já estava no quartinho
@@ -119,7 +126,7 @@ def aplicar(world) -> dict:
         world.stats["sindico"]["ate"] = None
     world.pending_encounter = None
     q = quarto.estado(world)
-    q["lixo"], q["mao"] = list(quarto.PECAS), None
+    q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
     world.clock.minutes = max(world.clock.minutes, HORA_CHEGADA * 60)
     world.stats["despejo"] = {**c, "moral": None}
     inventario.slots(world)

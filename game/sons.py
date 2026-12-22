@@ -140,7 +140,7 @@ def for_message(msg: str) -> str | None:
         return "colher"
     if "pagou" in msg or "aceitou" in msg or "Atravessador levou" in msg:
         return "moeda"
-    if msg.startswith("Vaso no lugar"):
+    if msg.startswith("Vaso no lugar") or " no vaso." in msg:
         return "mochila"
     if msg.startswith("Chegou"):
         return "correio"

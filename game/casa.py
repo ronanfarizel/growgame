@@ -62,7 +62,7 @@ def mudar(world) -> None:
     from game import quarto
     world.stats["ape_novo"] = True
     q = quarto.estado(world)
-    q["lixo"], q["mao"] = list(quarto.PECAS), None
+    q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
 
 
 def max_vasos(world) -> int:

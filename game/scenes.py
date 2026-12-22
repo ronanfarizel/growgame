@@ -6,11 +6,11 @@ import random
 
 import pygame
 
-from game import casa, despejo, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, despejo, embalar, gatos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
-from game.config import (ASSETS, ART_SCALE as A, GENETICS, REACH, SPEEDS, OLEO_GRAMS, WALL_H,
+from game.config import (ASSETS, ART_SCALE as A, GENETICS, LAMPS, REACH, SPEEDS, OLEO_GRAMS, WALL_H,
                          DESK_POS, CHAIR_POS, FAN_POS, BED_TILES, SMOKE_SECONDS, WINDOW_OPENING, SUN_DROP,
                          WINDOW_PIECE, PLAYER_SPEED, TILE_W, TILE_H, ESCURO_TILES)
 from game.iso import SCREEN_DIRS, screen_to_grid, depth
@@ -218,8 +218,12 @@ class GameScene(Scene):
             marta = ["abrir_porta"] + marta
         if self.near_door() and casa.pode_mudar(self.world):
             marta = ["mudar"] + marta
+        if BED_TILES[0] in tiles and self.mochila_na_cama():         # de noite a cama vem primeiro; de dia, a mochila
+            tiles.insert(tiles.index(BED_TILES[0]) + bool(roteiro.pode_dormir(self.world)[0]), "mochila")
         lixo = [t for t in quarto.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
         moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO, quarto.PIA, quarto.DESPENSA) if p.dist_to_tile(*t) <= REACH]
+        if quarto.na_mao(self.world):                              # a cama não aparece duas vezes
+            tiles = [t for t in tiles if t not in lixo]
         com_lixo = lixo if quarto.na_mao(self.world) else []       # com algo na mão, a lixeira vem primeiro
         if self.world.inv.agua <= 0 and self.world.inv.regador and quarto.PIA in moveis:       # vazio: a pia primeiro
             moveis.remove(quarto.PIA)
@@ -228,6 +232,12 @@ class GameScene(Scene):
         if bichos:
             tiles, moveis = [t for t in tiles if t not in bichos], [t for t in moveis if t not in bichos]
         return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if quarto.na_mao(self.world) else lixo) + moveis
+
+    def mochila_na_cama(self) -> bool:
+        """Ele joga a mochila na cama ao chegar no dia 0, e ela fica lá."""
+        if self.mochila_img is None or roteiro.etapa(self.world) == "intro":
+            return False
+        return self.chegada.mochila_na_cama if self.chegada else self.world.clock.dia > 0 or roteiro.has(self.world, "chegada")
 
     movendo: Pot | None = None                        # o vaso que ele pegou (R) para mudar de lugar
 
@@ -268,7 +278,7 @@ class GameScene(Scene):
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
-    ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo",
+    ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo", "mochila": "Abrir a mochila",
              "abrir_porta": "Abrir a porta"}
 
     def lista_de_acoes(self) -> list[tuple]:
@@ -362,6 +372,12 @@ class GameScene(Scene):
             self.held.clear()
             self.ele_abriu = momentos.abrir_porta(self.world)
             return
+        if self.selected() == "mochila":
+            from game.despensa import MochilaScene
+            self.held.clear()
+            sons.play("mochila")
+            self.game.push(MochilaScene(self.game, self))
+            return
         if self.selected() == "oleo":
             self.held.clear()
             from game.historia import TransicaoScene
@@ -402,7 +418,7 @@ class GameScene(Scene):
                 self.held.clear()
                 self.game.push(DespensaScene(self.game, self))
                 return
-            if isinstance(obj, str) and t != quarto.LIXEIRA:
+            if isinstance(obj, str) and not (quarto.na_mao(self.world) and t == quarto.destino(self.world)):
                 self.pensar(quarto.falas_do_movel(self.world, t))
                 return
             msg = quarto.jogar(self.world) if obj else quarto.pegar(self.world, t)
@@ -667,7 +683,7 @@ class GameScene(Scene):
             return f"Pegar {'a' if bicho == 'farofa' else 'o'} {gatos.GATOS[bicho][1]}"
         if obj == "pc":
             return "Ligar o PC"
-        if obj == "cama":
+        if obj == "cama" and not quarto.rotulo(self.world, t):
             return "Dormir" if roteiro.pode_dormir(self.world)[0] else "Cama"
         if quarto.rotulo(self.world, t):
             return quarto.rotulo(self.world, t)
@@ -678,6 +694,9 @@ class GameScene(Scene):
         tool, pl = self.tool_id, obj.plant
         if tool == "terra":
             return "Vaso ocupado" if pl else "Já tem terra" if obj.soil else "Colocar terra"
+        if tool in inventario.LAMPADAS:
+            nome = LAMPS[inventario.LAMPADAS[tool]]["nome"]
+            return f"Já tem {nome}" if obj.lamp == inventario.LAMPADAS[tool] else f"Pôr a {nome} neste vaso"
         if not obj.soil:
             return "Vaso sem terra: use a terra"
         if tool.startswith("semente:"):
@@ -1310,9 +1329,9 @@ class GameScene(Scene):
                 extra = (("Q", "inspecionar") if self.para_olhar() else ("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "mudar", "abrir_porta", "embalar", "oleo") and not self.busy():
+        elif self.selected() in ("marta", "mudar", "abrir_porta", "embalar", "oleo", "mochila") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
+            label = self.ACOES[self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
@@ -1394,12 +1413,14 @@ class GameScene(Scene):
         rect = self._blit_furniture(surf, self.bed_img, *BED_TILES[0])
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
-        self._draw_gato(surf, BED_TILES[-1], (rect.centerx + 16 * A, rect.centery + 4 * A))
         self.mochila_pos = (rect.centerx + 8 * A, rect.top + 34 * A)
-        if self.world.clock.dia == 0 and roteiro.etapa(self.world) != "intro" and self.mochila_img is not None \
-                and (self.chegada.mochila_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
-            surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))   # jogada na cama (dia 0)
+        self._draw_gato(surf, BED_TILES[-1], (self.mochila_pos[0] + 2 * A, self.mochila_pos[1] - 2 * A))      # espiando por trás da mochila
+        if self.mochila_na_cama():
+            surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))
         self.moletom_pos = (rect.centerx - 14 * A, rect.top + 40 * A)
+        if (self.world.stats.get("quarto") or {}).get("na_cama") and "roupa" in self.sujeira:      # a roupa que estava no chão
+            img = self.sujeira["roupa"][0]
+            surf.blit(img, img.get_rect(center=(rect.centerx + 26 * A, rect.centery + 11 * A)))
         if self.world.clock.dia == 0 and self.moletom_imgs and roteiro.etapa(self.world) != "intro" \
                 and (self.chegada.moletom_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
             img = self.moletom_imgs[1]

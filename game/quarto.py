@@ -1,11 +1,12 @@
 """A vida no quarto do Ronnie: a bagunça do chão, a lata de lixo, a geladeira e o fogareiro.
 
 Arrumar é opcional: aparece no cartão do objetivo enquanto a primeira planta cresce (Ronan, 21/12). E pega uma peça,
-E na lixeira joga fora, uma por vez. As peças saem da arte do chão (quarto_tapete.png), cada uma no seu retângulo.
+E na lixeira joga fora, uma por vez; a roupa não é lixo, vai para cima da cama. As peças saem da arte do chão (quarto_tapete.png), cada uma no seu retângulo.
 """
 from __future__ import annotations
 
 from game.casa import cabe_regador
+from game.config import BED_TILES
 
 LIXEIRA, GELADEIRA, FOGAREIRO, PIA, DESPENSA = (1, 5), (0, 0), (0, 1), (0, 2), (1, 0)
 MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro", PIA: "pia", DESPENSA: "despensa"}
@@ -14,7 +15,7 @@ MOVEIS = {LIXEIRA: "lixeira", GELADEIRA: "geladeira", FOGAREIRO: "fogareiro", PI
 PECAS = {
     "latas": ((2, 5), ((197, 249, 15, 26), (172, 254, 24, 18)), "Pegar as latas", "Isso tá aí desde o mês passado."),
     "pizza": ((5, 2), ((547, 234, 58, 44),), "Pegar a caixa de pizza", "Ainda tem uma borda. Não. Nem pensar."),
-    "roupa": ((5, 5), ((352, 309, 64, 38),), "Pegar a roupa velha", "Rasgou tudo. Opa, $ 5 no bolso!"),
+    "roupa": ((5, 5), ((352, 309, 64, 38),), "Pegar a roupa do chão", "Essa ainda dá pra usar. Opa, $ 5 no bolso!"),
 }
 BOLSO = 5                   # o que estava no bolso da calça
 
@@ -73,10 +74,15 @@ def liberado(world) -> bool:
     return roteiro.livre(world) or (e in roteiro.IDS and roteiro.IDS.index(e) >= roteiro.IDS.index("crescer1"))
 
 
+def destino(world) -> tuple[int, int]:
+    """Para onde vai o que está na mão: a roupa para a cama, o resto para a lixeira."""
+    return BED_TILES[0] if na_mao(world) == "roupa" else LIXEIRA
+
+
 def alvos(world) -> list[tuple[int, int]]:
-    """Os tiles que o E alcança por causa da arrumação: a lixeira com algo na mão, senão as peças do chão."""
+    """Os tiles que o E alcança por causa da arrumação: o destino do que está na mão, senão as peças do chão."""
     if na_mao(world):
-        return [LIXEIRA]
+        return [destino(world)]
     return [PECAS[p][0] for p in no_chao(world)] if liberado(world) else []
 
 
@@ -91,6 +97,8 @@ def rotulo(world, tile) -> str:
     p = peca_em(world, tile)
     if p:
         return PECAS[p][2]
+    if na_mao(world) == "roupa" and tuple(tile) == BED_TILES[0]:
+        return "Deixar a roupa na cama"
     movel = MOVEIS.get(tuple(tile))
     from game import tarefas
     if movel == "pia" and lava_louca(world):
@@ -98,7 +106,7 @@ def rotulo(world, tile) -> str:
     if movel == "fogareiro" and tarefas.pode_cafe(world):
         return "Passar um café"
     if movel == "lixeira":
-        return "Jogar no lixo" if na_mao(world) else ""
+        return "Jogar no lixo" if na_mao(world) and destino(world) == LIXEIRA else ""
     if movel == "pia":
         return "Encher o regador" if pode_encher(world) else "Abrir a torneira"
     return {"geladeira": "Abrir a geladeira", "fogareiro": "Olhar o fogareiro", "despensa": "Abrir a despensa"}.get(movel, "")
@@ -118,13 +126,16 @@ def jogar(world) -> str:
     q = estado(world)
     if not q["mao"]:
         return ""
-    q["lixo"].append(q["mao"])
+    roupa = q["mao"] == "roupa"
+    q["lixo"].append(q["mao"])                                   # "lixo" = o que já saiu do chão
     q["mao"] = None
+    if roupa:
+        q["na_cama"] = True
     if arrumado(world):
         from game import roteiro
         for f in PRONTO:
             roteiro.fala(world, f)
-    return f"No lixo ({feito(world)} de {len(PECAS)})"
+    return f"{'Na cama' if roupa else 'No lixo'} ({feito(world)} de {len(PECAS)})"
 
 
 def falas_do_movel(world, tile) -> list[str]:
@@ -134,7 +145,7 @@ def falas_do_movel(world, tile) -> list[str]:
 
 def lixeira_cheia(world) -> int:
     """0 vazia, 1 pela metade, 2 cheia: o quadro da arte."""
-    return 0 if feito(world) == 0 else 2 if arrumado(world) else 1
+    return min(2, sum(p != "roupa" for p in (world.stats.get("quarto") or {}).get("lixo", [])))
 
 
 def convite(world) -> tuple[str, tuple[int, int]] | None:
@@ -142,5 +153,5 @@ def convite(world) -> tuple[str, tuple[int, int]] | None:
     if arrumado(world) or not liberado(world):
         return None
     if na_mao(world):
-        return "jogue na lixeira (E)", LIXEIRA
+        return ("deixe a roupa na cama (E)" if na_mao(world) == "roupa" else "jogue na lixeira (E)"), destino(world)
     return f"arrume o quarto ({feito(world)}/{len(PECAS)}): pegue a bagunça (E)", PECAS[no_chao(world)[0]][0]
