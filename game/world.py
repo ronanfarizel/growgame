@@ -154,7 +154,7 @@ class World:
         pot = max(alvos, key=lambda p: p.lamp)
         antiga, pot.lamp = pot.lamp, nivel
         if nivel == 1:
-            self.pede_cena("luz")
+            self.pede_cena("luz" if self.stats.get("despejo") else "luzape")
         while antiga:                                   # a que saiu desce para o vaso com a luz mais fraca, e assim por diante
             pior = min((p for p in self.pots if p.lamp < antiga), key=lambda p: p.lamp, default=None)
             if pior is None:

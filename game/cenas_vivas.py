@@ -41,7 +41,14 @@ CENAS = {
         ("grita", 2.6, "FATURA... *QUITADA*!", [(0.0, "chama")]),
         ("fim", 4.0, "Dava pra cancelar pelo aplicativo. Mas não ia ser a *mesma coisa*.", []),
     ],
-    "luz": [
+    "luz": [                                               # na casa nova, depois do despejo
+        ("escuro", 4.0, "Do zero de novo. E de novo pendurado num *fio*.", [(3.2, "pedaco")]),
+        ("falha", 2.4, "...", [(0.3, "bip"), (1.1, "bip")]),
+        ("acende", 3.2, "*VOLTOU*!", [(0.0, "impacto"), (0.2, "chama")]),
+        ("sol", 4.4, "Levaram tudo. O *sol* eu comprei de volta.", [(0.2, "brilho")]),
+        ("conta", 3.6, "Agora é explicar a conta de luz pro Marcão.", []),
+    ],
+    "luzape": [                                            # a primeira de todas, no apartamento
         ("escuro", 3.8, "Tudo que eu juntei tá pendurado nesse fio. Acende, por favor.", [(3.0, "pedaco")]),
         ("falha", 2.4, "...", [(0.3, "bip"), (1.1, "bip")]),
         ("acende", 3.2, "MEU *DEUS*.", [(0.0, "impacto"), (0.2, "chama")]),
@@ -50,7 +57,7 @@ CENAS = {
     ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.62, 0.34), "saida": (0.72, 0.36), "cartao": (0.50, 0.40), "luz": (0.70, 0.26)}
+FOCO = {"colheita": (0.62, 0.34), "saida": (0.72, 0.36), "cartao": (0.50, 0.40), "luz": (0.645, 0.31), "luzape": (0.645, 0.31)}
 
 
 # ---------------------------------------------------------------- a fila
@@ -168,38 +175,38 @@ def _cartao(tela, nome: str, t: float, d: float) -> None:
         faiscas(tela, t, 14, 25, vel=50)
 
 
-def _luz(tela, nome: str, t: float, d: float) -> None:
+def _luz(tela, nome: str, t: float, d: float, cena: str = "luz") -> None:
     k = _suave(_entre(t, 0, d))
-    f = FOCO["luz"]
+    f = FOCO[cena]
     if nome == "escuro":
-        _foto(tela, "luz", 0, 1.0 + 0.10 * k)
+        _foto(tela, cena, 0, 1.0 + 0.10 * k)
         escurece(tela, 0.9)
     elif nome == "falha":                                      # tenta pegar duas vezes e apaga
         aceso = 0.3 < t < 0.55 or 1.1 < t < 1.7
-        _foto(tela, "luz", 1 if aceso else 0, 1.12 + 0.10 * k, f)
-        c = _ponto("luz", 1.12 + 0.10 * k, f)
+        _foto(tela, cena, 1 if aceso else 0, 1.12 + 0.10 * k, f)
+        c = _ponto(cena, 1.12 + 0.10 * k, f)
         if aceso:
             brilho(tela, c, 90, LARANJA, 0.30)
         else:
             escurece(tela, 0.85)
     elif nome == "acende":
         z = 1.0 + 0.10 * (1 - _solta(_entre(t, 0, 0.7)))
-        _foto(tela, "luz", 2, z, (0.5, 0.45), tremor(t, 5 * (1 - _entre(t, 0, 0.6))))
-        c = _ponto("luz", z, (0.5, 0.45))
+        _foto(tela, cena, 2, z, (0.5, 0.45), tremor(t, 5 * (1 - _entre(t, 0, 0.6))))
+        c = _ponto(cena, z, (0.5, 0.45))
         raios(tela, c, t, 16, LARANJA, 0.30, 0.25)
         brilho(tela, c, 260 + 20 * math.sin(t * 9), FOGO[3], 0.35)
         faiscas(tela, t, 50, 41, vel=170)
         clarao(tela, 1 - _entre(t, 0, 0.55), (255, 226, 170))
     else:
         z = 1.0 + 0.10 * k if nome == "sol" else 1.10 + 0.06 * k
-        _foto(tela, "luz", 3, z, (0.45, 0.42))
-        c = _ponto("luz", z, (0.45, 0.42))
-        raios(tela, c, t, 14, LARANJA, 0.14, 0.12)
+        _foto(tela, cena, 3, z, (0.45, 0.42))
+        c = _ponto(cena, z, (0.45, 0.42))
+        raios(tela, c, t, 14, LARANJA, 0.09, 0.12)
         brilho(tela, c, 220 + 10 * math.sin(t * 3), LARANJA, 0.22)
         faiscas(tela, t, 24, 43, vel=70)
 
 
-DESENHOS = {"colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz}
+DESENHOS = {"colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:

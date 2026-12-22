@@ -44,7 +44,10 @@ def test_cada_momento_pede_a_cena_uma_vez():
     w = World()
     w.instala_lampada(1)
     w.instala_lampada(1)
-    assert w.stats["vivas"] == ["luz"]
+    assert w.stats["vivas"] == ["luzape"]
+    w.stats["despejo"], w.pots[0].lamp = {"moral": "ok"}, 0           # na casa nova é outra cena
+    w.instala_lampada(1)
+    assert w.stats["vivas"] == ["luzape", "luz"]
     w = World()
     w.divida.update(paga=False, fechou=0, valor=50.0)
     w.inv.money = 80
