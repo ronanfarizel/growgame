@@ -191,21 +191,24 @@ class PCScene(Scene):
             return []
         lower = orders.lower_offer(w, o) if o.status in ("novo", "aceito") else None
         lower_row = ([{"kind": "opt", "choice": "inferior" if o.status == "novo" else "despachar_inferior",
-                       "label": f"Mandar {TIER_NAMES[lower[0]]} ({lower[1] * 100:.0f}%)", "ok": not orders.missing(
-                           w, o, lower=True), "why": orders.missing(w, o, lower=True), "tier": lower[0]}]
+                       "label": f"Oferecer {GENETICS[lower[2]]['nome'] + ' ' if lower[2] else ''}{TIER_NAMES[lower[0]]} ({lower[1] * 100:.0f}%)",
+                       "ok": True, "why": "", "tier": lower[0]}]
                      if lower else [])
+        brinde = ([{"kind": "opt", "choice": "brinde", "label": f"Brinde: +{o.brinde} g" if o.brinde else "Brinde: não", "ok": True, "why": ""}]
+                  if o.status in ("novo", "aceito") and (o.brinde or orders.stock_for(w, o) >= o.grams + 1) else [])
         if o.status == "novo":
             why = orders.missing(w, o)
             rows = [{"kind": "opt", "choice": "agora", "label": "Pronta entrega", "ok": not why, "why": why}]
             rows += lower_row
-            rows += [{"kind": "opt", "choice": h, "label": label[0].upper() + label[1:], "ok": True, "why": ""}
-                     for label, h in orders.slots(o, w.abs_hour)]
+            rows += [{"kind": "opt", "choice": h, "label": label[0].upper() + label[1:] + (f" · junto +{n}" if (n := orders.juntos(w, h)) else ""),
+                      "ok": True, "why": ""} for label, h in orders.slots(o, w.abs_hour)]
+            rows += brinde
             rows.append({"kind": "opt", "choice": "recusar", "label": "Recusar", "ok": True, "why": ""})
             return rows
         if o.status == "aceito":
             why = orders.missing(w, o)
             return [{"kind": "opt", "choice": "despachar", "label": "Despachar agora", "ok": not why, "why": why},
-                    *lower_row,
+                    *lower_row, *brinde,
                     {"kind": "opt", "choice": "cancelar", "label": "Desmarcar", "ok": True,
                      "why": "perde reputação"}]
         return []
@@ -384,6 +387,10 @@ class PCScene(Scene):
                 self.msg = f"Não dá: {it['why']}."
                 return
             c = it["choice"]
+            if c == "brinde":                       # só muda o pacote: o cursor fica onde está
+                self.msg = orders.mudar_brinde(w, self.detail)
+                sons.play("bip")
+                return
             if c == "despachar":
                 self.msg = orders.dispatch_now(w, self.detail)
             elif c == "despachar_inferior":
@@ -744,10 +751,13 @@ class PCScene(Scene):
         _ink(s, o.buyer, (body.x + 26, body.y + 3), INK)
         tag, tc = _status_tag(o, now, False)
         _ink(s, tag, (body.x + 30 + pixfont.width(o.buyer), body.y + 3), tc)
+        conf = w.market.confia(o.buyer)
+        _ink(s, f"· confiança {conf}%", (body.x + 34 + pixfont.width(o.buyer) + pixfont.width(tag), body.y + 3),
+             GREEN if conf >= 60 else RED if conf < 25 else MUTED)
         _ink(s, f"{o.want_text()} · até {orders.fmt_hour(o.deliver_by, now)}", (body.x + 26, body.y + 13),
              MUTED)
         _ink(s, f"$ {o.total:.0f}", (body.right - 6, body.y + 3), GREEN, "topright")
-        have = orders.stock_for(w.inv, o)
+        have = orders.stock_for(w, o)
         if o.status in ("novo", "aceito"):
             _ink(s, f"tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
                  "topright")

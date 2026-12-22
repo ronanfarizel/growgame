@@ -84,7 +84,7 @@ GENETICS = {
 SITE_GENES = [g for g, i in GENETICS.items() if i.get("site")]
 SITE_VENDAS = 15              # vendas até alguém passar o link do site das genéticas
 # Encomenda: o cliente pede uma genética que você talvez nem tenha, com prazo para plantar, e paga mais por isso.
-ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS = 0.12, 2, 1.3    # por hora; abertas ao mesmo tempo; x o preço
+ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS = 0, 2, 1.3    # desligada: cliente só pede o que está anunciado (Ronan, 22/12)
 QUALQUER_CHANCE = 0.3         # com o site aberto: parte dos clientes aceita qualquer genética daquela cor
 
 # Luz: nível 0 = só a janela; 1 = HPS; 2 = LED. A luz da floração define a cor (LIGHT_TIER_CAP), não as gramas.
@@ -121,11 +121,18 @@ TIER_PRICE = {1: 18, 2: 30, 3: 48, 4: 68, 5: 98}   # $ por grama para o cliente 
 TOP_TIER = 5
 LUZ_RAPIDA = {3: 1.5}         # a Quantum Bar dá a mesma roxa da LED, mas a planta cresce 1,5x mais rápido
 LIGHT_TIER_CAP = {0: 2, 1: 3, 2: 4, 3: 4}      # luz que mais iluminou a floração -> cor (janela verde, HPS azul, LED roxa)
-# Mandar abaixo da cor pedida: chance de o comprador aceitar, pela diferença de níveis
-LOWER_ACCEPT_BASE = {1: 0.55, 2: 0.20, 3: 0.05}
-LOWER_ACCEPT_REP = 0.20                  # + até 20% com reputação 100
+# Sem o que ele pediu, dá para oferecer outra flor no chat: chance de aceitar, pela diferença de cores (0 = outra genética,
+# da cor pedida ou melhor), mais a confiança daquele cliente
+LOWER_ACCEPT_BASE = {0: 0.45, 1: 0.35, 2: 0.10, 3: 0.0}
+LOWER_ACCEPT_CONF = 0.50                 # + até 50% com confiança 100
+LOWER_ACCEPT_OUTRA = 0.15                # cor abaixo e ainda de outra genética: menos 15%
+# Confiança de cada cliente (0 a 100): entregar sobe, brinde sobe mais, furar derruba
+CONF_START, CONF_VITIN = 30, 60
+CONF_ENTREGA, CONF_BRINDE, BRINDE_MAX = 8, 8, 2      # por entrega; por grama a mais; gramas a mais por pedido
+CONF_FUROU, CONF_RODOU, CONF_IGNORADO, CONF_TROCA_RUIM = -30, -5, -5, -4
+CONF_FIEL = 80                           # daqui para cima é cliente de confiança (meta do jogo livre)
 LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS = 0.10, 3   # chega a 3 h ou menos do prazo final: +10%
-LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.90
+LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.95
 # Varal de cura (game/cure.py): item da Loja, trancado até a primeira colheita azul. Sobe 1 cor, uma vez;
 # dourada só sai de uma roxa.
 VARAL_PRICE = 300
@@ -169,6 +176,7 @@ ROSTOS = {"Cachinhos": "comprador_b", "Cabelo": "comprador_b", "Professor": "com
 ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
 # Óleo da Dona Marta (game/oleo.py): 5 g viram 1 frasco, que ela compra por OLEO_PRICE, seja qual for a flor
 FRASCO_PRICE, OLEO_GRAMS, OLEO_PRICE, OLEO_DIAS = 15, 5, 200, 2
+OLEO_SEMENTES = (1, 2)        # sementes de Santa Marta que ela dá: vendendo o frasco, dando de graça
 ENC_PORTA_REP = 25                        # comprador aparece na porta a partir desta reputação
 ENC_PORTA_CHANCE, ENC_PORTA_COOLDOWN = 0.05, 24
 # Jogo livre: gente do bairro na porta por 1 a 3 g em zip lock, pagando mais pela grama
@@ -176,8 +184,8 @@ VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE = (1, 3)
 ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta é movimento
 
 # Quarto 6x6. Canto do cultivo no fundo; cama na parede da direita; escrivaninha com o PC na da esquerda.
-POT_SLOTS = [(2, 1), (2, 2), (1, 2), (3, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
-JANELA_TILES = POT_SLOTS + [(3, 2), (2, 3), (3, 3)]  # cabem 4 juntos em (2-3, 2-3), com passagem em volta (Ronan, 22/12). (1, 1) fica livre: é por ali que se chega na geladeira e no armário
+POT_SLOTS = [(2, 1), (2, 2), (3, 2), (3, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
+JANELA_TILES = POT_SLOTS + [(1, 2), (2, 3), (3, 3)]  # cabem 4 juntos em (2-3, 2-3), com passagem em volta (Ronan, 22/12). (1, 1) fica livre: é por ali que se chega na geladeira e no armário
 ESCURO_TILES = [(4, 2), (4, 3)]   # sem sol: só serve para vaso que já ganha uma lâmpada guardada
 VASOS_APE_NOVO = 6            # no apê novo cabem mais vasos (game/casa.py)
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)

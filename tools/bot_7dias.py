@@ -500,6 +500,7 @@ class Bot:
         w = self.w
         if self.jeito != "guia" and self.sorte.random() < 0.4:    # combina horário sem ter, manda cor errada, recusa
             hs = [h for _, h in orders.slots(o, w.abs_hour)]
+            orders.mudar_brinde(w, o.id)
             return orders.answer(w, o.id, self.sorte.choice(["recusar", "inferior", "agora", *hs]))
         hs = [h for _, h in orders.slots(o, w.abs_hour)]
         if w.market.heat >= config.HEAT_RISK_FROM and hs and not o.encomenda and not orders.missing(w, o):
@@ -507,6 +508,10 @@ class Bot:
             frio = [h for h in hs if w.market.heat - config.HEAT_DECAY * (h - w.abs_hour) < config.HEAT_RISK_FROM]
             return orders.answer(w, o.id, min(frio, key=lambda h: (cheio.count(h), h)) if frio else "recusar")
         if not orders.missing(w, o):
+            leva = max(hs, key=lambda h: (orders.juntos(w, h), -h), default=None)        # junta no horário que já tem gente
+            outros = sum(1 for x in w.market.orders if x.status == "novo") > 1
+            if leva is not None and (orders.juntos(w, leva) or outros):
+                return orders.answer(w, o.id, leva)
             return orders.answer(w, o.id, "agora")
         if o.encomenda:                          # dá para plantar? aceita no último horário; senão, recusa
             pronta = any(p.plant is None or p.plant.genetic == o.genetic for p in w.pots) or len(w.pots) >= 3

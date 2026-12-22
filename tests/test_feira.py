@@ -252,58 +252,92 @@ def test_conversa_no_papo():
     assert len(Market.from_dict(d).orders[0].chat) == 1
 
 
-def test_chance_de_aceitar_cor_abaixo():
+def test_chance_de_aceitar_outra_flor_depende_da_confianca():
     w = _world(stars=2)
-    w.market.rep = 0
     o = _order(w, min_stars=3, deliver_in=30)
-    arrive = w.abs_hour + 2
-    assert orders.accept_chance(w.market, o, 2, arrive) == 0.55
-    assert orders.accept_chance(w.market, o, 1, arrive) == 0.20
-    w.market.rep = 100
-    assert abs(orders.accept_chance(w.market, o, 2, arrive) - 0.75) < 1e-9
-    assert abs(orders.accept_chance(w.market, o, 2, o.deliver_by - 1) - 0.85) < 1e-9   # na pressa
-    o4 = _order(w, min_stars=4)
-    assert orders.accept_chance(w.market, o4, 1, arrive) == 0.25                       # 5% + 20%
-    w.market.rep = 0
-    assert orders.accept_chance(w.market, o4, 1, arrive) == 0.05
+    m, arrive = w.market, w.abs_hour + 2
+    chance = lambda tier, conf, outra=False, hora=arrive: (m.confianca.update({o.buyer: conf}),
+                                                           orders.accept_chance(m, o, tier, hora, outra))[1]
+    assert chance(2, 0) == pytest.approx(0.35) and chance(2, 100) == pytest.approx(0.85)
+    assert chance(3, 40, True) == pytest.approx(0.65)                    # outra genética, da cor pedida
+    assert chance(2, 40, True) < chance(2, 40)                           # outra genética e cor abaixo: pior
+    assert chance(1, 40) < chance(2, 40)
+    assert chance(2, 40, hora=o.deliver_by - 1) == pytest.approx(0.65)   # na pressa
+    assert chance(3, 0) == 1.0
 
 
-def test_mandar_mesmo_assim_aceito_paga_pela_cor_que_veio():
-    w = _world(grams=30.0, stars=2)
-    o = _order(w, grams=10, min_stars=3)
-    assert orders.lower_offer(w, o)[0] == 2
-    assert "falta embalado" in answer(w, o.id, "agora")
-    answer(w, o.id, "inferior")
-    assert o.status == "a_caminho" and o.sent_tier == 2 and w.inv.harvest_grams() == 20.0
-    o.min_stars = 3
-    import game.orders as om
-    old = om.LOWER_ACCEPT_BASE
-    om.LOWER_ACCEPT_BASE = {1: 2.0, 2: 2.0, 3: 2.0}     # força aceitar
-    try:
+def test_oferecer_outra_flor_ele_responde_na_hora():
+    vistos = set()
+    for semente in range(30):
+        w = _world(grams=30.0, stars=1)
+        w.market.seed = semente
+        o = _order(w, grams=10, min_stars=2, genetic="lenta")            # pediu Lenta verde: só tem Rápida vermelha
+        o.price_g = 100.0
+        assert orders.lower_offer(w, o)[0] == 1 and orders.lower_offer(w, o)[2] == "rapida"
+        w.market.confianca[o.buyer] = 60
         money, rep = w.inv.money, w.market.rep
-        _pass_hours(w, 4)
-    finally:
-        om.LOWER_ACCEPT_BASE = old
-    from game.economy import gram_price
-    assert o.status == "entregue"
-    assert abs(w.inv.money - money - (10 * gram_price(None, 2) - MOTOBOY_FEE)) < 0.01 and w.market.rep == rep
+        answer(w, o.id, "inferior")
+        vistos.add(o.status)
+        if o.status == "recusado":                                       # não quis: nada saiu de casa
+            assert w.inv.harvest_grams() == 30 and w.market.rep == rep and w.market.confia(o.buyer) < 60
+            continue
+        assert o.status == "a_caminho" and w.inv.harvest_grams() == 20
+        _pass_hours(w, 2)
+        assert o.status == "entregue" and w.market.rep == rep
+        assert w.inv.money - money == pytest.approx(10 * gram_price("rapida", 1) - MOTOBOY_FEE)       # paga pelo que foi
+    assert vistos == {"recusado", "a_caminho"} or vistos == {"recusado", "entregue"}
 
 
-def test_mandar_mesmo_assim_recusado_volta_a_mercadoria():
-    w = _world(grams=30.0, stars=1)
-    o = _order(w, grams=10, min_stars=2)
-    answer(w, o.id, "inferior")
-    import game.orders as om
-    old_base, old_min = om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN
-    om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN = {1: -5.0}, -5.0       # força recusar
-    om.LOWER_ACCEPT_REP = 0.0
-    try:
-        rep = w.market.rep
-        _pass_hours(w, 4)
-    finally:
-        om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = old_base, old_min, 0.20
-    assert o.status == "devolveu" and w.inv.harvest_grams() == 30.0
-    assert w.market.rep == max(0, rep + REP_FAILED)
+def test_combinado_recusa_a_troca_e_continua_esperando():
+    for semente in range(60):
+        w = _world(grams=30.0, stars=1)
+        w.market.seed = semente
+        o = _order(w, grams=10, min_stars=2)
+        answer(w, o.id, slots(o, w.abs_hour)[0][1])
+        dispatch_now(w, o.id, lower=True)
+        if o.status == "aceito":
+            assert o.ofereceu and orders.lower_offer(w, o) is None and w.inv.harvest_grams() == 30
+            return
+    raise AssertionError("ninguém recusou em 60 tentativas")
+
+
+def test_brinde_aumenta_a_confianca():
+    w = _world(grams=30)
+    a, b = _order(w, 10), _order(w, 10)
+    a.buyer, b.buyer = "Rasta", "Gringo"
+    assert "1 g" in orders.mudar_brinde(w, a.id) and "2 g" in orders.mudar_brinde(w, a.id)
+    assert orders.mudar_brinde(w, a.id) == "Sem brinde."                  # gira
+    orders.mudar_brinde(w, a.id), orders.mudar_brinde(w, a.id)
+    antes = w.market.confia("Rasta")
+    for o in (a, b):
+        answer(w, o.id, "agora")
+    assert w.inv.harvest_grams() == 30 - 12 - 10
+    money = w.inv.money
+    _pass_hours(w, 2)
+    assert w.market.confia("Rasta") > w.market.confia("Gringo") > antes
+    assert w.inv.money == money + a.net + b.net                           # o brinde não é cobrado
+    from game.orders import Market
+    assert Market.from_dict(w.market.to_dict()).confia("Rasta") == w.market.confia("Rasta")
+
+
+def test_brinde_nunca_faz_furar():
+    w = _world(grams=10)
+    o = _order(w, 10)
+    assert orders.mudar_brinde(w, o.id) == "Sem brinde."
+    o.brinde = 2
+    answer(w, o.id, "agora")
+    assert o.status == "a_caminho" and o.brinde == 0
+
+
+def test_flor_de_pedido_marcado_fica_reservada():
+    """O robô furou assim: marcou com um e gastou a flor dele na pronta entrega de outro (22/12)."""
+    w = _world(grams=10)
+    a, b = _order(w, 10), _order(w, 5)
+    h = slots(a, w.abs_hour)[0][1]
+    answer(w, a.id, h)
+    assert "já é de outro pedido" in answer(w, b.id, "agora") and b.status == "novo"
+    tick(w, h)
+    assert a.status == "a_caminho"
 
 
 def test_sem_estoque_nenhum_nao_oferece_mandar_mesmo_assim():
@@ -319,3 +353,57 @@ def test_pedidos_em_levas_do_dia_4_em_diante():
     dia = [orders._sorteios(LEVA_DIA * 24 + h) for h in range(24)]
     assert {h for h, n in enumerate(dia) if n} == set(LEVA_HORAS)
     assert sum(dia) == LEVA_HORAS[-1] - ORDER_HOURS[0] + 1            # as mesmas chances do dia, só que juntas
+
+
+def test_mesmo_horario_vai_numa_viagem_so():
+    w = _world(grams=30)
+    ps = [_order(w, 5), _order(w, 10), _order(w, 5)]
+    h = slots(ps[0], w.abs_hour)[0][1]
+    assert orders.juntos(w, h) == 0
+    for o in ps:
+        msg = answer(w, o.id, h)
+    assert "3 pedidos numa viagem só" in msg and orders.juntos(w, h) == 3
+    w.market.heat, dinheiro = 0, w.inv.money
+    msgs = tick(w, h)
+    assert w.stats["saidas_hoje"][1] == 1 and w.market.heat == 10 + 20 / 2       # uma saída, não três
+    assert sum("Antonio saiu" in m for m in msgs) == 1 and any("3 pedidos" in m for m in msgs)
+    assert all(o.status == "a_caminho" for o in ps)
+    tick(w, h + 1)
+    assert all(o.status == "entregue" for o in ps)
+    assert w.inv.money == dinheiro + sum(o.total - MOTOBOY_FEE for o in ps)       # a corrida é por cliente
+
+
+def test_horarios_diferentes_sao_saidas_diferentes():
+    w = _world(grams=30)
+    a, b = _order(w, 5), _order(w, 5)
+    ha, hb = [h for _, h in slots(a, w.abs_hour)][:2]
+    answer(w, a.id, ha)
+    answer(w, b.id, hb)
+    tick(w, ha)
+    assert (a.status, b.status) == ("a_caminho", "aceito")
+
+
+def test_quem_nao_tem_produto_nao_segura_a_viagem():
+    w = _world(grams=10)
+    a, b = _order(w, 10), _order(w, 5)
+    h = slots(a, w.abs_hour)[0][1]
+    answer(w, a.id, h)
+    answer(w, b.id, h)
+    msgs = tick(w, h)
+    assert (a.status, b.status) == ("a_caminho", "furou") and any("saiu com 10 g" in m for m in msgs)
+
+
+def test_blitz_pega_a_viagem_inteira():
+    resultados = set()
+    for semente in range(40):
+        w = _world(grams=30)
+        w.market.seed = semente
+        ps = [_order(w, 5), _order(w, 5)]
+        h = slots(ps[0], w.abs_hour)[0][1]
+        for o in ps:
+            answer(w, o.id, h)
+        w.market.heat = 100
+        tick(w, h)
+        assert ps[0].status == ps[1].status
+        resultados.add(ps[0].status)
+    assert resultados == {"rodou", "a_caminho"}

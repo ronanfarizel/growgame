@@ -83,6 +83,25 @@ def encontro(world):
         ([ele("Vim avisar que hoje eu não vim reclamar."), eu("Que bom."), ele("Amanhã eu venho.", "desconfiado")],
          [choice("Combinado", fim(ele("Nove e pouco. Não durma.", "neutro"), mov=-4)),
           choice("Precisa mesmo?", fim(ele("O prédio não se vigia sozinho.", "bravo")))]),
+        ([ele("O elevador parou no seu andar *nove* vezes hoje.", "desconfiado"), eu("O elevador tá quebrado."), ele("Por isso mesmo.", "bravo")],
+         [choice("Deve ser o vento", fim(ele("Vento não aperta botão. Vou anotar: *vento*.", "desconfiado"), mov=-4)),
+          choice("Vou usar a escada", fim(ele("De meia. O piso é encerado.", "neutro"), mov=-6))]),
+        ([ele("O senhor viu dois gatos por aqui? Animal no prédio é *artigo sete*.", "desconfiado")],
+         [choice("Nunca vi gato", fim(ele("Tem pelo na sua calça.", "desconfiado"), mov=-2)),
+          choice("São da Dona Marta", fim(ele("Então deixa. Com a Dona Marta eu não mexo.", "sem_graca"), mov=-6))]),
+        ([ele("Fiz um *gráfico* das motos. Tá no mural, ao lado do extintor."), eu("O senhor fez um gráfico?", "sem_graca"),
+          ele("Em *três* cores.", "neutro")],
+         [choice("Ficou bonito", fim(ele("...Obrigado. Ninguém tinha comentado.", "neutro"), mov=-10)),
+          choice("Podia usar menos cor", fim(ele("Vou fazer outro. Só com o *senhor*.", "bravo"), mov=4))]),
+        ([ele("Tem uma luz forte na sua janela, de madrugada.", "desconfiado")],
+         [choice("Eu durmo de luz acesa", fim(ele("Nessa idade?", "desconfiado"), mov=-4)),
+          choice("É a TV", fim(ele("Que programa é esse que não pisca?", "desconfiado"), mov=-2))]),
+        ([ele("O interfone tocou aqui em casa. Era *pro senhor*.", "bravo"), eu("E quem era?"), ele("Um tal de Antonio. Muito educado.", "neutro")],
+         [choice(f"Pagar o interfone (-$ {TAXA})", fim(ele("Vai pro fundo de reserva. O fundo sou eu.", "neutro"), mov=-20, grana=-TAXA), not sem, sem),
+          choice("Foi engano", fim(ele("Ele me chamou de piá. Engano nenhum.", "bravo"), mov=2))]),
+        ([ele("Hoje eu fiquei na portaria o dia todo. O dia *todo*."), eu("E aí?"), ele("Fez frio.", "sem_graca")],
+         [choice("Oferecer um café", fim(ele("Sem açúcar. Isso não muda nada, viu?", "neutro"), mov=-10)),
+          choice("Amanhã esquenta", fim(ele("Vou levar uma manta. E o caderno.", "desconfiado"), mov=-2))]),
     ]
-    falas, escolhas = visitas[n % len(visitas)]
+    falas, escolhas = visitas[n if n < len(visitas) else 1 + (n - 1) % (len(visitas) - 1)]      # a apresentação é uma vez só
     return Encounter("sindico", "Seu Nivaldo (síndico)", "sindico", [*falas, {"choices": escolhas}])

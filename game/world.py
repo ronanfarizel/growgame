@@ -16,7 +16,7 @@ from game.orders import Market
 from game.plant import LOW, SECA, Plant
 
 
-VASO_RAIO = 0.46          # do centro do vaso até o centro dos pés: menos que meio tile, então ninguém fica cercado
+VASO_RAIO = 0.34          # do centro do vaso até o centro dos pés: passa entre dois vasos lado a lado e no canto de um móvel
 
 
 @dataclass
@@ -178,7 +178,7 @@ class World:
         if mudando:
             self.pots.remove(mudando)
         try:
-            return [t for t in JANELA_TILES + resto if self.object_at(*t) is None and self._da_para_passar(t)]
+            return [t for t in JANELA_TILES + resto if self.object_at(*t) is None]
         finally:
             if mudando:
                 self.pots.append(mudando)
@@ -202,22 +202,6 @@ class World:
             return "Aqui não dá."
         pot.col, pot.row = c, r
         return "Vaso no lugar novo."
-
-    def _da_para_passar(self, vaso: tuple[int, int]) -> bool:
-        """Com um vaso neste tile ainda se anda por todo o chão livre? (três vasos lado a lado fechavam a janela)"""
-        livres = {(c, r) for c in range(ROOM_COLS) for r in range(ROOM_ROWS)
-                  if (c, r) != vaso and self.object_at(c, r) is None}
-        vasos = {vaso} | {(p.col, p.row) for p in self.pots}
-        vistos, fila = set(), [next(iter(livres))]
-        while fila:
-            c, r = fila.pop()
-            if (c, r) in vistos:
-                continue
-            vistos.add((c, r))
-            fila += [t for t in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)) if t in livres]
-            fila += [(c + a, r + b) for a in (1, -1) for b in (1, -1) if (c + a, r + b) in livres      # entre dois vasos
-                     and all(t in livres or t in vasos for t in ((c + a, r), (c, r + b)))]
-        return vistos == livres
 
     def por_vaso(self, c: int, r: int) -> str:
         """Põe no chão um vaso que está na mão."""

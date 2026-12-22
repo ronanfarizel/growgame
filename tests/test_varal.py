@@ -60,31 +60,6 @@ def test_cada_lote_sobe_so_uma_cor_sem_perder_peso():
     assert all(not cure.curing(h) for h in w.inv.harvest)
 
 
-def test_lote_devolvido_nao_cura_de_novo():
-    from game.orders import Order, answer
-    import game.orders as om
-    w = _world(lots=((1, 30.0),))
-    _hours(w, CURE_DAYS[1] * 24)                              # vira verde, já curado
-    w.inv.harvest[0]["emb"] = True                            # embalou (o cliente só compra embalado)
-    w.inv.ziplock, w.inv.money = 3, 100
-    now = w.abs_hour
-    o = Order(id=1, buyer="T", grams=10, min_stars=3, genetic=None, price_g=6.0, created=now,
-              answer_by=now + 4, deliver_by=now + 20)
-    w.market.orders.append(o)
-    answer(w, 1, "inferior")
-    old_base, old_min, old_rep = om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP
-    om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = {1: -5.0}, -5.0, 0.0   # força devolver
-    try:
-        _hours(w, 4)
-    finally:
-        om.LOWER_ACCEPT_BASE, om.LOWER_ACCEPT_MIN, om.LOWER_ACCEPT_REP = old_base, old_min, old_rep
-    assert o.status == "devolveu"
-    for h in w.inv.harvest:
-        h.pop("emb", None)                                    # mesmo a granel de novo, não cura 2 vezes
-    _hours(w, CURE_DAYS[2] * 24 + 2)
-    assert all(h["stars"] == 2 for h in w.inv.harvest)
-
-
 def test_save_guarda_a_cura_em_andamento():
     w = _world()
     _hours(w, 5)

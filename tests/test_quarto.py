@@ -99,3 +99,37 @@ def test_quatro_vasos_juntos_no_sol():
             assert t in w.lugares_do_vaso(), (ordem, t)
             w.por_vaso(*t)
         assert not any(w.no_escuro(p) for p in w.pots)
+
+
+def _alcanca(w):
+    """Anda de verdade (World.anda) em 8 direções a partir da porta: todos os pontos onde ele chega."""
+    import math
+    passo, ini = 0.1, (0.6, 3.5)
+    dirs = [(passo * math.cos(math.pi / 4 * k), passo * math.sin(math.pi / 4 * k)) for k in range(8)]
+    chave = lambda p: (round(p[0] * 10), round(p[1] * 10))
+    vistos, fila = {chave(ini): ini}, [ini]
+    while fila:
+        x, y = fila.pop()
+        for dx, dy in dirs:
+            n = w.anda(x, y, dx, dy)
+            if chave(n) not in vistos:
+                vistos[chave(n)] = n
+                fila.append(n)
+    return list(vistos.values())
+
+
+def test_com_os_vasos_em_qualquer_lugar_ele_chega_em_tudo():
+    import math
+    import random
+    from game.config import BED_TILES, DESK_POS, JANELA_TILES, REACH
+    from game.procedural import WINDOW_PIECE
+    from game.world import Pot
+    casos = [[(2, 1), (3, 1), (2, 2), (3, 2)], [(2, 2), (3, 2), (2, 3), (3, 3)], [(1, 2), (2, 2), (3, 2), (2, 1)]]
+    casos += [random.Random(s).sample(JANELA_TILES, 4) for s in range(3)]
+    for caso in casos:
+        w = World()
+        w.pots[:] = [Pot(*t) for t in caso]
+        pontos = _alcanca(w)
+        assert any(y <= 1.0 and WINDOW_PIECE <= x <= WINDOW_PIECE + 2 for x, y in pontos), caso            # a janela
+        for c, r in [*caso, *quarto.MOVEIS, DESK_POS, BED_TILES[0]]:
+            assert any(math.dist(p, (c + .5, r + .5)) < REACH - .1 for p in pontos), (caso, (c, r))

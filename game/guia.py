@@ -232,6 +232,8 @@ def _pedidos(world) -> Objetivo | None:
         o = novos[0]
         que = f" de {GENETICS[o.genetic]['nome']} (encomenda)" if o.encomenda else ""
         quente = ". Muito movimento: marque pra depois" if m.heat >= HEAT_RISK_FROM and not o.encomenda else ""
+        if not quente and (len(novos) > 1 or any(orders.juntos(world, h) for _, h in orders.slots(o, world.abs_hour))):
+            quente = ". No mesmo horário vai tudo numa viagem só"
         return Objetivo("pedido", f"{o.buyer} quer {o.grams} g{que}: responda no DarkChat até {_hh(o.answer_by)}{quente}",
                         "pc", app="papo", itens=(("pedido", o.id),))
     for o in sorted((o for o in m.orders if o.status == "aceito"), key=lambda o: o.slot or 0):

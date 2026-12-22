@@ -229,3 +229,24 @@ def test_cada_apelido_tem_o_seu_rosto():
     for rosto in {"comprador", *ROSTOS.values()}:
         anim = animated(rosto)
         assert anim is not None and len(anim.frames) == 8, rosto
+
+
+def test_oleo_de_graca_vale_duas_sementes():
+    from game import oleo
+    for i, (sementes, paga) in enumerate(((1, True), (2, False))):
+        w = World()
+        w.inv.oleo, oleo.estado(w)["pediu"] = 1, True
+        antes = w.inv.money
+        op = encounters.vizinha(w, random.Random(1)).steps[-1]["choices"][i]
+        op["do"](w)
+        assert w.inv.seeds["santa_marta"] == sementes and (w.inv.money > antes) == paga and w.inv.oleo == 0
+
+
+def test_o_sindico_so_se_apresenta_uma_vez():
+    from game import sindico
+    w, falas = World(), []
+    for _ in range(26):
+        falas.append(sindico.encontro(w).steps[0]["text"])
+    assert sum("atacadão" in f for f in falas) == 1 and "atacadão" in falas[0]
+    assert len(set(falas[:12])) == 12                             # doze visitas sem repetir
+    assert all(a != b for a, b in zip(falas, falas[1:]))

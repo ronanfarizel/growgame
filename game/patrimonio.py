@@ -5,7 +5,7 @@ paga: o valor garantido) - fatura do cartão. Comprar equipamento não diminui o
 """
 from __future__ import annotations
 
-from game.config import FIRST_POT_PRICE, LAMPS, POT_PRICE, POT_SLOTS, TESOURA_PRICE, VARAL_PRICE
+from game.config import CONF_FIEL, FIRST_POT_PRICE, LAMPS, POT_PRICE, POT_SLOTS, TESOURA_PRICE, VARAL_PRICE
 from game import casa
 from game.economy import fence_value
 
@@ -35,7 +35,8 @@ LIVRES = [
     ("hps_todos", "Uma HPS para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 1),
     ("led", "Comprar a 1ª LED (flor ★4)", lambda w: w.lamp_level >= 2),
     ("led_todos", "Uma LED para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 2),
-    ("encomendas", "Entregar 3 encomendas de genética", lambda w: w.stats.get("encomendas", 0) >= 3),
+    ("clientela", f"Ter 3 clientes de confiança ({CONF_FIEL}%)",
+     lambda w: sum(c >= CONF_FIEL for c in w.market.confianca.values()) >= 3),
     ("quantum", "Comprar a 1ª Quantum Bar", lambda w: w.lamp_level >= 3),
     ("p5", "Patrimônio de $ 5.000", lambda w: total(w) >= 5000),
     ("p10", "Patrimônio de $ 10.000", lambda w: total(w) >= 10000),

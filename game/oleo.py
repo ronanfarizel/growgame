@@ -3,12 +3,12 @@
 Python puro (sem pygame). A missão, simples de propósito: ele lembra da dor nas costas dela (ideia()) -> comprar o frasco na Loja -> 5 g na
 escrivaninha enchem o frasco na hora -> só com o óleo pronto ele bate na porta dela.
 É só para ela: um frasco a cada OLEO_DIAS dias. Flor ela não compra.
-O prêmio: a cada entrega ela dá uma semente de Santa Marta, que não vende em lugar nenhum.
+O prêmio: a cada entrega ela dá uma semente de Santa Marta (duas, se o frasco for de graça), que não vende em lugar nenhum.
 Estado em world.stats["oleo"]: pediu, vendidos, dia (da entrega).
 """
 from __future__ import annotations
 
-from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_PRICE
+from game.config import FRASCO_PRICE, OLEO_DIAS, OLEO_GRAMS, OLEO_PRICE, OLEO_SEMENTES
 from game import orders
 from game.economy import _pending
 
@@ -76,7 +76,7 @@ def entregar(world, presente: bool = False) -> float:
     world.inv.oleo -= 1
     st["vendidos"] += 1
     st["dia"] = world.clock.dia
-    world.inv.seeds["santa_marta"] = world.inv.seeds.get("santa_marta", 0) + 1
+    world.inv.seeds["santa_marta"] = world.inv.seeds.get("santa_marta", 0) + OLEO_SEMENTES[presente]
     if presente:
         world.market.rep = min(100, world.market.rep + 5)
         return 0.0
