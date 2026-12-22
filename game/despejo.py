@@ -11,12 +11,14 @@ sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, 
 5 g de um pedido que o cara pagou e nunca recebeu.
 Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
 
-Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral", "chama"}; moral = None (não pediu),
-a hora em que o Antonio chega, ou "ok" (já entregou).
+O foco do recomeço é a "Luz própria": comprar a HPS antes de qualquer outra melhoria (Ronan, 22/12), mesmo para quem já teve uma no prédio.
+
+Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral", "chama", "luz", "cartao"}; moral = None
+(não pediu), a hora em que o Antonio chega, ou "ok" (já entregou); luz = já ligou a HPS aqui; cartao = já viu o cartão da missão.
 """
 from __future__ import annotations
 
-from game.config import DEMO_DAYS, GENETICS, POT_PRICE, TERRA_PRICE
+from game.config import DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE
 
 DIA = DEMO_DAYS + 1
 HORA_CHEGADA = 8                  # recomeça na manhã seguinte à delegacia
@@ -168,7 +170,7 @@ def aplicar(world) -> dict:
     q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
     q["po"] = []
     world.clock.day, world.clock.minutes = max(world.clock.day, DIA + 1), HORA_CHEGADA * 60      # passou o dia na delegacia
-    world.stats["despejo"] = {**c, "moral": None, "chama": False}
+    world.stats["despejo"] = {**c, "moral": None, "chama": False, "luz": False, "cartao": False}
     inventario.slots(world)
     return c
 
@@ -227,12 +229,60 @@ def encontro(world):
         if ["rapida", 2] not in w.market.anuncios:
             w.market.anuncios.append(["rapida", 2])
         w.stats["vitin_moral"] = w.abs_hour + 1                  # o Vitin fica sabendo e compra
-        return [say("npc", "Vende e compra terra e semente. O resto tu já sabe fazer, piá.", "rindo")]
+        falas = [say("npc", "Vende e compra terra e semente. O resto tu já sabe fazer, piá.", "rindo")]
+        if foco_luz(w) and not w.lampada_guardada:
+            falas.append(say("npc", "E junta pra uma *lâmpada*. Com essa janelinha aí tu não vai longe.", "neutro"))
+        return falas
     return Encounter("moral", NPCS["motoboy"]["nome"].split(" (")[0], "motoboy", [
         say("npc", "Cheguei, piá. Em cima de borracharia, hein? Pelo menos pneu não falta.", "rindo"),
         say("npc", f"Toma: *{MORAL_GRAMS} g*, já no zip lock. O cara pagou, sumiu, e eu não sou depósito.", "neutro"),
         {"choices": [choice("Tu me salvou, Antonio", pega), choice("Fico te devendo essa", pega)]},
     ])
+
+
+# ---------------------------------------------------------------- luz própria: a HPS é o foco da casa nova
+LUZ_TITULO = "Luz própria"
+
+
+def foco_luz(world) -> bool:
+    """Depois da mudança e até ligar a primeira HPS (ou melhor) num vaso daqui."""
+    return feito(world) and not estado(world).get("luz") and world.lamp_level < 1
+
+
+def check_luz(world) -> bool:
+    """True uma vez, na hora em que a luz acende na casa nova."""
+    if not feito(world) or estado(world).get("luz") or world.lamp_level < 1:
+        return False
+    estado(world)["luz"] = True
+    return True
+
+
+def _hps_a_caminho(world) -> bool:
+    return any(d["item"] == "lampada" for d in world.market.deliveries)
+
+
+def meta_luz(world) -> str | None:
+    """A linha da meta, com o quanto já juntou."""
+    if not foco_luz(world):
+        return None
+    if world.lampada_guardada:
+        return "Ligar a lâmpada que você salvou"
+    if _hps_a_caminho(world):
+        return "A HPS tá a caminho"
+    preco = LAMPS[1]["preco"]
+    return f"HPS · $ {min(max(0, int(world.inv.money)), preco)} de {preco}"
+
+
+def cartao_luz(world) -> tuple[str, str, str] | None:
+    """O cartão "Missão nova" (título, o que fazer, como), uma vez, depois que o Antonio já ajudou."""
+    if not foco_luz(world) or estado(world).get("cartao") or objetivo(world) is not None or world.pending_encounter:
+        return None
+    estado(world)["cartao"] = True
+    if world.lampada_guardada:
+        return LUZ_TITULO, "Ligue a lâmpada que você salvou", "Ponha um vaso no chão: a lâmpada guardada vai junto com ele."
+    verde, azul = (ORDER_MIN_GRAMS * TIER_PRICE[LIGHT_TIER_CAP[n]] for n in (0, 1))
+    return (LUZ_TITULO, f"Junte $ {LAMPS[1]['preco']} e compre a HPS (Loja, Grow)",
+            f"Na janela, {ORDER_MIN_GRAMS} g saem por $ {verde}. Com a HPS a flor sobe de cor e as mesmas {ORDER_MIN_GRAMS} g saem por $ {azul}.")
 
 
 def objetivo(world):

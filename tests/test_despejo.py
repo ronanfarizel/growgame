@@ -210,3 +210,44 @@ def test_a_mochila_vai_junto_no_despejo():
     assert "2 vasos" in c["levou"] and "o óleo da Dona Marta" in c["levou"]
     despejo.aplicar(w)
     assert w.inv.vasos == 2 and w.inv.oleo == 1 and w.inv.seeds["prensado"] == 0 and w.inv.mochila == {"vaso": 2, "oleo": 1}
+
+
+def test_na_casa_nova_o_foco_e_a_hps():
+    """Ronan, 22/12: depois da mudança, primeiro a HPS, mesmo para quem já teve uma no prédio."""
+    w = _dia8(World())
+    w.stats["metas"] = [m[1] for m in guia.METAS]                  # semana inteira feita, com HPS
+    despejo.aplicar(w)
+    assert guia.meta_atual(w) == (None, "HPS · $ 0 de 250", False)
+    assert despejo.cartao_luz(w) is None                           # primeiro a moral do Antonio
+    despejo.estado(w)["moral"] = "ok"
+    w.inv.vasos = 0
+    w.add_pot()
+    w.pots[0].soil, w.pots[0].plant = "terra", Plant("rapida")
+    w.pots[0].lamp, w.pots[0].plant.water = 0, 100
+    w.inv.money, w.inv.ziplock = 240, 30
+    titulo, sub, como = despejo.cartao_luz(w)
+    assert titulo == "Luz própria" and "250" in sub and "$ 150" in como and "$ 240" in como
+    assert despejo.cartao_luz(w) is None                           # uma vez só
+    assert guia._melhorar(w) is None                               # não manda comprar outro vaso antes
+    w.inv.money = 260
+    assert guia._melhorar(w).itens == ("lampada",)
+    w2 = World.from_dict(w.to_dict())
+    assert despejo.foco_luz(w2)
+    w.instala_lampada(1)
+    assert "Luz própria na casa nova" in guia.check_metas(w)
+    assert not despejo.foco_luz(w) and guia.check_metas(w) == []
+    w.pots[0].lamp = 0                                             # tirou a lâmpada depois: não volta
+    assert despejo.meta_luz(w) is None
+
+
+def test_quem_salvou_a_lampada_so_precisa_ligar():
+    w = _dia8(World(), vasos=1)
+    w.guarda_lampada(1)
+    w.stats["vasos_guardados"] = 1
+    despejo.aplicar(w)
+    despejo.estado(w)["moral"] = "ok"
+    w.inv.money = 900
+    assert w.lampada_guardada and "salvou" in despejo.meta_luz(w) and "salvou" in despejo.cartao_luz(w)[1]
+    assert (guia._melhorar(w) or guia.atual(w)).id != "lampada"
+    w.por_vaso(*w.lugares_do_vaso()[0])
+    assert despejo.check_luz(w)

@@ -123,6 +123,7 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O fim é com a polícia:** o síndico no olho mágico com dois policiais atrás. A demo acaba aí. (Ronan, 22/12)
 - **Lei Seis Pés (inventada para o jogo):** até 6 pés não é tráfico, é multa de $ 5.000. (Ronan, 22/12) O que ele tem paga uma parte; o resto fica no Banco, sem juros e sem prazo, para não travar o recomeço. (22/12)
 - **O quartinho é do filho da Dona Marta,** dono da borracharia: favor temporário, a pedido dela. (Ronan, 22/12) O nome Marcão é provisório. (22/12)
+- **Na casa nova, o foco é a HPS ("Luz própria").** Mesmo quem já teve uma no prédio recomeça juntando para ela; o guia não sugere outro vaso antes. Quem salvou a lâmpada só precisa ligar. (Ronan, 22/12) Pelo robô, sai em 2 a 3 dias de jogo.
 - **A cena da chama, antes de recomeçar:** estilo shounen, com a última semente de Santa Marta, que a Dona Marta deu. (Ronan, 22/12) A semente entra no inventário; personagem e poses são nossos, nada copiado de anime. Quem já tinha mudado vê a cena uma vez. (22/12)
 - **Save que já passou do dia 8 não é despejado.** (22/12)
 - **Lâmpada é item do inventário:** guardou o vaso, a lâmpada aparece num slot. Com ela na mão, E num vaso instala, e a que estava lá volta para o inventário. (Ronan, 22/12)

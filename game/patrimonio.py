@@ -58,5 +58,9 @@ def check(world) -> list[str]:
 
 
 def proxima(world) -> str | None:
+    from game import despejo
+    luz = despejo.meta_luz(world)                            # casa nova: primeiro a HPS (Ronan, 22/12)
+    if luz:
+        return luz
     feitas = world.stats.get("livres", [])
     return next((txt for mid, txt, _ in LIVRES if mid not in feitas), None)

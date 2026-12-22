@@ -407,6 +407,12 @@ def _melhorar(world) -> Objetivo | None:
     if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
+    from game import despejo
+    if despejo.foco_luz(world):                             # casa nova: junta pra HPS, sem gastar com mais vaso
+        if lampadas_faltando(world, "lampada") > 0 and money >= LAMPS[1]["preco"]:
+            return Objetivo("lampada", "Já dá: compre a HPS na Loja (aba Grow)", "pc", app="loja", itens=("lampada",),
+                            titulo=despejo.LUZ_TITULO)
+        return None
     for item, nivel in LAMPADAS.items():                    # uma por vaso: primeiro HPS em todos, depois LED em todos
         if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) >= len(POT_SLOTS)) \
                 and (nivel < 3 or (casa.aberta(world) and world.luz_garantida >= 2)) \
@@ -499,6 +505,9 @@ def check_metas(world) -> list[str]:
     if "embalar" in feitas:                                  # save antigo: a meta do dia 2 mudou
         feitas[feitas.index("embalar")] = "colher"
     novas = []
+    from game import despejo
+    if despejo.check_luz(world):
+        novas.append("Luz própria na casa nova")
     for _dia, mid, texto, ok in METAS:
         if mid not in feitas and ok(world):
             feitas.append(mid)
@@ -512,6 +521,10 @@ def check_metas(world) -> list[str]:
 def meta_atual(world) -> tuple[int | None, str, bool] | None:
     """A meta para mostrar: a primeira não cumprida até hoje; com todas em dia, a de amanhã (cumprida = False).
     Devolve (dia, texto, atrasada); dia None = meta do jogo livre (game/patrimonio.py)."""
+    from game import despejo
+    luz = despejo.meta_luz(world)
+    if luz:                                                  # casa nova: a HPS vem antes de tudo (Ronan, 22/12)
+        return None, luz, False
     feitas = world.stats.get("metas", [])
     day = world.clock.dia
     for dia, mid, texto, _ok in METAS:

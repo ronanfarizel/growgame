@@ -1036,7 +1036,7 @@ class GameScene(Scene):
         w = self.world
         roteiro.check(w)
         r = w.roteiro
-        nova = roteiro.nova_missao(w)
+        nova = roteiro.nova_missao(w) or (None if r["falas"] else despejo.cartao_luz(w))
         if nova:
             self.missao_nova(*nova)
             sons.play("meta")
