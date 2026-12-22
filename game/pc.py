@@ -38,6 +38,7 @@ RED = C("#a33a2a")
 PHOSPHOR = C("#7fe08a")
 PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0", "#e9e3cb")]
 
+AVISO_SEGUNDOS = 4.5         # quanto o aviso de mensagem nova fica na tela do PC
 APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "Vitrine", "pote"),
         ("genes", "Sementeca", "folha"), ("videos", "Vídeos", "lampada"), ("banco", "Banco", "moeda"), ("desligar", "Desligar", "lampada_off")]
 VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar o vídeo de verdade (assets/video/cultivo)
@@ -152,6 +153,9 @@ class PCScene(Scene):
         self.sel = 0
         self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou do contato)
         self.type_t = 0.0                        # relógio da digitação dos contatos (contatos.segundos)
+        self.vistos = {o.id: len(o.chat) for o in game_scene.world.market.orders}    # para notar mensagem nova de comprador
+        self.aviso: list | None = None           # [conversa, nome, texto, segundos na tela]: mensagem que acabou de chegar
+        self.aviso_rect = self.bandeja_rect = None
         self.video_t = 0.0
         self.video: str | None = None            # vídeo tocando (None = a lista do TuboVídeos)
         self.puffs: list[list[float]] = []       # fumaça do baseado, subindo na frente do monitor
@@ -220,6 +224,30 @@ class PCScene(Scene):
         show = {"vitrine": orders.vitrine_open(w), "videos": roteiro.has(w, "janela0") or roteiro.livre(w),
                 "banco": w.divida["fechou"] is not None or w.divida["multa"] > 0, "genes": bool(w.stats.get("site_genes"))}
         return [a for a in APPS if show.get(a[0], True)]
+
+    def nao_lidas(self) -> int:
+        """Quantas conversas do DarkChat têm mensagem que já chegou e o Ronnie não abriu."""
+        w = self.world
+        return sum(len(contatos.get(w, c)["chat"]) > contatos.get(w, c)["lido"] for c in contatos.visible(w)) \
+            + sum(o.unread > 0 for o in w.market.orders if o.closed is None)
+
+    def avisar(self, conversa, nome: str, texto: str) -> None:
+        """Mensagem nova: o aviso desce no alto do monitor, a não ser que a conversa já esteja na tela."""
+        if self.app != "papo" or self.detail not in (None, conversa):
+            self.aviso = [conversa, nome, texto.replace("*", ""), 0.0]
+
+    def abrir_conversa(self, conversa=None) -> None:
+        """Vai direto para o DarkChat (e para a conversa, se vier uma)."""
+        self.app, self.video, self.detail, self.sel, self.msg, self.aviso = "papo", None, conversa, 0, "", None
+        if conversa in contatos.ORDEM:
+            c = contatos.get(self.world, conversa)
+            c["lido"] = len(c["chat"])
+
+    def _novas_dos_compradores(self) -> None:
+        for o in self.world.market.orders:
+            if len(o.chat) > self.vistos.get(o.id, 0) and o.chat[-1][1] == "ele" and o.unread:
+                self.avisar(o.id, o.buyer, o.chat[-1][2])
+            self.vistos[o.id] = len(o.chat)
 
     def items(self) -> list[dict]:
         if self.app == "papo":
@@ -297,6 +325,12 @@ class PCScene(Scene):
                     self.game.pop()
                 return
             click = ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1
+            if click and self.aviso and self.aviso_rect and self.aviso_rect.collidepoint(p):
+                self.abrir_conversa(self.aviso[0])
+                return
+            if click and self.bandeja_rect and self.bandeja_rect.collidepoint(p):
+                self.abrir_conversa()
+                return
             if self.app is None:
                 for i, r in enumerate(self.icon_rects):
                     if r.collidepoint(p):
@@ -429,9 +463,17 @@ class PCScene(Scene):
             self.type_t = 0.0
             if contatos.pop(w, cid):
                 sons.play("chat")
+                c = contatos.get(w, cid)
                 if self.detail == cid:
-                    contatos.get(w, cid)["lido"] = len(contatos.get(w, cid)["chat"])
+                    c["lido"] = len(c["chat"])
+                elif c["on"] and c["chat"][-1][1] == "ele":
+                    self.avisar(cid, contatos.nome(cid), c["chat"][-1][2])
             roteiro.check(w)
+        self._novas_dos_compradores()
+        if self.aviso and not self.booting():
+            self.aviso[3] += dt
+            if self.aviso[3] > AVISO_SEGUNDOS or (self.app == "papo" and self.detail in (None, self.aviso[0])):
+                self.aviso = None
         if self.app == "videos" and not self.booting():
             self._video_step(dt)
         if roteiro.etapa(w) == "videos" and not self.booting():      # sexta à noite, ainda com o baseado na mão
@@ -478,6 +520,7 @@ class PCScene(Scene):
             if self.app:
                 self._draw_window(s)
             self._guia_marks(s)
+            self._draw_aviso(s)
         s.blit(self.scan, (0, 0))
         hud.blit(self.bezel, BEZEL)
         hud.blit(s, SCREEN_POS)
@@ -564,6 +607,8 @@ class PCScene(Scene):
             self.icon_rects.append(r)
             img = self._app_icon(app, ic)
             s.blit(img, img.get_rect(midtop=(r.centerx, r.y + 2)))
+            if app == "papo" and self.nao_lidas():
+                self._bolinha(s, (r.centerx + 15, r.y + 6), self.nao_lidas())
             sel = self.app is None and i == self.sel_icon
             lw = pixfont.width(label) + 6
             lr = pygame.Rect(0, 0, lw, 12)
@@ -583,10 +628,47 @@ class PCScene(Scene):
         clock = pygame.Rect(SCREEN_W - 46, bar.y + 2, 43, 14)
         _bevel(s, clock, sunken=True)
         _ink(s, f"{m // 60:02d}:{m % 60:02d}", (clock.centerx, clock.y + 2), INK, "midtop")
+        n = self.nao_lidas()
+        self.bandeja_rect = None
+        if n:                                              # na barra, do lado do relógio: aparece com qualquer janela aberta
+            self.bandeja_rect = pygame.Rect(clock.x - 33, bar.y + 2, 30, 14)
+            _bevel(s, self.bandeja_rect)
+            balao = pygame.Rect(self.bandeja_rect.x + 4, self.bandeja_rect.y + 3, 9, 6)
+            s.fill(C("#2f7a45"), balao)
+            s.fill(C("#2f7a45"), (balao.x + 1, balao.bottom, 2, 2))
+            self._bolinha(s, (self.bandeja_rect.right - 9, self.bandeja_rect.centery), n)
         if self.app:
             tab = pygame.Rect(52, bar.y + 2, max(90, pixfont.width(self._title()) + 8), 14)
             _bevel(s, tab, sunken=True)
             _ink(s, self._title(), (tab.x + 4, tab.y + 2), INK)
+
+    def _bolinha(self, s, centro, n: int) -> None:
+        """A bolinha vermelha com o número; pulsa de leve (parada no Movimento reduzido)."""
+        r = pygame.Rect(0, 0, 13, 11)
+        r.center = centro
+        if ui.MOVIMENTO and self.t % 1.2 < 0.25:
+            r.y -= 1
+        pygame.draw.rect(s, C("#5c1512"), r.inflate(2, 2), border_radius=5)
+        pygame.draw.rect(s, C("#d8362c"), r, border_radius=5)
+        _ink(s, str(min(n, 9)), (r.centerx, r.y + 2), C("#ffffff"), "midtop")
+
+    def _draw_aviso(self, s) -> None:
+        """A mensagem que acabou de chegar, no alto do monitor. Clicar abre a conversa."""
+        self.aviso_rect = None
+        if not self.aviso:
+            return
+        _conversa, nome, texto, t = self.aviso
+        k = min(1.0, t / 0.18, (AVISO_SEGUNDOS - t) / 0.18) if ui.MOVIMENTO else 1.0
+        r = pygame.Rect(70, 3 - round((1 - k) * 34), 216, 30)
+        pygame.draw.rect(s, WIN_DK, r.move(2, 2))
+        pygame.draw.rect(s, C("#1f2a22"), r)
+        pygame.draw.rect(s, C("#6fbf5a"), r, 1)
+        cor = next((C(i["cor"]) for i in contatos.INFO.values() if i["nome"] == nome), None)
+        _avatar(s, nome, (r.x + 6, r.y + 6), cor)
+        _ink(s, nome, (r.x + 30, r.y + 5), C("#ffe07a"))
+        _ink(s, "agora", (r.right - 6, r.y + 5), C("#8fa892"), "topright")
+        _ink(s, _fit(texto, r.w - 38), (r.x + 30, r.y + 17), C("#e8efe6"))
+        self.aviso_rect = r
 
     @staticmethod
     def _app_icon(app: str, name: str) -> pygame.Surface:

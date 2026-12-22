@@ -29,6 +29,9 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 ## Vitin
 - Amigo do Ronnie, trabalha com ele no atacadão. É quem passa o contato do Antonio no dia 0 e vira o **primeiro cliente** do DarkChat no dia 3 (5 g).
 
+## Marcão (nome provisório)
+- Filho da Dona Marta, dono da borracharia. Empresta o quartinho de cima a pedido da mãe: "*temporário*, hein?". Dorme perto e reclama do barulho às três da manhã.
+
 ## Atravessador Sinistro
 - O Antonio apresenta no dia 1: um cara "meio sinistro", cheio de exigências.
 - Só dá para chamar **uma vez por dia**. Compra qualquer coisa, sempre por **um terço do preço**. É a saída de quem ainda não tem clientela.
@@ -40,12 +43,12 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 | Dia | O que acontece |
 |---|---|
 | **0 · Sexta** | Fim do expediente no atacadão, 3 horas de ônibus, o elevador. O Ronnie entra no quarto, joga a mochila na cama, procura algo na mesa e não tem nada: odeia fazer corre nessa cidade. No PC: Vitin, depois Antonio, que pede a localização antes de dizer que vem. Batem na porta e é a Dona Marta. Uma hora depois o Antonio traz o tijolinho ($ 70): "Agora sim! Sexta, finalmente relaxar." O Ronnie fuma na janela, vê as sementes, assiste aos vídeos de cultivo e decide plantar: vaso e terra **no cartão**. Dorme. |
-| **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Ele escolhe onde o vaso pega sol. As dicas do cultivo aparecem na hora da ação. Enquanto espera, pode arrumar o quarto. A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
+| **1 · Sábado** | O Antonio entrega a encomenda e passa o contato do Atravessador. Ele escolhe onde o vaso pega sol. As dicas do cultivo aparecem na hora da ação. Enquanto espera, arruma o quarto: tira as coisas do chão e dá uma varrida. A planta fica pronta, mas falta a tesoura: **no cartão**. Dorme. |
 | **2 · Domingo** | Chega a tesoura. Vê o ponto na lupa, faz a primeira colheita (10 g verdes), ensaca no saco grande do tijolinho e vende ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
 | **3 · Segunda** | Despertador às 4h50, ônibus, atacadão: demitido. "Voltei pra casa no meio da tarde. Sem salário. Agora eu vou precisar cair firme nisso." Abre a Vitrine e o Vitin faz o primeiro pedido. Missão: 2º vaso. |
 | **4 · Terça** | Carta do banco por baixo da porta: a fatura fechou e sobe **10% por dia** até ser paga no app Banco. A Dona Marta procura três gatos que entraram pela janela do Ronnie: Mingau, Farofa e Fiapo. |
 | **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. O síndico solta uma pista por dia, sem avisar de nada. |
-| **8 (sábado)** | 7h: o síndico no olho mágico, com as chaves. Multa de tudo o que ele tem e uma hora para sair. A demo acaba aqui. No jogo completo: a rua, o quartinho em cima da borracharia, e o Antonio com 5 g de um pedido pago e nunca entregue. |
+| **8 (sábado)** | 7h: o síndico no olho mágico, com as chaves e **dois policiais atrás**. A demo acaba aqui. No jogo completo, a delegacia: pela Lei Seis Pés, até 6 pés não é tráfico, é multa de $ 5.000 (leva o que ele tem; o resto fica no Banco, sem juros). A Dona Marta liga para o filho e ele ganha o quartinho em cima da borracharia. De noite, no colchão velho, a **cena da chama**: a última semente de Santa Marta. Quem saiu sem nada fala com o Antonio: 5 g de um pedido pago e nunca entregue. |
 
 ## Depois da demo (ideias do Ronan, ainda não fazer)
 - **O óleo da Dona Marta** (feito em 21/12): a ideia vem do Ronnie, a partir do dia 4; com um frasco da

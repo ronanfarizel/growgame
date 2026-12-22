@@ -202,3 +202,28 @@ def test_dias_0_a_3_pela_tela():
     assert w.inv.packed_grams() == 10 and w.inv.money == 5 + RESCISAO
     j.ate(lambda: roteiro.etapa(w) == "vaso2", 300)
     j.g.screenshot("roteiro_dia3.png")
+
+
+def test_dormiu_no_domingo_cai_direto_na_cena():
+    """Da cama para o despertador das 4h50, sem o quarto (e o relógio das 7h) aparecerem no meio (Ronan, 22/12)."""
+    from main import Game
+    from game import historia, roteiro
+    from game.config import BED_TILES
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    w.roteiro["etapa"] = "dormir2"
+    w.stats["historia"] = True
+    w.clock.day, w.clock.minutes = 2, 23 * 60
+    gs.chegada = None
+    gs.player.x, gs.player.y, gs.pick = 4.5, 1.4, BED_TILES[0]
+    gs.act()
+    assert isinstance(g.scenes[-1], historia.TransicaoScene)
+    for _ in range(600):
+        g.step([], 1 / 60)
+        if w.clock.day == 3:
+            assert g.scenes[-1] is not gs                    # nem um quadro com ele solto no quarto
+        if isinstance(g.scenes[-1], historia.HistoriaScene):
+            break
+    assert isinstance(g.scenes[-1], historia.HistoriaScene) and "4h50" in g.scenes[-1].cards[0][1]

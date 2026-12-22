@@ -529,6 +529,44 @@ def wrap_px(msg: str, maxw: int) -> list[str]:
 GUIA_W = 190
 
 
+def draw_missao(surf, titulo: str, sub: str, como: str, k: float, resto: float) -> None:
+    """O cartão da missão nova, embaixo do objetivo (Ronan, 22/12): o que fazer e como. Entra pela direita, fica o tempo
+    de ler e sai para cima, para dentro da quest do canto. k: 0-1 = quanto já entrou ou falta sair; resto: 0-1 do tempo."""
+    global FIM_DO_GUIA
+    esc = TEXTO
+    w = 196 if esc == 1 else 300
+    tit = wrap_px(titulo, (w - 20) // esc)
+    faz, how = wrap_px(sub, (w - 20) // esc), wrap_px(como, (w - 20) // esc)
+    lh = 11 * esc
+    alto = lambda: 20 + lh * (len(tit) + len(faz) + len(how)) + (4 if how else 0) + 10
+    if FIM_DO_GUIA + 4 + alto() > INTERNAL_H - 62:            # Texto grande: a explicação não cabe acima da barra de itens
+        how = []
+    h = alto()
+    cartao = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.rect(cartao, (20, 15, 12, 236), (0, 0, w, h), border_radius=4)
+    pygame.draw.rect(cartao, C("#5a4326"), (0, 0, w, h), 1, border_radius=4)
+    pygame.draw.rect(cartao, GOLD, (0, 4, 2, h - 8))
+    text(cartao, "MISSÃO NOVA", (10, 5), GOLD)
+    y = 18
+    for linhas, cor, folga in ((tit, CREAM, 0), (faz, C("#a8e07a"), 0), (how, SOFT, 4)):
+        y += folga if linhas else 0
+        for ln in linhas:
+            text(cartao, ln, (10, y), cor, esc)
+            y += lh
+    pygame.draw.rect(cartao, C("#3a2c1c"), (10, h - 5, w - 20, 1))
+    pygame.draw.rect(cartao, GOLD, (10, h - 5, round((w - 20) * resto), 1))        # quanto falta para sumir
+    k = k if MOVIMENTO else 1.0
+    r = cartao.get_rect(topright=(INTERNAL_W - 6, FIM_DO_GUIA + 4))
+    if resto > 0.5:
+        r.x += round((1 - k) ** 2 * (w + 10))                 # entrando pela direita
+    else:
+        r.y -= round((1 - k) * 26)                            # saindo: sobe e some na quest
+        cartao.set_alpha(int(255 * k))
+    surf.blit(cartao, r)
+    GUIA_RECT.union_ip(pygame.Rect(INTERNAL_W - 6 - w, FIM_DO_GUIA + 4, w, h))
+    FIM_DO_GUIA += 4 + h
+
+
 def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, patrimonio: float = 0,
               extra: str = "", apagado: bool = False) -> None:
     """Objetivo no canto de cima à direita, embaixo do dinheiro, sem moldura (Ronan, 21/12): o que fazer agora e a meta do dia.
@@ -541,18 +579,22 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
                          gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc
     extra_lines = wrap_px(extra[0].upper() + extra[1:], (gw - 20) // esc)[:3] if extra else []
-    h = 20 + lh * (len(lines) + len(extra_lines)) + (3 if extra_lines else 0) + 6 + 11 * len(meta_lines) + 6
+    tit_lines = wrap_px(obj.titulo, (gw - 20) // esc)[:2] if obj.titulo else []       # missão da história: o nome da quest
+    h = 20 + lh * (len(tit_lines) + len(lines) + len(extra_lines)) + (3 if extra_lines else 0) + 6 + 11 * len(meta_lines) + 6
     global FIM_DO_GUIA
     x, y = INTERNAL_W - 6 - gw, FIM_DOS_AVISOS + 4
     FIM_DO_GUIA = y + h
     GUIA_RECT.update(x, y, gw, h)
     pisca = flash > 0 and int(flash * 6) % 2 == 0      # 3 piscadas por segundo, no máximo
-    label = "ESPERANDO · segure T" if obj.espera else "OBJETIVO"
+    label = "ESPERANDO · segure T" if obj.espera else "MISSÃO" if obj.titulo else "OBJETIVO"
     livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
     dir_ = x + gw - 9                                  # sem moldura e à direita: o texto fica no fundo escuro
     regua = text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (dir_, y + 6), SOFT, anchor="topright")
     text(surf, label, (regua.x - 8, y + 6), SOFT if obj.espera else GOLD, anchor="topright")
     yy = y + 18
+    for ln in tit_lines:
+        text(surf, ln, (dir_, yy), GOLD, esc, anchor="topright")
+        yy += lh
     for ln in lines:
         text(surf, ln, (dir_, yy), GOLD if pisca else CREAM, esc, anchor="topright")
         yy += lh

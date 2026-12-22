@@ -129,4 +129,8 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Mochila em cima da cama:** 15 slots de 20, E na cama abre (de dia ela vem antes da cama; de noite, depois). (Ronan, 22/12) No despejo ela vai junto; a despensa fica. (22/12)
 - **Frasco e óleo da Dona Marta aparecem no inventário.** (Ronan, 22/12)
 - **A roupa do chão não vai pro lixo:** ele deixa em cima da cama. (Ronan, 22/12)
+- **Depois de tirar as coisas do chão, tem que varrer:** cada peça deixa um montinho de sujeira, um E por montinho. (Ronan, 22/12)
+- **Dormiu no domingo, cai direto na cena das 4h50:** o quarto e o relógio não aparecem no meio. Vale também para a manhã do síndico. (Ronan, 22/12)
+- **Missão nova é um cartão embaixo do objetivo,** com o que fazer e como. Some depois do tempo de ler, e a missão fica no canto de cima à direita com o nome dela, como uma quest. (Ronan, 22/12)
+- **Mensagem nova do DarkChat aparece com o PC aberto:** bolinha no ícone, aviso no alto da tela e balão ao lado do relógio; os dois últimos se clicam. (Ronan, 22/12)
 - **Os gatos da Dona Marta ficam deitados em pãozinho:** geladeira, travesseiro e lixeira. (Ronan, 22/12)

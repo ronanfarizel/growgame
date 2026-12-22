@@ -510,6 +510,40 @@ def sujeira() -> dict[str, tuple[pygame.Surface, tuple]]:
     return out
 
 
+PO_CORES = ("#4a3826", "#6b5438", "#8f7550", "#b79c72", "#d8c49a")
+
+
+def montinho(pid: str) -> pygame.Surface:
+    """A sujeira que estava embaixo de uma peça da bagunça: poeira, farelo e um ou outro cisco, achatada no piso."""
+    rnd = random.Random(pid)
+    s = pygame.Surface((36, 18), pygame.SRCALPHA)
+    pygame.draw.ellipse(s, (38, 26, 18, 70), (4, 4, 28, 11))
+    pygame.draw.ellipse(s, (*C(PO_CORES[1])[:3], 150), (9, 6, 17, 7))
+    for _ in range(95):
+        a, d = rnd.random() * math.tau, rnd.random() ** 0.7
+        x, y = 18 + math.cos(a) * d * 16, 9 + math.sin(a) * d * 7
+        s.set_at((int(x), int(y)), C(PO_CORES[min(4, int((1 - d) * 3.5 + rnd.random() * 2))]))
+    for _ in range(5):                                                       # os ciscos maiores
+        x, y = rnd.randrange(7, 28), rnd.randrange(5, 13)
+        s.fill(C(PO_CORES[4]), (x, y, 2, 1))
+        s.fill(C(PO_CORES[0]), (x, y + 1, 2, 1))
+    return _up(s)
+
+
+def vassoura(graus: float = 0) -> pygame.Surface:
+    """Vassoura de palha em pé, girada em torno do meio do cabo (o centro da imagem)."""
+    s = pygame.Surface((62, 62), pygame.SRCALPHA)
+    s.fill(C("#5a3a20"), (30, 8, 3, 34))
+    s.fill(C("#a8743f"), (30, 8, 2, 34))
+    s.fill(C("#c24a3a"), (29, 40, 5, 3))
+    for i in range(11):                                                      # a palha abrindo para baixo
+        w = 6 + i * 9 // 10
+        s.fill(C("#7a5a22"), (31 - w // 2 - 1, 43 + i, w + 2, 1))
+        for x in range(31 - w // 2, 31 - w // 2 + w):
+            s.set_at((x, 43 + i), C("#e0b654" if (x * 3 + i // 4) % 3 else "#b88a34"))
+    return _up(pygame.transform.rotate(s, graus) if graus else s)
+
+
 def movel(nome: str, quadro: int = 0) -> pygame.Surface:
     """Geladeira, fogareiro e lixeira (quadro: 0 vazia, 1 meio, 2 cheia). A base fica no centro embaixo da imagem."""
     img = world_png(f"quarto_{nome}_{quadro}" if nome == "lixeira" else f"quarto_{nome}")

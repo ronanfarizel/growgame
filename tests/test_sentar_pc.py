@@ -153,3 +153,32 @@ def test_pc_pela_cadeira_e_roda_que_nao_se_perde():
     gs.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=(1, 1)))
     assert gs.selected() == escolhida
     gs.draw(g.canvas, g.hud)
+
+
+def test_aviso_de_mensagem_nova_no_pc():
+    from game import contatos
+    from game.pc import PCScene
+    g = _game()
+    w = g.scenes[0].world
+    for c in ("vitin", "antonio"):
+        contatos.show(w, c)
+        contatos.flush(w, c)
+        w.contatos[c]["lido"] = len(w.contatos[c]["chat"])
+    pc = PCScene(g, g.scenes[0])
+    pc.t, pc.app = 99.0, "loja"
+    g.push(pc)
+    assert pc.nao_lidas() == 0 and pc.aviso is None
+    contatos.ele(w, "vitin", "E aí, *mano*!")
+    while w.contatos["vitin"]["fila"]:
+        pc.update(0.1)
+    assert pc.nao_lidas() == 1 and pc.aviso[:3] == ["vitin", "Vitin", "E aí, mano!"]
+    g.draw()
+    assert pc.aviso_rect and pc.bandeja_rect
+    pc.abrir_conversa(pc.aviso[0])
+    assert (pc.app, pc.detail, pc.nao_lidas(), pc.aviso) == ("papo", "vitin", 0, None)
+    contatos.ele(w, "vitin", "Tá aí?")                     # com a conversa aberta não precisa de aviso
+    while w.contatos["vitin"]["fila"]:
+        pc.update(0.1)
+    assert pc.aviso is None and pc.nao_lidas() == 0
+    g.draw()
+    assert pc.bandeja_rect is None

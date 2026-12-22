@@ -164,11 +164,37 @@ ETAPAS = [
     ("colher3", "Colheita da rápida", "Colha com a tesoura de poda", lambda w: w.stats.get("colheitas", 0) >= 2),
     ("embalar2", "Embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock",
      lambda w: w.inv.loose_grams() < 1 or w.inv.ziplock <= 0),
-    ("vaso2", "Agora o grow paga as contas", "Compre um 2º vaso pra aumentar a produção (Loja)",
+    ("vaso2", "Agora o grow paga as contas", "Compre o segundo vaso pra aumentar a produção (Loja)",
      lambda w: len(w.pots) + w.inv.vasos + sum(1 for d in w.market.deliveries if d["item"] == "vaso") >= 2),
     ("livre", "", "", lambda w: False),
 ]
 IDS = [e[0] for e in ETAPAS]
+EXPLICA = {   # o cartão "Missão nova": como se faz, em uma ou duas frases (Ronan, 22/12)
+    "pc_vitin": "O PC fica na mesa. Chegue perto e aperte E, abra o DarkChat e fale com o Vitin.",
+    "pc_antonio": "O Vitin passou o contato dele. No DarkChat, abra a conversa do Antonio e mande a localização.",
+    "espera_antonio": "Ele traz o tijolinho por $ 70. Batida na porta é com ele.",
+    "fumar": "Escolha o prensado na barra de baixo e aperte E pra dichavar e fumar.",
+    "videos": "Ligue o PC e abra o TuboVídeos. Tem um recomendado no topo da lista.",
+    "cartao0": "Na Loja do PC, compre os três. Vai tudo no cartão: a conta chega depois.",
+    "dormir0": "Vá até a cama e aperte E. A encomenda chega amanhã cedo.",
+    "entrega1": "O Antonio também entrega as compras da Loja. Ele bate na porta às 8h.",
+    "atrav_intro": "Ele compra a colheita de uma vez, mas paga só um terço. Atende uma vez por dia.",
+    "plantar1": "Ponha o vaso no sol da janela. Terra na mão e E no vaso; depois a semente e E de novo.",
+    "crescer1": "Regue quando ela pedir água. O regador enche na pia. Ela só fica pronta depois que você dormir.",
+    "tesoura1": "A tesoura fica na Loja do PC. Dá pra pôr no cartão.",
+    "dormir1": "A tesoura chega amanhã cedo. Vá até a cama e aperte E.",
+    "entrega2": "O Antonio bate na porta às 8h com a tesoura.",
+    "colher2": "Tesoura na mão e E na planta. Q mostra os tricomas de perto.",
+    "vender2": "No DarkChat, chame o Atravessador. Ele vem buscar e paga na hora.",
+    "comprar2": "Semente comprada vai em zip lock: 1 bud, 1 g, 1 saquinho. Está tudo na Loja.",
+    "inspecionar": "Chegue perto de cada um e aperte Q: a janela, o prensado e a cama.",
+    "plantar2": "Terra no vaso, depois a semente rápida. Do mesmo jeito que a primeira.",
+    "crescer2": "Regue quando ela pedir água. Amanhã ela amanhece pronta.",
+    "dormir2": "Amanhã tem trabalho. Vá até a cama e aperte E.",
+    "colher3": "Tesoura na mão e E na planta.",
+    "embalar2": "Na escrivaninha, aperte E pra embalar. Só flor embalada vai pro cliente.",
+    "vaso2": "Dois vasos, o dobro de flor. O vaso está na aba Grow da Loja, e ele precisa de terra também.",
+}
 ABERTAS = ("vaso2",)        # missão aberta: pedidos, planta e embalar vêm antes (o guia de regras decide como)
 _BY_ID = {e[0]: e for e in ETAPAS}
 
@@ -289,7 +315,7 @@ def cena_vista(world, cid: str) -> None:
         from game.config import RESCISAO
         world.inv.money += RESCISAO
         world.stats["rescisao"] = RESCISAO
-        fala(world, f"Pelo menos caiu a rescisão: $ {RESCISAO}. Dá certinho pro 2º vaso com terra.")
+        fala(world, f"Pelo menos caiu a rescisão: $ {RESCISAO}. Dá certinho pro segundo vaso com terra.")
     flag(world, cid)
 
 
@@ -487,7 +513,7 @@ TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora
     ("tempo", lambda w: etapa(w) == "crescer1" and _alguma(w, lambda p: not p.thirsty), "Dá pra acelerar o tempo",
      "Segure T e as horas voam, quando você quiser. Se algo precisar de você, o tempo volta ao normal: solte e aperte de novo."),
     ("quarto", lambda w: etapa(w) == "crescer1" and has(w, "tut_tempo"), "Que chiqueiro",
-     "Enquanto ela cresce, dá pra arrumar o quarto. E pega a bagunça do chão, E na lixeira joga fora."),
+     "Enquanto ela cresce, dá pra arrumar o quarto. E pega a bagunça do chão, E na lixeira joga fora. Depois é só dar uma varrida."),
     ("hps", lambda w: w.has_lamp, "Longe da janela",
      "Vaso com lâmpada não precisa de sol. R pega o vaso e E põe em qualquer canto do quarto."),
     ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
@@ -595,7 +621,7 @@ def missao(world):
         from game.config import POT_PRICE, TERRA_PRICE
         precisa = POT_PRICE + TERRA_PRICE + guia.reserva(world)
         if world.inv.money < precisa:
-            return O(e, f"Junte $ {precisa} pro 2º vaso com terra: venda o embalado (tem $ {world.inv.money:.0f})",
+            return O(e, f"Junte $ {precisa} pro segundo vaso com terra: venda o embalado (tem $ {world.inv.money:.0f})",
                      espera=True, titulo=titulo)
         return O(e, sub, "pc", app="loja", itens=("vaso", "terra"), titulo=titulo)
     if e in ("cartao0", "tesoura1", "comprar2"):
@@ -651,12 +677,12 @@ def missao(world):
     return O(e, sub, titulo=titulo)
 
 
-def nova_missao(world) -> tuple[str, str] | None:
-    """A missão que acabou de começar (para o aviso "Missão nova"); some depois de lida."""
+def nova_missao(world) -> tuple[str, str, str] | None:
+    """A missão que acabou de começar (para o cartão "Missão nova"): título, o que fazer e como. Some depois de lida."""
     r = world.roteiro
     if not r["nova"]:
         return None
-    _eid, titulo, sub, _ok = _BY_ID[r["nova"]]
+    eid, titulo, sub, _ok = _BY_ID[r["nova"]]
     r["nova"] = None
-    return titulo, sub
+    return titulo, sub, EXPLICA.get(eid, "")
 

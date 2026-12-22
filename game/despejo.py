@@ -166,6 +166,7 @@ def aplicar(world) -> dict:
     world.pending_encounter = None
     q = quarto.estado(world)
     q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
+    q["po"] = []
     world.clock.day, world.clock.minutes = max(world.clock.day, DIA + 1), HORA_CHEGADA * 60      # passou o dia na delegacia
     world.stats["despejo"] = {**c, "moral": None, "chama": False}
     inventario.slots(world)

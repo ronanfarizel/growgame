@@ -188,9 +188,11 @@ class HistoriaScene(Scene):
 
 
 class TransicaoScene(Scene):
-    """Escurece, mostra um texto ("1 hora depois...", "Zzz..."), roda a ação (o pulo de tempo) e clareia."""
+    """Escurece, mostra um texto ("1 hora depois...", "Zzz..."), roda a ação (o pulo de tempo) e clareia. Com `depois`, não
+    clareia: continua escuro e chama depois(), que abre a próxima cena sem o quarto aparecer no meio."""
     overlay = True
     SECONDS = 1.6
+    depois = None
 
     def __init__(self, game, texto: str, acao) -> None:
         super().__init__(game)
@@ -207,10 +209,12 @@ class TransicaoScene(Scene):
             self.acao()
         if self.t >= self.SECONDS:
             self.game.pop()
+            if self.depois:
+                self.depois()
 
     def draw(self, surf, hud) -> None:
         half = self.SECONDS / 2
-        a = self.t / (half * 0.6) if self.t < half else (self.SECONDS - self.t) / (half * 0.6)
+        a = self.t / (half * 0.6) if self.t < half else 1.0 if self.depois else (self.SECONDS - self.t) / (half * 0.6)
         dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
         dark.fill((0, 0, 0, int(255 * max(0.0, min(1.0, a)))))
         hud.blit(dark, (0, 0))

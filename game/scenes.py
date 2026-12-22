@@ -62,6 +62,8 @@ class GameScene(Scene):
         self.sit: list | None = None        # no PC: [fase ("sentando"|"no_pc"|"levantando"), segundos]
         self.fan_img = procedural.fan()
         self.sujeira = procedural.sujeira()
+        self.montinhos = {p: procedural.montinho(p) for p in quarto.PECAS}
+        self.vassouras = {a: procedural.vassoura(a) for a in (-24, -12, 0, 12, 24)}
         self.gatos_img = {g: procedural.gato(g) for g in gatos.GATOS}
         self._miau = 3.0                          # segundos até o próximo miado de um gato escondido
         self.moveis = {(n, q): procedural.movel(n, q) for n, q in
@@ -95,7 +97,7 @@ class GameScene(Scene):
         self.banner = ""
         self.banner_t = 0.0
         self.banner_queue: list[tuple[float, str, str]] = []   # avisos (quando, tipo, texto), um de cada vez
-        self.banner_etapa = None              # etapa da "Missão nova" que está na tela (some se ela mudou)
+        self.missao: list | None = None       # cartão da missão nova: [título, o que fazer, como, segundos, duração, etapa]
         self.show_help = False
         self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
         self._bubbles: list[tuple[str, int, int]] = []
@@ -184,22 +186,30 @@ class GameScene(Scene):
     AVISO_VELHO = 6.0        # segundos que um aviso espera na fila antes de perder a graça
 
     def avisar(self, txt: str, tipo: str = "evento") -> None:
-        """Põe um aviso na fila, na ordem em que as coisas aconteceram. Missão nova substitui a anterior."""
+        """Põe um aviso na fila, na ordem em que as coisas aconteceram."""
         if txt.startswith("Bateram na porta"):
             return                                   # a porta já toca e abre na hora
-        if tipo == "missao":
-            tipo = roteiro.etapa(self.world)
-            self.banner_queue = [b for b in self.banner_queue if b[1] in ("evento", "meta")]
         self.banner_queue.append((self.t, tipo, txt))
 
     def limpar_avisos(self) -> None:
         """Uma cena vai cobrir o quarto: o que estava na faixa não volta depois dela."""
-        self.banner, self.banner_t, self.banner_etapa = "", 0.0, None
+        self.banner, self.banner_t = "", 0.0
+
+    def missao_nova(self, titulo: str, sub: str, como: str) -> None:
+        """O cartão embaixo do objetivo: fica o tempo de ler. Missão nova substitui a anterior."""
+        dur = min(11.0, 3.5 + 0.05 * len(titulo + sub + como))
+        self.missao = [titulo, sub, como, 0.0, dur, roteiro.etapa(self.world)]
+
+    def _draw_missao(self, hud) -> None:
+        if self.missao is None or self.show_help or self.game.scenes[-1] is not self:
+            return
+        titulo, sub, como, t, dur, _e = self.missao
+        ui.draw_missao(hud, titulo, sub, como, max(0.0, min(1.0, t / 0.3, (dur - t) / 0.4)), max(0.0, 1 - t / dur))
 
     def say(self, msg: str) -> None:
         """Mensagem geral (salvar, carregar, velocidade) numa faixa no alto da tela."""
         if msg:
-            self.banner, self.banner_t, self.banner_etapa = msg, 2.2, None
+            self.banner, self.banner_t = msg, 2.2
 
     def float_at(self, msg: str, gx: float, gy: float, lift: int = 56) -> None:
         """Texto que sobe a partir de um ponto do cômodo e some."""
@@ -431,6 +441,12 @@ class GameScene(Scene):
             if isinstance(obj, str) and not (quarto.na_mao(self.world) and t == quarto.destino(self.world)):
                 self.pensar(quarto.falas_do_movel(self.world, t))
                 return
+            po = quarto.po_em(self.world, t)
+            if po:
+                self.pick = None
+                self.na_bancada(t, "mexer", 1.5, lambda: self.float_at(quarto.varrer(self.world, po), cx, cy, 40),
+                                pe=(t[0] + 0.12, t[1] + 0.88))             # do lado do montinho, virado para ele
+                return
             msg = quarto.jogar(self.world) if obj else quarto.pegar(self.world, t)
             self.float_at(msg, cx, cy, 62)
             sons.play("mochila")
@@ -474,9 +490,14 @@ class GameScene(Scene):
                     self.say(msg)                              # não dormiu: diz por quê
                 noite.texto = momentos.bom_dia(self.world)
                 self.salvar_ao_acordar = self.world.clock.day != dia
-                self.acordou_t = self.t
+                from game import demo
+                if roteiro.cena_atual(self.world) == "demissao":
+                    noite.texto = "Segunda-feira"                # a cena começa às 4h50: nada de quarto nem relógio antes
+                    noite.depois = lambda: self.update(0.0)
+                elif demo.over(self.world) or despejo.devido(self.world):
+                    noite.depois = lambda: self.update(0.0)
             noite = TransicaoScene(self.game, "Zzz...", acorda)
-            noite.SECONDS = 4.0 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
+            noite.SECONDS = 3.2 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)
         elif isinstance(obj, Pot):
             pronta = obj.plant is not None and obj.plant.harvestable and self.world.inv.tesoura
@@ -494,8 +515,6 @@ class GameScene(Scene):
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
 
-    RESPIRO = 2.5                                     # segundos no quarto entre acordar e a cena da demissão
-    acordou_t = -99.0
     salvar_ao_acordar = False                         # o dia virou: salva no 1º quadro de volta ao quarto
     SIT_SECONDS = 0.45                                # sentado antes de a tela do PC abrir
     STAND_SECONDS = 0.35                              # ainda sentado depois de fechar o PC
@@ -583,23 +602,26 @@ class GameScene(Scene):
         return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None or self.bancada_t is not None \
             or self.chegada is not None
 
-    bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando]: indo até a pia ou o fogão
+    bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando, onde pisa]: indo até a pia, o fogão ou o pó
     usando: tuple | None = None           # o tile da bancada em uso enquanto o gesto toca
     NA_FRENTE = 0.95                      # onde ele encosta na bancada (x em tiles)
 
-    def na_bancada(self, tile, gesto: str, dur: float, fim=None) -> None:
-        """Dá os passos que faltam até a bancada, faz o gesto virado para ela e chama fim()."""
+    def na_bancada(self, tile, gesto: str, dur: float, fim=None, pe=None) -> None:
+        """Dá os passos que faltam até a bancada (ou até `pe`, no chão do quarto), faz o gesto virado para ela e chama fim()."""
         self.held.clear()
-        self.bancada_t = [tile, gesto, dur, fim, 0.0]
+        self.bancada_t = [tile, gesto, dur, fim, 0.0, pe]
 
     def _bancada_step(self, dt: float) -> None:
-        tile, gesto, dur, fim, t = self.bancada_t
+        tile, gesto, dur, fim, t, pe = self.bancada_t
         if self.usando is None:
             self.bancada_t[4] += dt
-            if not self.andar_para(self.NA_FRENTE, tile[1] + 0.5, PLAYER_SPEED, dt) and t < 0.9:     # vaso no caminho: faz dali mesmo
+            if not self.andar_para(*(pe or (self.NA_FRENTE, tile[1] + 0.5)), PLAYER_SPEED, dt) and t < 0.9:     # vaso no caminho: faz dali mesmo
                 return
             self.usando = tile
-            self.play(gesto, flip=True, dur=dur)
+            lado = self._foot(self.player.x, self.player.y)[0] > self._foot(tile[0] + 0.5, tile[1] + 0.5)[0]
+            self.play(gesto, flip=lado if pe else True, dur=dur)
+            if pe:
+                sons.play("varre")
             if tile == quarto.PIA:
                 sons.play("rega")
             return
@@ -611,7 +633,8 @@ class GameScene(Scene):
             if self.action[1] < self.action[2]:
                 return
         self.action = self.usando = self.bancada_t = None
-        self.player.facing = "o"
+        if not pe:
+            self.player.facing = "o"
         if fim:
             fim()
 
@@ -983,15 +1006,17 @@ class GameScene(Scene):
             if self.banner_t <= 0:
                 self.banner = ""
         etapa = roteiro.etapa(self.world)
-        if self.banner_etapa not in (None, etapa):               # a missão do aviso já passou
-            self.banner, self.banner_t, self.banner_etapa = "", 0.0, None
+        if self.missao is not None:
+            self.missao[3] += dt
+            if self.missao[3] >= self.missao[4] or self.missao[5] != etapa:      # deu o tempo, ou a missão já passou
+                self.missao = None
         while self.banner_t <= 0 and self.banner_queue:
             nasceu, tipo, txt = self.banner_queue.pop(0)
-            if (tipo == "evento" and self.t - nasceu > self.AVISO_VELHO) or (tipo not in ("evento", "meta", etapa)):
+            if tipo == "evento" and self.t - nasceu > self.AVISO_VELHO:
                 continue                                         # ficou velho na fila: não mostra fora de hora
             if txt.startswith("Mensagem nova") and not any(o.status == "novo" for o in self.world.market.orders):
                 continue                                         # já respondeu
-            self.banner, self.banner_etapa = txt, tipo if tipo == etapa else None
+            self.banner = txt
             self.banner_t = 3.0 if not self.banner_queue else 2.0
 
     # ---------- roteiro (game/roteiro.py) ----------
@@ -1013,7 +1038,7 @@ class GameScene(Scene):
         r = w.roteiro
         nova = roteiro.nova_missao(w)
         if nova:
-            self.avisar(f"Missão nova: {nova[0]} · {nova[1]}", "missao")
+            self.missao_nova(*nova)
             sons.play("meta")
         if w.stats.get("saco") == "vazio" and w.inv.harvest_grams() > 0:      # 1ª colheita: ele ensaca sozinho
             from game.historia import TransicaoScene
@@ -1025,8 +1050,6 @@ class GameScene(Scene):
             self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca))
             return True
         cid = roteiro.cena_atual(w)
-        if cid == "demissao" and self.t - self.acordou_t < self.RESPIRO:      # acorda, vê o quarto, e só então a cena
-            return False
         if cid:
             from game.historia import HistoriaScene
             self.held.clear()
@@ -1279,6 +1302,8 @@ class GameScene(Scene):
                 img, rects = self.sujeira[pid]
                 area = rects[0].unionall(rects[1:])
                 surf.blit(img, (x0 - 6 * TILE_W // 2 + area.x, y0 + area.y))
+        for pid in quarto.sujeira(w):                               # o pó que estava embaixo das peças
+            self._draw_montinho(surf, pid)
         if self.pondo() and not self.busy() and not w.janela_fechada and not (self.movendo and self.movendo.lamp):       # sem sol, sem marcação
             self._draw_lugares(surf)
         # destaque
@@ -1358,6 +1383,7 @@ class GameScene(Scene):
                          self.banner if self.banner_t > 0 and self.game.scenes[-1] is self else "")
         ui.draw_top(hud, w, self.speed, self.dinheiro_mostrado, self.dinheiro_pulso)
         self._draw_guia(hud)
+        self._draw_missao(hud)
         from game import demo
         if demo.active():
             demo.draw_tag(hud, w)
@@ -1454,6 +1480,22 @@ class GameScene(Scene):
 
     BANCADA_DX, BANCADA_DY = -4, 26                    # ajuste fino da arte sobre os 2 tiles
 
+    def varrendo(self) -> float | None:
+        """Quanto já varreu do montinho (0-1), com a vassoura na mão. None: não está varrendo."""
+        if self.action is None or not self.bancada_t or self.bancada_t[5] is None:
+            return None
+        return min(1.0, self.action[1] / self.action[2])
+
+    def _draw_montinho(self, surf, pid: str) -> None:
+        tile = quarto.PECAS[pid][0]
+        x, y = self._foot(tile[0] + 0.5, tile[1] + 0.5)
+        k = self.varrendo() if self.usando == tile else None
+        img = self.montinhos[pid]
+        if k:                                                       # vai juntando e sumindo
+            w, h = img.get_size()
+            img = pygame.transform.scale(img, (max(2, int(w * (1 - 0.75 * k)) // 2 * 2), max(2, int(h * (1 - 0.6 * k)) // 2 * 2)))
+        surf.blit(img, img.get_rect(center=(x, y)))
+
     def _draw_movel(self, surf, obj):
         tile, nome = obj
         if self.bancada is not None and nome in ("pia", "fogareiro"):
@@ -1523,6 +1565,14 @@ class GameScene(Scene):
         else:
             img = self.sprites.idle(p.facing, self.t)
         surf.blit(img, img.get_rect(midbottom=(x, y + A)))
+        k = self.varrendo()
+        if k is not None:                                           # a vassoura vai e volta na frente dele, levantando pó
+            lado = -1 if self.action[3] else 1
+            v = math.sin(k * math.tau * 3)
+            vass = self.vassouras[min(self.vassouras, key=lambda a: abs(a - v * 24))]
+            surf.blit(vass, vass.get_rect(center=(x + lado * 17 * A // 2 + round(v * 3) * A, y - 21 * A)))
+            if self._rnd.random() < 0.25:
+                self.puffs.append([x + lado * self._rnd.uniform(10, 26) * A, y - self._rnd.uniform(0, 5) * A, 0.0, 0.6, 1.5, 0.0])
         lixo = quarto.na_mao(self.world)
         if lixo in self.sujeira:                                    # levando a peça para a lixeira
             peca = self.sujeira[lixo][0]

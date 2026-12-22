@@ -18,7 +18,7 @@ CASA, AVISOS, MARTA = 118, 390, 522           # centros em pixels do HUD (640 de
 PERTO, VEL, CHAO = 46, 150, 318
 LIMITE = (40, INTERNAL_W - 40)
 RECADOS = ["\"É PROIBIDO correr, cantar e existir depois das 22h. Ass: Síndico.\"",
-           "\"Sumiu uma chinela no 2º andar. Só a esquerda.\"",
+           "\"Sumiu uma chinela no segundo andar. Só a esquerda.\"",
            "\"Reunião de condomínio: presença obrigatória, opinião não.\"",
            "\"Quem está recebendo TANTA encomenda? Ass: Síndico.\"",
            "\"ALUGA-SE apartamento. Vago a partir de SÁBADO. Ass: Síndico.\"",

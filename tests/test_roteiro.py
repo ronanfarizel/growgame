@@ -304,11 +304,22 @@ def test_avisos_na_ordem_e_sem_missao_velha():
     from main import Game
     gs = Game(headless=True).scenes[0]
     gs.banner_queue.clear()
-    gs.avisar("Missão nova: velha", "missao")
     gs.avisar("primeiro")
     gs.avisar("Bateram na porta.")
-    gs.avisar("Missão nova: atual", "missao")
-    assert [b[2] for b in gs.banner_queue] == ["primeiro", "Missão nova: atual"]
+    gs.avisar("segundo")
+    assert [b[2] for b in gs.banner_queue] == ["primeiro", "segundo"]
+    gs.missao_nova("velha", "faz isso", "assim")
+    gs.missao_nova("atual", "faz aquilo", "assado")
+    assert gs.missao[0] == "atual"
+    gs.world.roteiro = roteiro.done_state()              # a missão passou: o cartão sai junto
+    gs.world.roteiro["etapa"] = "vaso2"
+    gs.update(1 / 60)
+    assert gs.missao is None or gs.missao[0] != "atual"
+
+
+def test_toda_missao_da_historia_tem_explicacao():
+    for eid, titulo, _sub, _ok in roteiro.ETAPAS:
+        assert bool(titulo) == bool(roteiro.EXPLICA.get(eid)), eid
 
 
 def test_dinheiro_da_conversa_na_porta_vira_aviso():

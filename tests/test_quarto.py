@@ -14,6 +14,9 @@ def test_arrumar_o_quarto():
         assert quarto.pegar(w, tile) and quarto.na_mao(w) == pid
         assert quarto.alvos(w) == [quarto.destino(w)] and not quarto.peca_em(w, tile)       # uma por vez
         assert ("Na cama" if pid == "roupa" else "No lixo") in quarto.jogar(w)
+    assert not quarto.arrumado(w) and "varra" in quarto.convite(w)[0] and w.roteiro["falas"][-1] == quarto.VASSOURA
+    for pid, (tile, *_resto) in quarto.PECAS.items():               # embaixo de cada peça tinha sujeira
+        assert quarto.rotulo(w, tile) == "Varrer" and quarto.varrer(w, pid) and quarto.varrer(w, pid) == ""
     assert quarto.arrumado(w) and quarto.convite(w) is None and quarto.lixeira_cheia(w) == 2
     assert w.inv.money == dinheiro + quarto.BOLSO and w.roteiro["falas"][-1] == quarto.PRONTO[-1]
     assert World.from_dict(w.to_dict()).stats["quarto"] == w.stats["quarto"]
@@ -137,3 +140,31 @@ def test_com_os_vasos_em_qualquer_lugar_ele_chega_em_tudo():
         assert any(y <= 1.0 and WINDOW_PIECE <= x <= WINDOW_PIECE + 2 for x, y in pontos), caso            # a janela
         for c, r in [*caso, *quarto.MOVEIS, DESK_POS, BED_TILES[0]]:
             assert any(math.dist(p, (c + .5, r + .5)) < REACH - .1 for p in pontos), (caso, (c, r))
+
+
+def test_so_varre_com_o_chao_livre():
+    w = World()
+    quarto.pegar(w, (2, 5))
+    quarto.jogar(w)
+    assert quarto.sujeira(w) == ["latas"] and quarto.a_varrer(w) == [] and quarto.po_em(w, (2, 5)) is None
+    w.stats["quarto"] = {"lixo": list(quarto.PECAS), "mao": None}      # save de antes da vassoura: nada de sujeira nova
+    assert quarto.arrumado(w) and quarto.alvos(w) == []
+
+
+def test_varrer_com_o_E():
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.stats["quarto"] = {"lixo": list(quarto.PECAS), "mao": None, "po": ["roupa"]}
+    gs.player.x, gs.player.y, gs.pick = 4.5, 4.4, (5, 5)
+    assert gs.action_label(gs.target()) == "Varrer"
+    gs.act()
+    varreu = False
+    for _ in range(400):
+        g.step([], 1 / 60)
+        varreu = varreu or gs.varrendo() is not None
+        if not gs.busy():
+            break
+    g.draw()
+    assert varreu and quarto.arrumado(w) and not quarto.sujeira(w)

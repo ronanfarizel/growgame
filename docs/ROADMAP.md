@@ -80,6 +80,8 @@ Pronta quando tudo isto estiver marcado:
   recorde. E faz um saquinho inteiro. Arte do Gemini em `assets/png/embalar/` (`tools/embalar_arte.py`); `tools/testar_embalar.py`
   abre só o minijogo. Saquinho voa até a caixa, sequência de acertos.
 - 21/12: fim da demo abre com o comprador pelo olho mágico (arte nova do Gemini em `cenas/fim_demo.png`) antes do resumo.
+- 22/12: cartão "Missão nova" no canto (`ui.draw_missao`, textos em `roteiro.EXPLICA`), no lugar da faixa do meio da tela.
+- 22/12: varrer o quarto (`game/quarto.py`, `procedural.montinho` e `vassoura`) e aviso de mensagem nova dentro do PC (`PCScene.avisar`).
 - 22/12: **a cena da chama** (`game/chama.py`): poses do Gemini cortadas por `tools/prancha.py`, fogo, aura, raios e câmera por código, música
   própria (`tools/compor_chama.py`). `tools/ver_chama.py` abre só a cena ou grava uma folha de quadros. Antes dela, a delegacia e a Lei Seis Pés.
 - 22/12: **o despejo** (`game/despejo.py`): a demo acaba com o síndico no olho mágico; no jogo completo o Ronnie recomeça num
