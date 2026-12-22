@@ -416,3 +416,26 @@ def test_blitz_pega_a_viagem_inteira():
         assert ps[0].status == ps[1].status
         resultados.add(ps[0].status)
     assert resultados == {"rodou", "a_caminho"}
+
+
+def test_caixa_de_zip_lock_so_com_tres_vasos_e_o_guia_troca_cinco_por_uma():
+    from game import guia
+    from game.config import ZIPLOCK_CAIXA
+    from game.economy import shop_items
+    from game.world import World
+    w = World()
+    assert "ziplock50" not in [i["id"] for i in shop_items(w)]
+    while len(w.pots) < 3:
+        w.pots.append(type(w.pots[0])(*[t for t in w.planta.vasos if t not in [(p.col, p.row) for p in w.pots]][0]))
+    w.inv.harvest, w.inv.ziplock = [{"genetic": "rapida", "grams": 60.0, "stars": 2}], 0
+    falta = dict(guia._precisa(w))
+    assert falta["ziplock50"] == 1 and falta["ziplock"] == 1
+    w.inv.money = 200
+    assert buy(w, "ziplock50") and w.market.deliveries[-1]["item"] == "ziplock50"
+    assert "ziplock50" not in dict(guia._precisa(w))
+    w.clock.minutes += 60 * 12
+    w.market.deliveries[-1]["arrive"] = w.abs_hour
+    from game import economy, orders
+    orders.tick(w, w.abs_hour)
+    economy.receber_entregas(w)
+    assert w.inv.ziplock == ZIPLOCK_CAIXA

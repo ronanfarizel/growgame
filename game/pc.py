@@ -932,7 +932,7 @@ class PCScene(Scene):
     @staticmethod
     def _shop_icon(item_id: str) -> pygame.Surface:
         """Ícone 24x24 do item: hud/loja_<id>.png (briefing dos ícones da loja) ou o provisório."""
-        img = hud_png("loja_" + item_id.replace(":", "_"))
+        img = hud_png("loja_" + {"ziplock50": "ziplock"}.get(item_id, item_id).replace(":", "_"))
         if img is not None:
             return img
         if item_id.startswith("semente:"):

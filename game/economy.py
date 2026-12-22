@@ -13,7 +13,7 @@ from game import casa, pragas
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRICE, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, TIER_PRICE, ATRAVESSADOR,
-                         ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
+                         ZIPLOCK_CAIXA, ZIPLOCK_CAIXA_PRICE, ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
                          VARAL_USADO, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
 
 
@@ -158,6 +158,10 @@ def noites(gen: str) -> str:
     return "1 noite" if n == 1 else f"{n} noites"
 
 
+def tem_caixa(world) -> bool:
+    return len(world.pots) >= 3
+
+
 def _agricultura(world) -> list[dict]:
     inv = world.inv
     items = []
@@ -173,6 +177,9 @@ def _agricultura(world) -> list[dict]:
                       "preco": REGADOR_PRICE, "ok": not coming})
     items.append({"id": "ziplock", "rotulo": f"Zip lock 1x1 (x{ZIPLOCK_PACK})",
                   "desc": f"1 g em cada saquinho (tem {inv.ziplock})", "preco": ZIPLOCK_PRICE, "ok": True})
+    if tem_caixa(world):
+        items.append({"id": "ziplock50", "rotulo": f"Caixa de zip lock (x{ZIPLOCK_CAIXA})", "desc": "Mais em conta que de 10 em 10",
+                      "preco": ZIPLOCK_CAIXA_PRICE, "ok": True})
     if not inv.tesoura:
         coming = _pending(world, "tesoura")
         items.append({"id": "tesoura", "rotulo": "Tesoura de poda",
@@ -247,7 +254,7 @@ def item_name(item_id: str) -> str:
     if item_id.startswith("semente:"):
         return f"semente {GENETICS[item_id.split(':', 1)[1]]['nome']}"
     return {"terra": "terra vegetal", "regador": "regador",
-            "super_solo": "super solo", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "tesoura": "tesoura de poda",
+            "super_solo": "super solo", "ziplock": f"zip lock x{ZIPLOCK_PACK}", "ziplock50": f"zip lock x{ZIPLOCK_CAIXA}", "tesoura": "tesoura de poda",
             "vaso": "vaso (vazio)", "lampada": "HPS", "lampada_led": "LED", "lampada_quantum": "Quantum Bar", "neem": "neem", **{i: m[0].lower() for i, m in casa.MELHORIAS.items()},
             "varal": "varal de cura", "frasco": "frasco"}.get(item_id, item_id)
 
@@ -316,6 +323,8 @@ def receive(world, item_id: str) -> str:
         inv.super_solo += 1
     elif item_id == "ziplock":
         inv.ziplock += ZIPLOCK_PACK
+    elif item_id == "ziplock50":
+        inv.ziplock += ZIPLOCK_CAIXA
     elif item_id == "regador":
         inv.regador = True
     elif item_id == "tesoura":

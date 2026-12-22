@@ -143,6 +143,7 @@ CURE_HOURS = {1: 16, 2: 16, 3: 40, 4: 64}     # horas para um lote subir de cada
 SHOP_DELIVERY_HOURS = 4
 DELIVERY_HOURS = (8, 21)
 ZIPLOCK_PACK, ZIPLOCK_PRICE = 10, 20      # saquinhos 1x1: 1 g embalada em cada (game/embalar.py)
+ZIPLOCK_CAIXA, ZIPLOCK_CAIXA_PRICE = 50, 90      # a caixa aparece com 3 vasos: com 4 colheitas por dia eram 6 compras de 10
 TESOURA_PRICE = 35                        # só colhe com a tesoura de poda
 REGADOR_PRICE, REGADOR_CABE = 15, 3       # comprado na Loja; cada enchida na pia rega 3 vezes (Ronan, 21/12)
 START_ZIPLOCK = 0

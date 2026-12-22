@@ -117,6 +117,7 @@ def opcional(world) -> Objetivo | None:
 def _precisa(world) -> list[tuple[str, int]]:
     """O que vai faltar logo, na ordem de compra: [(item da Loja, quantos)]. Conta o estoque e o que está a caminho."""
     from game.config import ZIPLOCK_PACK
+    from game.economy import tem_caixa
     inv = world.inv
     vindo = lambda *ids: sum(d["item"] in ids for d in world.market.deliveries)
     logo = [p for p in world.pots if p.plant and p.plant.alive
@@ -127,8 +128,9 @@ def _precisa(world) -> list[tuple[str, int]]:
     semente = len(vazios) + len(logo) - sum(inv.seeds.values()) - 2 * min(1, inv.prensado) \
         - sum(d["item"].startswith("semente:") for d in world.market.deliveries)
     flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots if p.plant and p.plant.alive)
-    zips = -(-(inv.loose_grams() + flor - inv.ziplock) // ZIPLOCK_PACK) - vindo("ziplock")
-    falta = (("terra", terra), ("semente:rapida", semente), ("ziplock", zips))
+    zips = -(-(inv.loose_grams() + flor - inv.ziplock) // ZIPLOCK_PACK) - vindo("ziplock") - 5 * vindo("ziplock50")
+    caixas = max(0, zips) // 5 if tem_caixa(world) else 0
+    falta = (("terra", terra), ("semente:rapida", semente), ("ziplock50", caixas), ("ziplock", zips - 5 * caixas))
     return [(i, int(n)) for i, n in falta if n > 0]
 
 
@@ -153,7 +155,7 @@ def _sacola(world, obj: Objetivo) -> Objetivo:
                 sobra -= preco[item]
     if not itens or (na_loja and len(itens) == len(obj.itens)):
         return obj
-    nomes = {"terra": "terra", "semente:rapida": "semente Rápida", "ziplock": "zip lock", "vaso": "vaso",
+    nomes = {"terra": "terra", "semente:rapida": "semente Rápida", "ziplock": "zip lock", "ziplock50": "caixa de zip lock", "vaso": "vaso",
              "lampada": "HPS", "lampada_led": "LED", "lampada_quantum": "Quantum Bar", "neem": "neem", "tesoura": "tesoura", "regador": "regador",
              "frasco": "frasco pro óleo"}
     lista = ", ".join(f"{itens.count(i)}x {nomes.get(i, i)}" if itens.count(i) > 1 else nomes.get(i, i)
@@ -255,13 +257,13 @@ def _embalar(world) -> Objetivo | None:
     if not loose_lots(inv):                                 # o que está no varal ainda não se embala
         flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots
                    if p.plant and p.plant.alive and p.plant.stage in ("floracao", "pronta", "passou"))
-        if flor > inv.ziplock and not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
+        if flor > inv.ziplock and not _pending(world, "ziplock", "ziplock50") and inv.money >= ZIPLOCK_PRICE:
             return Objetivo("ziplock", "A colheita tá chegando: compre zip lock na Loja pra embalar", "pc",
                             app="loja", itens=("ziplock",))
         return None
     if inv.ziplock > 0:
         return Objetivo("embalar", "Embale a colheita na escrivaninha: 1 bud = 1 g = 1 zip lock", "mesa")
-    if not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
+    if not _pending(world, "ziplock", "ziplock50") and inv.money >= ZIPLOCK_PRICE:
         return Objetivo("ziplock", "Compre zip lock na Loja: o cliente só compra embalado", "pc", app="loja",
                         itens=("ziplock",))
     return None
@@ -284,7 +286,7 @@ def _zip_reserva(world) -> float:
     inv = world.inv
     vindo = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots if p.plant and p.plant.alive)
     falta = inv.loose_grams() + vindo - inv.ziplock
-    if falta <= 0 or _pending(world, "ziplock"):
+    if falta <= 0 or _pending(world, "ziplock", "ziplock50"):
         return 0
     return ZIPLOCK_PRICE * -(-falta // 10)
 
