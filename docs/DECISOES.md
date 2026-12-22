@@ -125,3 +125,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Mochila em cima da cama:** 15 slots de 20, E na cama abre (de dia ela vem antes da cama; de noite, depois). (Ronan, 22/12) No despejo ela vai junto; a despensa fica. (22/12)
 - **Frasco e óleo da Dona Marta aparecem no inventário.** (Ronan, 22/12)
 - **A roupa do chão não vai pro lixo:** ele deixa em cima da cama. (Ronan, 22/12)
+- **Os gatos da Dona Marta ficam deitados em pãozinho:** geladeira, travesseiro e lixeira. (Ronan, 22/12)

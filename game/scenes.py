@@ -1414,10 +1414,10 @@ class GameScene(Scene):
         x, _y = self._foot(BED_TILES[0][0] + 0.5, BED_TILES[0][1] + 0.5)
         self._anchors[BED_TILES[0]] = (x, rect.top + 10 * A)
         self.mochila_pos = (rect.centerx + 8 * A, rect.top + 34 * A)
-        self._draw_gato(surf, BED_TILES[-1], (self.mochila_pos[0] + 2 * A, self.mochila_pos[1] - 2 * A))      # espiando por trás da mochila
         if self.mochila_na_cama():
             surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))
         self.moletom_pos = (rect.centerx - 14 * A, rect.top + 40 * A)
+        self._draw_gato(surf, BED_TILES[-1], (rect.centerx - 13 * A, rect.top + 44 * A))      # pãozinho no travesseiro
         if (self.world.stats.get("quarto") or {}).get("na_cama") and "roupa" in self.sujeira:      # a roupa que estava no chão
             img = self.sujeira["roupa"][0]
             surf.blit(img, img.get_rect(center=(rect.centerx + 26 * A, rect.centery + 11 * A)))

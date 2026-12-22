@@ -522,7 +522,7 @@ GATO_CORES = {"mingau": ((224, 142, 66), (240, 226, 204)), "farofa": ((134, 102,
 
 
 def gato(nome: str) -> pygame.Surface:
-    """Um gato da Dona Marta espiando do esconderijo (game/gatos.py)."""
+    """Um gato da Dona Marta deitado em pãozinho (game/gatos.py)."""
     img = world_png(f"gato_{nome}")
     if img is None:
         img = _gato(nome)
