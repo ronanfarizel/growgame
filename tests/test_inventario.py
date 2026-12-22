@@ -218,3 +218,16 @@ def test_guia_acha_o_que_esta_na_mochila():
     w.inv.terra = 1
     w.inv.mochila = {"terra": 1}
     assert guia.tecla(w, "terra") == "na mochila"
+
+
+def test_super_solo_e_terra_em_slots_separados():
+    w = World()
+    w.inv.terra, w.inv.super_solo = 2, 3
+    s = inventario.slots(w)
+    assert inventario.no_slot(w, s.index("terra")) == 2 and inventario.no_slot(w, s.index("super_solo")) == 3
+    assert ui.item_nome("terra", w) == "Terra vegetal" and ui.item_nome("super_solo", w) == "Super solo"
+    pot = w.pots[0]
+    pot.plant = pot.soil = None
+    assert "super solo" in w.use_tool("super_solo", pot) and (w.inv.terra, w.inv.super_solo) == (2, 2)
+    w.inv.terra = 0
+    assert inventario.qual_terra(w) == "super_solo"

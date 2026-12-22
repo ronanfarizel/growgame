@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 
 import pygame  # noqa: E402
 
-from game import config, contatos, divida, guia, orders, roteiro  # noqa: E402
+from game import config, contatos, divida, guia, inventario, orders, roteiro  # noqa: E402
 from game.config import REACH, DEMO_DAYS  # noqa: E402
 from game.economy import buy  # noqa: E402
 
@@ -218,7 +218,6 @@ class Bot:
         if quarto.na_mao(w):                                         # foi pegar a bagunça: leva até a lixeira ou a cama
             return self.arrumar(quarto.destino(w), "guardou a bagunça")
         if obj.id in ("despensa", "mochila"):
-            from game import inventario
             inventario.abrir_espaco(w, obj.itens[0], obj.id)
             self.act_note(f"pegou na {obj.id}")
             return []
@@ -305,6 +304,8 @@ class Bot:
                     "plantar1": "terra", "plantar2": "terra", "neem": "neem"}.get(obj.id)
             if obj.id == "plantar":
                 tool = next((i for i in obj.itens if str(i).startswith("semente:")), None) or guia._seed_tool(w.inv)
+            if tool == "terra":
+                tool = inventario.qual_terra(w)
             if tool is None:
                 self.skip.add(obj.id)
                 return []

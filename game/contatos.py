@@ -3,8 +3,8 @@
 Python puro (sem pygame). Estado em world.contatos[id]:
 - chat: [[hora absoluta, quem, texto]] (quem = "eu", "ele" ou "info"), como as conversas de pedido;
 - lido: quantas mensagens já foram vistas;
-- fila: o que o contato ainda vai "digitar". O PC mostra uma por vez, com segundos(...) de intervalo e um
-  "digitando..." (game/pc.py). Entradas especiais da fila rodam na hora em que chegam:
+- fila: o que o contato ainda vai "digitar". Chega uma por vez, com segundos(...) de intervalo e um
+  "digitando...", com o PC aberto ou fechado e em qualquer conversa (Digitacao, chamada pelo quarto e pelo PC). Entradas especiais da fila rodam na hora em que chegam:
   ["show", id] mostra outro contato, ["fim", flag] marca um passo
   do roteiro (game/roteiro.py);
 - on: o contato já aparece na lista.
@@ -97,6 +97,37 @@ def pop(world, cid: str) -> bool:
     return False
 
 
+class Digitacao:
+    """O relógio de quem está digitando: cada contato tem o seu, então ninguém espera o Ronnie abrir a conversa."""
+
+    def __init__(self) -> None:
+        self.t: dict[str, float] = {}
+
+    def passo(self, world, dt: float) -> list[str]:
+        """Anda o tempo e devolve de quem chegou mensagem agora."""
+        chegou = []
+        for cid in ORDEM:
+            if not world.contatos[cid]["fila"]:
+                self.t.pop(cid, None)
+                continue
+            self.t[cid] = self.t.get(cid, 0.0) + dt
+            if self.t[cid] >= segundos(world, cid):
+                self.t[cid] = 0.0
+                if pop(world, cid):
+                    chegou.append(cid)
+        return chegou
+
+    def zera(self, cid: str) -> None:
+        self.t[cid] = 0.0
+
+    def apressa(self, cid: str) -> bool:
+        """Clicou para a próxima chegar já. Só depois de um instante, para não engolir a que acabou de chegar."""
+        if self.t.get(cid, 0.0) <= 0.4:
+            return False
+        self.t[cid] = TYPING_MAX
+        return True
+
+
 def flush(world, cid: str | None = None) -> None:
     """Entrega a fila inteira de uma vez (fora do PC, no bot e nos testes)."""
     for k in ([cid] if cid else list(world.contatos)):
@@ -110,11 +141,12 @@ def typing(world, cid: str) -> bool:
 
 def unread(world, cid: str) -> int:
     c = world.contatos[cid]
-    return len(c["chat"]) - c["lido"] + sum(1 for e in c["fila"] if e[0] in ("ele", "info"))
+    return len(c["chat"]) - c["lido"]             # só o que já chegou: o que ele ainda digita não conta
 
 
 def total_unread(world) -> int:
-    return sum(unread(world, cid) for cid in visible(world))
+    """Quantas conversas têm mensagem que o Ronnie não leu."""
+    return sum(unread(world, cid) > 0 for cid in visible(world))
 
 
 def last(world, cid: str) -> list | None:

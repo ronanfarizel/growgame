@@ -35,7 +35,7 @@ from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_C
                          HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS, ENCOMENDA_SLOTS,
                          ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS, QUALQUER_CHANCE, SITE_GENES, SITE_VENDAS,
                          LIGHT_TIER_CAP)
-from game.economy import gram_price, item_name, receive
+from game.economy import gram_price, item_name, receber_entregas
 
 OPEN = ("novo", "aceito", "a_caminho")
 GREETINGS = ["Salve! Tem {q}?", "E aí, consegue {q}?", "Opa, tô precisando de {q}.", "Fala! Tá com {q} aí?",
@@ -583,18 +583,13 @@ def tick(world, now: int) -> list[str]:
     m, msgs = world.market, []
     rnd = random.Random(m.seed + now * 9973)
     m.heat = max(0.0, m.heat - HEAT_DECAY)
-    chegou: dict[str, int] = {}
-    for d in [d for d in m.deliveries if d["arrive"] <= now]:
-        m.deliveries.remove(d)
-        msg = receive(world, d["item"])
-        nome = item_name(d["item"])
-        if msg.startswith("Antonio entregou"):
-            chegou[nome] = chegou.get(nome, 0) + 1
-        else:
-            msgs.append(msg)
-        world.entregue.append(nome)                        # o Antonio bate na porta (game/antonio.entrega)
-    if chegou:                                             # uma entrega, um aviso
-        msgs.append("Antonio entregou: " + ", ".join(f"{n}x {i}" if n > 1 else i for i, n in chegou.items()))
+    na_porta = [item_name(d["item"]) for d in m.deliveries if d["arrive"] <= now]
+    if na_porta:
+        from game import antonio
+        if antonio.so_deixa(world):                        # já conversaram hoje: ele deixa na porta
+            msgs += receber_entregas(world)
+        else:                                              # só entra no inventário depois do toc toc (antonio.entrega)
+            world.entregue = na_porta
     viagem: dict = {}                                      # quem está marcado para esta hora vai junto
     for o in list(m.orders):
         if o.status == "novo" and now >= o.answer_by:

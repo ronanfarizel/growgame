@@ -242,10 +242,7 @@ def tick(world, now: int) -> str | None:
     if world.pending_encounter:
         return None
     if world.entregue:
-        from game import antonio
-        if not antonio.so_deixa(world):
-            return "entrega"
-        world.entregue.clear()                 # já conversaram hoje: ele deixa na porta (o aviso diz o que chegou)
+        return "entrega"
     last = st.setdefault("last", {})
     rnd = random.Random(world.market.seed * 7 + now * 7919)
     if not (ENC_HOURS[0] <= now % 24 <= ENC_HOURS[1]):

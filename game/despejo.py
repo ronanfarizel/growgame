@@ -141,16 +141,15 @@ def aplicar(world) -> dict:
             inv.seeds[g] = max(0, inv.seeds.get(g, 0) - int(n))
         elif item in inventario.LAMPADAS:
             world.guarda_lampada(inventario.LAMPADAS[item], -int(n))
-        elif item in ("terra", "neem", "prensado", "vaso", "frasco", "oleo"):
+        elif item in ("terra", "super_solo", "neem", "prensado", "vaso", "frasco", "oleo"):
             campo = {"vaso": "vasos"}.get(item, item)
             tira = min(int(n), getattr(inv, campo))
             setattr(inv, campo, getattr(inv, campo) - tira)
-            if item == "terra":
-                inv.super_solo = max(0, inv.super_solo - (int(n) - tira))
     inv.despensa.clear()
     inv.prensado_lacrado = min(inv.prensado_lacrado, inv.prensado)
     world.pots.clear()
     world.market.deliveries.clear()
+    world.entregue.clear()
     inv.money, inv.varal, inv.agua = round(inv.money - c["multa"], 2), False, 0
     divida.multar(world, MULTA - c["multa"])
     inv.tesoura = inv.regador = True                             # as ferramentas foram no bolso: sem elas não tem recomeço

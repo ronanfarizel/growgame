@@ -13,7 +13,7 @@ joga isso pelas mesmas funções.
 """
 from __future__ import annotations
 
-from game import contatos, divida
+from game import contatos, divida, inventario
 from game.config import TIJOLO_PRICE, MOTOBOY_FEE
 
 FALA_VIDEO = "É isso. Vou plantar."
@@ -622,7 +622,7 @@ def missao(world):
                 return obj
             for i, p in enumerate(world.pots):
                 if p.plant is None and not p.soil and world.inv.terra + world.inv.super_solo > 0:
-                    return O(e, f"Encha o vaso com terra ({guia.tecla(world, 'terra')}) e E", ("vaso", i),
+                    return O(e, f"Encha o vaso com terra ({guia.tecla(world, inventario.qual_terra(world))}) e E", ("vaso", i),
                              titulo=titulo)
                 if p.plant is None and p.soil and world.inv.seeds.get(gen, 0) > 0:
                     return O("plantar", f"Plante a semente ({guia.tecla(world, 'semente:' + gen)}) e E no vaso",

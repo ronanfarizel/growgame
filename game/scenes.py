@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, despejo, embalar, gatos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, contatos, despejo, embalar, gatos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -70,6 +70,7 @@ class GameScene(Scene):
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
         self.walk_t = 0.0
+        self.digitacao = contatos.Digitacao()     # as mensagens dos contatos chegam com o PC aberto ou fechado
         self.chegada = None                 # a entrada no quarto, no dia 0 (game/chegada.py)
         self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
         self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
@@ -202,6 +203,19 @@ class GameScene(Scene):
         if txt.startswith("Bateram na porta"):
             return                                   # a porta já toca e abre na hora
         self.banner_queue.append((self.t, tipo, txt))
+
+    def _chat_step(self, dt: float) -> None:
+        """Os contatos respondem mesmo com o PC desligado: toca o som e a faixa diz de quem é."""
+        w = self.world
+        for cid in self.digitacao.passo(w, dt):
+            c = contatos.get(w, cid)
+            if not c["on"] or c["chat"][-1][1] != "ele":
+                continue
+            sons.play("chat")
+            nome = contatos.nome(cid)
+            na_faixa = [self.banner] + [txt for _, _, txt in self.banner_queue]
+            if contatos.unread(w, cid) == 1 and not any("te chamou" in t and nome.split()[0] in t for t in na_faixa):
+                self.avisar(f"{nome} respondeu no DarkChat.")
 
     def limpar_avisos(self) -> None:
         """Uma cena vai cobrir o quarto: o que estava na faixa não volta depois dela."""
@@ -476,8 +490,8 @@ class GameScene(Scene):
             sons.play(sons.for_message(msg))
             self.pick = None
             self._unstick()
-            if self.world.inv.terra > 0:
-                self.tool = "terra"
+            if self.world.inv.terra + self.world.inv.super_solo > 0:
+                self.tool = inventario.qual_terra(self.world)
             return
         if obj == "pc":
             self.held.clear()
@@ -555,13 +569,13 @@ class GameScene(Scene):
             self.sit[1] = t
         return True
 
+    vasos_antes = 99                                  # vasos no inventário quando a conversa na porta começou
     DOOR_STEP = 0.16                                  # segundos por quadro da porta
 
     def _open_dialog(self, enc) -> None:
         from game.dialogo import DialogScene
         self.limpar_avisos()
-        if enc.kind == "entrega":                        # o Antonio já diz na porta o que trouxe
-            self.banner_queue = [b for b in self.banner_queue if not b[2].startswith("Antonio entregou")]
+        self.vasos_antes = self.world.inv.vasos
         self.game.push(DialogScene(self.game, self, enc))
 
     def _door_step(self, dt: float) -> bool:
@@ -591,6 +605,8 @@ class GameScene(Scene):
             if self.chegada is not None and self.chegada.segura_porta():
                 return False
             self.door = ["fechando", 0.0, None]
+            if self.world.inv.vasos > self.vasos_antes:
+                self.tool = "vaso"                        # chegou um vaso: já na mão, é só escolher o lugar
             roteiro.check(self.world)                     # a conversa pode ter cumprido a missão
             return False
         self.door[1] = t + dt
@@ -739,7 +755,7 @@ class GameScene(Scene):
         if not isinstance(obj, Pot):
             return ""
         tool, pl = self.tool_id, obj.plant
-        if tool == "terra":
+        if tool in inventario.TERRAS:
             return "Vaso ocupado" if pl else "Já tem terra" if obj.soil else "Colocar terra"
         if tool in inventario.LAMPADAS:
             nome = LAMPS[inventario.LAMPADAS[tool]]["nome"]
@@ -932,6 +948,7 @@ class GameScene(Scene):
                 self.avisar("Jogo salvo")
         pots, hora, na_mao = len(self.world.pots), self.world.abs_hour, self.world.inv.vasos
         self.world.update(dt, self.speed)
+        self._chat_step(dt)
         if self.world.abs_hour == hora + 1 and not self.busy() and self.door is None:
             som = momentos.som_do_bairro(self.world.clock.dia, self.world.clock.hour)
             self.float_at(som or "", self.pl.janela + 1.0, 0.0, 60)          # o bairro marca a hora

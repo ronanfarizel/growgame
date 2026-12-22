@@ -1,0 +1,72 @@
+{
+ "image": "mingau_anim.png",
+ "frameWidth": 160,
+ "frameHeight": 224,
+ "frames": {
+  "idle_0": {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 160,
+   "h": 224
+  },
+  "idle_smoke_1": {
+   "index": 1,
+   "x": 160,
+   "y": 0,
+   "w": 160,
+   "h": 224
+  },
+  "blink": {
+   "index": 2,
+   "x": 320,
+   "y": 0,
+   "w": 160,
+   "h": 224
+  },
+  "talk": {
+   "index": 3,
+   "x": 480,
+   "y": 0,
+   "w": 160,
+   "h": 224
+  },
+  "raise_can": {
+   "index": 4,
+   "x": 0,
+   "y": 224,
+   "w": 160,
+   "h": 224
+  },
+  "drink": {
+   "index": 5,
+   "x": 160,
+   "y": 224,
+   "w": 160,
+   "h": 224
+  },
+  "drag": {
+   "index": 6,
+   "x": 320,
+   "y": 224,
+   "w": 160,
+   "h": 224
+  },
+  "exhale": {
+   "index": 7,
+   "x": 480,
+   "y": 224,
+   "w": 160,
+   "h": 224
+  }
+ },
+ "animations": {
+  "blink": {
+   "frames": [
+    2
+   ],
+   "ms": 420,
+   "loop": false
+  }
+ }
+}

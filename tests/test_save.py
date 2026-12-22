@@ -22,7 +22,7 @@ def test_loop_de_compra_e_venda():
     w = World()
     w.inv.harvest.append({"genetic": "rapida", "grams": 20.0, "stars": 2})
     from game.config import ATRAVESSADOR, SHOP_DELIVERY_HOURS
-    from game.economy import buy, sell, gram_price
+    from game.economy import buy, receber_entregas, sell, gram_price
     m0 = w.inv.money
     sell(w)                                       # atravessador: metade do preço
     assert abs(w.inv.money - (m0 + 20 * gram_price("rapida", 2) * ATRAVESSADOR)) < 1e-9
@@ -32,6 +32,8 @@ def test_loop_de_compra_e_venda():
     assert len(w.pots) == 1                       # vem pelo correio
     for _ in range(SHOP_DELIVERY_HOURS):
         w.update(HORA)
+    assert w.inv.vasos == 0 and w.pending_encounter == "entrega"      # na porta: só depois da conversa
+    receber_entregas(w)
     assert len(w.pots) == 1 and w.inv.vasos == 1  # chega na mão: o Ronnie escolhe o lugar
     w.por_vaso(*w.lugares_do_vaso()[0])
     assert len(w.pots) == 2 and w.inv.vasos == 0

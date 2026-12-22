@@ -152,7 +152,6 @@ class PCScene(Scene):
         self.sel_icon = 0
         self.sel = 0
         self.detail: int | str | None = None   # conversa aberta no DarkChat (id do pedido ou do contato)
-        self.type_t = 0.0                        # relógio da digitação dos contatos (contatos.segundos)
         self.vistos = {o.id: len(o.chat) for o in game_scene.world.market.orders}    # para notar mensagem nova de comprador
         self.aviso: list | None = None           # [conversa, nome, texto, segundos na tela]: mensagem que acabou de chegar
         self.aviso_rect = self.bandeja_rect = None
@@ -314,8 +313,8 @@ class PCScene(Scene):
                 self.move(1)
             elif k in (pygame.K_RETURN, pygame.K_e, pygame.K_SPACE):
                 if self.app == "papo" and self.detail in contatos.ORDEM and contatos.typing(self.world, self.detail) \
-                        and self.type_t > 0.4:
-                    self.type_t = contatos.TYPING_MAX     # com pressa: a próxima mensagem chega já
+                        and self.gs.digitacao.apressa(self.detail):
+                    pass                                  # com pressa: a próxima mensagem chega já
                 else:
                     self.activate()
         elif ev.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN) and not self.booting():
@@ -420,7 +419,7 @@ class PCScene(Scene):
                 self.msg = f"Não dá: {it['why']}."
                 return
             self.msg = contatos.send(w, self.detail, it["choice"][1])
-            self.type_t = 0.0
+            self.gs.digitacao.zera(self.detail)
             self.sel = 0
         elif it["kind"] == "pedido":
             self.detail, self.sel, self.msg = it["o"].id, 0, ""
@@ -455,19 +454,15 @@ class PCScene(Scene):
     def update(self, dt: float) -> None:
         self.t += dt
         w = self.world
-        visiveis = contatos.visible(w)          # os contatos "digitam": uma mensagem por vez, no tempo do texto
-        cid = next((c for c in visiveis + [c for c in contatos.ORDEM if c not in visiveis]
-                    if contatos.get(w, c)["fila"]), None)
-        self.type_t = self.type_t + dt if cid else 0.0
-        if cid and self.type_t >= contatos.segundos(w, cid):
-            self.type_t = 0.0
-            if contatos.pop(w, cid):
-                sons.play("chat")
-                c = contatos.get(w, cid)
-                if self.detail == cid:
-                    c["lido"] = len(c["chat"])
-                elif c["on"] and c["chat"][-1][1] == "ele":
-                    self.avisar(cid, contatos.nome(cid), c["chat"][-1][2])
+        chegou = self.gs.digitacao.passo(w, dt)
+        for cid in chegou:          # chega em qualquer tela do PC, não só na conversa aberta
+            sons.play("chat")
+            c = contatos.get(w, cid)
+            if self.app == "papo" and self.detail == cid:
+                c["lido"] = len(c["chat"])
+            elif c["on"] and c["chat"][-1][1] == "ele":
+                self.avisar(cid, contatos.nome(cid), c["chat"][-1][2])
+        if chegou:
             roteiro.check(w)
         self._novas_dos_compradores()
         if self.aviso and not self.booting():
@@ -800,7 +795,7 @@ class PCScene(Scene):
                     _ink(s, txt, (tx, row.y + 3), (C("#9ff09a") if sel else GREEN) if livre
                          else (C("#ffb0a0") if sel else RED))
                 last = contatos.last(w, cid)
-                if contatos.typing(w, cid):
+                if contatos.typing(w, cid) and not contatos.unread(w, cid):      # a que já chegou aparece sem abrir
                     prev_txt = "digitando..."
                 elif last:
                     prev_txt = ("Você: " if last[1] == "eu" else "") + last[2].replace("*", "")

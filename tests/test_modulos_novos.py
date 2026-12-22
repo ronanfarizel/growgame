@@ -126,7 +126,7 @@ def test_fila_chega_uma_mensagem_por_vez():
     contatos.show(w, "vitin")
     contatos.ele(w, "vitin", "oi", ["show", "antonio"], "segunda")
     assert contatos.typing(w, "vitin") and contatos.options(w, "vitin") == []
-    assert contatos.unread(w, "vitin") == 2
+    assert contatos.unread(w, "vitin") == 0             # o que ele ainda digita não conta
     contatos.pop(w, "vitin")
     assert len(contatos.get(w, "vitin")["chat"]) == 1 and contatos.get(w, "antonio")["on"]
     contatos.pop(w, "vitin")

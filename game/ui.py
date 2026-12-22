@@ -11,7 +11,7 @@ from game import hudart, inventario, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP, SITE_GENES
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
-TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra"), ("prensado", "Prensado"),
+TOOLS = [("mao", "Mão"), ("regador", "Regador"), ("terra", "Terra vegetal"), ("super_solo", "Super solo"), ("prensado", "Prensado"),
          ("semente:prensado", "Semente do prensado"), ("semente:rapida", "Semente Rápida"),
          ("semente:lenta", "Semente Lenta"), ("tesoura", "Tesoura")]
 TOOLS += [("saco", "Saco zip lock grande"), ("flor", "Bud"), ("flor_zip", "Zip lock"), ("vaso", "Vaso: escolha o lugar")]
@@ -130,7 +130,7 @@ def tool_icon(tool: str) -> pygame.Surface:
                 img.fill((60, 72, 78), special_flags=pygame.BLEND_RGB_ADD)
         if img is None and tool == "regador_vazio":
             return tool_icon("regador")
-        if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso", *inventario.LAMPADAS):       # reserva: o desenho da Loja
+        if img is None and tool in ("tesoura", "saco", "saco_cheio", "vaso", "super_solo", *inventario.LAMPADAS):       # reserva: o desenho da Loja
             img = hud_png({"tesoura": "loja_tesoura", "saco": "loja_ziplock", "saco_cheio": "loja_ziplock",
                            "vaso": "loja_vaso"}.get(tool, f"loja_{tool}"))
         _tool_icons[tool] = img if img is not None else procedural.tool_icon(tool, bud)
@@ -236,8 +236,6 @@ def item_nome(tid: str, world) -> str:
         return f"Regador ({inv.agua} rega{'s' if inv.agua != 1 else ''})" if inv.agua else "Regador vazio: pia"
     if tid == "neem":
         return f"Neem contra praga ({inv.neem} uso{'s' if inv.neem != 1 else ''})"
-    if tid == "terra" and inv.super_solo:
-        return "Super solo"
     return dict(TOOLS)[tid]
 
 

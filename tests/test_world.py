@@ -83,7 +83,7 @@ def test_super_solo_dura_tres_colheitas():
     w = World()
     pot = w.pots[0]
     w.inv.super_solo, w.inv.seeds["rapida"] = 1, 3
-    assert "super solo" in w.use_tool("terra", pot) and w.inv.terra == 1   # usa o premium primeiro
+    assert "super solo" in w.use_tool("super_solo", pot) and w.inv.terra == 1   # usa a que está na mão
     for i in range(3):
         w.use_tool("semente:rapida", pot)
         pot.plant.stage = "pronta"
@@ -163,6 +163,8 @@ def test_lampada_chega_e_acende():
     assert "chega" in buy(w, "lampada") and not w.has_lamp
     for _ in range(14):
         w.update(HORA)
+    from game.economy import receber_entregas
+    receber_entregas(w)                          # o Antonio entregou na porta
     assert w.has_lamp and w.lamp_level == 1
 
 

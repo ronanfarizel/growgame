@@ -250,3 +250,32 @@ def test_o_sindico_so_se_apresenta_uma_vez():
     assert sum("atacadão" in f for f in falas) == 1 and "atacadão" in falas[0]
     assert len(set(falas[:12])) == 12                             # doze visitas sem repetir
     assert all(a != b for a, b in zip(falas, falas[1:]))
+
+
+def test_a_entrega_so_aparece_depois_da_conversa():
+    """Hora da entrega, toc toc, conversa, e só então o item no inventário (Ronan, 22/12)."""
+    from game.dialogo import DialogScene
+    from game.economy import buy
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.clock.day, w.clock.minutes, w.inv.money = 4, 10 * 60, 500
+    antes = w.inv.vasos, w.inv.terra
+    buy(w, "vaso"), buy(w, "terra")
+    w.clock.minutes = 13 * 60 + 59.9
+    for _ in range(400):
+        g.step([], 1 / 60)
+        assert (w.inv.vasos, w.inv.terra) == antes
+        if isinstance(g.scenes[-1], DialogScene):
+            break
+    d = g.scenes[-1]
+    assert isinstance(d, DialogScene) and d.enc.kind == "entrega"
+    while g.scenes[-1] is d:
+        d.t = d.step_t = 99
+        assert (w.inv.vasos, w.inv.terra) == antes
+        d.advance()
+    assert (w.inv.vasos, w.inv.terra) == (antes[0] + 1, antes[1] + 1) and not w.market.deliveries
+    for _ in range(60):
+        g.step([], 1 / 60)
+    assert gs.tool == "vaso" and w.pending_encounter is None and gs.door is None

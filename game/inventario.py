@@ -11,6 +11,7 @@ import math
 SLOTS, PILHA, BOLSOS = 9, 20, 15
 LIVRES = SLOTS - 1
 FLORES = ("flor", "flor_zip")
+TERRAS = ("terra", "super_solo")        # cada uma no seu slot (Ronan, 22/12)
 LAMPADAS = {"lampada": 1, "lampada_led": 2, "lampada_quantum": 3}      # item (o mesmo id da Loja) -> nível da luz
 # onde cada item prefere cair (0 = slot 2); o que não está aqui prefere o último
 PREFERE = {"regador": 0, "terra": 1, "prensado": 2, "semente:prensado": 3, "semente:rapida": 4, "semente:lenta": 5,
@@ -21,7 +22,7 @@ def itens(world) -> dict[str, float]:
     """Tudo o que existe em casa, por item: {id: quantidade}."""
     inv = world.inv
     saco = world.stats.get("saco")
-    d = {"regador": int(inv.regador), "terra": inv.terra + inv.super_solo, "prensado": inv.prensado,
+    d = {"regador": int(inv.regador), "terra": inv.terra, "super_solo": inv.super_solo, "prensado": inv.prensado,
          "tesoura": int(inv.tesoura), "saco": int(bool(saco)), "vaso": inv.vasos, "neem": inv.neem,
          "frasco": inv.frasco, "oleo": inv.oleo,
          # solta é só o bud; embalada é o zip lock com o bud (a 1ª colheita está dentro do saco)
@@ -38,6 +39,11 @@ def guardado(world, item: str, onde: str = "despensa") -> float:
 
 def carregado(world, item: str) -> float:
     return round(itens(world).get(item, 0) - guardado(world, item) - guardado(world, item, "mochila"), 1)
+
+
+def qual_terra(world) -> str:
+    """A terra que o guia manda usar: a que está no inventário (a vegetal primeiro), senão a que tiver em casa."""
+    return next((t for t in TERRAS if carregado(world, t) > 0), next((t for t in TERRAS if itens(world).get(t)), "terra"))
 
 
 def _guardar(world, item: str, n: float, onde: str = "despensa") -> None:
@@ -147,7 +153,7 @@ def nome(item: str) -> str:
     from game.config import GENETICS
     if item.startswith("semente:"):
         return f"a semente {GENETICS[item.split(':', 1)[1]]['nome']}"
-    return {"flor": "o bud", "flor_zip": "a flor embalada", "terra": "a terra", "vaso": "o vaso", "neem": "o neem", "saco": "o saco grande", "regador": "o regador",
+    return {"flor": "o bud", "flor_zip": "a flor embalada", "terra": "a terra", "super_solo": "o super solo", "vaso": "o vaso", "neem": "o neem", "saco": "o saco grande", "regador": "o regador",
             "frasco": "o frasco", "oleo": "o óleo", "lampada": "a HPS", "lampada_led": "a LED", "lampada_quantum": "a Quantum Bar", "tesoura": "a tesoura", "prensado": "o prensado"}.get(item, item)
 
 
@@ -163,7 +169,7 @@ def precisa(world, obj) -> str | None:
     pot = world.pots[obj.alvo[1]]
     if pot.plant is None:
         if not pot.soil:
-            return "terra"
+            return qual_terra(world)
         return next((str(i) for i in obj.itens if str(i).startswith("semente:")), None) \
             or guia._seed_tool(world.inv, guia._falta_plantar(world))
     if not pot.plant.alive:

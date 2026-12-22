@@ -351,16 +351,16 @@ class World:
             return " · A terra cansou: troque."
         return ""
 
-    def _fill_soil(self, pot: Pot) -> str:
+    def _fill_soil(self, pot: Pot, qual: str) -> str:
         inv = self.inv
         if pot.plant is not None:
             return "O vaso já está ocupado."
         if pot.soil:
             return f"O vaso já tem terra ({pot.soil_cycles} colheita{'s' if pot.soil_cycles > 1 else ''})."
-        if inv.super_solo > 0:
+        if qual == "super_solo" and inv.super_solo > 0:
             inv.super_solo -= 1
             kind, name = "super", "super solo"
-        elif inv.terra > 0:
+        elif qual == "terra" and inv.terra > 0:
             inv.terra -= 1
             kind, name = "vegetal", "terra vegetal"
         else:
@@ -370,8 +370,8 @@ class World:
 
     def use_tool(self, tool: str, pot: Pot) -> str:
         pl = pot.plant
-        if tool == "terra":
-            return self._fill_soil(pot)
+        if tool in inventario.TERRAS:
+            return self._fill_soil(pot, tool)
         if tool in inventario.LAMPADAS:
             return self.usa_lampada(inventario.LAMPADAS[tool], pot)
         if tool.startswith("semente:"):

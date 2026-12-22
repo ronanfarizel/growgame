@@ -4,6 +4,7 @@ Batem na porta; você entra pela esquerda e o visitante pela direita, de meio co
 quem escuta fica transparente. A fala aparece letra por letra numa caixa escura e inclinada entre os dois;
 o nome de cada um fica numa plaquinha embaixo do retrato. Cada fala pode trocar a pose de quem fala.
 Trechos entre *asteriscos* aparecem em destaque (dourado).
+Um passo com "visita": (retrato, nome) troca quem está na porta: o novo entra deslizando. "som" toca no começo da fala.
 
 Teclas: E, Espaço ou Enter = completar o texto / continuar / escolher. W/S ou setas = trocar a escolha.
 O tempo do jogo fica parado durante a conversa.
@@ -27,6 +28,7 @@ SLIDE_SECONDS = 0.35
 CPS = 45                                       # letras por segundo
 # Retratos animados que já vieram olhando para a esquerda (para o Ronnie); os outros são espelhados
 JA_OLHA_PRO_RONNIE = {"motoboy", "atravessador", "comprador", "comprador_b", "comprador_c", "comprador_d", "comprador_e"}
+POSES_PARADAS = {"pego"}                       # valem mesmo para quem tem retrato animado
 MARGIN = 6                                     # retrato até a borda da tela
 PORTRAIT_BOTTOM = INTERNAL_H - 22
 BOX = pygame.Rect(150, 222, INTERNAL_W - 300, 84)
@@ -96,6 +98,7 @@ class DialogScene(Scene):
         self.sel = 0
         self.warn = ""
         self.choice_rects: list[pygame.Rect] = []
+        self.quem, self.nome, self.entrou = enc.portrait, enc.name, 0.0      # o visitante de agora e quando ele entrou
         self.pose = {"npc": "neutro", "eu": "neutro"}
         self.anim = {"eu": animated("eu"), "npc": animated(enc.portrait)}   # None = poses paradas
         w = game_scene.world
@@ -113,6 +116,12 @@ class DialogScene(Scene):
 
     def _apply_pose(self) -> None:
         st = self.step
+        if st and st.get("visita"):
+            self.quem, self.nome = st["visita"]
+            self.anim["npc"], self.pose["npc"], self.entrou = animated(self.quem), "neutro", self.t
+        if st and st.get("som"):
+            from game import sons
+            sons.play(st["som"])
         if st and st.get("pose"):
             self.pose[st["who"]] = st["pose"]
         if st and st.get("act") and self.anim.get(st["who"]):
@@ -225,11 +234,13 @@ class DialogScene(Scene):
         speaker = "eu" if choosing else (st.get("who") if st else None)
         y = PORTRAIT_BOTTOM - SIZE[1]
         me_x = int(-SIZE[0] + (MARGIN + SIZE[0]) * k)
-        npc_x = int(INTERNAL_W - (MARGIN + SIZE[0]) * k)
+        npc_x = int(INTERNAL_W - (MARGIN + SIZE[0]) * _ease((self.t - self.entrou) / SLIDE_SECONDS))
+        if self.pose["npc"] in POSES_PARADAS:            # os braços vêm de fora da tela: sem fresta na borda
+            npc_x += MARGIN
         self._portrait(hud, self._img("eu"), me_x, y, speaker == "eu", flip=False)
         self._portrait(hud, self._img("npc"), npc_x, y, speaker == "npc", flip=self.espelha_visitante())
         self._plate(hud, PLAYER_NAME, me_x + SIZE[0] // 2, speaker == "eu")
-        self._plate(hud, self.enc.name, npc_x + SIZE[0] // 2, speaker == "npc")
+        self._plate(hud, self.nome, npc_x + SIZE[0] // 2, speaker == "npc")
         if k < 1 or st is None:
             return
         self._box(hud)
@@ -257,13 +268,13 @@ class DialogScene(Scene):
 
     def _img(self, side: str) -> pygame.Surface:
         a = self.anim.get(side)
-        if a:
+        if a and self.pose[side] not in POSES_PARADAS:
             return a.frame()
-        return portrait("eu" if side == "eu" else self.enc.portrait, self.pose[side])
+        return portrait("eu" if side == "eu" else self.quem, self.pose[side])
 
     def espelha_visitante(self) -> bool:
         """O visitante fica à direita e tem que olhar para o Ronnie, à esquerda."""
-        return not (self.anim["npc"] is not None and self.enc.portrait in JA_OLHA_PRO_RONNIE)
+        return not (self.anim["npc"] is not None and self.quem in JA_OLHA_PRO_RONNIE)
 
     def _portrait(self, hud, img, x, y, active: bool, flip: bool) -> None:
         if flip:                                 # as poses olham para a direita; o visitante olha para a esquerda

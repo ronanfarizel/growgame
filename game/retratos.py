@@ -18,6 +18,7 @@ POSES = {
     "atravessador": ("neutro",),
     **{f"comprador_{k}": ("neutro", "sem_graca", "feliz") for k in "bcde"},      # rosto só, animado (tools/rosto_vivo.py)
     "sindico": ("neutro", "bravo", "desconfiado"),
+    "mingau": ("neutro", "pego"),                    # o gato da Dona Marta, sentado na porta (animado) e no colo dela
 }
 C = pygame.Color
 _cache: dict[tuple[str, str], pygame.Surface] = {}

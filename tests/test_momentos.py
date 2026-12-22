@@ -239,3 +239,21 @@ def test_a_porta_nao_leva_o_lote_do_pedido_marcado():
     venda["do"](w)
     from game import orders
     assert orders.stock_for(w, o) >= 5
+
+
+def test_o_gato_fala_primeiro_e_a_dona_marta_entra_depois():
+    """Quem está na porta é o gato; a Dona Marta pega ele e assume a conversa (Ronan, 22/12)."""
+    from game.dialogo import DialogScene
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    d = DialogScene(g, gs, encounters.build(gs.world, "gato"))
+    vistos = []
+    while "choices" not in d.step:
+        if d.step["who"] == "npc":
+            vistos.append((d.nome, d.pose["npc"]))
+        d.t += 1
+        d.next_step()
+    assert vistos[:3] == [("Gato", "neutro"), ("Gato", "pego"), ("Dona Marta", "neutro")]
+    assert any(st.get("text") == "Eai, gato." for st in d.steps) and vistos[-1][0] == "Dona Marta"
+    d.draw(g.world_surf if hasattr(g, "world_surf") else None, __import__("pygame").Surface((640, 360)))

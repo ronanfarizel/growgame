@@ -286,6 +286,24 @@ def buy(world, item_id: str) -> str:
     return f"Comprou{how}: {item_name(item_id)} · chega {when}"
 
 
+def receber_entregas(world) -> list[str]:
+    """O Antonio entregou na mão: tudo que já chegou na porta entra no inventário. Devolve as mensagens."""
+    m, msgs, chegou = world.market, [], {}
+    for d in [d for d in m.deliveries if d["arrive"] <= world.abs_hour]:
+        m.deliveries.remove(d)
+        msg, nome = receive(world, d["item"]), item_name(d["item"])
+        if msg.startswith("Antonio entregou"):
+            chegou[nome] = chegou.get(nome, 0) + 1
+        else:
+            msgs.append(msg)
+    if chegou:                                             # uma entrega, um aviso
+        msgs.append("Antonio entregou: " + ", ".join(f"{n}x {i}" if n > 1 else i for i, n in chegou.items()))
+    world.entregue.clear()
+    if world.pending_encounter == "entrega":
+        world.pending_encounter = None
+    return msgs
+
+
 def receive(world, item_id: str) -> str:
     """A entrega da loja chegou: põe o item no inventário (ou instala). Devolve a mensagem."""
     inv = world.inv

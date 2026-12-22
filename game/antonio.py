@@ -89,7 +89,8 @@ def so_deixa(world) -> bool:
 
 
 def entrega(world):
-    """O Antonio bate na porta com as compras da Loja. Nos dias 1 e 2 é a conversa da história."""
+    """O Antonio bate na porta com as compras da Loja. Nos dias 1 e 2 é a conversa da história.
+    As compras só entram no inventário na despedida, quando ele entrega na mão (Ronan, 22/12)."""
     from game import roteiro
     from game.encounters import Encounter, NPCS, choice, say
     itens = world.entregue[:]
@@ -99,8 +100,14 @@ def entrega(world):
     lista = ", ".join(f"{n}x {i}" if n > 1 else i for i, n in contagem.items()) or "a encomenda"
     etapa = roteiro.etapa(world)
 
+    def pega(w):
+        from game.economy import receber_entregas
+        w.events += [m for m in receber_entregas(w) if not m.startswith("Antonio entregou")]      # ele acabou de dizer o que é
+        return []
+
     if etapa == "entrega1":
         def fim(w):
+            pega(w)
             roteiro.flag(w, "antonio_d1")
             return [say("npc", "Valeu, piá. Até mais!", "rindo")]
         return Encounter("entrega", nome, "motoboy", [
@@ -118,6 +125,7 @@ def entrega(world):
 
     if etapa == "entrega2":
         def fim2(w):
+            pega(w)
             roteiro.flag(w, "antonio_d2")
             return [say("eu", "Pode deixar, Antonio. Valeu!", "neutro")]
         return Encounter("entrega", nome, "motoboy", [
@@ -133,5 +141,5 @@ def entrega(world):
     return Encounter("entrega", nome, "motoboy", [
         say("npc", fala, "rindo"),
         say("npc", f"Tá aqui: *{lista}*.", "neutro"),
-        {"choices": [choice("Valeu, Antonio!", lambda w: [])]},
+        {"choices": [choice("Valeu, Antonio!", pega)]},
     ])

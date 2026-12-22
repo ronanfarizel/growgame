@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from game import oleo, orders
+from game import inventario, oleo, orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
                          LAMPS, LUZ_RAPIDA, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game import casa
@@ -74,7 +74,6 @@ def _seed_tool(inv, antes: list | tuple = ()) -> str | None:
 def atual(world) -> Objetivo:
     """O objetivo de agora. Depois da história, tudo o que falta da Loja vai numa ida só (_sacola)."""
     from game import roteiro
-    from game import inventario
     obj = _agora(world)
     item = inventario.precisa(world, obj)
     if item and inventario.carregado(world, item) <= 0 < inventario.guardado(world, item):
@@ -331,7 +330,7 @@ def _montar(world) -> Objetivo | None:
     soil_in_hand = inv.terra + inv.super_solo > 0
     for i, p in enumerate(pots):
         if p.plant is None and not p.soil and soil_in_hand:
-            return Objetivo("terra", f"Encha o vaso com terra ({tecla(world, 'terra')}) e E", ("vaso", i))
+            return Objetivo("terra", f"Encha o vaso com terra ({tecla(world, inventario.qual_terra(world))}) e E", ("vaso", i))
     enc = _falta_plantar(world)
     seed = _seed_tool(inv, enc)
     for i, p in enumerate(pots):

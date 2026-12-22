@@ -270,8 +270,12 @@ def encontro(world, mid: str):
                   {"choices": [choice("Convidar pra entrar", entrar),
                                choice("Passar uma xícara pela porta", xicara)]}]
     elif mid == "gato":
-        passos = [say("eu", "(Um gato gordo, me olhando como se eu devesse aluguel.)", "desconfiado"),
-                  say("npc", "*Mingau*! Desculpa, Ronnie. Ele acha que o corredor inteiro é dele.", "neutro"),
+        passos = [{**say("npc", "Miau."), "som": "miau"},                     # ele atende e é o gato (Ronan, 22/12)
+                  say("eu", "(Um gato gordo, me olhando como se eu devesse aluguel.)", "desconfiado"),
+                  say("eu", "Eai, gato.", "neutro"),
+                  {**say("npc", "Mrrau?!", "pego"), "som": "miau"},
+                  {**say("npc", "*Mingau*! Desculpa, Ronnie. Ele acha que o corredor inteiro é dele.", "neutro"),
+                   "visita": ("vizinha", NPCS["vizinha"]["nome"])},
                   say("eu", "Quantos gatos a senhora tem?", "neutro"),
                   say("npc", "Sete. Ou onze. Depende da hora da ração.", "esperta"),
                   {"choices": [choice("Fazer carinho no Mingau", carinho),
@@ -280,6 +284,8 @@ def encontro(world, mid: str):
         passos = [say("npc", "Ronnie! Fiz bolo e sobrou. Os gatos não gostam de fubá.", "neutro"),
                   {"choices": [choice("Aceitar um pedaço", aceitar),
                                choice("Perguntar se é bolo... daquele", perguntar)]}]
+    if mid == "gato":
+        return Encounter(mid, "Gato", "mingau", passos)
     return Encounter(mid, NPCS["vizinha"]["nome"], "vizinha", passos)
 
 

@@ -2,7 +2,7 @@ import random
 
 from game.config import GAME_MINUTES_PER_SECOND
 HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
-from game import orders
+from game import economy, orders
 from game.clock import Clock
 from game.config import (MOTOBOY_FEE, SHOP_DELIVERY_HOURS, ZIPLOCK_PACK, REP_START, REP_DELIVERED, REP_FAILED,
                          ATRAVESSADOR, ORDER_MIN_GRAMS)
@@ -186,7 +186,15 @@ def test_loja_entrega_em_4_horas_e_o_antonio_bate():
     _pass_hours(w, SHOP_DELIVERY_HOURS - 1)
     assert w.inv.ziplock == 5
     w.update(HORA, speed=1)
-    assert w.inv.ziplock == 5 + ZIPLOCK_PACK and w.pending_encounter == "entrega"
+    assert w.inv.ziplock == 5 and w.pending_encounter == "entrega"          # só depois do toc toc e da conversa (Ronan, 22/12)
+    from game import encounters
+    enc = encounters.build(w, "entrega")
+    assert w.inv.ziplock == 5
+    enc.steps[-1]["choices"][0]["do"](w)
+    assert w.inv.ziplock == 5 + ZIPLOCK_PACK and not w.market.deliveries and not w.entregue
+    buy(w, "terra")
+    _pass_hours(w, SHOP_DELIVERY_HOURS)                                     # segunda do dia: ele só deixa na porta
+    assert w.inv.terra >= 1 and w.pending_encounter != "entrega" and not w.market.deliveries
 
 
 def test_loja_nao_entrega_de_madrugada():
@@ -201,6 +209,7 @@ def test_lampada_e_tesoura_a_caminho_nao_compram_de_novo():
     buy(w, "tesoura")
     assert buy(w, "lampada") == "Indisponível." and buy(w, "tesoura") == "Indisponível."
     _pass_hours(w, SHOP_DELIVERY_HOURS)
+    economy.receber_entregas(w)
     assert w.lamp_level == 1 and w.inv.tesoura
 
 
