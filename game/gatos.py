@@ -1,7 +1,8 @@
 """Os gatos da Dona Marta entraram pela janela (ideia do Ronan, 21/12): dia 4, três escondidos no quarto.
 
 Começa num momento de porta (momentos.py, id "gatos"). Quem atende procura: um rabo ou uma orelha aparece, E pega.
-Com os três, ela bate para buscar. Quem não achar todos não perde nada: de noite eles saem por onde entraram.
+Com os três, ele sai pelo corredor com todos no colo até a porta dela (game/corredor.py, CorredorGatos; Ronan, 22/12).
+Quem não achar todos não perde nada: de noite eles saem por onde entraram.
 """
 from __future__ import annotations
 
@@ -40,15 +41,20 @@ def alvos(world) -> list[tuple[int, int]]:
 
 
 def pegar(world, tile) -> str:
-    """Devolve o que ele diz. No terceiro, a Dona Marta já está na porta."""
+    """Devolve o que ele diz. No terceiro, ele já sai com os gatos para o corredor."""
     g = em(world, tile)
     if g is None:
         return ""
     world.stats.setdefault("gatos", []).append(g)
     if not escondidos(world):
         world.stats["momentos"]["gatos"] = "achou"
-        world.pending_encounter = "gatos_fim"
+        world.stats["gatos_no_colo"] = True
     return GATOS[g][2]
+
+
+def levando(world) -> bool:
+    """Achou os três e ainda não devolveu: a próxima cena é o corredor."""
+    return bool(world.stats.get("gatos_no_colo"))
 
 
 def convite(world) -> tuple[str, tuple[int, int]] | None:
@@ -76,6 +82,7 @@ def encontro(world, kind: str):
 
     def devolver(w):
         from game import momentos
+        w.stats.pop("gatos_no_colo", None)
         momentos._efeito(w, calor=ALIVIO)
         return [say("npc", "E o síndico veio perguntar desse entra e sai. Eu disse que é entrega de ração.", "esperta"),
                 say("eu", "(Ela sabe. Ela sempre soube.)", "sem_graca")]
@@ -85,6 +92,8 @@ def encontro(world, kind: str):
                   say("eu", "Tá sempre aberta, Dona Marta. Por causa do... calor.", "sem_graca"),
                   {"choices": [choice("Vou procurar", procurar), choice("Aqui não entrou nenhum", negar)]}]
     else:
-        passos = [say("npc", "Meus meninos! Eles te deram trabalho?", "neutro"),
+        passos = [say("npc", "Meus meninos! E veio um na cabeça, igualzinho eu.", "neutro"),
+                  say("eu", "(Eu não sinto mais o braço.)", "sem_graca"),
+                  say("npc", "Eles te deram trabalho?", "neutro"),
                   {"choices": [choice("Nem um pouco", devolver), choice("Um deles dormiu na minha cama", devolver)]}]
     return Encounter(kind, NPCS["vizinha"]["nome"], "vizinha", passos)

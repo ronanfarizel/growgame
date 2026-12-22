@@ -632,7 +632,7 @@ class Bot:
 
     def run(self, max_frames: int = 600_000) -> Resultado:
         from game.demo import DemoEndScene
-        from game.corredor import MARTA, CorredorScene
+        from game.corredor import MARTA, CorredorGatos, CorredorScene
         from game.despensa import DespensaScene
         from game.dialogo import DialogScene
         from game.embalar import EmbalarScene, can_pack
@@ -664,6 +664,11 @@ class Bot:
                 elif isinstance(top, EmbalarScene):
                     if frame % 4 == 0:
                         evs = self.press(pygame.K_e if can_pack(self.w)[0] else pygame.K_ESCAPE)
+                elif isinstance(top, CorredorGatos):               # os gatos no colo: anda de verdade até o próximo alvo
+                    falta = top.alvo() - top.x
+                    top.held = set() if abs(falta) < 6 else {"l" if falta > 0 else "o"}
+                    if frame % 20 == 0 and top.rotulo() and abs(falta) < 40 and not top.saindo:
+                        evs = self.press(pygame.K_e)
                 elif isinstance(top, CorredorScene):
                     if frame % 20 == 0 and not top.saindo:         # anda até a porta dela e bate
                         top.x = float(MARTA)

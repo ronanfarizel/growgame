@@ -476,25 +476,27 @@ def enviar(world, cid: str, key: str) -> str:
 
 # ---------------------------------------------------------------- eventos com dia marcado
 # A Dona Marta não vem pedir: no dia 0 ele só contou que fuma (e que estava sem). Quem oferece é o Ronnie,
-# indo até a porta (o corredor jogável entra depois). Uma visita por dia, de dia, com flor pra oferecer.
+# atravessando o corredor (game/corredor.py) com o óleo pronto.
 
 
 def pode_falar_marta(world) -> bool:
-    """Ir até a porta falar com a Dona Marta: só com o óleo pronto, de dia (Ronan, 21/12)."""
+    """Ela atende quando ele tem o óleo pronto, a qualquer hora (Ronan, 22/12)."""
     from game import oleo
-    from game.config import ENC_HOURS
     return (has(world, "marta0") and (livre(world) or etapa(world) in ABERTAS)
-            and ENC_HOURS[0] <= world.clock.hour < ENC_HOURS[1]
-            and world.stats.get("marta_dia") != world.clock.dia
             and oleo.marta_quer(world)
             and not world.pending_encounter)
+
+
+def pode_sair(world) -> bool:
+    """O corredor do prédio fica livre depois da primeira noite (na casa nova a porta dá para a borracharia)."""
+    from game import despejo
+    return has(world, "marta0") and has(world, "atrav") and not despejo.feito(world) and not world.pending_encounter
 
 
 def falar_marta(world) -> bool:
     """O Ronnie bate na porta da vizinha (a porta abre e entra o diálogo)."""
     if not pode_falar_marta(world):
         return False
-    world.stats["marta_dia"] = world.clock.dia
     world.pending_encounter = "vizinha"
     return True
 

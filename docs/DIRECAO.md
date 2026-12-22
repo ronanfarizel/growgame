@@ -118,7 +118,7 @@ do dia 3 em diante; os dias 1 e 4 são os mais calmos (8 e 7 horas paradas, que 
 | 1 | Sentir a planta crescer: brilho e som baixo quando ela muda de fase; a 1ª colheita como momento marcante | "a gente consiga ver o progresso, sinta a sensação de progressão" (18/12) + docs/SENSACAO.md | feito: estrelinhas, som "brota" e o nome da fase; a 1ª colheita comemora |
 | 2 | Uma trilha original na demo (gerada por código, sem direitos de ninguém) | ROADMAP "Uma música original"; a demo vai muda | feito: `tools/compor_trilha.py` gera "quarto" e "madrugada" (lo-fi, ~50 s em laço) |
 | 3 | Lâmpadas HPS → LED → **Quantum Bar** | ele, na chamada de 21/12: "não vou mencionar por hora", guardar | depois da demo |
-| 4 | Corredor jogável até a Dona Marta | ele, 19/12: "quero adicionar o corredor depois" | depois da demo |
+| 4 | Corredor jogável até a Dona Marta | ele, 19/12: "quero adicionar o corredor depois" | na demo desde 22/12: dia 4, com os gatos no colo; livre depois |
 | 5 | Pragas | ele, 18/12: "menos nas pragas por enquanto" | depois da demo |
 | 6 | "Compre um grow" com tenda | trocado por ele em 21/12: sem tenda, uma estrutura por planta | feito |
 | 7 | Playtest com alguém que nunca jogou | ROADMAP | precisa de uma pessoa |

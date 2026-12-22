@@ -46,7 +46,7 @@ def test_o_ronnie_so_procura_a_dona_marta_com_o_oleo_pronto():
     w.inv.frasco = 1
     oleo.fazer(w)
     w.clock.minutes = 23 * 60
-    assert not roteiro.pode_falar_marta(w)                      # de noite não
+    assert roteiro.pode_falar_marta(w)                          # com o óleo ela atende a qualquer hora (Ronan, 22/12)
     w.clock.minutes = 10 * 60
     assert roteiro.falar_marta(w) and w.pending_encounter == "vizinha"
     enc = encounters.vizinha(w, random.Random(1))
@@ -55,7 +55,7 @@ def test_o_ronnie_so_procura_a_dona_marta_com_o_oleo_pronto():
     next(st for st in enc.steps if "choices" in st)["choices"][0]["do"](w)
     assert w.inv.money == money + OLEO_PRICE and w.stats["marta_cliente"]
     w.pending_encounter = None
-    assert not roteiro.pode_falar_marta(w)                      # já foi hoje
+    assert not roteiro.pode_falar_marta(w)                      # o óleo já foi
 
 
 def test_comprador_na_porta_vende_na_mao_e_esquenta():
@@ -279,3 +279,27 @@ def test_a_entrega_so_aparece_depois_da_conversa():
     for _ in range(60):
         g.step([], 1 / 60)
     assert gs.tool == "vaso" and w.pending_encounter is None and gs.door is None
+
+
+def test_o_corredor_fica_livre_mesmo_sem_oleo_e_de_noite():
+    from game import roteiro
+    from game.corredor import CorredorScene, MARTA
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    w.roteiro["flags"] += ["marta0", "atrav"]
+    w.clock.day, w.clock.minutes = 4, 23 * 60
+    gs.player.x, gs.player.y = 0.6, w.planta.porta + 0.5
+    assert gs.options()[-1] == "corredor" and gs.selected() != "corredor"      # sem óleo é a última opção da roda
+    gs.pick = "corredor"
+    gs.act()
+    c = g.scenes[-1]
+    assert isinstance(c, CorredorScene)
+    c.x = float(MARTA)
+    c.usar()
+    assert g.scenes[-1] is c and c.fala                         # ela não abre, mas responde
+    c.voltar()
+    w.inv.oleo, w.stats["oleo"] = 1, {"pediu": True, "vendidos": 0, "dia": -99}
+    assert gs.options()[0] == "marta" and "corredor" not in gs.options()

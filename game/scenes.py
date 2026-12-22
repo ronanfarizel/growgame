@@ -277,7 +277,8 @@ class GameScene(Scene):
         bichos = [t for t in gatos.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
         if bichos:
             tiles, moveis = [t for t in tiles if t not in bichos], [t for t in moveis if t not in bichos]
-        return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if quarto.na_mao(self.world) else lixo) + moveis
+        return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if quarto.na_mao(self.world) else lixo) + moveis \
+            + (["corredor"] if self.near_door() and "marta" not in marta and roteiro.pode_sair(self.world) else [])
 
     def mochila_na_cama(self) -> bool:
         """Ele joga a mochila na cama ao chegar no dia 0, e ela fica lá."""
@@ -324,7 +325,7 @@ class GameScene(Scene):
 
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
-    ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo", "mochila": "Abrir a mochila",
+    ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Levar o óleo pra Dona Marta", "corredor": "Ir pro corredor", "mudar": "Mudar para o apê novo", "mochila": "Abrir a mochila",
              "abrir_porta": "Abrir a porta"}
 
     def lista_de_acoes(self) -> list[tuple]:
@@ -401,7 +402,7 @@ class GameScene(Scene):
         if self.smoke_aim():
             self.start_smoke()
             return
-        if self.selected() == "marta":
+        if self.selected() in ("marta", "corredor"):
             self.held.clear()
             from game.corredor import CorredorScene
             sons.play("trinco")
@@ -1000,6 +1001,13 @@ class GameScene(Scene):
             from game.chegada import Chegada
             self.chegada = Chegada(self)
             return
+        if gatos.levando(self.world) and not self.busy() and self.door is None and not self.world.pending_encounter:
+            from game.corredor import CorredorGatos
+            self.held.clear()
+            self.limpar_avisos()
+            sons.play("trinco")
+            self.game.push(CorredorGatos(self.game, self))
+            return
         if self._roteiro_step():                                   # cena, pensamento, dica ou pulo do roteiro
             return
         if self.world.pending_encounter and not self.busy():      # alguém bateu na porta
@@ -1429,7 +1437,7 @@ class GameScene(Scene):
                 extra = (("Q", "inspecionar") if self.para_olhar() else ("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "mudar", "abrir_porta", "embalar", "oleo", "mochila") and not self.busy():
+        elif self.selected() in ("marta", "corredor", "mudar", "abrir_porta", "embalar", "oleo", "mochila") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
             label = self.ACOES[self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)

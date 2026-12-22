@@ -25,6 +25,11 @@ RECADOS = ["\"É PROIBIDO correr, cantar e existir depois das 22h. Ass: Síndico
            "\"Vendo bicicleta. Quase não tem ferrugem. Quase.\""]
 
 
+MARTA_LA_DENTRO = ["Dona Marta: \"Tô na novela, Ronnie! Depois!\"",
+                   "(Miado. Outro miado. Ninguém humano.)",
+                   "Dona Marta: \"Se for o síndico, eu morri!\""]
+
+
 def fundo() -> pygame.Surface:
     p = ASSETS / "png" / "cenas" / "corredor.png"
     if p.exists():
@@ -49,6 +54,8 @@ def fundo() -> pygame.Surface:
 
 
 class CorredorScene(Scene):
+    vel, ajuda = VEL, "A/D andar · Q voltar"
+
     def __init__(self, game, gs) -> None:
         super().__init__(game)
         self.gs, self.world = gs, gs.world
@@ -90,7 +97,7 @@ class CorredorScene(Scene):
         elif onde == "marta":
             self.held.clear()
             if not roteiro.falar_marta(self.world):
-                self.fala, self.fala_t = "Ninguém atende.", 3.0
+                self.fala, self.fala_t = self.sem_oleo(), 4.0
                 return
             from game import encounters
             enc = encounters.build(self.world, self.world.pending_encounter)
@@ -99,10 +106,28 @@ class CorredorScene(Scene):
             self.saindo = True
             self.gs._open_dialog(enc)
 
+    def sem_oleo(self) -> str:
+        """Bateu sem o óleo (ou antes de o último acabar): ela responde sem abrir."""
+        if self.world.inv.oleo:
+            return "Dona Marta: \"Ainda tenho do outro, meu filho! Guarda esse pra mim.\""
+        h = self.world.clock.hour
+        if h >= 21 or h < 7:
+            return "(Só ronco. Dela ou dos gatos, não dá pra saber.)"
+        self.bateu = getattr(self, "bateu", self.world.clock.day) + 1
+        return MARTA_LA_DENTRO[self.bateu % len(MARTA_LA_DENTRO)]
+
     def voltar(self) -> None:
         self.held.clear()
         sons.play("trinco")
         self.game.pop()
+
+    def boneco(self) -> pygame.Surface:
+        sp = self.gs.sprites
+        img = sp.player.get((self.lado, int(self.passo * 8) % 4)) if self.passo else None
+        return img or sp.idle(self.lado, self.t)
+
+    def rotulo(self) -> str | None:
+        return {"casa": "Voltar pra casa", "avisos": "Ler os avisos", "marta": "Bater na porta da Dona Marta"}.get(self.perto())
 
     def update(self, dt: float) -> None:
         if self.saindo:                           # só volta a rodar quando a conversa acaba
@@ -114,26 +139,107 @@ class CorredorScene(Scene):
         vai = ("l" in self.held) - ("o" in self.held)
         if vai:
             self.lado = "l" if vai > 0 else "o"
-            self.x = max(LIMITE[0], min(LIMITE[1], self.x + vai * VEL * dt))
+            self.x = max(LIMITE[0], min(LIMITE[1], self.x + vai * self.vel * dt))
             self.passo += dt
         else:
             self.passo = 0.0
 
     def draw(self, surf, hud) -> None:
         surf.blit(self.bg, (0, 0))
-        sp = self.gs.sprites
-        img = sp.player.get((self.lado, int(self.passo * 8) % 4)) if self.passo else None
-        img = pygame.transform.scale_by(img or sp.idle(self.lado, self.t), 3)
+        img = pygame.transform.scale_by(self.boneco(), 3)
         px, py = round(self.x * 2), CHAO * 2
         sombra = pygame.transform.scale_by(self.sombra, 3)
         surf.blit(sombra, sombra.get_rect(center=(px, py)))
         surf.blit(img, img.get_rect(midbottom=(px, py + 4)))
-        onde = self.perto()
-        rotulo = {"casa": "Voltar pra casa", "avisos": "Ler os avisos", "marta": "Bater na porta da Dona Marta"}.get(onde)
+        rotulo = self.rotulo()
         if rotulo:
             y = CHAO - img.get_height() // 2 - 6 + round(math.sin(self.t * 3))
             meio = ui.largura_negrito(rotulo) // 2 + 14
             ui.draw_prompt(hud, rotulo, max(meio, min(INTERNAL_W - meio, round(self.x))), y)
         if self.fala_t > 0:
             ui.negrito(hud, self.fala, (INTERNAL_W // 2, 60), anchor="midtop")
-        ui.text(hud, "A/D andar · Q voltar", (12, INTERNAL_H - 19), ui.CREAM)
+        ui.text(hud, self.ajuda, (12, INTERNAL_H - 19), ui.CREAM)
+
+
+class CorredorGatos(CorredorScene):
+    """Levando os três gatos no colo até a Dona Marta (Ronan, 22/12). No meio do caminho o Fiapo pula e senta embaixo do
+    quadro de avisos: tem que pegar de novo. É o mesmo boneco do jogo com os gatos por cima (game/colo.py)."""
+    vel, ajuda = 95, "A/D andar"
+    PULA, SENTA, PULO = 262, AVISOS + 6, 0.9              # onde ele pula, onde senta e quantos segundos leva
+
+    def __init__(self, game, gs) -> None:
+        super().__init__(game, gs)
+        from game.colo import Colo
+        self.colo = Colo(gs.sprites, gs.gatos_img)
+        self.fiapo = "costas"                             # costas > pulando > sentado > de_volta
+        self.pulo_t, self.miado = 0.0, 2.2
+        self.leu = False
+        self.diz("(Três gatos, dois braços. Vai dar certo.)")
+
+    def diz(self, txt: str, seg: float = 3.6) -> None:
+        self.fala, self.fala_t = txt, seg
+
+    def alvo(self) -> float:
+        """Para onde ele tem que ir agora (o bot usa)."""
+        return MARTA if self.fiapo == "de_volta" else self.SENTA if self.fiapo == "sentado" else self.PULA + 12
+
+    def rotulo(self) -> str | None:
+        if self.saindo or self.fiapo in ("costas", "pulando"):
+            return None
+        if self.fiapo == "sentado":
+            return "Pegar o Fiapo de novo" if abs(self.x - self.SENTA) <= PERTO else None
+        return "Chamar a Dona Marta" if self.perto() == "marta" else None
+
+    def usar(self) -> None:
+        if self.rotulo() is None:
+            return
+        sons.play("miau")
+        if self.fiapo == "sentado":
+            self.fiapo = "de_volta"
+            self.diz("(Agora ninguém respira.)")
+            return
+        from game import encounters
+        self.held.clear()
+        self.saindo = True
+        self.gs._open_dialog(encounters.build(self.world, "gatos_fim"))
+
+    def voltar(self) -> None:
+        if self.saindo:                                   # só volta para casa depois de entregar
+            super().voltar()
+        else:
+            self.diz("(Primeiro os gatos.)", 2.0)
+
+    def update(self, dt: float) -> None:
+        super().update(dt)
+        if self.saindo:
+            return
+        self.miado -= dt
+        if self.miado <= 0:
+            self.miado = 3.4
+            sons.play("miau")
+        if self.fiapo == "costas" and self.x >= self.PULA:
+            self.fiapo = "pulando"
+            sons.play("miau")
+            self.diz("(Fiapo, não. Fiapo. Fiapo!)")
+        elif self.fiapo == "pulando":
+            self.pulo_t += dt
+            if self.pulo_t >= self.PULO:
+                self.fiapo = "sentado"
+        elif self.fiapo == "de_volta" and not self.leu and self.x > AVISOS + 24:
+            self.leu = True
+            self.diz("\"PROIBIDO gato no corredor. UM gato. Ass: Síndico.\" (Um. Tenho três.)", 4.5)
+
+    def boneco(self) -> pygame.Surface:
+        return self.colo.quadro(self.lado, self.passo, self.t, self.fiapo in ("costas", "de_volta"))
+
+    def draw(self, surf, hud) -> None:
+        super().draw(surf, hud)
+        if self.fiapo not in ("pulando", "sentado"):
+            return
+        k = min(1.0, self.pulo_t / self.PULO)
+        x = self.PULA + (self.SENTA - self.PULA) * k
+        y = CHAO - 8 - (1 - k) * 60 - math.sin(k * math.pi) * 34
+        img = pygame.transform.scale_by(self.gs.gatos_img["fiapo"], 3)
+        if k < 1:
+            img = pygame.transform.rotate(img, math.sin(k * math.pi) * 14)
+        surf.blit(img, img.get_rect(midbottom=(round(x * 2), round(y * 2))))

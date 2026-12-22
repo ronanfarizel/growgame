@@ -143,3 +143,6 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Mensagem do DarkChat chega sozinha:** com o PC desligado, na área de trabalho ou em outra conversa. O número na lista conta só o que já chegou. (Ronan, 22/12)
 - **A compra só entra no inventário depois do toc toc:** o Antonio bate, conversa e entrega na despedida. A segunda entrega do dia ele deixa na porta. (Ronan, 22/12)
 - **Super solo e terra vegetal ficam em slots separados,** e enche o vaso a que estiver na mão. (Ronan, 22/12)
+- **Os gatos voltam no colo:** achou os três, o Ronnie atravessa o corredor com um no colo, um na cabeça e um nas costas. O Fiapo pula no meio e tem que ser pego de novo. É o boneco do jogo com os gatos por cima (`game/colo.py`), nunca outro personagem. (Ronan, 22/12)
+- **O corredor é livre:** qualquer hora, com ou sem óleo (última opção na porta). Com o óleo pronto a Dona Marta atende até de madrugada; sem ele, responde lá de dentro. (Ronan, 22/12)
+- **O primeiro óleo é uma cena de química,** com óculos de natação e luva de louça (`cenas_vivas`, "oleo"). (Ronan, 22/12)
