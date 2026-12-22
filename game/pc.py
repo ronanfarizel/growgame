@@ -399,7 +399,7 @@ class PCScene(Scene):
             if it["kind"] == "chorar":
                 falas = momentos.chorar(w)
                 self.sel = 0
-                self.gs.pensar(falas, titulo="Ligação pro banco")
+                self.gs.pensar(falas)
                 return
             self.msg = divida.pagar_multa(w, it["valor"]) if it["kind"] == "multa" else divida.pay(w, it["valor"])
         elif self.app == "videos":

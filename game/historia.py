@@ -1,5 +1,5 @@
 """Cartões da história em tela cheia (docs/HISTORIA.md): a abertura do dia 0, a demissão, a carta do banco...
-Também mostra pensamentos e dicas por cima do quarto (cartão sem imagem, com o quarto escurecido atrás).
+Também mostra pensamentos por cima do quarto (cartão sem imagem, com o quarto escurecido atrás).
 
 Cada cartão é (imagem, fala): imagem = nome em cenas/ ("intro_0", "elevador"), None = tela escura,
 "_" = por cima do quarto. E/Espaço/clique passa, Esc pula tudo.
@@ -105,7 +105,7 @@ def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Re
 
 
 class HistoriaScene(Scene):
-    def __init__(self, game, game_scene, cards: list | None = None, on_done=None, titulo: str = "") -> None:
+    def __init__(self, game, game_scene, cards: list | None = None, on_done=None) -> None:
         super().__init__(game)
         self.gs = game_scene
         self.i = 0
@@ -116,8 +116,7 @@ class HistoriaScene(Scene):
         for (img, _f), frames in zip(self.cards, self.imgs):
             cenas_anim.preparar(img, frames)
         self.on_done = on_done
-        self.titulo = titulo
-        self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento/dica: o quarto aparece atrás
+        self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento: o quarto aparece atrás
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
@@ -172,11 +171,6 @@ class HistoriaScene(Scene):
             hud.blit(dim, (0, 0))
         else:
             hud.fill((14, 16, 22))
-        if self.titulo:
-            tw = pixfont.width(self.titulo, 2) + 28
-            r0 = pygame.Rect((INTERNAL_W - tw) // 2, 40, tw, 30)
-            hud.blit(ui.frame("placa", r0.w, r0.h), r0)
-            ui.text(hud, self.titulo, (r0.centerx, r0.y + 7), ui.GOLD, scale=2, anchor="midtop")
         legenda(hud, self.falas[i], min(1.0, self.t / 0.25),
                 f"{i + 1}/{len(self.falas)}" if len(self.falas) > 1 else "")
         if len(self.falas) > 1:

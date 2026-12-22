@@ -5,7 +5,7 @@ Python puro (sem pygame). Estado em world.contatos[id]:
 - lido: quantas mensagens já foram vistas;
 - fila: o que o contato ainda vai "digitar". O PC mostra uma por vez, com segundos(...) de intervalo e um
   "digitando..." (game/pc.py). Entradas especiais da fila rodam na hora em que chegam:
-  ["show", id] mostra outro contato, ["dica", título, texto] abre uma dica na tela, ["fim", flag] marca um passo
+  ["show", id] mostra outro contato, ["fim", flag] marca um passo
   do roteiro (game/roteiro.py);
 - on: o contato já aparece na lista.
 
@@ -70,8 +70,7 @@ def _run(world, entry: list) -> bool:
         show(world, entry[1])
         world.events.append(f"Contato novo no DarkChat: {nome(entry[1])}")
         return False
-    if kind == "dica":
-        world.stats.setdefault("dicas", []).append([entry[1], entry[2]])
+    if kind == "dica":                        # save antigo: as dicas em placa saíram do jogo
         return False
     if kind == "fim":
         roteiro.flag(world, entry[1])

@@ -14,8 +14,7 @@ joga isso pelas mesmas funções.
 from __future__ import annotations
 
 from game import contatos, divida
-from game.config import ATRAVESSADOR, LAMPS, TIJOLO_PRICE, MOTOBOY_FEE
-from game.economy import gram_price
+from game.config import TIJOLO_PRICE, MOTOBOY_FEE
 
 FALA_VIDEO = "É isso. Vou plantar."
 
@@ -67,9 +66,6 @@ COMO_INSPECIONAR = {"janela": "chegue na janela e aperte Q", "cama": "chegue na 
 INSPECAO_MIN = 80                                  # cada inspeção avança o relógio (dia 2, esperando a entrega)
 
 FALA_TESOURA = "Amanhã ela tá no ponto. Cara, vou ter que comprar uma tesoura pra colher. Que se foda, vai no crédito."
-DICA_VENDA = ("Cliente x Atravessador",
-              f"Cliente do DarkChat paga $ {gram_price(None, 2):.0f} na grama ★2, mas você ainda não tem clientela. "
-              f"O Atravessador Sinistro paga $ {gram_price(None, 2) * ATRAVESSADOR:.0f} e leva tudo hoje.")
 
 
 # ---------------------------------------------------------------- etapas
@@ -180,7 +176,7 @@ EXPLICA = {   # o cartão "Missão nova": como se faz, em uma ou duas frases (Ro
     "entrega1": "O Antonio também entrega as compras da Loja. Ele bate na porta às 8h.",
     "atrav_intro": "Ele compra a colheita de uma vez, mas paga só um terço. Atende uma vez por dia.",
     "plantar1": "Ponha o vaso no sol da janela. Terra na mão e E no vaso; depois a semente e E de novo.",
-    "crescer1": "Regue quando ela pedir água. O regador enche na pia. Ela só fica pronta depois que você dormir.",
+    "crescer1": "Regue quando ela pedir água. O regador enche na pia. Segure T e as horas voam; ela só fica pronta depois que você dormir.",
     "tesoura1": "A tesoura fica na Loja do PC. Dá pra pôr no cartão.",
     "dormir1": "A tesoura chega amanhã cedo. Vá até a cama e aperte E.",
     "entrega2": "O Antonio bate na porta às 8h com a tesoura.",
@@ -262,8 +258,6 @@ def _enter(world, eid: str) -> None:
     elif eid == "tesoura1":
         divida.open_card(world, "tesoura")
         fala(world, FALA_TESOURA)
-    elif eid == "vender2":
-        world.stats.setdefault("dicas", []).append(list(DICA_VENDA))
     elif eid == "dormir2":                             # a noite de domingo: respira antes da segunda
         fala(world, "Ela tá quase. Mais uma noite e amanhece no ponto.")
         fala(world, "Amanhã é segunda. O despertador toca às 4h50. Melhor dormir.")
@@ -277,9 +271,8 @@ def _enter(world, eid: str) -> None:
 
 
 def check(world) -> None:
-    """Passa as etapas cumpridas (pode passar várias de uma vez) e solta os cartões do tutorial do cultivo."""
+    """Passa as etapas cumpridas (pode passar várias de uma vez)."""
     r = world.roteiro
-    _tutorial(world)
     if r["etapa"] == "marta" and not has(world, "local"):      # save da ordem antiga (a Dona Marta vinha antes)
         _enter(world, "pc_vitin")
     if r["etapa"] in ("colher3", "embalar2") and not has(world, "demissao"):     # save de quando se colhia no domingo
@@ -504,43 +497,6 @@ def falar_marta(world) -> bool:
     world.stats["marta_dia"] = world.clock.dia
     world.pending_encounter = "vizinha"
     return True
-
-
-# ---------------------------------------------------------------- tutorial do cultivo (dia 1)
-def _alguma(world, cond) -> bool:
-    return any(p.plant and p.plant.alive and cond(p.plant) for p in world.pots)
-
-
-TUTORIAL = [   # (chave, quando, título, texto): cada dica uma vez só, na hora em que a ação aparece (Ronan, 21/12)
-    ("tempo", lambda w: etapa(w) == "crescer1" and _alguma(w, lambda p: not p.thirsty), "Dá pra acelerar o tempo",
-     "Segure T e as horas voam, quando você quiser. Se algo precisar de você, o tempo volta ao normal: solte e aperte de novo."),
-    ("quarto", lambda w: etapa(w) == "crescer1" and has(w, "tut_tempo"), "Que chiqueiro",
-     "Enquanto ela cresce, dá pra arrumar o quarto. E pega a bagunça do chão, E na lixeira joga fora. Depois é só dar uma varrida."),
-    ("hps", lambda w: w.has_lamp, "Longe da janela",
-     "Vaso com lâmpada não precisa de sol. R pega o vaso e E põe em qualquer canto do quarto."),
-    ("agua", lambda w: _alguma(w, lambda p: p.thirsty), "Ela tá com sede",
-     "Encha o regador na pia (E) e regue o vaso (E). Cada enchida rega 3 vezes. A água baixa aos poucos."),
-    ("tricomas", lambda w: _alguma(w, lambda p: p.trichomes() is not None), "Olhe a flor de perto",
-     "Chegue no vaso e aperte Q. Tricoma leitoso, bem branco: tá quase. Âmbar: hora de colher."),
-    ("cor", lambda w: w.stats["colheitas"] > 0 and w.lamp_level == 0 and w.inv.money >= LAMPS[1]["preco"]
-     and (livre(w) or etapa(w) in ABERTAS), "As estrelas da flor",
-     "Na luz da janela a flor sai ★2. Com a HPS ela sai ★3, que vale mais. Uma lâmpada por vaso (Loja, Grow)."),
-    ("zip", lambda w: any(not h.get("emb") and h["genetic"] != "prensado" for h in w.inv.harvest), "Zip lock 1x1",
-     "Cliente só compra embalado: 1 bud = 1 g = 1 saquinho. Embale na escrivaninha."),
-]
-
-
-def _tutorial(world) -> None:
-    """As dicas do cultivo, no jogo que começou pela história (save antigo, já livre, não recebe)."""
-    flags = world.roteiro["flags"]                    # direto na lista: flag() chamaria check() de novo
-    if etapa(world) == "plantar1" and "tutorial" not in flags:
-        flags.append("tutorial")
-    if not has(world, "tutorial"):
-        return
-    for chave, quando, titulo, texto in TUTORIAL:
-        if not has(world, f"tut_{chave}") and quando(world):
-            flags.append(f"tut_{chave}")
-            world.stats.setdefault("dicas", []).append([titulo, texto])
 
 
 ACELERA = 60          # segurando T: 1 hora de jogo por segundo

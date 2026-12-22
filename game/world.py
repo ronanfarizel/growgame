@@ -226,7 +226,7 @@ class World:
         if antiga:
             self.guarda_lampada(antiga)
         pot.lamp = nivel
-        return f"{nome} no vaso." + (f" A {LAMPS[antiga]['nome']} voltou pro inventário." if antiga else "")
+        return f"{nome} no vaso." + (f" A {LAMPS[antiga]['nome']} voltou pro inventário." if antiga else " Sem precisar de sol: R muda de lugar.")
 
     def guarda_vaso(self, pot: Pot) -> str:
         """Tira do chão um vaso sem planta: vaso e lâmpada ficam com ele, a terra se perde."""

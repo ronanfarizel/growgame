@@ -112,7 +112,6 @@ def dia1(w):
     assert w.inv.vasos == 1 and w.inv.terra == 1
     assert contatos.get(w, "atravessador")["on"]
     manda(w, "atravessador")
-    assert not w.stats.get("dicas")                       # ele mesmo já explicou na conversa: sem cartão repetindo
     assert roteiro.etapa(w) == "plantar1"
     from game import guia
     assert guia.atual(w).id == "por_vaso"                 # primeiro ele escolhe onde bate sol
@@ -222,28 +221,10 @@ def test_o_dia_so_vira_dormindo():
     assert w.clock.hour == 8 and w.clock.dia == 4         # dormiu: agora sim é o dia 4
 
 
-def test_tutorial_so_na_hora_da_acao():
-    """Cada dica do cultivo aparece uma vez, quando a ação surge: a da água só com sede, a da flor só com tricoma."""
-    w = World()
-    dia0(w)
-    ate(w, lambda: roteiro.has(w, "antonio_d1"), 3)
-    manda(w, "atravessador")
-    w.por_vaso(2, 1)
-    pot = w.pots[0]
-    w.use_tool("terra", pot)
-    w.stats["dicas"] = []
-    w.use_tool("semente:prensado", pot)
-    roteiro.check(w)
-    ordem = [d[0] for d in w.stats["dicas"]]                 # terra seca: só a da água, nada de explicar o ciclo inteiro
-    w.stats["dicas"] = []
-    for _ in range(30):
-        if pot.plant.thirsty:
-            pot.plant.give_water()
-        pot.plant.tick_hour(0)
-        roteiro.check(w)
-        ordem += [d[0] for d in w.stats["dicas"]]
-        w.stats["dicas"] = []
-    assert ordem == ["Ela tá com sede", "Dá pra acelerar o tempo", "Que chiqueiro", "Olhe a flor de perto"]
+def test_nenhuma_dica_toma_a_tela():
+    """As dicas em placa saíram (Ronan, 22/12): o T e a rega são ensinados no cartão de missão, sem parar o jogo."""
+    assert not hasattr(roteiro, "TUTORIAL") and not hasattr(roteiro, "DICA_VENDA")
+    assert "Segure T" in roteiro.EXPLICA["crescer1"] and "pia" in roteiro.EXPLICA["crescer1"]
 
 
 def test_relogio_um_segundo_por_minuto_e_o_t_acelera():

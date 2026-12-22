@@ -1036,17 +1036,17 @@ class GameScene(Scene):
             self.banner_t = 3.0 if not self.banner_queue else 2.0
 
     # ---------- roteiro (game/roteiro.py) ----------
-    def pensar(self, falas: list[str], img: str = "_", titulo: str = "", on_done=None) -> None:
-        """Pensamento do Ronnie (ou dica): cartões por cima do quarto, E passa."""
+    def pensar(self, falas: list[str], img: str = "_", on_done=None) -> None:
+        """Pensamento do Ronnie: cartões por cima do quarto, E passa."""
         from game.historia import HistoriaScene, load_scene
         self.held.clear()
         if img != "_" and not load_scene(img):
             img = "_"
         cards = [(img, f) for f in falas]
-        self.game.push(HistoriaScene(self.game, self, cards, on_done=on_done or (lambda: None), titulo=titulo))
+        self.game.push(HistoriaScene(self.game, self, cards, on_done=on_done or (lambda: None)))
 
     def _roteiro_step(self) -> bool:
-        """Coisas do roteiro que tomam a tela: cenas (cartões), pulos de tempo, pensamentos e dicas. True se abriu."""
+        """Coisas do roteiro que tomam a tela: cenas (cartões), pulos de tempo e pensamentos. True se abriu."""
         if self.busy() or self.door is not None or self.game.scenes[-1] is not self:
             return False
         w = self.world
@@ -1104,11 +1104,6 @@ class GameScene(Scene):
         if r["falas"]:
             falas, r["falas"] = list(r["falas"]), []
             self.pensar(falas)
-            return True
-        dicas = w.stats.get("dicas")
-        if dicas:
-            titulo, texto = dicas.pop(0)
-            self.pensar([texto], titulo=titulo)
             return True
         return False
 
