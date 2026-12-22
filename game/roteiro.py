@@ -374,6 +374,9 @@ def opcoes(world, cid: str) -> list[dict]:
                      curto="Pedir um contato")]
     if cid == "antonio":
         a = world.antonio
+        from game import despejo
+        if despejo.pode_pedir_moral(world):
+            return [_opt("moral", "Antonio, o síndico me botou pra fora e levou tudo. Tô zerado, mano.", curto="Contar do despejo")]
         if e == "pc_antonio" and not has(world, "tijolo"):
             return [_opt("tijolo", "Opa Antonio, beleza? Aqui é o Ronnie, trampo com o Vitin no atacadão", curto="Se apresentar")]
         if e == "pc_antonio" and not has(world, "quero"):
@@ -413,6 +416,10 @@ def enviar(world, cid: str, key: str) -> str:
         return "Mensagem enviada pro Vitin."
     if cid == "antonio":
         contatos.eu(world, cid, o["label"] if key != "local" else "[localização enviada]")
+        if key == "moral":
+            from game import despejo
+            despejo.pedir_moral(world)
+            return "Mensagem enviada pro Antonio."
         if key == "tijolo":
             contatos.ele(world, cid, "Opa, e aí piá! Beleza, e tu?",
                          "O Vitin comentou que tu ia chamar. Tá atrás de um prensadinho, né?",
@@ -529,6 +536,11 @@ def tick(world, now: int) -> list[str]:
             and world.inv.packed_grams() >= 5 and 9 <= hour <= 20:
         _pedido_vitin(world, now)
         msgs.append("Mensagem nova do Vitin no DarkChat: quer 5 g.")
+    if world.stats.get("vitin_moral") and now >= world.stats["vitin_moral"] and 9 <= hour <= 21:
+        del world.stats["vitin_moral"]                          # no recomeço ele compra as 5 g do Antonio
+        if world.inv.packed_grams() >= 5:
+            _pedido_vitin(world, now, "Mano, o Antonio me contou. Que velho nojento. Me vê 5 g aí, pra tu começar de novo.")
+            msgs.append("Mensagem nova do Vitin no DarkChat: quer 5 g.")
     if livre(world) and has(world, "marta0") and 9 <= hour <= 20:
         from game import oleo
         pensou = oleo.ideia(world)
@@ -538,7 +550,7 @@ def tick(world, now: int) -> list[str]:
     return msgs
 
 
-def _pedido_vitin(world, now: int) -> None:
+def _pedido_vitin(world, now: int, texto: str = "E aí, Ronnie! Soube que tu tá plantando, hein? Me vê 5 g.") -> None:
     """O 1º pedido é do Vitin: 5 g do que estiver embalado (roteirizado)."""
     import random
     from game import orders
@@ -546,7 +558,7 @@ def _pedido_vitin(world, now: int) -> None:
     prod = {"genetic": lot["genetic"], "tier": lot["stars"], "grams": world.inv.packed_grams(),
             "livre": world.inv.packed_grams()}
     o = orders.new_order(world.market, now, random.Random(now), prod, buyer="Vitin", grams=5)
-    o.say(now, "ele", "E aí, Ronnie! Soube que tu tá plantando, hein? Me vê 5 g.")
+    o.say(now, "ele", texto)
     o.say(now, "info", f"O Antonio leva por $ {MOTOBOY_FEE} (sai do pagamento)")
     flag(world, "vitin_pedido")
 

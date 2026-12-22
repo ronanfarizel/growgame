@@ -88,11 +88,12 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"inspecao/bud_mesa", (15, 16), "mesa de embalar: bud de 1 g"),
     (r"inspecao/fundo", (640, 360), "fundo da tela de inspeção (ampliado x2)"),
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
+    (r"cenas/mudanca", (640, 360), "a calçada, na manhã do despejo (game/despejo.py)"),
     (r"cenas/corredor", (640, 360), "o corredor até a Dona Marta (game/corredor.py)"),
     (r"cenas/onibus_cidade", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
     (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-5]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_desarrumada|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|meio|abatido_[0-2]))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),
-    (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "fim da demo: quem bateu, pelo olho mágico (game/demo.py)"),
+    (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "o despejo: o síndico no olho mágico (game/demo.py, game/despejo.py)"),
 ]
 
 # Folha única do personagem (alternativa aos quadros soltos): 4 colunas s, n, l, o.

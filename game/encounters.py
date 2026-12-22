@@ -282,6 +282,9 @@ def build(world, kind: str) -> Encounter:
     if kind in ("gatos", "gatos_fim"):
         from game import gatos
         return gatos.encontro(world, kind)
+    if kind == "moral":
+        from game import despejo
+        return despejo.encontro(world)
     if kind == "varejo":
         return varejo(world, rnd)
     if kind == "sindico":

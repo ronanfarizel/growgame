@@ -21,6 +21,7 @@ RECADOS = ["\"É PROIBIDO correr, cantar e existir depois das 22h. Ass: Síndico
            "\"Sumiu uma chinela no 2º andar. Só a esquerda.\"",
            "\"Reunião de condomínio: presença obrigatória, opinião não.\"",
            "\"Quem está recebendo TANTA encomenda? Ass: Síndico.\"",
+           "\"ALUGA-SE apartamento. Vago a partir de SÁBADO. Ass: Síndico.\"",
            "\"Vendo bicicleta. Quase não tem ferrugem. Quase.\""]
 
 

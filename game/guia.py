@@ -176,7 +176,8 @@ def _agora(world) -> Objetivo:
             return obj
     meta = roteiro.missao(world) if roteiro.etapa(world) in roteiro.ABERTAS else None
     from game import pragas
-    for regra in (_planta, pragas.objetivo, _pedidos, _divida, oleo.objetivo, _embalar):          # o que não pode esperar vem antes da meta
+    from game import despejo
+    for regra in (despejo.objetivo, _planta, pragas.objetivo, _pedidos, _divida, oleo.objetivo, _embalar):          # o que não pode esperar vem antes da meta
         obj = regra(world)
         if obj is not None:
             return obj
@@ -314,8 +315,10 @@ def por_vaso(world) -> Objetivo:
 def _montar(world) -> Objetivo | None:
     """Vaso, terra e semente: deixar o canto do cultivo plantado."""
     inv, pots = world.inv, world.pots
-    if inv.vasos > 0 and world.lugares_do_vaso():
+    if inv.vasos > world.stats.get("vasos_guardados", 0) and world.lugares_do_vaso():
         return por_vaso(world)
+    if inv.vasos and not pots:                                  # guardou todos de propósito
+        return None
     if not pots:
         if _pending(world, "vaso"):
             return None                     # chega pelo correio: _esperar avisa a hora

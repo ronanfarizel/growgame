@@ -1,0 +1,165 @@
+"""O despejo: o síndico bota o Ronnie para fora no dia 8, e o recomeço no quartinho."""
+import pygame
+
+from game import casa, contatos, demo, despejo, encounters, guia, inventario, roteiro, sindico
+from game.plant import Plant
+from game.world import World
+from main import Game
+
+
+def _dia8(w, vasos=0):
+    w.roteiro = roteiro.done_state()
+    w.roteiro["flags"] += ["marta0", "atrav"]
+    contatos.show(w, "antonio")
+    contatos.show(w, "vitin")
+    w.clock.day, w.clock.minutes = despejo.DIA, 7 * 60
+    w.inv.money, w.inv.tesoura, w.inv.regador = 1043.0, True, True
+    w.inv.vasos = vasos
+    return w
+
+
+def test_leva_so_o_que_carrega():
+    w = _dia8(World(), vasos=2)
+    w.add_pot()
+    w.inv.varal = True
+    w.inv.seeds["prensado"] = 6
+    w.inv.harvest = [{"genetic": "rapida", "grams": 30.0, "stars": 2, "emb": True}]
+    inventario.slots(w)
+    w.inv.despensa = {"flor_zip": 10.0, "semente:prensado": 2}
+    c = despejo.conta(w)
+    assert c["multa"] == 1043 and "2 vasos" in c["levou"] and "4 sementes" in c["levou"] and "20 g de flor" in c["levou"]
+    assert "2 vasos" in c["perdeu"] or "1 vaso" in c["perdeu"]
+    despejo.aplicar(w)
+    assert w.inv.money == 0 and not w.pots and not w.inv.varal and w.inv.vasos == 2
+    assert w.inv.seeds["prensado"] == 4 and w.inv.harvest_grams() == 20 and w.inv.tesoura
+    assert not despejo.devido(w) and casa.lugar(w) == "quartinho"
+    w2 = World.from_dict(w.to_dict())
+    assert despejo.feito(w2) and casa.lugar(w2) == "quartinho"
+
+
+def test_quem_nao_guardou_nada_recomeca_com_o_antonio():
+    w = _dia8(World())
+    w.inv.seeds = {k: 0 for k in w.inv.seeds}
+    w.inv.harvest, w.inv.prensado, w.inv.prensado_lacrado, w.inv.terra = [], 0, 0, 0
+    despejo.aplicar(w)
+    assert w.inv.vasos == 1 and despejo.estado(w)["rachado"]
+    obj = guia.atual(w)
+    assert obj.id == "moral" and obj.itens == ("antonio",)
+    op = contatos.options(w, "antonio")
+    contatos.send(w, "antonio", next(o["key"] for o in op if o["key"] == "moral"))
+    contatos.flush(w)
+    assert guia.atual(w).id == "moral_espera"
+    assert despejo.tick(w, w.abs_hour + 1) and w.pending_encounter == "moral"
+    enc = encounters.build(w, "moral")
+    w.pending_encounter = None
+    enc.steps[-1]["choices"][0]["do"](w)
+    assert w.inv.packed_grams() == 5 and not despejo.pode_pedir_moral(w)
+    w.clock.minutes += 60
+    roteiro.tick(w, w.abs_hour)
+    pedido = w.market.active()[-1]
+    assert pedido.buyer == "Vitin" and pedido.grams == 5
+    from game.config import GENETICS, TERRA_PRICE
+    assert pedido.net >= TERRA_PRICE + GENETICS["rapida"]["preco_semente"]          # dá para plantar de novo
+
+
+def test_se_zerar_de_novo_o_antonio_ajuda_outra_vez():
+    w = _dia8(World())
+    despejo.aplicar(w)
+    despejo.estado(w)["moral"] = "ok"
+    w.inv.seeds = {k: 0 for k in w.inv.seeds}
+    w.inv.harvest, w.inv.prensado, w.inv.prensado_lacrado, w.inv.money = [], 0, 0, 10
+    assert despejo.zerado(w) and guia.atual(w).id == "moral"
+    w.inv.money = 500
+    assert not despejo.pode_pedir_moral(w)
+
+
+def test_r_duas_vezes_guarda_o_vaso_sem_planta():
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    pot = w.pots[0]
+    pot.soil, pot.plant, pot.lamp = "vegetal", Plant("rapida"), 1
+    gs.player.x, gs.player.y = pot.col + 0.5, pot.row + 1.3
+    n = len(w.pots)
+    gs.pegar_vaso()
+    gs.pegar_vaso()
+    assert len(w.pots) == n and w.inv.vasos == 0                  # com planta, R de novo só desiste
+    pot.plant = None
+    gs.pegar_vaso()
+    gs.pegar_vaso()
+    assert len(w.pots) == n - 1 and w.inv.vasos == 1 and w.lampada_guardada == 1
+    assert guia.atual(w).id != "por_vaso"                          # o guia não manda desfazer
+    if not w.pots:
+        w.por_vaso(2, 1)
+        assert w.stats["vasos_guardados"] == 0 and w.pots[0].lamp == 1
+
+
+def test_despejo_na_tela_troca_o_quarto(monkeypatch):
+    from game import config
+    from game.historia import HistoriaScene
+    monkeypatch.setattr(config, "DEMO", False)
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    _dia8(gs.world)
+    g.step([], 1 / 60)
+    assert isinstance(g.scenes[-1], HistoriaScene)
+    g.draw()
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 60)
+    assert despejo.feito(gs.world) and gs.fundo_novo == "quartinho" and gs.world.inv.money == 0
+    for _ in range(5):
+        g.step([], 1 / 60)
+    g.draw()
+    assert not isinstance(g.scenes[-1], HistoriaScene) or g.scenes[-1].overlay
+
+
+def test_so_no_dia_8():
+    w = _dia8(World())
+    assert despejo.devido(w)
+    w.clock.day += 1
+    assert not despejo.devido(w)
+    w.clock.day -= 2
+    assert not despejo.devido(w)
+
+
+def test_sindico_da_pistas_e_some_depois():
+    w = _dia8(World())
+    sindico.estado(w)["n"] = 3
+    for dia, trecho in ((5, "protocolei"), (6, "apartamento"), (7, "acorda")):
+        w.clock.day = dia
+        falas = [s["text"] for s in sindico.encontro(w).steps if "text" in s]
+        assert any(trecho in f for f in falas)
+        assert not any(trecho in s.get("text", "") for s in sindico.encontro(w).steps)      # uma vez por dia
+        assert not any("despej" in f.lower() for f in falas)                                 # pista, não aviso
+    w.clock.day = despejo.DIA
+    despejo.aplicar(w)
+    assert not any(sindico.tick(w, w.abs_hour + h) for h in range(48))
+
+
+def test_resumo_da_demo_mostra_o_que_salvou():
+    w = _dia8(World(), vasos=3)
+    w.stats["vasos_guardados"] = 3
+    r = dict(demo.summary(w))
+    assert r["Multa do síndico"] == "- $ 1043" and "3 vasos" in r["Você salvou"] and "Rato" in demo.verdict(w)
+
+
+def test_depois_do_despejo_ele_vai_de_onibus_ate_a_dona_marta():
+    from game import oleo
+    from game.dialogo import DialogScene
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = _dia8(gs.world)
+    despejo.aplicar(w)
+    gs.set_world(w)
+    w.roteiro["falas"].clear()
+    w.clock.day += 1
+    w.clock.minutes = 10 * 60
+    w.inv.oleo, oleo.estado(w)["pediu"] = 1, True
+    gs.player.x, gs.player.y = 0.6, 3.5
+    gs.pick = "marta"
+    gs.act()
+    for _ in range(300):
+        g.step([], 1 / 30)
+        if isinstance(g.scenes[-1], DialogScene):
+            break
+    assert isinstance(g.scenes[-1], DialogScene) and g.scenes[-1].enc.kind == "vizinha"

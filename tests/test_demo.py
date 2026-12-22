@@ -37,7 +37,7 @@ def test_resumo_e_veredito():
     assert rows["Vendas"].startswith("0") and "Nenhuma venda" in demo.verdict(w)
     w.note_sale(5, 300.0)
     w.inv.money = config.START_MONEY * 3
-    assert "crescendo" in demo.verdict(w)
+    assert "mão" in demo.verdict(w) or "crescendo" in demo.verdict(w)
     w.market.heat = 80
     assert "bairro inteiro" in demo.verdict(w)
 

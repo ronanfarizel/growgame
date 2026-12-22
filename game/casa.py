@@ -16,10 +16,11 @@ MELHORIAS = {
     "chave": ("Chave do apê novo", "Cabem 6 vasos e bate sol em todo canto", 40000),
 }
 CABE_GRANDE, DORME_CEDO = 8, 18
-# A mudança: o apê novo fica no mesmo prédio, dois andares acima (o síndico e a Dona Marta continuam na história)
+# A mudança: o apê novo fica longe do síndico (MUDANCA é de save que não passou pelo despejo)
 MUDANCA = ["Dois andares acima. Mesmo prédio, mesmo elevador quebrado.",
            "Subi a cama, a geladeira, o PC. As plantas eu levei no colo, uma por uma.",
            "Parede limpa. Janela grande. E a chave é minha."]
+MUDANCA_LONGE = ["Do outro lado da cidade. O elevador funciona. Ninguém anota nada.", *MUDANCA[1:]]
 CHEGOU = ["Aqui bate sol em todo canto.", "Cabem mais dois vasos fácil."]
 
 
@@ -39,6 +40,17 @@ def receber(world, item: str) -> None:
 
 def morou(world) -> bool:
     return bool(world.stats.get("ape_novo"))
+
+
+def lugar(world) -> str:
+    """Qual quarto desenhar: "" (o primeiro), "quartinho" (depois do despejo) ou "ape"."""
+    from game import despejo
+    return "ape" if morou(world) else "quartinho" if despejo.feito(world) else ""
+
+
+def mudanca(world) -> list[str]:
+    from game import despejo
+    return MUDANCA_LONGE if despejo.feito(world) else MUDANCA
 
 
 def pode_mudar(world) -> bool:
@@ -67,7 +79,8 @@ def itens(world) -> list[dict]:
         return []
     vem = {d["item"] for d in world.market.deliveries}
     return [{"id": i, "rotulo": nome, "desc": "A caminho" if i in vem else desc, "preco": preco, "ok": i not in vem,
-             "cat": "casa"} for i, (nome, desc, preco) in MELHORIAS.items() if not tem(world, i)]
+             "cat": "casa"} for i, (nome, desc, preco) in MELHORIAS.items() if not tem(world, i)
+            and not (i == "olho_magico" and lugar(world) == "quartinho")]          # lá não tem síndico
 
 
 def cabe_regador(world) -> int:

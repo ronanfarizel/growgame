@@ -117,3 +117,7 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Cliente só pede o que está anunciado.** As encomendas de genética que você não tem estão desligadas (ENCOMENDA_CHANCE = 0). (Ronan, 22/12)
 - **Confiança por cliente (0 a 100):** entrega +8, cada grama de brinde +8 (até 2), furar -30. Sem o que ele pediu, dá para oferecer outra flor: ele responde na hora, e a chance depende da confiança. Se topar, paga pelo que vai. (Ronan, 22/12)
 - **A flor de um pedido marcado fica reservada** e não sai na pronta entrega de outro. (22/12)
+- **O despejo, na manhã do dia 8:** o síndico bota o Ronnie para fora e a cena final da demo é ele pelo olho mágico. O dinheiro vai todo na multa; planta, vaso e lâmpada no chão e o que está na despensa ficam. (Ronan, 22/12)
+- **O jogo não avisa do despejo.** Quem guardou vaso vazio (R duas vezes) e semente recomeça na frente. O síndico só dá pistas nos dias 5, 6 e 7. (Ronan, 22/12)
+- **Quem saiu sem nada fala com o Antonio** e ganha 5 g de um pedido que o cara pagou e não recebeu. (Ronan, 22/12) O Vitin compra, e no quartinho já tem um vaso rachado: sempre dá para recomeçar. (22/12)
+- **Save que já passou do dia 8 não é despejado.** (22/12)

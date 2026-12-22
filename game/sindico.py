@@ -17,6 +17,21 @@ BILHETES = ("Bilhete por baixo da porta: \"VOLTO MAIS TARDE. Ass: Síndico.\"",
 BATIDAS = ("O síndico tá na porta.", "Toc toc toc. O síndico de novo.", "Três batidas secas. Só pode ser o síndico.")
 
 
+# As pistas do despejo (game/despejo.py): uma por dia, sem dizer o que vai acontecer
+PISTAS = {
+    5: ((("npc", "Só passei pra avisar que eu *protocolei* o senhor.", "neutro"), ("eu", "Protocolou o quê?", "sem_graca"),
+         ("npc", "O *senhor*. Em três vias.", "desconfiado")),
+        (("Posso ver?", "Não. É *sobre* o senhor, não é *para* o senhor.", "bravo"), ("Tá bom", "Está mesmo.", "neutro"))),
+    6: ((("npc", "Mostrei o apartamento hoje cedo. Um casal. Gente fina, gostaram da janela.", "neutro"),
+         ("eu", "Que apartamento?", "desconfiado"), ("npc", "Nenhum. Boa tarde.", "desconfiado")),
+        (("Seu Nivaldo?", "Boa *tarde*.", "bravo"), ("...Boa tarde", "Educado. Uma pena.", "neutro"))),
+    7: ((("npc", "Uma pergunta só. O senhor acorda que horas?", "neutro"), ("eu", "Sete.", "neutro"),
+         ("npc", "Sete. *Ótimo*.", "desconfiado")),
+        (("Ótimo por quê?", "Por nada. Durma bem. Guarde suas coisas, que o chão do prédio é *úmido*.", "neutro"),
+         ("Por que o senhor quer saber?", "Organização. Chave, por exemplo, eu sempre trago cópia.", "desconfiado"))),
+}
+
+
 def estado(world) -> dict:
     return world.stats.setdefault("sindico", {"last": -99, "n": 0, "ate": None, "bilhetes": 0})
 
@@ -26,7 +41,9 @@ def na_porta(world) -> bool:
 
 
 def tick(world, now: int) -> list[str]:
-    from game import momentos, roteiro
+    from game import despejo, momentos, roteiro
+    if despejo.feito(world):                                     # ele ficou no prédio antigo
+        return []
     if na_porta(world):
         st = estado(world)
         if now < st["ate"] and not world.dormindo:
@@ -52,7 +69,17 @@ def encontro(world):
     st = estado(world)
     n, saidas = st["n"], world.stats.get("saidas_hoje", [0, 0])
     hoje = saidas[1] if saidas[0] == world.clock.dia else 0
-    st["n"], st["ate"] = n + 1, None
+    st["ate"] = None
+    dia = world.clock.dia
+    if dia in PISTAS and dia not in st.setdefault("pistas", []) and n > 0:
+        st["pistas"].append(dia)
+        falas, respostas = PISTAS[dia]
+
+        def responde(texto, pose):
+            return lambda w: [say("npc", texto, pose)]
+        return Encounter("sindico", "Seu Nivaldo (síndico)", "sindico", [
+            *(say(q, t, p) for q, t, p in falas), {"choices": [choice(r, responde(t, p)) for r, t, p in respostas]}])
+    st["n"] = n + 1
 
     def fim(*falas, mov: int = 0, grana: int = 0):
         def do(w):

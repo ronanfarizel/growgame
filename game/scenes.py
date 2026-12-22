@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, despejo, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -45,7 +45,7 @@ class GameScene(Scene):
     def __init__(self, game, world: World | None = None) -> None:
         super().__init__(game)
         self.sprites = Sprites()
-        self._monta_fundo(False)
+        self._monta_fundo("")
         self.door: list | None = None                 # [fase ("batendo"|"abrindo"|"aberta"|"fechando"), segundos, encontro]
         self.ele_abriu = False                        # foi o Ronnie que quis ir até a porta: ninguém bateu
         self.pot_img = procedural.pot()
@@ -111,8 +111,8 @@ class GameScene(Scene):
         self.travado_pistas: dict[str, int] = {}   # dicas já dadas por objetivo (no máximo TRAVADO_MAX)
         guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
-    def _monta_fundo(self, novo: bool) -> None:
-        """Piso, paredes e porta: o quarto de sempre ou o apê novo (casa.morou)."""
+    def _monta_fundo(self, novo: str) -> None:
+        """Piso, paredes e porta: o quarto de sempre, o quartinho da borracharia ou o apê novo (casa.lugar)."""
         self.fundo_novo = novo
         self.bg, self.bg_origin = procedural.room_background(novo=novo)
         self.bg_night = procedural.room_background(night=True, novo=novo)[0]      # a janela com céu de noite
@@ -127,15 +127,30 @@ class GameScene(Scene):
 
         def chegou() -> None:
             casa.mudar(self.world)
-            self._monta_fundo(True)
+            self._monta_fundo(casa.lugar(self.world))
             for f in casa.CHEGOU:
                 roteiro.fala(self.world, f)
         from game.historia import HistoriaScene
-        self.game.push(HistoriaScene(self.game, self, [(None, f) for f in casa.MUDANCA], on_done=chegou))
+        self.game.push(HistoriaScene(self.game, self, [(None, f) for f in casa.mudanca(self.world)], on_done=chegou))
+
+    def despejar(self) -> None:
+        """Manhã do dia 8: o síndico no olho mágico, a rua, e o quartinho em cima da borracharia."""
+        from game.historia import HistoriaScene
+        self.held.clear()
+        self.movendo = self.pick = None
+        self.limpar_avisos()
+
+        def chegou() -> None:
+            despejo.aplicar(self.world)
+            self.set_world(self.world)
+            self.tool = "mao"
+            for f in despejo.CHEGOU:
+                roteiro.fala(self.world, f)
+        self.game.push(HistoriaScene(self.game, self, despejo.cartoes(self.world), on_done=chegou))
 
     def set_world(self, world: World) -> None:
-        if casa.morou(world) != self.fundo_novo:
-            self._monta_fundo(casa.morou(world))
+        if casa.lugar(world) != self.fundo_novo:
+            self._monta_fundo(casa.lugar(world))
         self.dinheiro_mostrado, self.dinheiro_pulso, self.festa = world.inv.money, 0.0, False
         self.dinheiro_visto = world.inv.money     # save carregado: sem contar
         self._fases = {(p.col, p.row): p.plant.stage for p in world.pots if p.plant}   # para notar a troca de fase
@@ -219,12 +234,23 @@ class GameScene(Scene):
     def pondo(self) -> bool:
         return self.movendo is not None or self.tool_id == "vaso"
 
+    def visita_marta(self) -> None:
+        if roteiro.falar_marta(self.world):
+            from game import encounters
+            enc = encounters.build(self.world, self.world.pending_encounter)
+            self.world.pending_encounter = None
+            self._open_dialog(enc)
+
     def pegar_vaso(self) -> None:
         """R: pega o vaso mais perto para mudar de lugar; R de novo desiste."""
         if self.busy():
             return
         if self.movendo is not None:
-            self.movendo = None
+            vaso, self.movendo = self.movendo, None
+            if vaso.plant is None:                                     # R de novo num vaso sem planta: vai pro inventário
+                self.float_at(self.world.guarda_vaso(vaso), self.player.x, self.player.y, 62)
+                sons.play("mochila")
+                self.tool, self.pick = "mao", None
             return
         perto = sorted((self.player.dist_to_tile(q.col, q.row), i) for i, q in enumerate(self.world.pots))
         if not perto or perto[0][0] > REACH:
@@ -233,7 +259,7 @@ class GameScene(Scene):
         t = self.target()
         obj = self.world.object_at(*t) if t else None
         self.movendo, self.pick = obj if isinstance(obj, Pot) else self.world.pots[perto[0][1]], None
-        self.float_at("Pegou o vaso: escolha o lugar", self.player.x, self.player.y, 62)
+        self.float_at("Pegou o vaso: escolha o lugar" + ("" if self.movendo.plant else " ou R para guardar"), self.player.x, self.player.y, 62)
 
     def mexer_janela(self) -> None:
         if self.near_window() and not self.busy():
@@ -323,6 +349,10 @@ class GameScene(Scene):
             self.held.clear()
             from game.corredor import CorredorScene
             sons.play("trinco")
+            if despejo.feito(self.world):                       # ela continua no prédio antigo: ele vai de ônibus
+                from game.historia import TransicaoScene
+                self.game.push(TransicaoScene(self.game, "Dois ônibus até a Dona Marta...", self.visita_marta))
+                return
             self.game.push(CorredorScene(self.game, self))  # ele vai a pé até a porta dela
             return
         if self.selected() == "mudar":
@@ -870,6 +900,9 @@ class GameScene(Scene):
         if demo.over(self.world):                                   # acabou a demo: resumo e fim
             self.held.clear()
             self.game.push(demo.DemoEndScene(self.game, self))
+            return
+        if despejo.devido(self.world) and not self.busy() and self.door is None:
+            self.despejar()
             return
         if self._sit_step(dt):
             return

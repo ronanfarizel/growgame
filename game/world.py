@@ -203,6 +203,20 @@ class World:
         pot.col, pot.row = c, r
         return "Vaso no lugar novo."
 
+    def guarda_vaso(self, pot: Pot) -> str:
+        """Tira do chão um vaso sem planta: vaso e lâmpada ficam com ele, a terra se perde."""
+        if pot not in self.pots or pot.plant is not None:
+            return "Esse vaso tem planta."
+        if pot.lamp and pot.lamp not in self.GUARDADAS:
+            return "Com a Quantum em cima não dá para guardar."
+        self.pots.remove(pot)
+        if pot.lamp in self.GUARDADAS:
+            k = self.GUARDADAS[pot.lamp]
+            self.stats[k] = self.stats.get(k, 0) + 1
+        self.inv.vasos += 1
+        self.stats["vasos_guardados"] = self.stats.get("vasos_guardados", 0) + 1       # o guia não manda pôr de volta
+        return "Vaso guardado no inventário." + (" A terra ficou." if pot.soil else "")
+
     def por_vaso(self, c: int, r: int) -> str:
         """Põe no chão um vaso que está na mão."""
         if self.inv.vasos <= 0:
@@ -210,6 +224,7 @@ class World:
         if (c, r) not in self.lugares_do_vaso():
             return "Aqui não bate sol. Só com lâmpada." if (c, r) in ESCURO_TILES else "Aqui não dá."
         self.inv.vasos -= 1
+        self.stats["vasos_guardados"] = min(self.stats.get("vasos_guardados", 0), self.inv.vasos)
         self.add_pot((c, r))
         return "Vaso no lugar. Agora a terra."
 
@@ -278,6 +293,8 @@ class World:
         self.events += antonio.tick(self, now)
         self.events += atravessador.tick(self, now)
         self.events += orders.tick(self, now)
+        from game import despejo
+        self.events += despejo.tick(self, now)
         self.events += roteiro.tick(self, now)
         self.events += momentos.tick(self, now)
         self.events += sindico.tick(self, now)

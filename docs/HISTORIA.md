@@ -44,7 +44,8 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 | **2 · Domingo** | Chega a tesoura. Vê o ponto na lupa, faz a primeira colheita (10 g verdes), ensaca no saco grande do tijolinho e vende ao Atravessador por $ 100. Compra terra, semente rápida e zip lock. Enquanto espera, inspeciona a janela, o prensado e a cama. Planta, colhe e embala: 1 bud = 1 g = 1 zip lock. |
 | **3 · Segunda** | Despertador às 4h50, ônibus, atacadão: demitido. "Voltei pra casa no meio da tarde. Sem salário. Agora eu vou precisar cair firme nisso." Abre a Vitrine e o Vitin faz o primeiro pedido. Missão: 2º vaso. |
 | **4 · Terça** | Carta do banco por baixo da porta: a fatura fechou e sobe **10% por dia** até ser paga no app Banco. A Dona Marta procura três gatos que entraram pela janela do Ronnie: Mingau, Farofa e Fiapo. |
-| **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. |
+| **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. O síndico solta uma pista por dia, sem avisar de nada. |
+| **8 (sábado)** | 7h: o síndico no olho mágico, com as chaves. Multa de tudo o que ele tem e uma hora para sair. A demo acaba aqui. No jogo completo: a rua, o quartinho em cima da borracharia, e o Antonio com 5 g de um pedido pago e nunca entregue. |
 
 ## Depois da demo (ideias do Ronan, ainda não fazer)
 - **O óleo da Dona Marta** (feito em 21/12): a ideia vem do Ronnie, a partir do dia 4; com um frasco da

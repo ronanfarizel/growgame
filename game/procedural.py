@@ -198,7 +198,7 @@ def _floor_decor(s, ox, oy) -> None:
     pygame.draw.line(s, CLOTH_B[3], (x - 3, y), (x + 3, y - 1))
 
 
-def room_background(night: bool = False, novo: bool = False) -> tuple[pygame.Surface, tuple[int, int]]:
+def room_background(night: bool = False, novo: str = "") -> tuple[pygame.Surface, tuple[int, int]]:
     """Piso e paredes: usa a arte PNG se estiver completa, senão gera por código. night: janela de noite; novo: o apê novo."""
     out = _room_png(night, novo)
     return out if out is not None else _room_code()
@@ -226,8 +226,11 @@ def wall_pieces_left() -> list[str]:
     return names
 
 
-def _pintada(img: pygame.Surface, verdes: set) -> pygame.Surface:
-    """A parede do apê novo: o papel verde vira creme; madeira, vidro e paisagem ficam. Parte das cores do pedaço
+TINTAS = {"ape": ((70, 52, 52), (232, 208, 168)), "quartinho": ((44, 34, 46), (176, 122, 104))}      # (sombra, luz)
+
+
+def _pintada(img: pygame.Surface, verdes: set, novo: str) -> pygame.Surface:
+    """A parede pintada (TINTAS): o papel verde muda de cor; madeira, vidro e paisagem ficam. Parte das cores do pedaço
     liso e se espalha pelos verdes apagados encostados nelas: a moldura da janela segura a tinta fora da paisagem."""
     img = img.copy()
     w, h = img.get_size()
@@ -243,7 +246,7 @@ def _pintada(img: pygame.Surface, verdes: set) -> pygame.Surface:
         x, y = fila.pop()
         c = img.get_at((x, y))
         k = min(1.0, (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) / 135)
-        img.set_at((x, y), tuple(round(a + (b - a) * k) for a, b in zip((70, 52, 52), (232, 208, 168))) + (c.a,))
+        img.set_at((x, y), tuple(round(a + (b - a) * k) for a, b in zip(*TINTAS[novo])) + (c.a,))
         for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if t not in vistos and 0 <= t[0] < w and 0 <= t[1] < h:
                 v = img.get_at(t)
@@ -258,7 +261,7 @@ def _verdes(lisa: pygame.Surface) -> set:
             if (c := lisa.get_at((x, y))).a and c.g >= c.r}
 
 
-def door_frames(novo: bool = False) -> list[pygame.Surface]:
+def door_frames(novo: str = "") -> list[pygame.Surface]:
     """Os 4 quadros da porta (fechada → aberta), no tamanho do mundo; [] sem a arte."""
     if not has_door():
         return []
@@ -266,7 +269,7 @@ def door_frames(novo: bool = False) -> list[pygame.Surface]:
     portas = [world_png(f"quarto_parede_esq_porta_{k}", size) for k in range(DOOR_FRAMES)]
     if novo:
         verdes = _verdes(world_png("quarto_parede_esq_lisa", size))
-        portas = [_pintada(p, verdes) for p in portas]
+        portas = [_pintada(p, verdes, novo) for p in portas]
     return portas
 
 
@@ -312,12 +315,12 @@ def cortina_fechada(surf, x0: int, y0: int, noite: float) -> None:
     surf.blit(_tecido[tom], (x0 + WINDOW_PIECE * hw + 5, y0 + WINDOW_PIECE * hh - (wh - 1) + 29))
 
 
-def _room_png(night: bool = False, novo: bool = False):
+def _room_png(night: bool = False, novo: str = ""):
     tw, th, wh = TILE_W * ART_SCALE, TILE_H * ART_SCALE, WALL_H * ART_SCALE
     hw, hh = tw // 2, th // 2
     wsize = (hw, wh + hh)
     base = [world_png(f"quarto_piso_{n}", (tw, th)) for n in FLOOR_BASE]
-    limpa = lambda ns: [n if not novo or n.startswith(("janela", "porta", "tomada", "poster")) else "lisa" for n in ns]  # noqa: E731
+    limpa = lambda ns: [n if novo != "ape" or n.startswith(("janela", "porta", "tomada", "poster")) else "lisa" for n in ns]  # noqa: E731
     walls_r = [world_png(f"quarto_parede_dir_{n}", wsize) for n in limpa(wall_pieces_right(night))]
     walls_l = [world_png(f"quarto_parede_esq_{n}", wsize) for n in limpa(wall_pieces_left())]
     if None in base or None in walls_r or None in walls_l:
@@ -325,9 +328,10 @@ def _room_png(night: bool = False, novo: bool = False):
     if novo:
         for lado, ws in (("dir", walls_r), ("esq", walls_l)):
             verdes = _verdes(world_png(f"quarto_parede_{lado}_lisa", wsize))
-            ws[:] = [_pintada(img, verdes) for img in ws]
+            ws[:] = [_pintada(img, verdes, novo) for img in ws]
         for img in base:
-            img.fill((26, 17, 8), special_flags=pygame.BLEND_RGB_ADD)
+            img.fill((26, 17, 8) if novo == "ape" else (30, 26, 14), special_flags=pygame.BLEND_RGB_ADD if novo == "ape"
+                     else pygame.BLEND_RGB_SUB)
     width = (ROOM_COLS + ROOM_ROWS) * hw + 8
     height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8
     ox, oy = ROOM_ROWS * hw + 4, wh + 4
@@ -341,7 +345,7 @@ def _room_png(night: bool = False, novo: bool = False):
     rnd = random.Random(seed_of("taco"))
     for r in range(ROOM_ROWS):
         for c in range(ROOM_COLS):
-            special = None if novo else FLOOR_SPECIAL.get((c, r))
+            special = None if novo == "ape" else FLOOR_SPECIAL.get((c, r))
             img = world_png(f"quarto_piso_{special}", (tw, th)) if special else None
             s.blit(img or rnd.choice(base), (ox + (c - r) * hw - hw, oy + (c + r) * hh))
     rug = world_png("quarto_tapete")                # tapete e roupa no chão: uma imagem do tamanho do quarto

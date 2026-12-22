@@ -1,4 +1,4 @@
-"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o jogo para e mostra o resumo de quem jogou.
+"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o síndico despeja o Ronnie (game/despejo.py) e a demo acaba no resumo.
 
 Enter ou Esc fecham o jogo. Não dá para voltar a jogar a partir daqui (nem carregando um save depois do corte).
 """
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import patrimonio, ui
+from game import ui
 from game import config
 from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
@@ -33,38 +33,47 @@ def draw_tag(hud, world) -> None:
 
 def summary(world) -> list[tuple[str, str]]:
     s, inv, m = world.stats, world.inv, world.market
-    lucro = inv.money - START_MONEY
+    from game import despejo
+    c = despejo.conta(world)
     return [
         ("Dias de corre", f"{DEMO_DAYS}"),
         ("Colheitas", f"{s['colheitas']}  ({s['colhido_g']:.0f} g)"),
         ("Vendas", f"{s['vendas']}  ({s['vendido_g']:.0f} g)"),
         ("Faturado", f"$ {s['faturado']:.0f}"),
-        ("Dinheiro no bolso", f"$ {inv.money:.0f}  ({'+' if lucro >= 0 else '-'}$ {abs(lucro):.0f})"),
-        ("Patrimônio", f"$ {patrimonio.total(world):.0f}"),
+        ("Multa do síndico", f"- $ {inv.money:.0f}"),
+        ("Ficou pra trás", _cabe(c["perdeu"]) or "nada"),
+        ("Você salvou", _cabe(c["levou"]) or "nada"),
         ("Reputação", f"{m.rep}"),
-        ("Movimento", f"{m.heat:.0f}"),
     ]
 
 
+def _cabe(itens: list[str], maximo: int = 2) -> str:
+    return ", ".join(itens[:maximo]) + (f" e mais {len(itens) - maximo}" if len(itens) > maximo else "")
+
+
 def verdict(world) -> str:
+    from game import despejo
     s, m = world.stats, world.market
+    if world.inv.vasos and s.get("vasos_guardados"):
+        return "Rato velho: saiu com vaso debaixo do braço."
     if m.heat >= 70:
-        return "O bairro inteiro já sabe. Cuidado com quem bate na porta."
+        return "O bairro inteiro já sabe. O síndico soube primeiro."
     if s["vendas"] == 0:
         return "Nenhuma venda ainda. O corre é mais difícil do que parece."
     if world.inv.money > START_MONEY * 2:
-        return "Tá fazendo nome no bairro. O Ronnie tá crescendo."
+        return "Tava crescendo. O síndico também achou." if not despejo.conta(world)["levou"] \
+            else "Perdeu o apê, não perdeu a mão."
     return "Começo de corre. Ainda tem muito chão."
 
 
-GANCHO = "Bateram na porta de novo... Mas essa fica pra próxima."
+GANCHOS = ("Três batidas secas. Sete da manhã.", "\"Bom dia. O senhor tem *uma hora* pra desocupar.\"")
 
 
 class DemoEndScene(Scene):
-    """Primeiro a cena do gancho (cenas/fim_demo: quem está no olho mágico), depois o resumo da semana.
+    """Primeiro o síndico no olho mágico (cenas/fim_demo), depois o resumo da semana.
     Uma tecla pula a cena; no resumo, Enter/Esc fecha o jogo."""
     overlay = True
-    CENA = 4.0
+    CENA = 7.0
 
     def __init__(self, game, game_scene) -> None:
         super().__init__(game)
@@ -92,10 +101,11 @@ class DemoEndScene(Scene):
             hud.blit(img, (0, 0))
             if self.t < self.cena_t:
                 if self.t > 1.0:
-                    w = ui.pixfont.width(GANCHO) + 30
+                    gancho = GANCHOS[self.t > 3.6].replace("*", "")
+                    w = ui.pixfont.width(gancho) + 30
                     r = pygame.Rect((INTERNAL_W - w) // 2, INTERNAL_H - 40, w, 26)
                     hud.blit(frame("placa", r.w, r.h), r)
-                    ui.text(hud, GANCHO, r.center, CREAM, anchor="center")
+                    ui.text(hud, gancho, r.center, CREAM, anchor="center")
                 return
         t = self.t - self.cena_t
         a = min(1.0, t / 0.6)
@@ -105,7 +115,7 @@ class DemoEndScene(Scene):
         if t < 0.3:
             return
         w = self.gs.world
-        pw, ph = 330, 216
+        pw, ph = 330, 232
         x0, y0 = (INTERNAL_W - pw) // 2, (INTERNAL_H - ph) // 2
         hud.blit(frame("placa", pw, ph), (x0, y0))
         ui.text(hud, "FIM DA DEMO", (INTERNAL_W // 2, y0 + 14), GOLD, 2, anchor="midtop")
