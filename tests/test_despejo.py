@@ -212,32 +212,39 @@ def test_a_mochila_vai_junto_no_despejo():
     assert w.inv.vasos == 2 and w.inv.oleo == 1 and w.inv.seeds["prensado"] == 0 and w.inv.mochila == {"vaso": 2, "oleo": 1}
 
 
-def test_na_casa_nova_o_foco_e_a_hps():
-    """Ronan, 22/12: depois da mudança, primeiro a HPS, mesmo para quem já teve uma no prédio."""
+def test_na_casa_nova_varal_depois_hps_depois_vaso():
+    """Ronan, 22/12: o varal sobe a flor da janela, ela paga a HPS, e depois vem o segundo vaso."""
+    from game.economy import buy, receive
     w = _dia8(World())
-    w.stats["metas"] = [m[1] for m in guia.METAS]                  # semana inteira feita, com HPS
+    w.stats["metas"] = [m[1] for m in guia.METAS]                  # a semana inteira feita, com HPS
     despejo.aplicar(w)
-    assert guia.meta_atual(w) == (None, "HPS · $ 0 de 250", False)
-    assert despejo.cartao_luz(w) is None                           # primeiro a moral do Antonio
+    assert guia.meta_atual(w) == (None, "Varal · $ 0 de 90", False)
+    assert despejo.cartao(w) is None                               # primeiro a moral do Antonio
     despejo.estado(w)["moral"] = "ok"
     w.inv.vasos = 0
     w.add_pot()
-    w.pots[0].soil, w.pots[0].plant = "terra", Plant("rapida")
-    w.pots[0].lamp, w.pots[0].plant.water = 0, 100
-    w.inv.money, w.inv.ziplock = 240, 30
-    titulo, sub, como = despejo.cartao_luz(w)
-    assert titulo == "Luz própria" and "250" in sub and "$ 150" in como and "$ 240" in como
-    assert despejo.cartao_luz(w) is None                           # uma vez só
-    assert guia._melhorar(w) is None                               # não manda comprar outro vaso antes
+    w.pots[0].lamp, w.pots[0].plant = 0, Plant("rapida")
+    w.inv.ziplock, w.inv.money = 30, 80
+    titulo, sub, como = despejo.cartao(w)
+    assert "$ 90" in sub and "$ 150" in como and "$ 240" in como and despejo.cartao(w) is None
+    assert guia._melhorar(w) is None                               # não manda gastar com outra coisa
+    w.inv.money = 100
+    assert guia._melhorar(w).itens == ("varal",)
+    assert "chega" in buy(w, "varal") and w.inv.money == 10 and "caminho" in despejo.meta(w)
+    w.market.deliveries.clear()
+    receive(w, "varal")
+    assert guia.check_metas(w) == ["Varal montado na casa nova"] and despejo.passo(w) == "hps"
+    assert "$ 340" in despejo.cartao(w)[2]
+    w = World.from_dict(w.to_dict())
     w.inv.money = 260
     assert guia._melhorar(w).itens == ("lampada",)
-    w2 = World.from_dict(w.to_dict())
-    assert despejo.foco_luz(w2)
     w.instala_lampada(1)
-    assert "Luz própria na casa nova" in guia.check_metas(w)
-    assert not despejo.foco_luz(w) and guia.check_metas(w) == []
-    w.pots[0].lamp = 0                                             # tirou a lâmpada depois: não volta
-    assert despejo.meta_luz(w) is None
+    assert guia.check_metas(w) == ["Luz própria na casa nova"] and despejo.passo(w) == "vaso"
+    assert guia._melhorar(w).itens == ("vaso", "terra")
+    w.add_pot()
+    assert guia.check_metas(w) == ["Dois vasos no quartinho"] and despejo.meta(w) is None
+    w.pots.pop()
+    assert despejo.passo(w) is None and guia.check_metas(w) == []  # degrau cumprido não volta
 
 
 def test_quem_salvou_a_lampada_so_precisa_ligar():
@@ -246,8 +253,14 @@ def test_quem_salvou_a_lampada_so_precisa_ligar():
     w.stats["vasos_guardados"] = 1
     despejo.aplicar(w)
     despejo.estado(w)["moral"] = "ok"
-    w.inv.money = 900
-    assert w.lampada_guardada and "salvou" in despejo.meta_luz(w) and "salvou" in despejo.cartao_luz(w)[1]
-    assert (guia._melhorar(w) or guia.atual(w)).id != "lampada"
+    w.inv.varal, w.inv.money = True, 900
+    assert w.lampada_guardada and "Ligar" in despejo.meta(w) and "Ligar" in despejo.cartao(w)[1]
+    assert guia._melhorar(w) is None
     w.por_vaso(*w.lugares_do_vaso()[0])
-    assert despejo.check_luz(w)
+    assert "Luz própria na casa nova" in despejo.check(w)
+
+
+def test_os_nomes_que_repetem_existem():
+    from game import patrimonio
+    todos = [m[2] for m in guia.METAS] + [m[1] for m in patrimonio.LIVRES]
+    assert all(t in todos for t in despejo.REPETE)

@@ -11,14 +11,15 @@ sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, 
 5 g de um pedido que o cara pagou e nunca recebeu.
 Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
 
-O foco do recomeço é a "Luz própria": comprar a HPS antes de qualquer outra melhoria (Ronan, 22/12), mesmo para quem já teve uma no prédio.
+O recomeço é uma escada de três degraus (PASSOS): o varal usado do Marcão, a HPS e o segundo vaso. Vale mesmo para quem já teve
+tudo isso no prédio. O canto é pequeno: primeiro a flor vale mais, depois vem mais flor (Ronan, 22/12).
 
-Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral", "chama", "luz", "cartao"}; moral = None
-(não pediu), a hora em que o Antonio chega, ou "ok" (já entregou); luz = já ligou a HPS aqui; cartao = já viu o cartão da missão.
+Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "perdeu", "moral", "chama", "passos", "cartoes"}; moral = None
+(não pediu), a hora em que o Antonio chega, ou "ok" (já entregou); passos = degraus cumpridos; cartoes = missões já apresentadas.
 """
 from __future__ import annotations
 
-from game.config import DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE
+from game.config import DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE, VARAL_USADO
 
 DIA = DEMO_DAYS + 1
 HORA_CHEGADA = 8                  # recomeça na manhã seguinte à delegacia
@@ -170,7 +171,7 @@ def aplicar(world) -> dict:
     q["lixo"], q["mao"], q["na_cama"] = list(quarto.PECAS), None, False
     q["po"] = []
     world.clock.day, world.clock.minutes = max(world.clock.day, DIA + 1), HORA_CHEGADA * 60      # passou o dia na delegacia
-    world.stats["despejo"] = {**c, "moral": None, "chama": False, "luz": False, "cartao": False}
+    world.stats["despejo"] = {**c, "moral": None, "chama": False, "passos": [], "cartoes": []}
     inventario.slots(world)
     return c
 
@@ -230,8 +231,8 @@ def encontro(world):
             w.market.anuncios.append(["rapida", 2])
         w.stats["vitin_moral"] = w.abs_hour + 1                  # o Vitin fica sabendo e compra
         falas = [say("npc", "Vende e compra terra e semente. O resto tu já sabe fazer, piá.", "rindo")]
-        if foco_luz(w) and not w.lampada_guardada:
-            falas.append(say("npc", "E junta pra uma *lâmpada*. Com essa janelinha aí tu não vai longe.", "neutro"))
+        if passo(w) == "varal":
+            falas.append(say("npc", "E o Marcão tem um *varal* velho parado lá embaixo. Flor bem seca vale mais, hein.", "neutro"))
         return falas
     return Encounter("moral", NPCS["motoboy"]["nome"].split(" (")[0], "motoboy", [
         say("npc", "Cheguei, piá. Em cima de borracharia, hein? Pelo menos pneu não falta.", "rindo"),
@@ -240,49 +241,91 @@ def encontro(world):
     ])
 
 
-# ---------------------------------------------------------------- luz própria: a HPS é o foco da casa nova
-LUZ_TITULO = "Luz própria"
+# ---------------------------------------------------------------- a escada da casa nova (Ronan, 22/12)
+PASSOS = ("varal", "hps", "vaso")      # o varal sobe a flor da janela; vendendo ela sai a HPS; depois o segundo vaso
+TITULOS = {"varal": "Flor melhor, mesmo cantinho", "hps": "Luz própria", "vaso": "Dobrar a produção"}
+CUMPRIU = {"varal": "Varal montado na casa nova", "hps": "Luz própria na casa nova", "vaso": "Dois vasos no quartinho"}
+REPETE = ("Comprar o varal de cura", "Comprar a lâmpada HPS (flor ★3)")       # as metas gerais que dizem a mesma coisa
+ITENS = {"varal": ("varal",), "hps": ("lampada",), "vaso": ("vaso", "terra")}
 
 
-def foco_luz(world) -> bool:
-    """Depois da mudança e até ligar a primeira HPS (ou melhor) num vaso daqui."""
-    return feito(world) and not estado(world).get("luz") and world.lamp_level < 1
+def _tem(world, p: str) -> bool:
+    return world.inv.varal if p == "varal" else world.lamp_level >= 1 if p == "hps" else len(world.pots) >= 2
 
 
-def check_luz(world) -> bool:
-    """True uma vez, na hora em que a luz acende na casa nova."""
-    if not feito(world) or estado(world).get("luz") or world.lamp_level < 1:
-        return False
-    estado(world)["luz"] = True
-    return True
+def _preco(p: str) -> int:
+    return {"varal": VARAL_USADO, "hps": LAMPS[1]["preco"], "vaso": POT_PRICE + TERRA_PRICE}[p]
 
 
-def _hps_a_caminho(world) -> bool:
-    return any(d["item"] == "lampada" for d in world.market.deliveries)
+def passo(world) -> str | None:
+    """O degrau de agora; None no prédio ou com a escada pronta. Degrau cumprido não volta."""
+    if not feito(world):
+        return None
+    prontos = estado(world).get("passos", [])
+    return next((p for p in PASSOS if p not in prontos and not _tem(world, p)), None)
 
 
-def meta_luz(world) -> str | None:
+def check(world) -> list[str]:
+    """Marca os degraus cumpridos agora, em qualquer ordem, e devolve os textos para comemorar."""
+    if not feito(world):
+        return []
+    prontos = estado(world).setdefault("passos", [])
+    novos = [p for p in PASSOS if p not in prontos and _tem(world, p)]
+    prontos += novos
+    return [CUMPRIU[p] for p in novos]
+
+
+def _na_mao(world, p: str) -> bool:
+    """Já tem (guardado), só falta pôr no quarto."""
+    return bool(world.lampada_guardada) if p == "hps" else p == "vaso" and len(world.pots) + world.inv.vasos >= 2
+
+
+def _a_caminho(world, p: str) -> bool:
+    return any(d["item"] == ITENS[p][0] for d in world.market.deliveries)
+
+
+def meta(world) -> str | None:
     """A linha da meta, com o quanto já juntou."""
-    if not foco_luz(world):
+    p = passo(world)
+    if p is None:
         return None
-    if world.lampada_guardada:
-        return "Ligar a lâmpada que você salvou"
-    if _hps_a_caminho(world):
-        return "A HPS tá a caminho"
-    preco = LAMPS[1]["preco"]
-    return f"HPS · $ {min(max(0, int(world.inv.money)), preco)} de {preco}"
+    nome = {"varal": "Varal", "hps": "HPS", "vaso": "Segundo vaso"}[p]
+    if _na_mao(world, p):
+        return {"hps": "Ligar a lâmpada que você tem", "vaso": "Pôr o segundo vaso no chão"}[p]
+    if _a_caminho(world, p):
+        return f"{nome} · a caminho"
+    return f"{nome} · $ {min(max(0, int(world.inv.money)), _preco(p))} de {_preco(p)}"
 
 
-def cartao_luz(world) -> tuple[str, str, str] | None:
-    """O cartão "Missão nova" (título, o que fazer, como), uma vez, depois que o Antonio já ajudou."""
-    if not foco_luz(world) or estado(world).get("cartao") or objetivo(world) is not None or world.pending_encounter:
+def compra(world, sobra: float):
+    """O objetivo do guia quando o dinheiro que sobra dá para o degrau de agora."""
+    from game.guia import Objetivo
+    p = passo(world)
+    if p is None or _na_mao(world, p) or _a_caminho(world, p) or sobra < _preco(p) or p == "hps" and not world.pots:
         return None
-    estado(world)["cartao"] = True
-    if world.lampada_guardada:
-        return LUZ_TITULO, "Ligue a lâmpada que você salvou", "Ponha um vaso no chão: a lâmpada guardada vai junto com ele."
-    verde, azul = (ORDER_MIN_GRAMS * TIER_PRICE[LIGHT_TIER_CAP[n]] for n in (0, 1))
-    return (LUZ_TITULO, f"Junte $ {LAMPS[1]['preco']} e compre a HPS (Loja, Grow)",
-            f"Na janela, {ORDER_MIN_GRAMS} g saem por $ {verde}. Com a HPS a flor sobe de cor e as mesmas {ORDER_MIN_GRAMS} g saem por $ {azul}.")
+    texto = {"varal": "Já dá: compre o varal usado do Marcão na Loja", "hps": "Já dá: compre a HPS na Loja (aba Grow)",
+             "vaso": "Já dá: compre mais um vaso e terra na Loja"}[p]
+    return Objetivo({"varal": "varal_compra", "hps": "lampada", "vaso": "mais_vaso"}[p], texto, "pc", app="loja", itens=ITENS[p],
+                    titulo=TITULOS[p])
+
+
+def cartao(world) -> tuple[str, str, str] | None:
+    """O cartão "Missão nova" (título, o que fazer, como) de cada degrau, uma vez, depois que o Antonio já ajudou."""
+    p = passo(world)
+    if p is None or p in estado(world).get("cartoes", []) or objetivo(world) is not None or world.pending_encounter:
+        return None
+    estado(world).setdefault("cartoes", []).append(p)
+    if _na_mao(world, p):
+        return TITULOS[p], meta(world), "Vaso na mão e E no chão. A lâmpada guardada vai junto com ele."
+    janela, hps = LIGHT_TIER_CAP[0], LIGHT_TIER_CAP[1]
+    v = {n: ORDER_MIN_GRAMS * TIER_PRICE[n] for n in (janela, janela + 1, hps + 1)}
+    g = ORDER_MIN_GRAMS
+    return {"varal": (TITULOS[p], f"Junte $ {VARAL_USADO} e compre o varal do Marcão (Loja)",
+                      f"A flor passa uma noite no varal e sobe uma estrela: {g} g vão de $ {v[janela]} pra $ {v[janela + 1]}."),
+            "hps": (TITULOS[p], f"Junte $ {_preco(p)} e compre a HPS (Loja, Grow)",
+                    f"A flor já nasce ★{hps}, e no varal vira ★{hps + 1}: {g} g por $ {v[hps + 1]}."),
+            "vaso": (TITULOS[p], "Compre o segundo vaso e terra (Loja, Grow)",
+                     "Cabe mais um no cantinho. São duas plantas por vez, o dobro de flor.")}[p]
 
 
 def objetivo(world):

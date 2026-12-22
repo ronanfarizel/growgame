@@ -9,13 +9,16 @@ from game.economy import merge_lot
 
 
 def loose_lots(inv) -> list[dict]:
-    return [h for h in inv.harvest if not h.get("emb") and h["grams"] >= 1]
+    """O que dá para embalar: a granel e fora do varal."""
+    from game import cure
+    return [h for h in inv.harvest if not h.get("emb") and h["grams"] >= 1 and not (inv.varal and cure.curing(h))]
 
 
 def can_pack(world) -> tuple[bool, str]:
     inv = world.inv
     if not loose_lots(inv):
-        return False, "Nada a granel pra embalar."
+        from game import cure
+        return False, "A flor tá no varal. Embale quando ela subir de estrela." if cure.no_varal(inv) else "Nada a granel pra embalar."
     if inv.ziplock <= 0:
         return False, "Sem zip lock. Compre no PC (Agricultura)."
     return True, ""

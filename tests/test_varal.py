@@ -1,7 +1,7 @@
 from game.config import GAME_MINUTES_PER_SECOND
 HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
 from game import cure
-from game.config import CURE_DAYS, VARAL_PRICE
+from game.config import CURE_HOURS, VARAL_PRICE
 from game.economy import buy, receive, shop_items
 from game.plant import Plant
 from game.world import World
@@ -44,17 +44,17 @@ def test_varal_nao_ocupa_o_quarto():
 
 def test_sem_varal_nada_cura():
     w = _world(varal=False)
-    _hours(w, CURE_DAYS[1] * 24 + 5)
+    _hours(w, CURE_HOURS[1] + 5)
     assert w.inv.harvest[0]["stars"] == 1
 
 
 def test_cada_lote_sobe_so_uma_cor_sem_perder_peso():
     w = _world(lots=((2, 10.0), (3, 4.0), (4, 2.0)))
-    _hours(w, CURE_DAYS[2] * 24 - 1)
+    _hours(w, CURE_HOURS[2] - 1)
     assert [h["stars"] for h in w.inv.harvest] == [2, 3, 4]
     msgs = _hours(w, 1)
     assert [h["stars"] for h in w.inv.harvest] == [3, 3, 4] and any("virou ★3" in m for m in msgs)
-    _hours(w, CURE_DAYS[4] * 24)                              # tempo de sobra para tudo
+    _hours(w, CURE_HOURS[4])                              # tempo de sobra para tudo
     assert [h["stars"] for h in w.inv.harvest] == [3, 4, 5]   # só a roxa vira dourada
     assert [h["grams"] for h in w.inv.harvest] == [10.0, 4.0, 2.0]
     assert all(not cure.curing(h) for h in w.inv.harvest)
@@ -65,3 +65,15 @@ def test_save_guarda_a_cura_em_andamento():
     _hours(w, 5)
     w2 = World.from_dict(w.to_dict())
     assert w2.inv.varal and w2.inv.harvest[0]["cura_h"] == 5
+
+
+def test_o_que_esta_no_varal_nao_se_embala():
+    """Embalar antes da hora jogava a cura fora."""
+    from game import embalar, guia
+    w = _world(lots=((2, 10.0),))
+    w.inv.ziplock = 10
+    assert not embalar.can_pack(w)[0] and "varal" in embalar.can_pack(w)[1]
+    assert guia._embalar(w) is None
+    _hours(w, CURE_HOURS[2])
+    assert embalar.can_pack(w)[0] and guia._embalar(w).id == "embalar"
+    assert embalar.pack_all(w) == 10 and w.inv.harvest[0]["stars"] == 3

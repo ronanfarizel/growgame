@@ -136,7 +136,8 @@ LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX = 0.05, 0.95
 # Varal de cura (game/cure.py): item da Loja, trancado até a primeira colheita azul. Sobe 1 cor, uma vez;
 # dourada só sai de uma roxa.
 VARAL_PRICE = 300
-CURE_DAYS = {1: 2, 2: 2, 3: 3, 4: 4}     # dias para um lote subir de cada cor; só 1 vez
+VARAL_USADO = 90                         # na casa nova: o varal velho do Marcão (game/despejo.py)
+CURE_HOURS = {1: 16, 2: 16, 3: 40, 4: 64}     # horas para um lote subir de cada cor (1, 1, 2 e 3 noites); só 1 vez
 
 # Loja: tudo chega pelo Antonio, SHOP_DELIVERY_HOURS depois da compra (ele só entrega das 8h às 21h).
 SHOP_DELIVERY_HOURS = 4

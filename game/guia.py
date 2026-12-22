@@ -255,8 +255,9 @@ def _pedidos(world) -> Objetivo | None:
 
 def _embalar(world) -> Objetivo | None:
     """Tem flor a granel: embalar (ou comprar zip lock para isso)."""
+    from game.embalar import loose_lots
     inv = world.inv
-    if inv.loose_grams() < 1:
+    if not loose_lots(inv):                                 # o que está no varal ainda não se embala
         flor = sum(GENETICS[p.plant.genetic]["gramas"] for p in world.pots
                    if p.plant and p.plant.alive and p.plant.stage in ("floracao", "pronta", "passou"))
         if flor > inv.ziplock and not _pending(world, "ziplock") and inv.money >= ZIPLOCK_PRICE:
@@ -361,7 +362,7 @@ def _montar(world) -> Objetivo | None:
 
 
 def _vender(world) -> Objetivo | None:
-    from game import atravessador
+    from game import atravessador, cure
     inv = world.inv
     if not inv.harvest:
         return None
@@ -378,7 +379,7 @@ def _vender(world) -> Objetivo | None:
     can_plant = any(p.plant is None and p.soil for p in world.pots) and (_seed_tool(inv) or inv.prensado)
     if not growing and not can_plant and inv.money < TERRA_PRICE and not world.market.deliveries \
             and not any(o.status in orders.OPEN for o in world.market.orders) and not atravessador.chamou_hoje(world) \
-            and not _vem_pedido(world):
+            and not _vem_pedido(world) and not cure.no_varal(inv):
         return Objetivo("atravessador", "Sem grana pra terra: chame o Atravessador no DarkChat (paga um terço)",
                         "pc", app="papo", itens=("atravessador",))
     return None
@@ -408,11 +409,8 @@ def _melhorar(world) -> Objetivo | None:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
     from game import despejo
-    if despejo.foco_luz(world):                             # casa nova: junta pra HPS, sem gastar com mais vaso
-        if lampadas_faltando(world, "lampada") > 0 and money >= LAMPS[1]["preco"]:
-            return Objetivo("lampada", "Já dá: compre a HPS na Loja (aba Grow)", "pc", app="loja", itens=("lampada",),
-                            titulo=despejo.LUZ_TITULO)
-        return None
+    if despejo.passo(world):                                # casa nova: um degrau por vez, sem gastar com outra coisa
+        return despejo.compra(world, money)
     for item, nivel in LAMPADAS.items():                    # uma por vaso: primeiro HPS em todos, depois LED em todos
         if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) >= len(POT_SLOTS)) \
                 and (nivel < 3 or (casa.aberta(world) and world.luz_garantida >= 2)) \
@@ -470,6 +468,12 @@ def _esperar(world) -> Objetivo:
                             ("vaso", i), espera=True)
         return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}{quando(world)} (Q olha de perto)",
                         ("vaso", i), espera=True)
+    from game import cure, roteiro
+    varal = cure.falta(inv)
+    if varal and not inv.packed_grams():
+        if varal[0] <= 12 and roteiro.pode_dormir(world)[0]:
+            return Objetivo("durma_varal", f"A flor tá no varal: durma, e ela amanhece ★{varal[1]}", "cama")
+        return Objetivo("varal", f"A flor tá no varal: fica ★{varal[1]} em {varal[0]} h", espera=True)
     if inv.harvest:
         if ORDER_HOURS[0] <= hour <= ORDER_HOURS[1]:
             return Objetivo("aguardar_pedido", "Produto anunciado: espere os pedidos no DarkChat", espera=True)
@@ -506,8 +510,7 @@ def check_metas(world) -> list[str]:
         feitas[feitas.index("embalar")] = "colher"
     novas = []
     from game import despejo
-    if despejo.check_luz(world):
-        novas.append("Luz própria na casa nova")
+    escada = despejo.check(world)
     for _dia, mid, texto, ok in METAS:
         if mid not in feitas and ok(world):
             feitas.append(mid)
@@ -515,16 +518,16 @@ def check_metas(world) -> list[str]:
     if len(feitas) >= len(METAS):                            # a semana acabou bem: agora é o jogo livre
         from game import patrimonio
         novas += patrimonio.check(world)
-    return novas
+    return escada + [t for t in novas if not (escada and t in despejo.REPETE)]      # não comemora duas vezes
 
 
 def meta_atual(world) -> tuple[int | None, str, bool] | None:
     """A meta para mostrar: a primeira não cumprida até hoje; com todas em dia, a de amanhã (cumprida = False).
     Devolve (dia, texto, atrasada); dia None = meta do jogo livre (game/patrimonio.py)."""
     from game import despejo
-    luz = despejo.meta_luz(world)
-    if luz:                                                  # casa nova: a HPS vem antes de tudo (Ronan, 22/12)
-        return None, luz, False
+    passo = despejo.meta(world)
+    if passo:                                                # casa nova: varal, HPS e segundo vaso (Ronan, 22/12)
+        return None, passo, False
     feitas = world.stats.get("metas", [])
     day = world.clock.dia
     for dia, mid, texto, _ok in METAS:

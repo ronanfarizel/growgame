@@ -14,7 +14,7 @@ from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRIC
                          START_TERRA, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, TIER_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
-                         CURE_DAYS, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
+                         VARAL_USADO, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
 
 
 @dataclass
@@ -180,11 +180,12 @@ def _agricultura(world) -> list[dict]:
                       "preco": TESOURA_PRICE, "ok": not coming})
     if not inv.varal:
         coming = _pending(world, "varal")
-        locked = not world.stats.get("colheu_azul")
-        items.append({"id": "varal", "rotulo": "Varal de cura",
+        usado = bool(world.stats.get("despejo"))                 # na casa nova, o Marcão vende o dele
+        locked = not usado and not world.stats.get("colheu_azul")
+        items.append({"id": "varal", "rotulo": "Varal usado do Marcão" if usado else "Varal de cura",
                       "desc": "Libera depois de colher uma ★3" if locked else "A caminho" if coming else
                       "Cura a granel: sobe 1 estrela (até ★5)",
-                      "preco": VARAL_PRICE, "ok": not (locked or coming)})
+                      "preco": VARAL_USADO if usado else VARAL_PRICE, "ok": not (locked or coming)})
     if (world.stats.get("oleo") or {}).get("pediu"):                            # aparece quando a Dona Marta pede
         items.append({"id": "frasco", "rotulo": "Frasco", "preco": FRASCO_PRICE, "ok": True,
                       "desc": f"Com {OLEO_GRAMS} g vira o óleo da Dona Marta" + (f" (tem {inv.frasco})" if inv.frasco else "")})

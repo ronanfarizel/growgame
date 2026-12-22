@@ -5,7 +5,7 @@ paga: o valor garantido) - fatura do cartão. Comprar equipamento não diminui o
 """
 from __future__ import annotations
 
-from game.config import CONF_FIEL, FIRST_POT_PRICE, LAMPS, POT_PRICE, POT_SLOTS, TESOURA_PRICE, VARAL_PRICE
+from game.config import CONF_FIEL, FIRST_POT_PRICE, LAMPS, POT_PRICE, POT_SLOTS, TESOURA_PRICE, VARAL_PRICE, VARAL_USADO
 from game import casa
 from game.economy import fence_value
 
@@ -17,7 +17,7 @@ def partes(world) -> list[tuple[str, float]]:
     equip = (FIRST_POT_PRICE + POT_PRICE * (n - 1) if n else 0) \
         + sum(LAMPS[p.lamp]["preco"] for p in world.pots) + sum(LAMPS[n]["preco"] * world.stats.get(k, 0) for n, k in world.GUARDADAS.items()) \
         + casa.valor(world) \
-        + (TESOURA_PRICE if inv.tesoura else 0) + (VARAL_PRICE if inv.varal else 0)
+        + (TESOURA_PRICE if inv.tesoura else 0) + ((VARAL_USADO if world.stats.get("despejo") else VARAL_PRICE) if inv.varal else 0)
     deve = 0 if d["paga"] else d["valor"] if d["fechou"] is not None else d["fatura"]
     out = [("Dinheiro", inv.money), ("Equipamento", equip), ("Estoque", fence_value(inv))]
     return out + ([("Cartão", -deve)] if deve > 0 else []) + ([("Multa", -d["multa"])] if d["multa"] > 0 else [])
@@ -59,8 +59,8 @@ def check(world) -> list[str]:
 
 def proxima(world) -> str | None:
     from game import despejo
-    luz = despejo.meta_luz(world)                            # casa nova: primeiro a HPS (Ronan, 22/12)
-    if luz:
-        return luz
+    passo = despejo.meta(world)                              # casa nova: varal, HPS e segundo vaso (Ronan, 22/12)
+    if passo:
+        return passo
     feitas = world.stats.get("livres", [])
     return next((txt for mid, txt, _ in LIVRES if mid not in feitas), None)

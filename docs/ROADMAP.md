@@ -86,7 +86,7 @@ Pronta quando tudo isto estiver marcado:
   própria (`tools/compor_chama.py`). `tools/ver_chama.py` abre só a cena ou grava uma folha de quadros. Antes dela, a delegacia e a Lei Seis Pés.
 - 22/12: **o despejo** (`game/despejo.py`): a demo acaba com o síndico no olho mágico; no jogo completo o Ronnie recomeça num
   quartinho em cima de uma borracharia. Vaso sem planta pode ser guardado (R duas vezes). Arte nova: `fim_demo` e `mudanca`.
-- 22/12: **Luz própria**: depois da mudança, a meta e o cartão de missão são a HPS (`despejo.meta_luz`, `cartao_luz`).
+- 22/12: **a escada da casa nova**: varal usado, HPS e segundo vaso, com meta e cartão de missão em cada degrau (`despejo.PASSOS`).
 - 19/12: meta da HPS vira "Ter 3 vasos" (dia 7); faturar $ 400 passa para o dia 6. O guia sugere o 3º vaso antes da HPS.
 - 19/12: arte do Gemini no jogo: cenas do atacadão, ônibus, sementes, demissão, contas e carta do banco; retrato do
   Atravessador; cama desarrumada; mochila; ícones Vídeos e Banco; saquinhos da mesa de embalar.
