@@ -101,3 +101,5 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **A flor plantada para uma encomenda é dela:** não sai em outro pedido, na porta nem no óleo. (22/12)
 - **O apê novo fica no mesmo prédio, dois andares acima:** o síndico, a Dona Marta e os clientes continuam na história. (22/12)
 - **Sem atalho que faz o trabalho sozinho:** plantar não põe terra nem rega, regar é um vaso por vez e a Loja não tem "levar tudo". Testado e recusado pelo Ronan. (22/12)
+- **Pedidos chegam em levas do dia 4 em diante (10h, 13h, 16h, 19h, 22h):** a mesma demanda, com menos idas ao PC. (22/12)
+- **Cada apelido de comprador tem o rosto que combina** (`ROSTOS` em game/config.py). (22/12)

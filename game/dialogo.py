@@ -26,7 +26,7 @@ TOCS = (0.12, 0.40)           # segundos de cada batida: o "TOC" aparece junto c
 SLIDE_SECONDS = 0.35
 CPS = 45                                       # letras por segundo
 # Retratos animados que já vieram olhando para a esquerda (para o Ronnie); os outros são espelhados
-JA_OLHA_PRO_RONNIE = {"motoboy", "atravessador", "comprador"}
+JA_OLHA_PRO_RONNIE = {"motoboy", "atravessador", "comprador", "comprador_b", "comprador_c", "comprador_d", "comprador_e"}
 MARGIN = 6                                     # retrato até a borda da tela
 PORTRAIT_BOTTOM = INTERNAL_H - 22
 BOX = pygame.Rect(150, 222, INTERNAL_W - 300, 84)

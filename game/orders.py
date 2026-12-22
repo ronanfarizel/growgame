@@ -28,7 +28,7 @@ from game import casa
 from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_REP, TOP_TIER,
                          LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS,
                          MOTOBOY_FEE, MOTOBOY_PAGA, MOTOBOY_HOURS, ORDER_ANSWER_HOURS, ORDER_MIN_GRAMS,
-                         ORDER_HOURS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
+                         ORDER_HOURS, LEVA_DIA, LEVA_HORAS, REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED,
                          REP_SEIZED, ORDER_CHANCE_BASE, ORDER_CHANCE_REP, ORDER_CHANCE_STOCK, ORDER_CHANCE_MAX, REP_SMALL_ORDERS,
                          HEAT_PER_DISPATCH, HEAT_DECAY, HEAT_RISK_FROM, DELIVERY_SLOTS, ENCOMENDA_SLOTS,
                          ENCOMENDA_CHANCE, ENCOMENDA_MAX, ENCOMENDA_BONUS, QUALQUER_CHANCE, SITE_GENES, SITE_VENDAS,
@@ -502,6 +502,17 @@ def order_chance(m: Market, livre: float = 0.0) -> float:
 
 
 # ---------------------------------------------------------------- relógio
+def _sorteios(now: int) -> int:
+    """Quantas chances de pedido esta hora tem: uma por hora no começo; nas levas, as horas que passaram desde a anterior."""
+    if now // 24 < LEVA_DIA:
+        return 1
+    h = now % 24
+    if h not in LEVA_HORAS:
+        return 0
+    i = LEVA_HORAS.index(h)
+    return h - (LEVA_HORAS[i - 1] if i else ORDER_HOURS[0] - 1)
+
+
 def tick(world, now: int) -> list[str]:
     """Uma hora de jogo passou (now = hora absoluta). Devolve as mensagens para mostrar ao jogador."""
     m, msgs = world.market, []
@@ -555,7 +566,10 @@ def tick(world, now: int) -> list[str]:
     comecou = roteiro.has(world, "vitin_pedido") or (roteiro.livre(world) and not roteiro.has(world, "demissao"))
     # o 1º cliente é sempre o Vitin (dia 3), mesmo se o roteiro já ficou livre antes (save antigo não tem demissão)
     if ads and comecou and ORDER_HOURS[0] <= now % 24 <= ORDER_HOURS[1] and not getattr(world, "dormindo", False) \
-            and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
-        o = new_order(m, now, rnd, rnd.choice(ads), qualquer=bool(world.stats.get("site_genes")))
-        msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
+            and (sorteios := _sorteios(now)):
+        for _ in range(sorteios):
+            if ads and rnd.random() < order_chance(m, sum(a["livre"] for a in ads)):
+                o = new_order(m, now, rnd, rnd.choice(ads), qualquer=bool(world.stats.get("site_genes")))
+                msgs.append(f"Mensagem nova de {o.buyer} no DarkChat: quer {o.grams} g.")
+                ads = listed(world)                  # o próximo da leva só pede o que sobrou
     return msgs + _site(world, now)

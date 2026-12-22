@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 
-from game.config import (DEMO_DAYS, VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
+from game.config import (DEMO_DAYS, ROSTOS, VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, OLEO_GRAMS, OLEO_PRICE)
 from game.economy import gram_price
 
@@ -177,7 +177,7 @@ def varejo(world, rnd: random.Random) -> Encounter:
     def nao(w):
         return [say("npc", "Beleza, passo outra hora.", "sem_graca")]
 
-    return Encounter("varejo", buyer, "comprador", [
+    return Encounter("varejo", buyer, ROSTOS.get(buyer, "comprador"), [
         say("npc", rnd.choice(("Opa. É aqui que tem?", "Boa! Me falaram do 32.", "Rapidinho, tô com a moto ligada.")), "neutro"),
         say("npc", f"Me vê *{grams} g*? No saquinho.", "sem_graca"),
         {"choices": [choice(f"Toma. (+$ {total}, mais movimento)" if lot else "Toma.", vender, not why, why), choice("Hoje não tem.", nao)]},
@@ -217,9 +217,9 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         m.rep = max(0, m.rep - 2)
         return [say("npc", "Nossa, que estresse. Tô indo...", "sem_graca")]
 
-    return Encounter("porta", buyer, "comprador", [
-        say("npc", f"Fala! Sou o *{buyer}*, amigo do pessoal do DarkChat.", "feliz"),
-        say("eu", "(Quem deu meu endereço pra esse cara?)", "desconfiado", act="drink"),
+    return Encounter("porta", buyer, ROSTOS.get(buyer, "comprador"), [
+        say("npc", f"Fala! *{buyer}*, do pessoal do DarkChat.", "feliz"),
+        say("eu", "(Quem foi que deu meu endereço?)", "desconfiado", act="drink"),
         say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *$ {total:.0f}* na mão.", "sem_graca"),
         {"choices": [
             choice(f"Tenho, toma. (+$ {total:.0f}, mais movimento)", vender, not why, why),

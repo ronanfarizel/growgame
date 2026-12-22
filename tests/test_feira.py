@@ -311,3 +311,11 @@ def test_sem_estoque_nenhum_nao_oferece_mandar_mesmo_assim():
     o = _order(w, grams=10, min_stars=2)
     assert orders.lower_offer(w, o) is None
     assert "Não dá" in answer(w, o.id, "inferior")
+
+
+def test_pedidos_em_levas_do_dia_4_em_diante():
+    from game.config import LEVA_DIA, LEVA_HORAS, ORDER_HOURS
+    assert [orders._sorteios((LEVA_DIA - 1) * 24 + h) for h in (9, 11, 20)] == [1, 1, 1]
+    dia = [orders._sorteios(LEVA_DIA * 24 + h) for h in range(24)]
+    assert {h for h, n in enumerate(dia) if n} == set(LEVA_HORAS)
+    assert sum(dia) == LEVA_HORAS[-1] - ORDER_HOURS[0] + 1            # as mesmas chances do dia, só que juntas

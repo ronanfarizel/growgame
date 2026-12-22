@@ -16,6 +16,7 @@ POSES = {
     "vizinha": ("neutro", "esperta", "brava"),
     "comprador": ("neutro", "sem_graca", "feliz"),
     "atravessador": ("neutro",),
+    **{f"comprador_{k}": ("neutro", "sem_graca", "feliz") for k in "bcde"},      # rosto só, animado (tools/rosto_vivo.py)
     "sindico": ("neutro", "bravo", "desconfiado"),
 }
 C = pygame.Color

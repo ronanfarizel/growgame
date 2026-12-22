@@ -474,7 +474,16 @@ class Bot:
         self.g.step([], DT)
         self.g.scenes[-1].draw(self.g.canvas, self.g.hud)          # desenha o app aberto uma vez
         pc.app, pc.detail = None, None
+        prox = guia.atual(w)                       # já que está no PC, resolve o que mais o objetivo pedir ali
+        if prox.alvo == "pc" and not prox.espera and prox.id not in self.skip and (prox.id, prox.itens) != (obj.id, obj.itens) \
+                and self.pc_seguidas < 8:
+            self.pc_seguidas += 1
+            self.pc_job = prox
+            return []
+        self.pc_seguidas = 0
         return self.press(pygame.K_ESCAPE)
+
+    pc_seguidas = 0
 
     def answer(self, o) -> str:
         """Responde um pedido como um jogador razoável: entrega se dá, manda uma cor abaixo se tiver,

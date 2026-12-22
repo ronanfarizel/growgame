@@ -220,3 +220,12 @@ def test_fazer_oleo_na_escrivaninha_pela_tela():
     for _ in range(400):
         g.step([], 1 / 60)
     assert w.inv.oleo == 1 and g.scenes[-1] is gs
+
+
+def test_cada_apelido_tem_o_seu_rosto():
+    from game.config import BUYERS, ROSTOS
+    from game.retratos import animated
+    assert set(ROSTOS) <= set(BUYERS)
+    for rosto in {"comprador", *ROSTOS.values()}:
+        anim = animated(rosto)
+        assert anim is not None and len(anim.frames) == 8, rosto

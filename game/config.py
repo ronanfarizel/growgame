@@ -146,6 +146,7 @@ MOTOBOY_HOURS = 1                         # tempo até o comprador receber (e pa
 ATRAVESSADOR = 1 / 3                      # o Atravessador Sinistro paga um terço do preço (verde: $ 10 a grama)
 ATRAVESSADOR_HOURS = 1                    # chamou: ele chega em 1 h
 ORDER_ANSWER_HOURS = 4                    # tempo para responder um pedido antes do comprador desistir
+LEVA_DIA, LEVA_HORAS = 4, (10, 13, 16, 19, 22)   # do dia 4 em diante os pedidos chegam juntos, em levas: menos idas ao PC
 ORDER_HOURS = (9, 23)                     # pedidos chegam entre 9h e 23h
 ORDER_MIN_GRAMS = 5                       # pedido do DarkChat: no mínimo 5 g, sempre
 REP_START, REP_DELIVERED, REP_FAILED, REP_IGNORED, REP_SEIZED = 15, 4, -12, -1, -3   # começa desconhecido
@@ -159,7 +160,10 @@ DELIVERY_SLOTS = [(0, 15, "hoje à tarde"), (0, 20, "hoje à noite"),
 ENCOMENDA_SLOTS = [(1, 20, "amanhã à noite"), (2, 9, "em 2 dias, de manhã"), (2, 15, "em 2 dias, à tarde"),
                    (2, 20, "em 2 dias, à noite")]
 BUYERS = ["Magrão", "Cabelo", "DJ Brisa", "Careca", "Gringo", "Rasta", "Professor", "Baixinho",
-          "Biscoito", "Playboy da 7", "Fumaça", "Galego"]
+          "Biscoito", "Playboy da 7", "Fumaça", "Galego", "Cachinhos", "Foguinho"]
+# O rosto de cada um na porta (assets/png/retratos): o apelido tem que combinar com a cara. O resto é o de boné.
+ROSTOS = {"Cachinhos": "comprador_b", "Cabelo": "comprador_b", "Professor": "comprador_c", "Galego": "comprador_d",
+          "Gringo": "comprador_d", "Biscoito": "comprador_d", "Foguinho": "comprador_e"}
 
 # Encontros no quarto (cena de diálogo): quem bate na porta, quando e o que muda.
 ENC_HOURS = (9, 21)                       # ninguém bate na porta de madrugada
