@@ -75,7 +75,7 @@ def _preto_e_branco(nome: str, n: int) -> pygame.Surface:
     """O quadro de impacto: só preto e branco, com a luz virando papel."""
     img = pose(nome, n)
     cinza = pygame.transform.grayscale(img)
-    claro = pygame.mask.from_threshold(cinza, (255, 255, 255), (150, 150, 150, 255))
+    claro = pygame.mask.from_threshold(cinza, (255, 255, 255), (72, 72, 72, 255))
     out = pygame.Surface(img.get_size(), pygame.SRCALPHA)
     corpo = pygame.mask.from_surface(img, 127)
     corpo.to_surface(out, setcolor=(0, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
@@ -399,8 +399,9 @@ def _semente(tela, t, d):
             pygame.draw.circle(tela, FOGO[3 if idade < 0.4 else 2], c, int(60 + 420 * _solta(idade / 0.9)), max(1, int(6 * (1 - idade / 0.9))))
     img = pose("semente")
     if img is not None:
-        z = 0.80 + 0.14 * k + 0.07 * b
+        z = 0.98 + 0.16 * k + 0.08 * b
         s = pygame.transform.scale(img, (int(img.get_width() * z), int(img.get_height() * z)))
+        s.fill((int(50 * k + 70 * b), int(34 * k + 50 * b), 10), special_flags=pygame.BLEND_RGB_ADD)      # ela vai acendendo
         tela.blit(s, s.get_rect(center=c))
     faiscas(tela, t, 40, 12, vel=90)
     r = random.Random(21)
@@ -523,32 +524,41 @@ def _levanta(tela, t, d):
 VENTO = (0, 1, 2, 3, 2, 1)
 
 
-def _heroi(tela, t, d, forca: float = 0.8):
-    n = VENTO[int(t * 9) % len(VENTO)] if ui.MOVIMENTO else 0
+def _de_pe(tela, t: float, forca: float, z: float, dy: int) -> tuple[int, int]:
+    """Ele de punho erguido, com a aura, no enquadramento pedido. Devolve o tremor usado."""
+    n = VENTO[int(t * 9) % len(VENTO)] if ui.MOVIMENTO and pose("heroi", 3) is not None else 0      # uma pose só também serve
     _palco(tela, t, forca)
-    entra = 1 - _solta(_entre(t, 0, 0.5))
-    dx, dy = tremor(t, 1.5 * forca)
+    dx, ty = tremor(t, 1.5 * forca)
     if pose("heroi", n) is not None:
-        z = 1.02 + 0.10 * _entre(t, 0, d) + 0.5 * entra * (forca < 1)
-        dy += int(90 * entra * (forca < 1))
-        aura(tela, "heroi", n, t, 0.8 + 0.6 * forca, z, dx, dy)
-        sprite(tela, "heroi", n, z, dx, dy)
+        aura(tela, "heroi", n, t, 0.6 + 0.5 * forca, z, dx, dy + ty)
+        sprite(tela, "heroi", n, z, dx, dy + ty)
     fogo(tela, t, 40 + 24 * forca, semente=8.0)
     faiscas(tela, t, 90, 71, vel=340)
+    return dx, dy + ty
+
+
+def _heroi(tela, t, d):
+    """Fechado no rosto: o punho ainda não aparece."""
+    k = _entre(t, 0, d)
+    _de_pe(tela, t, 0.8, 1.75 + 0.14 * k, int(200 + 32 * k))
     clarao(tela, 0.9 * (1 - _entre(t, 0, 0.35)), (255, 210, 130))
 
 
 def _grita(tela, t, d):
-    """A virada: tudo no máximo, e a semente brilhando no punho erguido."""
-    _heroi(tela, t, d, 1.0 + 0.5 * _suave(_entre(t, 1.6, 3.2)))
-    linhas(tela, (W / 2, H * 0.42), t, 56, 225, (255, 240, 190), 17)
-    if pose("heroi", 0) is not None:
-        m, pts = _silhueta("heroi", 0)
+    """A câmera recua de uma vez, as faixas de cinema abrem e o punho está no alto, com a semente brilhando dentro."""
+    k = _solta(_entre(t, 0.0, 0.45))
+    z, dy = 1.89 - 0.97 * k + 0.05 * _entre(t, 0.5, d), int(232 - 208 * k)
+    dx, dy = _de_pe(tela, t, 1.0 + 0.5 * _suave(_entre(t, 1.6, 3.2)), z, dy)
+    linhas(tela, (W / 2, H * 0.42), t, 56, 235, (255, 240, 190), 17)
+    if pose("heroi", 0) is not None and t > 0.3:
+        _m, pts = _silhueta("heroi", 0)
         x, y = min(pts, key=lambda p: p[1])                # o ponto mais alto da silhueta é o punho
-        z = 1.02 + 0.10 * _entre(t, 0, d)
-        px, py = (W - W * z) / 2 + x * z, H - H * z + (y + 24) * z
-        brilho(tela, (px, py), 130 + 24 * math.sin(_tq(t) * 11), forca=0.7)
-        estrela(tela, px, py, 30 + 12 * math.sin(_tq(t) * 13))
+        px, py = (W - W * z) / 2 + (x + 2) * z + dx, H - H * z + (y + 22) * z + dy
+        acende = _solta(_entre(t, 0.3, 1.0))
+        raios(tela, (px, py), t, 10, OURO, 0.22 * acende, 0.5)
+        brilho(tela, (px, py), (110 + 20 * math.sin(_tq(t) * 11)) * acende, forca=0.32)
+        estrela(tela, px, py, (21 + 8 * math.sin(_tq(t) * 13)) * acende)
+    clarao(tela, 0.9 * (1 - _entre(t, 0, 0.3)), (255, 210, 130))
     clarao(tela, _entre(t, d - 0.5, d) ** 2)
 
 
@@ -577,7 +587,7 @@ def quadro(tela, nome: str, t: float, dur: float) -> None:
     """Desenha um instante da cena."""
     DESENHOS[nome](tela, t, dur)
     if nome not in SEM_BARRAS:
-        _barras(tela, 1.0)
+        _barras(tela, 1.0 - _solta(_entre(t, 0.0, 0.45)) if nome == "grito" else 1.0)
 
 
 def falas(world) -> list[str]:

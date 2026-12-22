@@ -23,6 +23,11 @@ BORDA = 6                                 # px da prancha descartados em volta d
 
 def quadros(img: pygame.Surface, uma: bool = False) -> list[pygame.Surface]:
     w, h = img.get_size()
+    if uma and w * H < h * W:                       # veio quadrada: completa os lados com a cor do canto, sem cortar o desenho
+        larga = pygame.Surface((h * W // H, h))
+        larga.fill(img.get_at((3, 3)))
+        larga.blit(img, ((larga.get_width() - w) // 2, 0))
+        img, w = larga, larga.get_width()
     cw, ch = (w, h) if uma else (w // 2, h // 2)
     out = []
     for n in range(1 if uma else 4):
@@ -41,7 +46,7 @@ def recorta(img: pygame.Surface) -> pygame.Surface:
     for y in range(H):
         for x in range(W):
             r, g, b, _a = out.get_at((x, y))
-            if min(r, b) - g > 70 and abs(r - b) < 90:
+            if min(r, b) - g > 70 and abs(r - b) < 90 or r > 150 and b > g + 10:      # magenta, e o rosado das luzes por cima dele
                 out.set_at((x, y), (0, 0, 0, 0))
     m = pygame.mask.from_surface(out, 127)
     for c in m.connected_components():              # migalhas soltas
