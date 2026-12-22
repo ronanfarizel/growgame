@@ -226,7 +226,7 @@ class GameScene(Scene):
     def float_at(self, msg: str, gx: float, gy: float, lift: int = 56) -> None:
         """Texto que sobe a partir de um ponto do cômodo e some."""
         if msg:
-            self.floaters = [f for f in self.floaters if f.age < 0.25 or (f.gx, f.gy) != (gx, gy)]
+            self.floaters = [f for f in self.floaters if f.text != msg and (f.age < 0.25 or (f.gx, f.gy) != (gx, gy))]
             self.floaters.append(ui.Floater(msg, ui.floater_color(msg), gx, gy, lift))
 
     # ---------- alvo ----------
@@ -765,6 +765,9 @@ class GameScene(Scene):
     # ---------- eventos ----------
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
+            if self.show_help and ev.key in (pygame.K_ESCAPE, pygame.K_e, pygame.K_q, pygame.K_RETURN, pygame.K_SPACE):
+                self.show_help = False                      # a folha dos controles cobre a tela: fechar vem primeiro
+                return
             if ev.key in MOVE_KEYS:
                 self.held.add(MOVE_KEYS[ev.key])
             elif ev.key < 128 and chr(ev.key) in ui.TECLAS:
@@ -1180,16 +1183,26 @@ class GameScene(Scene):
         prompt_here = t is not None and pos == self._anchors.get(t)
         return x, y - (40 if prompt_here else 8)
 
+    def _da_vez(self) -> tuple:
+        """(objetivo que manda agora, missão da segunda linha, texto da espera que corre por trás)."""
+        obj = guia.atual(self.world)
+        op = guia.opcional(self.world) if obj.espera or ui.TEXTO == 1 else None      # Texto grande: um por vez
+        if op and obj.espera:                                     # esperando: a missão da vez vem na frente
+            return op, None, obj.texto
+        return obj, op, ""
+
     def _draw_guia(self, hud) -> None:
         if self.world.stats.get("guia_off") or self.show_help:
             return
-        obj = guia.atual(self.world)
-        op = guia.opcional(self.world) if obj.espera or ui.TEXTO == 1 else None      # Texto grande: um por vez
-        espera = ""
-        if op and obj.espera:                                     # esperando: a missão da vez vem na frente
-            espera, obj, op = obj.texto, op, None
+        obj, op, espera = self._da_vez()
         ui.draw_guia(hud, obj, guia.meta_atual(self.world), guia.metas_feitas(self.world), len(guia.METAS),
                      self.guia_flash, self.t, patrimonio.total(self.world), op.texto if op else espera, bool(espera))
+
+    def _draw_seta(self, hud) -> None:
+        """A seta do objetivo, desenhada antes dos textos para nunca cobrir uma palavra."""
+        if self.world.stats.get("guia_off") or self.show_help:
+            return
+        obj = self._da_vez()[0]
         if not obj.espera or obj.alvo:
             na_mesa = obj.alvo in ("pc", "mesa") and self.pl.mesa in dict(self.lista_de_acoes())      # a lista de ações já mostra
             pt = None if self.busy() or na_mesa else self.guide_point(obj)
@@ -1386,6 +1399,7 @@ class GameScene(Scene):
         for status, bx, by in self._bubbles:
             ui.draw_bubble(hud, status, bx // A, by // A, self.t)
         ui.OCUPADO.clear()
+        self._draw_seta(hud)
         n_opts = len(self.options()) if not self.busy() else 0
         roda = (self.options().index(self.selected()) + 1, n_opts) if n_opts > 1 else None
         lista = self.lista_de_acoes()

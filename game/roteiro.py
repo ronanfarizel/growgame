@@ -401,6 +401,8 @@ def opcoes(world, cid: str) -> list[dict]:
     if cid == "antonio":
         a = world.antonio
         from game import despejo
+        if despejo.pode_pedir_moral(world) and not despejo.feito(world):
+            return [_opt("moral", "Antonio, gastei tudo. Não sobrou nem pra terra, mano.", curto="Pedir uma moral")]
         if despejo.pode_pedir_moral(world):
             return [_opt("moral", "Antonio, o síndico veio com a polícia. Levaram tudo. Tô zerado, mano.", curto="Contar do despejo")]
         if e == "pc_antonio" and not has(world, "tijolo"):

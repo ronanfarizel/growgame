@@ -115,14 +115,13 @@ _MARKS = {
     "agudo": "..# .#.",
     "grave": "#.. .#.",
     "circ": ".#. #.#",
-    "til": ".#.# #.#.",
+    "til": ".##.# #.##.",
     "trema": "#.# ...",
     "cedilha": "..# .##",
 }
 _ACC = {
     "á": ("a", "agudo"), "à": ("a", "grave"), "â": ("a", "circ"), "ã": ("a", "til"), "ä": ("a", "trema"),
     "é": ("e", "agudo"), "ê": ("e", "circ"), "è": ("e", "grave"),
-    "í": ("ı", "agudo"), "î": ("ı", "circ"),
     "ó": ("o", "agudo"), "ô": ("o", "circ"), "õ": ("o", "til"), "ò": ("o", "grave"),
     "ú": ("u", "agudo"), "ü": ("u", "trema"), "ç": ("c", "cedilha"),
     "Á": ("A", "agudo"), "À": ("A", "grave"), "Â": ("A", "circ"), "Ã": ("A", "til"),
@@ -156,6 +155,8 @@ def _build() -> dict[str, list[str]]:
                 if c == "#" and 0 <= x0 + i < w:
                     grid[y0 + j][x0 + i] = "#"
         out[ch] = ["".join(r) for r in grid]
+    # o "i" tem 1 pixel de largura e o acento não cabia nele (saía "sındico"): este tem 2, com o acento solto em cima
+    out["í"] = ["..", ".#", "#.", ".."] + ["#."] * 5 + [".."] * (CELL_H - 9)
     return out
 
 

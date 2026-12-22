@@ -144,7 +144,7 @@ class DialogScene(Scene):
         if round(w.market.heat - heat):
             parts.append(f"Movimento {w.market.heat - heat:+.0f}")
         if round(w.inv.money - money):
-            parts.append(f"$ {w.inv.money - money:+.0f}")
+            parts.append(f"{'+' if w.inv.money > money else '-'}$ {abs(w.inv.money - money):.0f}")
             if w.inv.money > money:
                 from game import sons
                 sons.play("moeda")

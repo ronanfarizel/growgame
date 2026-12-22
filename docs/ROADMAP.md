@@ -13,7 +13,7 @@ Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md)
 - [x] Missão secundária sem "se quiser", e na frente enquanto se espera.
 - [x] Gesto próprio para encher o regador; bancada nova na cozinha; PC pela cadeira; roda do mouse escolhe a ação.
 - [x] Inventário: bud solto e zip lock com bud. 4 vasos juntos no sol.
-- [ ] Encurtar a demo: o robô estima 39 min seguindo o guia e 54 min distraído (meta: ~30).
+- [ ] Encurtar a demo: o robô estima 39 min seguindo o guia e de 43 a 63 nos outros jeitos (meta: ~30).
 
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:
@@ -47,6 +47,12 @@ Pronta quando tudo isto estiver marcado:
 - [x] O apê novo: com a chave, a mudança se faz pela porta; quarto limpo, sol em todo canto e 6 vasos. Feito em 22/12.
 
 ## Feito
+- 22/12: **polida geral**, com um robô fotografando cada tela do dia 0 à casa nova: o "í" ganhou acento na fonte; aviso comprido quebra em
+  linhas e nada passa por cima do objetivo; ações iguais viram uma linha ("Regar (3)"); a seta fica atrás dos textos; Esc ou E fecha a
+  ajuda; objetivo próprio para "o Antonio saiu com a entrega" e "o Atravessador tá vindo". Quem fica zerado no prédio (do dia 3 em
+  diante) pede uma moral ao Antonio, como na casa nova (`despejo._caixa`). Testes em `tests/test_polida.py`.
+- 22/12: **o quartinho da borracharia é outra casa**: 5x5, móveis em outro lugar e o visual das cenas (`game/planta.py`, `tools/quartinho.py`).
+- 22/12: **cenas animadas durante o jogo** (`game/cenas_vivas.py`): colheita, saída do atacadão, cartão quitado e HPS (apê e casa nova).
 - **Jogo livre (22/12):** Quantum Bar, pragas e neem, gente do bairro na porta por 1 a 3 g, aba Casa na Loja (`game/casa.py`),
   corredor a pé até a Dona Marta (`game/corredor.py`) e flor de encomenda guardada para quem encomendou.
 - **Segunda partida ao vivo do Ronan (21/12):** relógio 1 s = 1 min e T a qualquer hora; terra que dura o ciclo, sem adubo;

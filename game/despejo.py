@@ -186,6 +186,16 @@ def _tira_flor(inv, emb: bool, n: float) -> None:
 
 
 # ---------------------------------------------------------------- a moral do Antonio
+def _caixa(world) -> dict | None:
+    """Onde mora o estado da moral: no despejo ou, ainda no prédio, no "aperto" de quem gastou tudo (depois do dia 2)."""
+    from game import roteiro
+    if estado(world):
+        return estado(world)
+    if roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS:
+        return world.stats.setdefault("aperto", {"moral": "ok"})
+    return None
+
+
 def zerado(world) -> bool:
     """Sem como plantar nem vender: nada na gaveta, nada crescendo e sem dinheiro para terra e semente."""
     inv = world.inv
@@ -193,20 +203,23 @@ def zerado(world) -> bool:
     falta = (0 if inv.terra + inv.super_solo > 0 or any(p.soil for p in world.pots) else TERRA_PRICE) \
         + (0 if tem_semente else GENETICS["rapida"]["preco_semente"]) \
         + (0 if world.pots or inv.vasos else POT_PRICE)
-    return not inv.harvest and not any(p.plant and p.plant.alive for p in world.pots) and inv.money < falta \
+    return not inv.harvest and not inv.oleo and not any(p.plant and p.plant.alive for p in world.pots) and inv.money < falta \
         and not world.market.deliveries and not any(o.status == "a_caminho" for o in world.market.orders)
 
 
 def pode_pedir_moral(world) -> bool:
-    st = estado(world)
+    st = _caixa(world)
     return bool(st) and (st["moral"] is None or st["moral"] == "ok" and zerado(world))
 
 
 def pedir_moral(world) -> None:
     from game import contatos
-    de_novo = estado(world)["moral"] == "ok"
-    estado(world)["moral"] = world.abs_hour + 1
-    if de_novo:
+    st = _caixa(world)
+    de_novo, st["moral"] = st["moral"] == "ok", world.abs_hour + 1
+    if de_novo and st is not estado(world):
+        contatos.ele(world, "antonio", "Liso de novo, piá? Hahaha", "Ó, tem 5 g de um pedido que o cara pagou e sumiu.",
+                     "É tuas. Mas guarda pra terra e semente dessa vez. Chego em 1 hora.")
+    elif de_novo:
         contatos.ele(world, "antonio", "De novo, piá? Hahaha", "Achei mais 5 g perdidas no baú. Última vez, hein. Chego em 1 hora.")
     else:
         contatos.ele(world, "antonio", "Que isso, piá! O velho te botou na rua?!",
@@ -215,7 +228,7 @@ def pedir_moral(world) -> None:
 
 
 def tick(world, now: int) -> list[str]:
-    st = estado(world)
+    st = estado(world) or world.stats.get("aperto")
     if st and isinstance(st["moral"], int) and now >= st["moral"] and not world.pending_encounter and not world.dormindo:
         world.pending_encounter = "moral"
         return ["Bateram na porta."]
@@ -226,7 +239,7 @@ def encontro(world):
     from game.encounters import NPCS, Encounter, choice, say
 
     def pega(w):
-        estado(w)["moral"] = "ok"
+        _caixa(w)["moral"] = "ok"
         w.inv.harvest.append({"genetic": "rapida", "grams": float(MORAL_GRAMS), "stars": 2, "emb": True})
         if ["rapida", 2] not in w.market.anuncios:
             w.market.anuncios.append(["rapida", 2])
@@ -236,7 +249,8 @@ def encontro(world):
             falas.append(say("npc", "E o Marcão tem um *varal* velho parado lá embaixo. Flor bem seca vale mais, hein.", "neutro"))
         return falas
     return Encounter("moral", NPCS["motoboy"]["nome"].split(" (")[0], "motoboy", [
-        say("npc", "Cheguei, piá. Em cima de borracharia, hein? Pelo menos pneu não falta.", "rindo"),
+        say("npc", "Cheguei, piá. Em cima de borracharia, hein? Pelo menos pneu não falta." if feito(world)
+            else "Cheguei, piá. Que cara é essa? Levanta, que grana vai e volta.", "rindo"),
         say("npc", f"Toma: *{MORAL_GRAMS} g*, já no zip lock. O cara pagou, sumiu, e eu não sou depósito.", "neutro"),
         {"choices": [choice("Tu me salvou, Antonio", pega), choice("Fico te devendo essa", pega)]},
     ])
@@ -333,12 +347,13 @@ def objetivo(world):
     """O recomeço, para o guia: falar com o Antonio e esperar por ele."""
     from game import contatos
     from game.guia import Objetivo
-    st = estado(world)
+    st = _caixa(world)
     if not st or st["moral"] == "ok" and not zerado(world):
         return None
-    titulo = "Recomeço"
+    titulo = "Recomeço" if feito(world) else "No aperto"
     if isinstance(st["moral"], int):
         return Objetivo("moral_espera", "O Antonio tá vindo com uma moral", espera=True, titulo=titulo)
     if contatos.typing(world, "antonio"):
         return None
-    return Objetivo("moral", "Conte pro Antonio o que aconteceu (DarkChat)", "pc", app="papo", itens=("antonio",), titulo=titulo)
+    return Objetivo("moral", "Conte pro Antonio o que aconteceu (DarkChat)" if feito(world)
+                    else "Sem grana e sem planta: peça uma moral pro Antonio (DarkChat)", "pc", app="papo", itens=("antonio",), titulo=titulo)

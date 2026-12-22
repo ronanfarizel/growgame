@@ -447,6 +447,10 @@ def _aviso_colheita(world) -> Objetivo | None:
     return Objetivo("durma_colher", "A planta tá quase: durma, e ela amanhece no ponto", "cama")
 
 
+FASE = {"semente": "A semente tá na terra", "muda": "A muda tá pegando força", "vegetativo": "A planta tá crescendo",
+        "pre_floracao": "A planta tá entrando em flor", "floracao": "A planta tá em flor"}
+
+
 def _esperar(world) -> Objetivo:
     """Nada urgente: diz o que está para acontecer."""
     m, inv = world.market, world.inv
@@ -454,6 +458,8 @@ def _esperar(world) -> Objetivo:
     aviso = _aviso_colheita(world)
     if aviso is not None:
         return aviso
+    if world.atrav["chega"] is not None:
+        return Objetivo("atrav_vem", f"O Atravessador tá vindo: chega às {_hh(world.atrav['chega'])}", espera=True)
     if m.deliveries:
         d = min(m.deliveries, key=lambda d: d["arrive"])
         from game.economy import item_name
@@ -464,8 +470,11 @@ def _esperar(world) -> Objetivo:
         if pl.trichomes():
             return Objetivo("tricomas", "Florindo: olhe o bud de perto (Q). Leitoso é quase; âmbar é a hora",
                             ("vaso", i), espera=True)
-        return Objetivo("crescendo", f"A planta tá em {STAGE_NAMES[pl.stage].lower()}{quando(world)} (Q olha de perto)",
+        return Objetivo("crescendo", f"{FASE.get(pl.stage, STAGE_NAMES[pl.stage])}{quando(world)} (Q olha de perto)",
                         ("vaso", i), espera=True)
+    corrida = [o.eta for o in m.orders if o.status == "a_caminho" and o.eta is not None]
+    if corrida and not inv.packed_grams():
+        return Objetivo("corrida", f"O Antonio saiu com a entrega: o dinheiro chega às {_hh(min(corrida))}", espera=True)
     from game import cure, roteiro
     varal = cure.falta(inv)
     if varal and not inv.packed_grams():
@@ -475,11 +484,13 @@ def _esperar(world) -> Objetivo:
     if inv.harvest:
         if ORDER_HOURS[0] <= hour <= ORDER_HOURS[1]:
             return Objetivo("aguardar_pedido", "Produto anunciado: espere os pedidos no DarkChat", espera=True)
-        return Objetivo("noite", f"Madrugada: os pedidos voltam às {ORDER_HOURS[0]:02d}h", espera=True)
+        cedo = 5 <= hour < ORDER_HOURS[0]
+        return Objetivo("noite", f"{'Ainda é cedo: os pedidos começam' if cedo else 'De noite ninguém pede: os pedidos voltam'} "
+                        f"às {ORDER_HOURS[0]:02d}h", espera=True)
     if inv.money < TERRA_PRICE:
-        return Objetivo("sem_grana", "Sem dinheiro e sem planta: nada a fazer (o corre travou)", espera=True)
+        return Objetivo("sem_grana", "Sem grana pra terra e semente: espere uma chance", espera=True)
     if not (ENC_HOURS[0] <= hour <= ENC_HOURS[1]):
-        return Objetivo("noite", "Madrugada: o bairro tá dormindo", espera=True)
+        return Objetivo("noite", "O bairro tá dormindo", espera=True)
     return Objetivo("livre", "Tudo em ordem. Espere o tempo passar", espera=True)
 
 

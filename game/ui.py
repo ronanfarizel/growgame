@@ -283,7 +283,7 @@ def draw_plant_tooltip(surf, plant) -> None:
     w, h = 158, 111
     x, y = INTERNAL_W - w - 6, max(74, FIM_DO_GUIA + 4)
     if y + h > INTERNAL_H - 50:                                # encostaria na barra de itens
-        x, y = 6, 56
+        x, y = 6, 92                                           # na esquerda, embaixo da linha dos avisos
     surf.blit(frame("papel", w, h), (x, y))
     st = plant.inspect_state()
     big = pixfont.width(st["genetica"], 2) + pixfont.width(st["fase"]) + 26 <= w
@@ -394,9 +394,11 @@ OPCOES_VISIVEIS = 4
 def draw_opcoes(surf, nomes: list[str], i: int, x: int, y: int, olha: str = "") -> None:
     """Várias coisas para fazer ao alcance: uma por linha, a escolhida acesa com a tecla E; a roda do mouse troca.
     Com muitas, a lista rola com a escolhida (setinhas mostram que tem mais). olha: o que o Q faz daqui."""
+    dica = f"roda do mouse: {i + 1}/{len(nomes)}" + (f"  ·  Q {olha}" if olha else "")
+    unicos = list(dict.fromkeys(nomes))                       # quatro vasos com sede viram uma linha: "Regar (4)"
+    i, nomes = unicos.index(nomes[i]), [f"{u} ({nomes.count(u)})" if nomes.count(u) > 1 else u for u in unicos]
     k, n = keycap("E"), min(OPCOES_VISIVEIS, len(nomes))
     topo = max(0, min(i - n // 2, len(nomes) - n))
-    dica = f"roda do mouse: {i + 1}/{len(nomes)}" + (f"  ·  Q {olha}" if olha else "")
     w = k.get_width() + max(largura_negrito(nome) for nome in nomes) + 30
     r = pygame.Rect(0, 0, max(w, pixfont.width(dica) + 14), 15 * n + 16)
     r.midbottom = (x, y)
@@ -448,7 +450,25 @@ def banner_rect(msg: str) -> pygame.Rect | None:
     """Onde o aviso do topo (draw_banner) fica, para os textos que sobem não passarem por trás dele."""
     if not msg:
         return None
-    return pygame.Rect(0, 0, largura_negrito(msg) + 24, 22).move(INTERNAL_W // 2 - (largura_negrito(msg) + 24) // 2, 56)
+    linhas = linhas_do_aviso(msg)
+    r = pygame.Rect(0, 0, max(map(largura_negrito, linhas)) + 24, 10 + 12 * len(linhas))
+    r.midtop = (INTERNAL_W // 2, 56)
+    if r.colliderect(GUIA_RECT):
+        r.right = max(r.w + 4, GUIA_RECT.left - 4)
+    return r
+
+
+def linhas_do_aviso(msg: str) -> list[str]:
+    """O aviso do topo em uma linha ou, se passaria por cima do objetivo, em duas ou mais."""
+    cabe = (GUIA_RECT.left if GUIA_RECT.w and GUIA_RECT.top < 90 else INTERNAL_W) - 34
+    linhas = [""]
+    for p in msg.split():
+        nova = f"{linhas[-1]} {p}".strip()
+        if linhas[-1] and largura_negrito(nova) > cabe:
+            linhas.append(p)
+        else:
+            linhas[-1] = nova
+    return linhas
 
 
 def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> None:
@@ -463,6 +483,9 @@ def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> No
         rise = int(26 * (1 - (1 - p) ** 2))
         r = pygame.Rect(0, 0, pixfont.width(f.text) + 6, 13)
         r.midbottom = (x, y - f.lift - rise)
+        r.clamp_ip(pygame.Rect(2, 0, INTERNAL_W - 4, INTERNAL_H))
+        if r.right > GUIA_RECT.left and r.top < GUIA_RECT.bottom:        # o objetivo fica livre
+            r.right = GUIA_RECT.left - 3
         for _ in range(12):                              # empilha para cima
             bate = next((u for u in usados if u.colliderect(r)), None)
             if bate is None:
@@ -482,12 +505,9 @@ def draw_floaters(surf, floaters: list[Floater], to_hud, banner: str = "") -> No
 def draw_banner(surf, msg: str, alpha: int) -> None:
     if not msg:
         return
-    w = largura_negrito(msg) + 24
-    r = pygame.Rect(0, 0, w, 22)
-    r.midtop = ((INTERNAL_W // 2, 56))
-    if r.colliderect(GUIA_RECT):
-        r.right = max(r.w + 4, GUIA_RECT.left - 4)
-    negrito(surf, msg, (r.centerx, r.y + 5), CREAM, anchor="midtop", alpha=alpha)
+    r = banner_rect(msg)
+    for i, ln in enumerate(linhas_do_aviso(msg)):
+        negrito(surf, ln, (r.centerx, r.y + 5 + 12 * i), CREAM, anchor="midtop", alpha=alpha)
 
 
 # ---------------------------------------------------------------- ajuda
@@ -496,6 +516,9 @@ HELP = [("WASD", "andar (ou setas)"), ("1-9", "trocar o item na mão"), ("Roda",
         ("R", "pegar o vaso; de novo, guardar"), ("F", "abrir ou fechar a janela (perto dela)"), ("T", "segure para o tempo correr"), ("F5", "salvar"), ("F9", "carregar"),
         ("M", "música liga/desliga"), ("N", "próxima música"),
         ("G", "mostrar/esconder o guia (objetivo)"), ("H", "mostrar/esconder ajuda"), ("F11", "tela cheia"), ("Esc", "menu")]
+
+
+HELP_FIM = ("No PC: DarkChat e Loja. Dichavar o prensado solta sementes.", "Terra no vaso antes de plantar. Regue quando ela pedir.")
 
 
 def draw_help(surf) -> None:
@@ -509,13 +532,18 @@ def draw_help(surf) -> None:
         k = keycap(key)
         surf.blit(k, (r.x + 70 - k.get_width(), y))
         ink(surf, desc, (r.x + 78, y + 1))
-    ink(surf, "PC = DarkChat (Antonio e compradores) e Loja. Dichavar o prensado solta sementes.", (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
-    ink(surf, "Terra no vaso antes de plantar. Regue na vega e na flora.", (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
+    ink(surf, HELP_FIM[0], (r.centerx, r.bottom - 32), INK_MUTED, anchor="midtop")
+    ink(surf, HELP_FIM[1], (r.centerx, r.bottom - 20), INK_MUTED, anchor="midtop")
 
 
 # ---------------------------------------------------------------- guia (game/guia.py)
 def wrap_px(msg: str, maxw: int) -> list[str]:
-    words, lines, cur = msg.split(), [], ""
+    words, lines, cur = [], [], ""
+    for w in msg.split():                             # "$ 105" não se separa
+        if words and words[-1].endswith("$"):
+            words[-1] += " " + w
+        else:
+            words.append(w)
     for w in words:
         nxt = f"{cur} {w}".strip()
         if pixfont.width(nxt) > maxw and cur:
@@ -574,7 +602,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     corre por trás, apagada)."""
     esc = TEXTO                                       # Opções > Texto grande: o objetivo em escala 2
     gw = GUIA_W if esc == 1 else 300
-    lines = wrap_px(obj.texto, (gw - 20) // esc)[:4 if esc == 1 else 6]
+    lines = wrap_px(obj.texto[:1].upper() + obj.texto[1:], (gw - 20) // esc)[:4 if esc == 1 else 6]
     meta_lines = wrap_px(f"Meta dia {meta[0]}: {meta[1]}" if meta[0] is not None else f"Próxima meta: {meta[1]}",
                          gw - 20)[:2] if meta else ["Metas: todas ✓"]
     lh = 11 * esc
@@ -590,7 +618,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
     dir_ = x + gw - 9                                  # sem moldura e à direita: o texto fica no fundo escuro
     regua = text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (dir_, y + 6), SOFT, anchor="topright")
-    text(surf, label, (regua.x - 8, y + 6), SOFT if obj.espera else GOLD, anchor="topright")
+    GUIA_RECT.union_ip(text(surf, label, (regua.x - 8, y + 6), SOFT if obj.espera else GOLD, anchor="topright"))
     yy = y + 18
     for ln in tit_lines:
         text(surf, ln, (dir_, yy), GOLD, esc, anchor="topright")

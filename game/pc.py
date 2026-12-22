@@ -530,7 +530,7 @@ class PCScene(Scene):
         if not self.world.stats.get("guia_off") and not self.booting():
             obj = guia.atual(self.world)
             label = "Esperando: " if obj.espera else "Objetivo: "
-            ui.text(hud, label + obj.texto, (INTERNAL_W // 2, 1), ui.GOLD, anchor="midtop")
+            ui.text(hud, label + obj.texto[:1].upper() + obj.texto[1:], (INTERNAL_W // 2, 1), ui.GOLD, anchor="midtop")
         for x, y, age, life, r in self.puffs:            # em blocos de pixel, abrindo e clareando até sumir
             rr = int(r + age * 3.5) // 2 * 2
             puff = pygame.Surface((rr * 2, rr * 2), pygame.SRCALPHA)
