@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import ui
+from game import cenas_anim, ui
 from game import config
 from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
@@ -99,6 +99,8 @@ class DemoEndScene(Scene):
             img = pygame.transform.smoothscale(self.cena, hud.get_size())
             img.set_alpha(int(255 * min(1.0, self.t / 0.8)))
             hud.blit(img, (0, 0))
+            if self.t > 0.8:
+                cenas_anim.giroflex(hud, self.t)
             if self.t < self.cena_t:
                 if self.t > 1.0:
                     gancho = GANCHOS[self.t > 3.6].replace("*", "")

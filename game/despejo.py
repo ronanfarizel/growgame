@@ -83,13 +83,14 @@ def _pes(world) -> str:
     n = sum(1 for p in world.pots if p.plant and p.plant.alive)
     if n == 0:
         return "\"Vaso com terra e nenhum pé. Conta como *intenção*.\""
-    return f"\"{'Um pé' if n == 1 else f'{n} pés'}. Contei duas vezes, que a noite foi parada.\""
+    nomes = {1: "Um pé", 2: "Dois pés", 3: "Três pés", 4: "Quatro pés", 5: "Cinco pés", 6: "Seis pés, no limite"}
+    return f"\"{nomes.get(n, f'{n} pés')}. Contei duas vezes, que a noite foi parada.\""
 
 
 def cartoes(world) -> list[tuple]:
     """A cena do jogo completo, até a rua: [(imagem, fala)]. Depois dela vem a chama (game/chama.py)."""
     c = conta(world)
-    pago, resto = f"$ {c['multa']:.0f}", MULTA - c["multa"]
+    pago, resto = f"$ {c['multa']:,.0f}".replace(",", "."), MULTA - c["multa"]
     paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
             else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
         else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]

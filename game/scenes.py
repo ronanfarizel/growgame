@@ -139,6 +139,7 @@ class GameScene(Scene):
         self.held.clear()
         self.movendo = self.pick = None
         self.limpar_avisos()
+        sons.play("porta")
 
         def chegou() -> None:
             despejo.aplicar(self.world)

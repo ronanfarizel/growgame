@@ -102,3 +102,11 @@ def test_save_de_quem_ja_mudou_ainda_ve_a_chama():
     del w.stats["despejo"]["chama"]
     assert despejo.chama_pendente(World.from_dict(w.to_dict()))
     assert "goteira" in " ".join(chama.falas(World())) and "$ 3.957" in " ".join(chama.falas(w))
+
+
+def test_toda_cena_da_historia_cabe_na_tela():
+    from game.historia import load_scene
+    Game(headless=True)
+    w = _dia8(World())
+    for nome in {i for i, _f in despejo.cartoes(w)}:
+        assert all(q.get_size() == (640, 360) for q in load_scene(nome)), nome

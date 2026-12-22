@@ -24,11 +24,14 @@ FALAS = [
 ]
 FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja do PC."
 FADE = 0.35
+SONS_DO_CARTAO = {"delegacia_3": "impacto"}       # o carimbo
 
 
 def _quadro(path) -> pygame.Surface:
     """Mantém a transparência dos quadros que têm (os vidros do ônibus)."""
     img = pygame.image.load(str(path))
+    if img.get_size() == (2 * INTERNAL_W, 2 * INTERNAL_H):      # arte gravada em 1280x720 (fim_demo): cada ponto dela ocupa 2x2
+        img = pygame.transform.scale(img, (INTERNAL_W, INTERNAL_H))
     return img.convert_alpha() if img.get_flags() & pygame.SRCALPHA else img.convert()
 
 
@@ -135,6 +138,9 @@ class HistoriaScene(Scene):
             self.t_cena = 0.0
         if self.i >= len(self.falas):
             self.finish()
+        elif self.cards[self.i][0] in SONS_DO_CARTAO:
+            from game import sons
+            sons.play(SONS_DO_CARTAO[self.cards[self.i][0]])
 
     def finish(self) -> None:
         self.game.pop()

@@ -32,7 +32,7 @@ BATIDAS = [
     ("divida", 4.8, "{saldo}", []),
     ("bolso", 4.4, "...Pera. Tem alguma coisa no meu bolso.", [(1.2, "pedaco")]),
     ("punho_fechado", 4.8, "\"Pro caso de precisar, meu filho. É a *última*.\" Dona Marta...", [(0.4, "coracao"), (2.6, "coracao")]),
-    ("abre", 3.8, "Uma semente. *Santa Marta*.", [(0.5, "brilho")]),
+    ("abre", 5.0, "Uma semente. *Santa Marta*.", [(0.4, "pedaco"), (2.6, "brilho")]),
     ("semente", 6.0, "Pequena desse jeito. E não tá nem aí pro tamanho do tombo.",
      [(0.2, "coracao"), (1.4, "coracao"), (2.5, "coracao"), (3.5, "coracao"), (4.4, "coracao"), (5.2, "coracao")]),
     ("rosto", 3.4, "", [(0.3, "brilho")]),
@@ -48,6 +48,7 @@ BATIDAS = [
 ]
 TRILHA = {"sozinho": "calma", "impacto": "volta", "vizinho": None}        # em que batida a música entra, troca ou corta
 CHEIAS = ("colchao", "mao", "olhos")        # poses de tela cheia; as outras são recortadas
+ACENDE = 2.6                               # em `abre`: quando a semente deixa de ser comum
 RAPIDO = 0.25                             # E antes disso não pula: a batida acabou de entrar
 
 
@@ -367,13 +368,19 @@ def _punho_fechado(tela, t, d):
 
 
 def _abre(tela, t, d):
-    n = 0 if t < 0.35 else 1 if t < 1.5 else 2 if t < 1.95 else 3
-    luz = _entre(t, 0.35, 2.2)
-    _mao(tela, n, 1.10 + 0.10 * _solta(_entre(t, 1.5, 2.4)), tremor(t, 1.2 * (0.35 < t < 1.6)))
-    raios(tela, (W / 2, H * 0.52), t, 12, forca=0.34 * luz, giro=0.18)
-    brilho(tela, (W / 2, H * 0.52), 60 + 150 * luz, forca=0.55 * luz)
+    """Os dedos abrem, é uma sementinha comum... e um segundo depois ela acende."""
+    n = 0 if t < 0.35 else 1 if t < 1.2 else 2 if t < ACENDE else 3
+    fresta, luz = _entre(t, 0.35, 0.8) * (n == 1), _solta(_entre(t, ACENDE, ACENDE + 0.9))
+    _mao(tela, n, 1.0 + 0.05 * _entre(t, 1.2, d) + 0.04 * luz, tremor(t, 1.5 * (1 - _entre(t, ACENDE, ACENDE + 0.5)) * (n == 3)))
+    c = (W * 0.507, H * 0.60)
+    if n == 2:
+        escurece(tela, 0.72)
+    raios(tela, c, t, 12, forca=0.20 * luz + 0.06 * fresta, giro=0.18)
+    brilho(tela, c, 40 + 190 * luz, forca=0.26 * luz + 0.12 * fresta)
+    if n == 3:
+        estrela(tela, *c, (16 + 5 * math.sin(_tq(t) * 9)) * luz)
     faiscas(tela, t, int(34 * luz), 8, vel=110, abre=300)
-    clarao(tela, 0.7 * (1 - _entre(t, 1.5, 2.0)) if t >= 1.5 else 0, OURO)
+    clarao(tela, 0.6 * (1 - _entre(t, ACENDE, ACENDE + 0.4)) if n == 3 else 0, OURO)
 
 
 def _semente(tela, t, d):
