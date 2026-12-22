@@ -38,6 +38,8 @@ from game.economy import buy  # noqa: E402
 DT = 1 / 60
 WAIT_SPEED = 2                 # índice de SPEEDS (x60) quando só dá para esperar
 SEG_ACAO = 6.0                 # segundos de verdade por ação no quarto (andar até lá, trocar o item, o gesto)
+SEG_PC = 1.5                   # ação dentro do PC (um E na lista): não tem caminhada, e abrir o PC já conta em PC_S
+NO_PC = ("Comprou", "Anunciou", "Pagou", "Recusou", "Combinado", "O Antonio saiu", "DarkChat")
 STUCK_TRIES = 25               # o mesmo objetivo de ação tentado tantas vezes sem mudar = travou
 
 
@@ -707,7 +709,7 @@ def segundos_reais(r: Resultado, start: int, n: int) -> float:
     hora = 60 / config.GAME_MINUTES_PER_SECOND
     total = 0.0
     for t in range(start, start + n):
-        agindo = min(hora, SEG_ACAO * len(r.horas.get(t, {}).get("acao", ())))
+        agindo = min(hora, sum(SEG_PC if a.startswith(NO_PC) else SEG_ACAO for a in r.horas.get(t, {}).get("acao", ())))
         total += agindo + (hora - agindo) / roteiro.ACELERA
     return total
 

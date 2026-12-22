@@ -100,3 +100,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O dinheiro grande do jogo livre vai para a aba Casa:** cada melhoria se compra uma vez e muda uma coisa do dia. (22/12)
 - **A flor plantada para uma encomenda é dela:** não sai em outro pedido, na porta nem no óleo. (22/12)
 - **O apê novo fica no mesmo prédio, dois andares acima:** o síndico, a Dona Marta e os clientes continuam na história. (22/12)
+- **Sem atalho que faz o trabalho sozinho:** plantar não põe terra nem rega, regar é um vaso por vez e a Loja não tem "levar tudo". Testado e recusado pelo Ronan. (22/12)
