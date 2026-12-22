@@ -10,7 +10,7 @@ from game.config import (ROOM_COLS, ROOM_ROWS, POT_SLOTS, JANELA_TILES, ESCURO_T
                          BED_TILES, DESK_POS, CHAIR_POS, FAN_POS, PLAYER_START, WINDOW_PHOTOPERIOD,
                          TIER_NAMES, SOIL_CYCLES, REGADOR_CABE, START_POTS,
                          PLANT_DEATH_FROM_DAY, FIM_DO_DIA, GAME_MINUTES_PER_SECOND)
-from game import antonio, atravessador, contatos, cure, divida, encounters, momentos, pragas, sindico, orders, quarto, roteiro
+from game import antonio, atravessador, casa, contatos, cure, divida, encounters, momentos, pragas, sindico, orders, quarto, roteiro
 from game.economy import Inventory
 from game.orders import Market
 from game.plant import LOW, SECA, Plant
@@ -170,9 +170,9 @@ class World:
     def lugares_do_vaso(self, mudando: Pot | None = None) -> list[tuple[int, int]]:
         """Os tiles onde dá para pôr um vaso: os do sol da janela. Com lâmpada (guardada, ou no vaso que está mudando de
         lugar) ou com a janela fechada o sol não importa: qualquer canto do chão, menos o caminho da porta e o da janela."""
-        if mudando is None and len(self.pots) >= len(POT_SLOTS):
+        if mudando is None and len(self.pots) >= casa.max_vasos(self):
             return []
-        com_luz = self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada)
+        com_luz = casa.morou(self) or self.janela_fechada or (mudando.lamp if mudando else self.lampada_guardada)
         resto = [(c, r) for r in range(1, ROOM_ROWS) for c in range(1, ROOM_COLS)
                  if (c, r) not in JANELA_TILES and (c, r) != (1, 3)] if com_luz else []
         if mudando:
@@ -194,7 +194,7 @@ class World:
 
     def no_escuro(self, pot: Pot) -> bool:
         """Sem lâmpada e sem sol: a planta cresce pela metade."""
-        return not pot.lamp and (self.janela_fechada or (pot.col, pot.row) not in JANELA_TILES)
+        return not pot.lamp and (self.janela_fechada or not (casa.morou(self) or (pot.col, pot.row) in JANELA_TILES))
 
     def muda_vaso(self, pot: Pot, c: int, r: int) -> str:
         """Leva um vaso para outro canto (a planta e a estrutura vão junto)."""
@@ -231,7 +231,7 @@ class World:
 
     def add_pot(self, lugar: tuple[int, int] | None = None) -> None:
         used = {(p.col, p.row) for p in self.pots}
-        for slot in [lugar] if lugar else POT_SLOTS:
+        for slot in [lugar] if lugar else JANELA_TILES[:casa.max_vasos(self)]:
             if slot not in used:
                 pot = Pot(*slot)
                 pot.lamp = self.lampada_guardada            # sobrou uma da troca por outra melhor

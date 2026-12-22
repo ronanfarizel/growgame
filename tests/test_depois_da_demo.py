@@ -161,3 +161,31 @@ def test_flor_da_encomenda_nao_vai_para_outro_cliente(w):
     assert orders.nao_prometido(w) == 2
     orders.tirar(w.inv, 2)
     assert not orders.missing(w, enc)
+
+
+def test_mudanca_para_o_ape_novo():
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = DEMO_DAYS + 5, 10 * 60
+    while len(w.pots) < 4:
+        w.add_pot()
+    receive(w, "chave")
+    assert not w.lugares_do_vaso() and casa.pode_mudar(w)
+    gs.player.x, gs.player.y = 0.6, 3.5
+    assert "mudar" in gs.options()
+    gs.mudar_de_casa()
+    for _ in range(40):
+        g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)] if len(g.scenes) > 1 else [], 0.05)
+    assert casa.morou(w) and gs.fundo_novo and not casa.pode_mudar(w)
+    while len(w.pots) < casa.max_vasos(w):                        # cabem 6, sem fechar o caminho
+        lugares = w.lugares_do_vaso()
+        assert lugares
+        w.add_pot(lugares[0])
+    assert not w.lugares_do_vaso() and not any(w.no_escuro(p) for p in w.pots)
+    w2 = World.from_dict(w.to_dict())
+    assert casa.morou(w2) and len(w2.pots) == 6
+    gs.set_world(World())                                         # partida nova: o quarto velho de volta
+    assert not gs.fundo_novo

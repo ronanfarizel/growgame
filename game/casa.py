@@ -5,7 +5,7 @@ Estado em world.stats["casa"]: a lista do que ele já tem.
 """
 from __future__ import annotations
 
-from game.config import DEMO_DAYS, REGADOR_CABE
+from game.config import DEMO_DAYS, POT_SLOTS, REGADOR_CABE, VASOS_APE_NOVO
 
 # id: (nome na Loja, o que muda, preço)
 MELHORIAS = {
@@ -13,9 +13,14 @@ MELHORIAS = {
     "olho_magico": ("Olho mágico", "O síndico bate metade das vezes", 350),
     "cama": ("Cama de verdade", "Dá pra dormir a partir das 18h", 600),
     "moto": ("Moto do Antonio", "Cada entrega faz metade do movimento", 1800),
-    "chave": ("Chave do apê novo", "A entrada de um lugar só seu", 40000),
+    "chave": ("Chave do apê novo", "Cabem 6 vasos e bate sol em todo canto", 40000),
 }
 CABE_GRANDE, DORME_CEDO = 8, 18
+# A mudança: o apê novo fica no mesmo prédio, dois andares acima (o síndico e a Dona Marta continuam na história)
+MUDANCA = ["Dois andares acima. Mesmo prédio, mesmo elevador quebrado.",
+           "Subi a cama, a geladeira, o PC. As plantas eu levei no colo, uma por uma.",
+           "Parede limpa. Janela grande. E a chave é minha."]
+CHEGOU = ["Aqui bate sol em todo canto.", "Cabem mais dois vasos fácil."]
 
 
 def aberta(world) -> bool:
@@ -30,6 +35,26 @@ def receber(world, item: str) -> None:
     tenho = world.stats.setdefault("casa", [])
     if item not in tenho:
         tenho.append(item)
+
+
+def morou(world) -> bool:
+    return bool(world.stats.get("ape_novo"))
+
+
+def pode_mudar(world) -> bool:
+    return tem(world, "chave") and not morou(world) and not world.pending_encounter
+
+
+def mudar(world) -> None:
+    """Tudo vai junto; a bagunça do chão do quarto velho fica para trás."""
+    from game import quarto
+    world.stats["ape_novo"] = True
+    q = quarto.estado(world)
+    q["lixo"], q["mao"] = list(quarto.PECAS), None
+
+
+def max_vasos(world) -> int:
+    return VASOS_APE_NOVO if morou(world) else len(POT_SLOTS)
 
 
 def valor(world) -> float:

@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
+from game import casa, embalar, gatos, guia, momentos, oleo, patrimonio, procedural, quarto, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -45,9 +45,7 @@ class GameScene(Scene):
     def __init__(self, game, world: World | None = None) -> None:
         super().__init__(game)
         self.sprites = Sprites()
-        self.bg, self.bg_origin = procedural.room_background()
-        self.bg_night = procedural.room_background(night=True)[0]      # a janela com céu de noite
-        self.door_imgs = procedural.door_frames()     # porta fechada → aberta ([] sem a arte)
+        self._monta_fundo(False)
         self.door: list | None = None                 # [fase ("batendo"|"abrindo"|"aberta"|"fechando"), segundos, encontro]
         self.ele_abriu = False                        # foi o Ronnie que quis ir até a porta: ninguém bateu
         self.pot_img = procedural.pot()
@@ -85,7 +83,6 @@ class GameScene(Scene):
         self.t = 0.0
         self._dark: pygame.Surface | None = None                       # a sombra da hora, no formato do quarto
         self._dark_key = None
-        self._quarto = pygame.mask.from_surface(self.bg)
         self.camera = Camera()
         self.set_world(world or World())
         self._heat_seen = self.world.market.heat
@@ -113,7 +110,31 @@ class GameScene(Scene):
         self.travado_pistas: dict[str, int] = {}   # dicas já dadas por objetivo (no máximo TRAVADO_MAX)
         guia.check_metas(self.world)      # save carregado: o que já estava feito não comemora de novo
 
+    def _monta_fundo(self, novo: bool) -> None:
+        """Piso, paredes e porta: o quarto de sempre ou o apê novo (casa.morou)."""
+        self.fundo_novo = novo
+        self.bg, self.bg_origin = procedural.room_background(novo=novo)
+        self.bg_night = procedural.room_background(night=True, novo=novo)[0]      # a janela com céu de noite
+        self.door_imgs = procedural.door_frames(novo)     # porta fechada → aberta ([] sem a arte)
+        self._quarto, self._dark_key = pygame.mask.from_surface(self.bg), None
+
+    def mudar_de_casa(self) -> None:
+        """A mudança para o apê novo: os cartões e, no fim, o quarto já é o outro."""
+        self.held.clear()
+        self.movendo = None
+        sons.play("trinco")
+
+        def chegou() -> None:
+            casa.mudar(self.world)
+            self._monta_fundo(True)
+            for f in casa.CHEGOU:
+                roteiro.fala(self.world, f)
+        from game.historia import HistoriaScene
+        self.game.push(HistoriaScene(self.game, self, [(None, f) for f in casa.MUDANCA], on_done=chegou))
+
     def set_world(self, world: World) -> None:
+        if casa.morou(world) != self.fundo_novo:
+            self._monta_fundo(casa.morou(world))
         self.dinheiro_mostrado, self.dinheiro_pulso, self.festa = world.inv.money, 0.0, False
         self.dinheiro_visto = world.inv.money     # save carregado: sem contar
         self._fases = {(p.col, p.row): p.plant.stage for p in world.pots if p.plant}   # para notar a troca de fase
@@ -178,6 +199,8 @@ class GameScene(Scene):
         marta = ["marta"] if self.near_door() and roteiro.pode_falar_marta(self.world) else []
         if self.near_door() and momentos.na_porta(self.world) and not self.world.pending_encounter:
             marta = ["abrir_porta"] + marta
+        if self.near_door() and casa.pode_mudar(self.world):
+            marta = ["mudar"] + marta
         lixo = [t for t in quarto.alvos(self.world) if p.dist_to_tile(*t) <= REACH]
         moveis = [t for t in (quarto.GELADEIRA, quarto.FOGAREIRO, quarto.PIA, quarto.DESPENSA) if p.dist_to_tile(*t) <= REACH]
         com_lixo = lixo if quarto.na_mao(self.world) else []       # com algo na mão, a lixeira vem primeiro
@@ -293,6 +316,9 @@ class GameScene(Scene):
             from game.corredor import CorredorScene
             sons.play("trinco")
             self.game.push(CorredorScene(self.game, self))  # ele vai a pé até a porta dela
+            return
+        if self.selected() == "mudar":
+            self.mudar_de_casa()
             return
         if self.selected() == "abrir_porta":
             self.held.clear()
@@ -1185,9 +1211,9 @@ class GameScene(Scene):
                 extra = (("Q", "inspecionar") if self.para_olhar() else ("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "abrir_porta", "embalar", "oleo") and not self.busy():
+        elif self.selected() in ("marta", "mudar", "abrir_porta", "embalar", "oleo") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = {"marta": "Ir até a Dona Marta", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
+            label = {"marta": "Ir até a Dona Marta", "mudar": "Mudar para o apê novo", "abrir_porta": "Abrir a porta", **self.MESA}[self.selected()]
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)

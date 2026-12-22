@@ -35,7 +35,7 @@ Pronta quando tudo isto estiver marcado:
 - [x] Compradores de 1 g batendo na porta. Feito em 22/12.
 - [ ] Dona Marta: aliança que abre conversas novas aos poucos.
 
-- [ ] O apê novo de verdade: hoje a chave é a última compra da aba Casa; falta o quarto novo para morar nele.
+- [x] O apê novo: com a chave, a mudança se faz pela porta; quarto limpo, sol em todo canto e 6 vasos. Feito em 22/12.
 
 ## Feito
 - **Jogo livre (22/12):** Quantum Bar, pragas e neem, gente do bairro na porta por 1 a 3 g, aba Casa na Loja (`game/casa.py`),

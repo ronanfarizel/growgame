@@ -42,6 +42,9 @@ LIVRES = [
     ("p25", "Patrimônio de $ 25.000", lambda w: total(w) >= 25000),
     ("quantum_todos", "Uma Quantum Bar para cada planta", lambda w: len(w.pots) >= 4 and w.luz_garantida >= 3),
     ("chave", "Comprar a chave do apê novo", lambda w: casa.tem(w, "chave")),
+    ("ape", "Mudar para o apê novo", casa.morou),
+    ("seis_vasos", "Encher o apê novo: 6 vasos", lambda w: casa.morou(w) and len(w.pots) >= casa.max_vasos(w)),
+    ("p100", "Patrimônio de $ 100.000", lambda w: total(w) >= 100000),
 ]
 
 

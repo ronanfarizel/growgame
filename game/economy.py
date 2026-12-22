@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, asdict
 from game import casa, pragas
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRICE, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, TERRA_PRICE,
-                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, POT_SLOTS, TIER_PRICE, ATRAVESSADOR,
+                         SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, TIER_PRICE, ATRAVESSADOR,
                          ZIPLOCK_PACK, ZIPLOCK_PRICE, TESOURA_PRICE, SHOP_DELIVERY_HOURS, VARAL_PRICE,
                          CURE_DAYS, DELIVERY_HOURS, TIER_NAMES, FRASCO_PRICE, OLEO_GRAMS)
 
@@ -205,13 +205,13 @@ def _grow(world) -> list[dict]:
     inv = world.inv
     items = []
     coming_pots = inv.vasos + sum(1 for d in world.market.deliveries if d["item"] == "vaso")
-    full = len(world.pots) + coming_pots >= len(POT_SLOTS)
+    full = len(world.pots) + coming_pots >= casa.max_vasos(world)
     # vaso sem terra não planta: a Loja só vende o vaso se sobrar para encher este e os que já estão sem terra
     sem_terra = sum(not p.soil for p in world.pots) + coming_pots + 1 - inv.terra - inv.super_solo \
         - sum(d["item"] in ("terra", "super_solo") for d in world.market.deliveries)
     junto = POT_PRICE + max(0, sem_terra) * TERRA_PRICE
     first = len(world.pots) + coming_pots == 0
-    items.append({"id": "vaso", "rotulo": "Vaso de barro" if first else f"Vaso extra ({len(world.pots)}/{len(POT_SLOTS)})",
+    items.append({"id": "vaso", "rotulo": "Vaso de barro" if first else f"Vaso extra ({len(world.pots)}/{casa.max_vasos(world)})",
                   "desc": "Canto cheio" if full else f"Falta grana pra terra: junte $ {junto}"
                   if not first and POT_PRICE <= inv.money < junto else "Vem vazio: precisa de terra",
                   "preco": FIRST_POT_PRICE if first else POT_PRICE, "ok": not full and (first or inv.money >= junto)})

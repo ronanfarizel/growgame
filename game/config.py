@@ -175,6 +175,7 @@ ENC_PORTA_GRAMS, ENC_PORTA_HEAT = 5, 12   # leva 5 g na mão; gente na porta é 
 POT_SLOTS = [(2, 1), (2, 2), (1, 2), (1, 1)]  # 4 vasos no máximo; as posições quando o jogo escolhe (testes, save antigo)
 JANELA_TILES = POT_SLOTS + [(3, 1), (3, 2)]   # onde bate o sol da janela: o vaso só vai para um destes
 ESCURO_TILES = [(2, 3), (3, 3), (4, 2), (4, 3)]   # sem sol: só serve para vaso que já ganha uma lâmpada guardada
+VASOS_APE_NOVO = 6            # no apê novo cabem mais vasos (game/casa.py)
 SWITCH_POS = (0, 1)           # poste do timer (aparece com a primeira lâmpada)
 BED_TILES = [(4, 0), (5, 0)]
 DESK_POS = (0, 4)             # escrivaninha + PC de tubo (mercado e loja)

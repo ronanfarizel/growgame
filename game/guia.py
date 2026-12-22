@@ -390,18 +390,20 @@ def _vem_pedido(world) -> bool:
 
 def _melhorar(world) -> Objetivo | None:
     """Com dinheiro sobrando: o que deixa o próximo ciclo melhor."""
+    if casa.pode_mudar(world):
+        return Objetivo("mudar", "A chave é sua: vá até a porta e mude para o apê novo (E)", "porta")
     inv, money = world.inv, world.inv.money - reserva(world)
     plants = [p.plant for p in world.pots if p.plant and p.plant.alive]
     if plants and not inv.tesoura and not _pending(world, "tesoura") and money >= TESOURA_PRICE:
         return Objetivo("tesoura", "Compre a tesoura de poda: sem ela não colhe", "pc", app="loja",
                         itens=("tesoura",))
     for item, nivel in LAMPADAS.items():                    # uma por vaso: primeiro HPS em todos, depois LED em todos
-        if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) == len(POT_SLOTS)) \
+        if lampadas_faltando(world, item) > 0 and len(world.pots) >= 3 and (nivel == 1 or len(world.pots) >= len(POT_SLOTS)) \
                 and (nivel < 3 or (casa.aberta(world) and world.luz_garantida >= 2)) \
                 and money >= LAMPS[nivel]["preco"] + RESERVA:
             return Objetivo("lampada", f"Dá pra pôr {LAMPS[nivel]['nome']} em mais um vaso: mais estrela (Loja, Grow)",
                             "pc", app="loja", itens=(item,))
-    if len(world.pots) + world.inv.vasos + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < len(POT_SLOTS) \
+    if len(world.pots) + world.inv.vasos + len([d for d in world.market.deliveries if d["item"] == "vaso"]) < casa.max_vasos(world) \
             and world.stats.get("colheitas", 0) > 0 and money >= POT_PRICE + TERRA_PRICE \
             and (len(world.pots) < 3 or world.lamp_level >= 1):      # com 3 vasos, junta pra HPS antes do 4º
         return Objetivo("mais_vaso", "Mais um vaso = mais colheita: compre vaso e terra na Loja", "pc", app="loja",

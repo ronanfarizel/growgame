@@ -280,8 +280,8 @@ class Bot:
         if obj.alvo == "porta":
             from game.procedural import DOOR_PIECE
             gs.player.x, gs.player.y = 0.6, DOOR_PIECE + 0.5
-            gs.pick, gs.mouse_tile = "marta", None
-            self.act_note("foi falar com a Dona Marta")
+            gs.pick, gs.mouse_tile = "mudar" if obj.id == "mudar" else "marta", None
+            self.act_note("mudou para o apê novo" if obj.id == "mudar" else "foi falar com a Dona Marta")
             return self.press(pygame.K_e)
         if obj.id == "lupa" and isinstance(obj.alvo, tuple):
             pot = w.pots[obj.alvo[1]]
