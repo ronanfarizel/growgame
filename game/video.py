@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pygame
@@ -111,12 +112,32 @@ class Video:
             return pygame.display.set_mode(NATIVA)
 
 
+_dobro: pygame.Surface | None = None                     # o quadro dobrado, guardado para não criar um por quadro
+FAIXAS = 4                                               # em 1920x1080 a redução sozinha levava 5 ms; em faixas, uns 2
+_faixas = ThreadPoolExecutor(FAIXAS, thread_name_prefix="ampliar")
+
+
 def ampliar(img: pygame.Surface, destino: pygame.Surface) -> None:
-    """Leva a imagem de 1280x720 para a janela: pixel nítido no dobro ou no triplo, suavizado no resto."""
-    w, h = destino.get_size()
-    if (w, h) == img.get_size():
+    """Leva a imagem de 1280x720 para a janela sem borrar.
+
+    Dobro ou triplo: pixel seco. Nas outras ampliações, dobra seco antes de ajustar: em 1920x1080 cada bloco de 2x2 (textos, cenas,
+    interface) vira 3x3 exato, e o que é desenhado em pixel simples (o Ronnie) mantém todos do mesmo tamanho.
+    """
+    global _dobro
+    (w, h), (iw, ih) = destino.get_size(), img.get_size()
+    if (w, h) == (iw, ih):
         destino.blit(img, (0, 0))
-    elif w % img.get_width() == 0 and h % img.get_height() == 0:
+    elif w % iw == 0 and h % ih == 0:
         pygame.transform.scale(img, (w, h), destino)
+    elif w > iw:
+        if _dobro is None or _dobro.get_size() != (iw * 2, ih * 2) or _dobro.get_bitsize() != img.get_bitsize():
+            _dobro = pygame.Surface((iw * 2, ih * 2), 0, img)
+        pygame.transform.scale(img, (iw * 2, ih * 2), _dobro)
+        if h % (FAIXAS * 3) or ih % (FAIXAS * 2):           # a emenda das faixas tem que cair entre dois blocos
+            pygame.transform.smoothscale(_dobro, (w, h), destino)
+            return
+        a, b = ih * 2 // FAIXAS, h // FAIXAS
+        partes = [(_dobro.subsurface((0, i * a, iw * 2, a)), (w, b), destino.subsurface((0, i * b, w, b))) for i in range(FAIXAS)]
+        list(_faixas.map(lambda p: pygame.transform.smoothscale(*p), partes))
     else:
         pygame.transform.smoothscale(img, (w, h), destino)

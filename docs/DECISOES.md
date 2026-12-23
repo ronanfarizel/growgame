@@ -152,3 +152,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Arte do Gemini só entra como pixel art de verdade:** passa por `tools/pixelar.py` e é conferida ampliada. (Ronan, 23/12)
 - **O cabelo do Ronnie é raspado baixinho, nunca topete.** Todo personagem tem ficha padrão em `docs/personagens/`, e o pedido ao Gemini sai dela. (Ronan, 23/12)
 - **Um chat fixo do Gemini para o jogo todo,** em vez de um por cena. (Ronan, 23/12)
+- **Tela cheia nítida:** em 1920x1080 o quadro não é mais suavizado inteiro; cada bloco de 2x2 vira 3x3 exato (`game/video.py`, `ampliar`). (23/12)

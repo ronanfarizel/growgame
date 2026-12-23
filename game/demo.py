@@ -97,7 +97,7 @@ class DemoEndScene(Scene):
     def draw(self, surf, hud) -> None:
         if self.cena is not None:
             hud.fill((0, 0, 0))                          # ele dormiu no escuro: os textos do quarto não aparecem atrás do síndico
-            img = pygame.transform.smoothscale(self.cena, hud.get_size())
+            img = pygame.transform.scale(self.cena, hud.get_size())
             img.set_alpha(int(255 * min(1.0, self.t / 0.8)))
             hud.blit(img, (0, 0))
             if self.t > 0.8:
