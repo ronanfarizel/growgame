@@ -78,6 +78,6 @@ def test_no_quarto_com_o_E():
     while g.scenes[-1] is d:
         d.t = d.step_t = 99
         d.advance()
-    g.step([], 1 / 60)
-    g.step([], 1 / 60)
+    for _ in range(15):                                        # a porta dela fecha (0,2 s) e ele volta
+        g.step([], 1 / 60)
     assert g.scenes[-1] is gs and not gatos.levando(w)

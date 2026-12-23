@@ -10,7 +10,7 @@ import random
 
 import pygame
 
-from game import procedural, roteiro, sons, ui
+from game import roteiro, sons, ui
 from game.config import ASSETS, INTERNAL_H, INTERNAL_W
 from game.scenes import Scene
 
@@ -28,6 +28,25 @@ RECADOS = ["\"É PROIBIDO correr, cantar e existir depois das 22h. Ass: Síndico
 MARTA_LA_DENTRO = ["Dona Marta: \"Tô na novela, Ronnie! Depois!\"",
                    "(Miado. Outro miado. Ninguém humano.)",
                    "Dona Marta: \"Se for o síndico, eu morri!\""]
+
+
+VAO = (473, 101)                              # onde entra cenas/porta_marta_*.png no corredor (tools/porta_marta.py)
+FRESTA, ABERTA, FECHA = 0.25, 0.45, 0.2       # segundos: abre um palmo, abre toda, e na volta passa pela fresta
+
+
+def _porta() -> list[pygame.Surface]:
+    ps = [ASSETS / "png" / "cenas" / f"porta_marta_{n}.png" for n in range(4)]
+    return [pygame.transform.scale_by(pygame.image.load(str(p)).convert(), 2) for p in ps] if all(p.exists() for p in ps) else []
+
+
+def _sombra(w: int, h: int) -> pygame.Surface:
+    """Sombra nos pés, já no tamanho do corredor: três elipses, mais escura no meio."""
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    for k, a in ((1.0, 46), (0.84, 84), (0.64, 122)):
+        r = pygame.Rect(0, 0, round(w * k), round(h * k))
+        r.center = (w // 2, h // 2)
+        pygame.draw.ellipse(s, (18, 10, 14, a), r)
+    return s
 
 
 def fundo() -> pygame.Surface:
@@ -60,7 +79,9 @@ class CorredorScene(Scene):
         super().__init__(game)
         self.gs, self.world = gs, gs.world
         self.bg = fundo()
-        self.sombra = procedural.shadow(26, 9)
+        self.sombra = _sombra(124, 28)
+        self.folhas = _porta()                    # sem a arte, a porta fica fechada e a conversa abre na hora
+        self.porta: list | None = None            # [fase, segundos, a conversa]: fresta > aberta > conversa > fechando
         self.x, self.lado = float(CASA), "l"
         self.held: set[str] = set()
         self.t = self.passo = 0.0
@@ -77,6 +98,8 @@ class CorredorScene(Scene):
         return None
 
     def handle(self, ev) -> None:
+        if self.porta or self.saindo:             # a porta está abrindo ou fechando: tecla nenhuma vale
+            return
         if ev.type == pygame.KEYDOWN:
             if ev.key in self.TECLAS:
                 self.held.add(self.TECLAS[ev.key])
@@ -88,6 +111,8 @@ class CorredorScene(Scene):
             self.held.discard(self.TECLAS[ev.key])
 
     def usar(self) -> None:
+        if self.porta or self.saindo:
+            return
         onde = self.perto()
         if onde == "casa":
             self.voltar()
@@ -102,9 +127,64 @@ class CorredorScene(Scene):
             from game import encounters
             enc = encounters.build(self.world, self.world.pending_encounter)
             self.world.pending_encounter = None
+            self.atende(enc)
+
+    LADO = MARTA - 72                             # onde ele espera enquanto ela abre: do lado, sem tapar o vão
+    so_fresta = False                             # nos gatos ela não aparece no vão: a gata da cabeça dela está com ele
+
+    def atende(self, enc) -> None:
+        """Ela abre a porta e a conversa começa. Uma vez só, por mais que se aperte E."""
+        self.held.clear()
+        self.passo = 0.0
+        if self.folhas:
+            self.porta = ["fresta", 0.0, enc]
+            sons.play("trinco")
+        else:
             sons.play("porta")
-            self.saindo = True
-            self.gs._open_dialog(enc)
+            self._conversa(enc)
+
+    def _conversa(self, enc) -> None:
+        self.saindo = True
+        self.gs._open_dialog(enc)
+
+    def _porta_step(self, dt: float) -> None:
+        self.porta[1] += dt
+        fase, t, enc = self.porta
+        if fase in ("fresta", "aberta") and not self.so_fresta:
+            falta = self.LADO - self.x
+            resta = FRESTA + ABERTA - 0.1 - t - (FRESTA if fase == "aberta" else 0.0)
+            if abs(falta) > 1 and resta > 0:
+                self.lado = "l" if falta > 0 else "o"
+                self.x += max(-abs(falta), min(abs(falta), falta / resta * dt))
+                self.passo += dt
+            else:
+                self.lado, self.passo = "l", 0.0
+        if fase == "fresta" and t >= FRESTA:
+            if self.so_fresta:
+                self.porta = ["conversa", 0.0, None]
+                self._conversa(enc)
+            else:
+                self.porta = ["aberta", 0.0, enc]
+                sons.play("porta")
+        elif fase == "aberta" and t >= ABERTA:
+            self.porta = ["conversa", 0.0, None]
+            self._conversa(enc)
+        elif fase == "conversa":                  # voltou a rodar: a conversa acabou
+            self.porta = ["fechando", 0.0, None]
+        elif fase == "fechando" and t >= FECHA:
+            self.porta = None
+            self._acabou()
+
+    def vao(self) -> pygame.Surface | None:
+        """O que aparece no batente agora (None: a porta fechada do fundo)."""
+        if not self.porta:
+            return None
+        n = {"aberta": 2, "conversa": 3}.get(self.porta[0], 1)
+        return self.folhas[0 if self.so_fresta else n]
+
+    def _acabou(self) -> None:
+        roteiro.check(self.world)
+        self.voltar()
 
     def sem_oleo(self) -> str:
         """Bateu sem o óleo (ou antes de o último acabar): ela responde sem abrir."""
@@ -130,9 +210,12 @@ class CorredorScene(Scene):
         return {"casa": "Voltar pra casa", "avisos": "Ler os avisos", "marta": "Bater na porta da Dona Marta"}.get(self.perto())
 
     def update(self, dt: float) -> None:
+        if self.porta:
+            self.t += dt
+            self._porta_step(dt)
+            return
         if self.saindo:                           # só volta a rodar quando a conversa acaba
-            roteiro.check(self.world)
-            self.voltar()
+            self._acabou()
             return
         self.t += dt
         self.fala_t -= dt
@@ -146,12 +229,15 @@ class CorredorScene(Scene):
 
     def draw(self, surf, hud) -> None:
         surf.blit(self.bg, (0, 0))
+        vao = self.vao()
+        if vao is not None:
+            surf.blit(vao, (VAO[0] * 2, VAO[1] * 2))
         img = pygame.transform.scale_by(self.boneco(), 3)
         px, py = round(self.x * 2), CHAO * 2
-        sombra = pygame.transform.scale_by(self.sombra, 3)
-        surf.blit(sombra, sombra.get_rect(center=(px, py)))
+        pes = img.get_bounding_rect()
+        surf.blit(self.sombra, self.sombra.get_rect(center=(px - img.get_width() // 2 + pes.centerx, py + 1)))
         surf.blit(img, img.get_rect(midbottom=(px, py + 4)))
-        rotulo = self.rotulo()
+        rotulo = None if self.porta or self.saindo else self.rotulo()
         if rotulo:
             y = CHAO - img.get_height() // 2 - 6 + round(math.sin(self.t * 3))
             meio = ui.largura_negrito(rotulo) // 2 + 14
@@ -165,6 +251,7 @@ class CorredorGatos(CorredorScene):
     """Levando os três gatos no colo até a Dona Marta (Ronan, 22/12). No meio do caminho o Fiapo pula e senta embaixo do
     quadro de avisos: tem que pegar de novo. É o mesmo boneco do jogo com os gatos por cima (game/colo.py)."""
     vel, ajuda = 95, "A/D andar"
+    so_fresta = True
     PULA, SENTA, PULO = 262, AVISOS + 6, 0.9              # onde ele pula, onde senta e quantos segundos leva
 
     def __init__(self, game, gs) -> None:
@@ -191,7 +278,7 @@ class CorredorGatos(CorredorScene):
         return "Chamar a Dona Marta" if self.perto() == "marta" else None
 
     def usar(self) -> None:
-        if self.rotulo() is None:
+        if self.porta or self.rotulo() is None:
             return
         sons.play("miau")
         if self.fiapo == "sentado":
@@ -199,9 +286,7 @@ class CorredorGatos(CorredorScene):
             self.diz("(Agora ninguém respira.)")
             return
         from game import encounters
-        self.held.clear()
-        self.saindo = True
-        self.gs._open_dialog(encounters.build(self.world, "gatos_fim"))
+        self.atende(encounters.build(self.world, "gatos_fim"))
 
     def voltar(self) -> None:
         if self.saindo:                                   # só volta para casa depois de entregar
@@ -211,7 +296,7 @@ class CorredorGatos(CorredorScene):
 
     def update(self, dt: float) -> None:
         super().update(dt)
-        if self.saindo:
+        if self.saindo or self.porta:
             return
         self.miado -= dt
         if self.miado <= 0:

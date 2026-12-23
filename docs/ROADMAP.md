@@ -54,6 +54,7 @@ Pronta quando tudo isto estiver marcado:
   Depois: Ronnie parado de perfil e piscando, ícones da barra com volume, fotinhas no DarkChat, cenas da primeira venda e da Dona
   Marta com a vassoura, e as caras que as falas pediam (Ronnie, Antonio e Dona Marta) por cima do retrato animado (`tools/caras.py`).
   As passagens de tempo ganharam desenho (`cenas/transicao_0..3`), só na hora e na casa que ele mostra.
+  No corredor, a porta da Dona Marta abre com ela no vão (`tools/porta_marta.py`); a calçada da mudança tem o Ronnie em cada fala.
 - 22/12: **polida geral**, com um robô fotografando cada tela do dia 0 à casa nova: o "í" ganhou acento na fonte; aviso comprido quebra em
   linhas e nada passa por cima do objetivo; ações iguais viram uma linha ("Regar (3)"); a seta fica atrás dos textos; Esc ou E fecha a
   ajuda; objetivo próprio para "o Antonio saiu com a entrega" e "o Atravessador tá vindo". Quem fica zerado no prédio (do dia 3 em

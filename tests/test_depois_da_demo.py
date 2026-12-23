@@ -124,10 +124,27 @@ def test_corredor_ate_a_dona_marta():
             break
     assert abs(c.x - MARTA) < 60
     g.draw()
+    c.x = float(MARTA + 40)
     g.step([key(pygame.K_e)], 1 / 60)
-    assert isinstance(g.scenes[-1], DialogScene) and w.pending_encounter is None
+    abriu = []
+    c_dialogo = gs._open_dialog
+    gs._open_dialog = lambda enc: (abriu.append(enc), c_dialogo(enc))
+    fases, quadros = [], 0
+    while not isinstance(g.scenes[-1], DialogScene):            # a porta abre: fresta, aberta e só então a conversa
+        fases += [c.porta[0]] if c.porta[0] not in fases else []
+        g.step([key(pygame.K_e), key(pygame.K_q), key(pygame.K_a)], 1 / 60)      # apertar de novo não abre outra nem vai embora
+        g.draw()
+        quadros += 1
+        assert quadros < 60                                     # menos de 1 s
+    assert fases == ["fresta", "aberta"] and len(abriu) == 1 and w.pending_encounter is None
+    assert c.x < MARTA - 60 and c.lado == "l" and len(g.scenes) == 3      # ele esperou do lado, sem tapar a Dona Marta
     g.pop()
     g.step([], 1 / 60)
+    assert g.scenes[-1] is c and c.porta[0] == "fechando"
+    g.step([key(pygame.K_e)], 1 / 60)
+    for _ in range(14):
+        g.step([], 1 / 60)
+    assert len(abriu) == 1
     assert g.scenes[-1] is gs                      # acabou a conversa: já está em casa
 
 
@@ -189,3 +206,12 @@ def test_mudanca_para_o_ape_novo():
     assert casa.morou(w2) and len(w2.pots) == 6
     gs.set_world(World())                                         # partida nova: o quarto velho de volta
     assert not gs.fundo_novo
+
+
+def test_a_calcada_da_mudanca_tem_o_ronnie_em_cada_fala(monkeypatch, tmp_path):
+    from game import despejo
+    w = World()
+    nomes = [n for n, _ in despejo.cartoes(w) if n.startswith("mudanca")]
+    assert nomes == ["mudanca_0", "mudanca_1", "mudanca_2", "mudanca_2", "mudanca_3"]
+    monkeypatch.setattr(despejo, "ASSETS", tmp_path)              # sem a arte nova, a rua de antes
+    assert {n for n, _ in despejo.cartoes(w) if n.startswith("mudanca")} == {"mudanca"}

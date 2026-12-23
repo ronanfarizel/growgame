@@ -20,7 +20,7 @@ Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "
 from __future__ import annotations
 
 from game import moeda
-from game.config import DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE, VARAL_USADO
+from game.config import ASSETS, DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE, VARAL_USADO
 
 DIA = DEMO_DAYS + 1
 HORA_CHEGADA = 8                  # recomeça na manhã seguinte à delegacia
@@ -98,6 +98,7 @@ def cartoes(world) -> list[tuple]:
     paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
             else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
         else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]
+    rua = [f"mudanca_{n}" if (ASSETS / "png" / "cenas" / f"mudanca_{n}.png").exists() else "mudanca" for n in range(4)]
     return [*(("fim_demo", f) for f in OLHO_MAGICO),
             ("fim_demo", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\""),
             ("delegacia_0", "Duas horas de banco duro. O ventilador fazia mais barulho que eu."),
@@ -106,12 +107,12 @@ def cartoes(world) -> list[tuple]:
             ("delegacia_1", "\"Então eu tô livre?\" \"Livre, tá.\""),
             ("delegacia_2", f"\"Mas tem a multa. *{moeda.grana(MULTA)}*.\""),
             *paga,
-            ("mudanca", "O Seu Nivaldo já tinha trocado a fechadura. O que ficou lá dentro, ficou."),
-            *([("mudanca", "E quem vai assinar a encomenda da Loja é *ele*.")] if world.market.deliveries else []),
-            ("mudanca", "Saí com " + (", ".join(c["levou"]) if c["levou"] else "a roupa do corpo e a tesoura no bolso") + "."),
-            ("mudanca", "\"Meu filho, senta aí que eu tô ligando pro *Marcão*.\" Era a Dona Marta."),
-            ("mudanca", "O Marcão é filho dela. Tem uma borracharia, e um quartinho vazio em cima."),
-            ("mudanca", "\"Mãe pediu, tá pedido. Mas é *temporário*, hein?\"")]
+            (rua[0], "O Seu Nivaldo já tinha trocado a fechadura. O que ficou lá dentro, ficou."),
+            *([(rua[0], "E quem vai assinar a encomenda da Loja é *ele*.")] if world.market.deliveries else []),
+            (rua[1], "Saí com " + (", ".join(c["levou"]) if c["levou"] else "a roupa do corpo e a tesoura no bolso") + "."),
+            (rua[2], "\"Meu filho, senta aí que eu tô ligando pro *Marcão*.\" Era a Dona Marta."),
+            (rua[2], "O Marcão é filho dela. Tem uma borracharia, e um quartinho vazio em cima."),
+            (rua[3], "\"Mãe pediu, tá pedido. Mas é *temporário*, hein?\"")]
 
 
 CHEGOU = ["Parede rosa, barulho de borracharia. Serve.", "Bora. *Um pé de cada vez.*"]
