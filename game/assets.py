@@ -190,6 +190,8 @@ class Sprites:
                 frames.append(_load_png(path, ACTION_SIZE))
             if len(frames) >= n and all(f is not None for f in frames):
                 self.actions[name] = frames
+        if "plantar" in self.actions:
+            self.actions["pegar"] = self.actions["plantar"]             # os mesmos quadros, outra tabela (gestos.PEGAR)
         if "plantar" in self.actions:                    # mexendo na bancada (louça, café): inclinado, balançando de leve
             um = self.actions["plantar"][0]
             dois = pygame.Surface(um.get_size(), pygame.SRCALPHA)

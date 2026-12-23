@@ -96,6 +96,13 @@ def passadas(t: float) -> int:
     return sum(1 for b in VARRER[:batida(VARRER, t)[0] + 1] if b.faz == "contato")
 
 
+# ---------------------------------------------------------------- a lida do dia: curta, porque repete muito
+REGAR = [Batida(0.15, "regar_0"), Batida(0.12, "regar_1", "rega"), Batida(0.40, "regar_2"), Batida(0.23, "regar_3")]
+COLHER = [Batida(0.13, "colher_0"), Batida(0.20, "colher_1"), Batida(0.22, "colher_2", "colher"), Batida(0.35, "colher_3")]
+PLANTAR = [Batida(0.12, "plantar_0"), Batida(0.14, "plantar_1"), Batida(0.22, "plantar_2"), Batida(0.22, "plantar_3")]
+ADUBAR = [Batida(0.12, "adubar_0"), Batida(0.16, "adubar_1"), Batida(0.22, "adubar_2", "terra"), Batida(0.10, "adubar_3")]
+PEGAR = [Batida(0.30, "plantar_1"), Batida(0.05, "plantar_1", "mochila")]      # abaixa; no fim a peça está na mão
+
 # ---------------------------------------------------------------- passar o café: 3,8 s
 CAFE = [Batida(0.4, "cafe_0", "fogao", "fogo"),
         *(Batida(0.2, f"cafe_{1 + k % 2}", "borbulha" if k in (1, 4, 7) else "", "fogo") for k in range(8)),
@@ -133,13 +140,13 @@ def maos_livres(encher: pygame.Surface) -> pygame.Surface:
     return s
 
 
-def _mao_adiante(img: pygame.Surface, d: int) -> pygame.Surface:
-    """A mão de trás d px mais à frente."""
+def _mao_adiante(img: pygame.Surface, d: int, sobe: int = 5) -> pygame.Surface:
+    """O braço de trás subindo até a panela: a mão `sobe` px mais alta e d px mais à frente."""
     s = img.copy()
-    s.fill((0, 0, 0, 0), (70, 46, 20, 10))
-    s.blit(img, (70 + d, 46), (70, 46, 18, 10))
-    for x in range(70, 70 + d):
-        s.blit(img, (x, 46), (69, 46, 1, 10))
+    s.fill((0, 0, 0, 0), (66, 46, 24, 10))
+    for x in range(66, 80 + d):
+        dy = min(sobe, round((x - 64) / 9 * sobe))
+        s.blit(img, (x, 46 - dy), (x if x < 70 else max(69, x - d), 46, 1, 9))
     return s
 
 
@@ -169,8 +176,10 @@ def cafe(encher: pygame.Surface, fumar_1: pygame.Surface, fumar_3: pygame.Surfac
     out = [livre]
     for d in (0, 2):
         q = _mao_adiante(livre, d)
-        for k in range(27):                                            # a colher comprida, da mão até dentro da panela
-            q.fill(pygame.Color("#d8d4cc" if k % 4 else "#a8a49c"), (74 + d - k // 5, 48 - k, 2, 1))
+        for k in range(18):                                            # a colher de pau, da mão até dentro da panela
+            x, y = 74 + d - k // 4, 43 - k
+            q.fill(pygame.Color("#4a2c18"), (x - 1, y, 4, 1))
+            q.fill(pygame.Color("#8a5a32" if k % 3 else "#a87044"), (x, y, 2, 1))
         out.append(q)
     serve = livre.copy()
     pinta(serve, CANECA, COR_CANECA, 70, 43)
@@ -219,4 +228,5 @@ def louca(encher: pygame.Surface) -> list[pygame.Surface]:
     return out
 
 
-GESTOS = {"varrer": VARRER, "cafe": CAFE, "louca": LOUCA}        # as ações tocadas por GameScene.play que têm tabela
+GESTOS = {"varrer": VARRER, "cafe": CAFE, "louca": LOUCA, "regar": REGAR, "colher": COLHER, "plantar": PLANTAR,
+          "adubar": ADUBAR, "pegar": PEGAR}                      # as ações tocadas por GameScene.play que têm tabela

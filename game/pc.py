@@ -484,6 +484,8 @@ class PCScene(Scene):
     def _video_step(self, dt: float) -> None:
         if self.video is None:
             return
+        if self.video_t < videos.BAQUE.get(self.video, -1) <= self.video_t + dt:
+            sons.play("mochila")                          # o gato chegou no chão
         self.video_t += dt
         cultivo = self.video == videos.CULTIVO
         if self.video_t < (VIDEO_SECONDS * len(VIDEO) if cultivo else videos.POR_ID[self.video].segundos):
@@ -1082,11 +1084,11 @@ class PCScene(Scene):
         if self.video != videos.CULTIVO:
             v = videos.POR_ID[self.video]
             tela = pygame.Rect(body.x + 4, body.y + 4, body.w - 8, body.h - 30)
-            videos.desenhar(s, tela, v.id, self.video_t)
+            videos.tocar(s, tela, v.id, self.video_t, ui.MOVIMENTO)
             bar = pygame.Rect(tela.x, tela.bottom + 3, tela.w, 4)
             pygame.draw.rect(s, C("#b9b3a5"), bar)
             pygame.draw.rect(s, C("#c0392b"), (bar.x, bar.y, int(bar.w * min(1.0, self.video_t / v.segundos)), bar.h))
-            _ink(s, f"({v.pensa})" if self.video_t > v.segundos * 0.45 else v.titulo, (body.centerx, bar.bottom + 4),
+            _ink(s, f"({v.pensa})" if self.video_t > videos.PIADA.get(v.id, v.segundos * 0.45) else v.titulo, (body.centerx, bar.bottom + 4),
                  INK, "midtop")
             return
         n = min(int(self.video_t / VIDEO_SECONDS), len(VIDEO) - 1)
@@ -1117,7 +1119,7 @@ class PCScene(Scene):
             _ink(s, moeda.grana(v), (x + body.w // 2 - 24, yy), INK if v >= 0 else RED, "topright")
         prox = patrimonio.proxima(self.world)
         if prox and guia.metas_feitas(self.world) >= len(guia.METAS):
-            _ink(s, f"Próxima meta: {prox}", (body.x + 8, y + (70 if i > 3 else 64)), GREEN)
+            _ink(s, f"Próxima meta: {prox}", (body.x + 8, y + (70 if i > 3 else 61)), GREEN)
 
     def _draw_banco(self, s, body) -> None:
         w = self.world

@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 import pygame
 
+from game.config import ASSETS
+
 C = pygame.Color
 CULTIVO = "cultivo"
 
@@ -50,6 +52,48 @@ def lista(world) -> list[Video]:
     """O recomendado entra no topo depois da primeira bobagem (ou se a história já passou daqui)."""
     from game import roteiro
     return ([RECOMENDADO] if vistos(world) or roteiro.has(world, "videos") else []) + BOBAGENS
+
+
+# ---------------------------------------------------------------- os quadros desenhados
+TROCA = {"gato": (1.6, 1.95, 2.5), "piscina": (1.3, 2.8, 4.4)}      # quando entram os quadros 1, 2 e 3
+BAQUE = {"gato": 2.5}                                              # o "tum" da queda
+PIADA = {"piscina": 4.4}                                          # o que ele acha só entra com a piscina pronta
+PISCA = {"gato": (4.0, 4.14)}                                      # no quadro 3 ele pisca, uma vez só
+OLHOS = pygame.Rect(200, 78, 32, 16)                               # onde estão os olhos no gato_3
+_quadros: dict = {}
+
+
+def _carrega(vid: str) -> list[pygame.Surface]:
+    if vid not in _quadros:
+        arqs = [ASSETS / "png" / "videos" / f"{vid}_{n}.png" for n in range(4)]
+        qs = [pygame.image.load(str(p)).convert(24) for p in arqs] if vid in TROCA and all(p.exists() for p in arqs) else []
+        if qs and vid in PISCA:
+            fecha = qs[3].copy()
+            for y in range(OLHOS.top, OLHOS.bottom):
+                for x in range(OLHOS.left, OLHOS.right):
+                    c = fecha.get_at((x, y))
+                    if c.r > 100 and c.g > 95:
+                        fecha.set_at((x, y), C("#2b2a2e"))
+            qs.append(fecha)
+        _quadros[vid] = qs
+    return _quadros[vid]
+
+
+def tocar(s, tela: pygame.Rect, vid: str, t: float, treme: bool = True) -> None:
+    """O vídeo no instante t, com faixa preta dos lados. Sem os quadros de assets/png/videos, o desenho por código."""
+    qs = _carrega(vid)
+    if not qs:
+        desenhar(s, tela, vid, t)
+        return
+    a, b = PISCA.get(vid, (9, 0))
+    img = qs[4] if a <= t < b else qs[sum(t >= x for x in TROCA[vid])]
+    dy = 2 * (1 - 2 * (int(t * 30) % 2)) if treme and 0 <= t - BAQUE.get(vid, 99) < 0.14 else 0
+    s.fill(C("#08080a"), tela)
+    velho = s.get_clip()
+    s.set_clip(tela.clip(velho))
+    sobra = img.get_height() - tela.h
+    s.blit(img, (tela.centerx - img.get_width() // 2, tela.y - round(sobra * 0.65) + dy))    # corta mais o alto que o chão
+    s.set_clip(velho)
 
 
 # ---------------------------------------------------------------- desenho provisório

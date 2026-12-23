@@ -33,6 +33,8 @@ def test_no_quarto_com_o_E():
     assert gs.action_label(gs.target()) == "Pegar a roupa do chão"
     gs.act()
     g.draw()
+    for _ in range(24):                                    # abaixa para pegar (0,35 s): só depois a mão está livre para agir
+        g.step([], 1 / 60)
     gs.player.x, gs.player.y = 2.4, 5.3
     assert gs.target() != quarto.LIXEIRA                   # roupa não é lixo
     gs.player.x, gs.player.y = 4.5, 1.4

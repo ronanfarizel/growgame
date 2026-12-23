@@ -292,7 +292,7 @@ def cena_atual(world) -> str | None:
 
 def cartoes(world, cid: str) -> list[tuple[str | None, str]]:
     if cid == "carta":
-        val = f"{world.divida['valor']:.0f}"
+        val = moeda.numero(world.divida["valor"])
         return [(img, txt.replace("{valor}", val)) for img, txt in CENAS["carta"]]
     return CENAS[cid]
 

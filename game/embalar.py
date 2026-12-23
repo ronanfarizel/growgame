@@ -75,6 +75,9 @@ class EmbalarScene:
     BALANCA = (640, 470)
     SACO = (640, 360)                 # centro do saquinho em cima do prato (a arte da balança acerta, abaixo)
     VISOR = (640, 560)
+    AUTO = (0.12, 0.25, 0.32, 0.45)   # o E em 4 tempos: saquinho na balança, bud dentro, zíper, caixa
+    NA_CAIXA = ((112, 92), (186, 90), (148, 84), (100, 112), (194, 114), (148, 126))    # onde cada saquinho pousa
+    GIRO = (9, -8, 3, -6, 7, -2)
     LCD = (0.367, 0.646)              # onde fica o visor na arte da balança (fração da largura e da altura)
     PRATO = (0.60, 0.30)              # onde o saquinho pousa (fração; y é a base do saquinho)
     CAIXA = (1040, 460)
@@ -94,7 +97,10 @@ class EmbalarScene:
         self.mexeu_t = 9.0
         self.inicio = None
         self.na_caixa = 0
-        self.voos: list[list] = []                # saquinhos voando até a caixa: [x0, y0, idade]
+        self.voos: list[list] = []                # saquinhos voando até a caixa: [x0, y0, idade, duração, giro]
+        self.auto: list | None = None             # o E em andamento, só o desenho: [idade, quantos saquinhos]
+        self._mini = None                         # o saquinho em pé dentro da caixa
+        self._potes: dict[int, object] = {}       # o pote com menos buds
         self.pulo_t = 9.0                         # o bud acabou de cair no saquinho (pulinho)
         self.seguidos = 0                         # saquinhos seguidos em menos de 4 s
         self.avisos: list[list] = []              # [texto, cor, idade]
@@ -136,13 +142,13 @@ class EmbalarScene:
         from game import ui
         self.avisos.append([txt, cor or ui.CREAM, 0.0])
 
-    def _pack(self) -> bool:
+    def _pack(self, som: str = "colher") -> bool:
         """Fecha 1 g num zip lock (a regra é a do pack_one). Devolve se embalou."""
         from game import roteiro, sons
         msg = pack_one(self.world)
         ok = msg.startswith("Embalou")
         if ok:
-            sons.play("colher")
+            sons.play(som)
             self.na_caixa += 1
         self.gs.say(msg)
         roteiro.check(self.world)
@@ -151,7 +157,7 @@ class EmbalarScene:
     def _jogou_na_caixa(self, de=None) -> None:
         from game import ui
         self.saco, self.fase, self.zip = None, "pegar", 0.0
-        self.voos.append([*(de or self.SACO), 0.0])
+        self.voos.append([*(de or self.SACO), 0.0, self.VOO])
         self.na_caixa -= 1                           # conta quando pousar (o _pack soma 1)
         if not self._pack():
             self.voos.pop()
@@ -168,6 +174,39 @@ class EmbalarScene:
             st["embalar_recorde"] = round(tempo, 1)
             if recorde is not None:
                 self._aviso(f"Recorde: {tempo:.1f} s".replace(".", ","), ui.GOLD)
+
+    def _embala_auto(self) -> None:
+        """O E: os gramas contam na hora; o desenho corre atrás, e outro E no meio manda o anterior para a caixa."""
+        from game import ui
+        self._termina_auto()
+        self.saco, self.fase, self.zip, self.inicio, self.drag = None, "pegar", 0.0, None, None
+        n = 0
+        while n < lote(self.world) and can_pack(self.world)[0] and self._pack("pedaco" if ui.MOVIMENTO else "colher"):
+            n += 1
+        if ui.MOVIMENTO and n:
+            self.na_caixa -= n                       # contam quando pousarem
+            self.auto = [0.0, n]
+
+    def _termina_auto(self) -> None:
+        pousa = len(self.voos) + (self.auto[1] if self.auto else 0)
+        if pousa:
+            from game import sons
+            self.na_caixa += pousa
+            self.voos, self.auto = [], None
+            sons.play("mochila")
+
+    def _auto_step(self, dt: float) -> None:
+        if self.auto is None:
+            return
+        from game import sons
+        antes, agora = self.auto[0], self.auto[0] + dt
+        self.auto[0] = agora
+        _pousa, bud, fechado, fim = self.AUTO
+        if antes < bud <= agora:
+            sons.play("zip")
+        if agora >= fechado:
+            self.voos += [[self.SACO[0] - 14 * k, self.SACO[1] + 6 * k, 0.0, fim - fechado] for k in range(self.auto[1])]
+            self.auto = None
 
     # ---------- posições
     def _pote_pos(self, i: int) -> tuple[int, int]:
@@ -201,14 +240,13 @@ class EmbalarScene:
                 self.game.pop()
             elif ev.key in (pg.K_e, pg.K_SPACE, pg.K_RETURN):
                 if can_pack(self.world)[0]:
-                    self.saco, self.fase, self.zip, self.inicio, self.drag = None, "pegar", 0.0, None, None
-                    for _ in range(lote(self.world)):
-                        if not can_pack(self.world)[0] or not self._pack():
-                            break
+                    self._embala_auto()
                 else:
                     self.game.pop()
         elif ev.type == pg.MOUSEBUTTONDOWN and ev.button == 1:
             self.mouse = self.game.to_world(ev.pos)
+            if self.auto:
+                self._termina_auto()
             self._pegar(self.mouse)
         elif ev.type == pg.MOUSEMOTION:
             self.mouse = self.game.to_world(ev.pos)
@@ -275,20 +313,23 @@ class EmbalarScene:
         self.pulo_t += dt
         for v in self.voos:
             v[2] += dt
-        pousou = sum(1 for v in self.voos if v[2] >= self.VOO)
+        pousou = sum(1 for v in self.voos if v[2] >= v[3])
         if pousou:
             from game import sons
             self.na_caixa += pousou
             sons.play("mochila")
-            self.voos = [v for v in self.voos if v[2] < self.VOO]
+            self.voos = [v for v in self.voos if v[2] < v[3]]
+        self._auto_step(dt)
         for a in self.avisos:
             a[2] += dt
         self.avisos = [a for a in self.avisos if a[2] < 1.8]
 
     def visor(self) -> str:
         """O que a balança mostra: procura o peso por um instante e assenta (0,0 g vazio, 1,0 g com o bud)."""
+        if self.auto:
+            return "1,0 g" if self.auto[0] >= self.AUTO[1] - 0.03 else "0,0 g"
         if self.saco is None:
-            return "-,-"
+            return "0,0 g"
         alvo = 1.0 if self.saco else 0.0
         if self.mexeu_t < 0.35:
             alvo += (0.1, -0.1, 0.2, 0.0)[int(self.mexeu_t * 20) % 4] * (1 - self.mexeu_t / 0.35)
@@ -355,16 +396,68 @@ class EmbalarScene:
         surf.blit(img, img.get_rect(center=centro))
         return True
 
+    def _pote_com(self, n: int):
+        """O pote com n buds: a pilha baixa e em cima fica só o vidro."""
+        arte = self.img["pote"]
+        if n >= POTE_N:
+            return arte
+        if n not in self._potes:
+            im = arte.copy()
+            topo = 96 + (POTE_N - n) * 21 if n else 999
+            for x in range(im.get_width()):
+                borda = topo + (0, 5, 9, 5, 0, -4, -6, -4)[x // 11 % 8]          # os buds não acabam em linha reta
+                for y in range(48, min(im.get_height(), borda + 6)):
+                    c = im.get_at((x, y))
+                    if c.a > 200 and c.g > c.b + 14:
+                        if y >= borda:
+                            c = (46, 70, 38, 255)
+                        else:
+                            claro = min(235, 128 + (c.r + c.g + c.b) // 6)
+                            c = (claro - 10, claro + 8, claro + 18, 165)
+                        im.set_at((x, y), c)
+            self._potes[n] = im
+        return self._potes[n]
+
+    def _desenha_na_caixa(self, surf) -> None:
+        """Até 6 saquinhos em pé lá dentro, cortados pela aba da frente."""
+        pg, mini, caixa = self.pg, self.img["saco_fechado"] or self.velho_fechado, self.img["caixa"]
+        if mini is None or self.na_caixa <= 0:
+            return
+        if self._mini is None:
+            self._mini = pg.transform.scale_by(mini, 74 / mini.get_width())
+        w, h = caixa.get_size() if caixa is not None else (298, 280)
+        dentro = pg.Surface((w, h), pg.SRCALPHA)
+        for k in sorted(range(min(self.na_caixa, len(self.NA_CAIXA))), key=lambda k: self.NA_CAIXA[k][1]):
+            im = pg.transform.rotate(self._mini, self.GIRO[k])
+            dentro.blit(im, im.get_rect(center=self.NA_CAIXA[k]))
+        pg.draw.polygon(dentro, (0, 0, 0, 0), [(0, 84), (40, 102), (148, 156), (256, 102), (w, 84), (w, h), (0, h)])
+        surf.blit(dentro, dentro.get_rect(center=self.CAIXA))
+
+    def _vaga(self) -> tuple[int, int]:
+        """O lugar na caixa do próximo saquinho a pousar."""
+        x, y = self.NA_CAIXA[min(self.na_caixa, len(self.NA_CAIXA) - 1)]
+        return self.CAIXA[0] - 149 + x, self.CAIXA[1] - 140 + y
+
+    def _desenha_auto(self, surf) -> None:
+        t, (pousa, bud, fechado, _fim) = self.auto[0], self.AUTO
+        if t < pousa:                                       # o saquinho sai da pilha
+            k = 1 - (1 - t / pousa) ** 2
+            self._desenha_saco(surf, tuple(round(a + (b - a) * k) for a, b in zip(self.PILHA, self.SACO)), False, False)
+            return
+        self._desenha_saco(surf, self.SACO, t >= bud, False, max(0.0, min(1.0, (t - bud) / (fechado - bud))))
+        if t < bud:                                         # o bud vem do pote e cai lá dentro
+            k = (t - pousa) / (bud - pousa)
+            x = self.POTE[0] + (self.SACO[0] - self.POTE[0]) * k
+            y = self.POTE[1] - 110 + (self.SACO[1] + 135 - self.POTE[1]) * k - 260 * k * (1 - k)
+            self._desenha_bud(surf, (round(x), round(y)))
+
     def draw(self, surf, hud) -> None:
         from game import ui
         from game.config import INTERNAL_W, INTERNAL_H
         pg = self.pg
         self._desenha_fundo(surf)
         if self.img["pote"] is not None:                   # pote da arte: os buds já estão desenhados nele
-            pote = self.img["pote"]
-            if not self.buds_no_pote():
-                pote = pote.copy()
-                pote.set_alpha(90)
+            pote = self._pote_com(self.buds_no_pote())
             surf.blit(pote, pote.get_rect(center=self.POTE))
         else:
             pg.draw.circle(surf, (200, 225, 230), self.POTE, 140)
@@ -392,20 +485,17 @@ class EmbalarScene:
             rc.center = self.CAIXA
             pg.draw.rect(surf, (196, 150, 96), rc, border_radius=6)
             pg.draw.rect(surf, (150, 108, 64), rc.inflate(-30, -30), border_radius=4)
-        mini = self.img["saco_fechado"] or self.velho_fechado
-        for k in range(min(self.na_caixa, 8)):
-            if mini is not None:
-                im = pg.transform.scale_by(mini, 74 / max(1, mini.get_width()))
-                surf.blit(im, im.get_rect(center=(self.CAIXA[0] - 50 + (k % 4) * 44,
-                                                  self.CAIXA[1] + 4 + (k // 4) * 40)))
+        self._desenha_na_caixa(surf)
+        if self.auto:
+            self._desenha_auto(surf)
         if self.saco is not None and self.drag != "saco_pronto":
             pulo = round(10 * max(0.0, 1 - self.pulo_t / 0.25) * (1 if self.pulo_t < 0.12 else -0.5))
             self._desenha_saco(surf, (self.SACO[0], self.SACO[1] - pulo), bool(self.saco), self.fase == "pronto",
                                1.0 if self.fase == "pronto" else self.zip)
         mini = self.img["saco_fechado"] or self.velho_fechado
-        for x0, y0, idade in self.voos:                  # voando em arco até a caixa, encolhendo
-            k = min(1.0, idade / self.VOO)
-            alvo = (self.CAIXA[0] - 50 + (self.na_caixa % 4) * 44, self.CAIXA[1] + 4 + (self.na_caixa // 4 % 2) * 40)
+        alvo = self._vaga()
+        for x0, y0, idade, dura in self.voos:            # voando em arco até a caixa, encolhendo
+            k = min(1.0, idade / dura)
             x = x0 + (alvo[0] - x0) * k
             y = y0 + (alvo[1] - y0) * k - 90 * 4 * k * (1 - k)
             if mini is not None:
@@ -422,8 +512,8 @@ class EmbalarScene:
         if self.img["pote"] is not None:
             ui.text(hud, f"{self.buds_no_pote()} bud{'s' if self.buds_no_pote() != 1 else ''}",
                     (self.POTE[0] // 2, (self.POTE[1] + 132) // 2), ui.CREAM, anchor="midtop")
-        ui.text(hud, self.visor(), (self.VISOR[0] // 2, self.VISOR[1] // 2 - 8), (40, 52, 40), scale=2,
-                anchor="midtop")
+        ui.text(hud, self.visor(), (self.VISOR[0] // 2, self.VISOR[1] // 2 - 8), (24, 34, 26), scale=2,
+                anchor="midtop", outline=None)
         inv = self.world.inv
         r = pg.Rect(10, 10, 300, 52)
         hud.blit(ui.frame("placa", r.w, r.h), r)
@@ -443,9 +533,10 @@ class EmbalarScene:
                 "encher": "Arraste um bud do pote pro saquinho",
                 "fechar": "Passe o mouse pelo zíper pra fechar",
                 "pronto": "Jogue o saquinho na caixa"}[self.fase]
+        dica += f"  ·  E faz {'um inteiro' if lote(self.world) == 1 else f'{LOTE} de uma vez'} · Esc volta"
         if not ok and self.saco is None:
-            dica = why
-        ui.text(hud, dica + f"  ·  E faz {'um inteiro' if lote(self.world) == 1 else f'{LOTE} de uma vez'} · Esc volta", (INTERNAL_W // 2, INTERNAL_H - 22), ui.CREAM,
+            dica = f"{why}  ·  Esc volta"
+        ui.text(hud, dica, (INTERNAL_W // 2, INTERNAL_H - 22), ui.CREAM,
                 anchor="midtop")
         for i, (t, cor, idade) in enumerate(self.avisos):
             ui.text(hud, t, (INTERNAL_W // 2, 120 - i * 14 - int(idade * 10)), cor, anchor="midbottom",

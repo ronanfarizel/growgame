@@ -25,7 +25,7 @@ MOVE_KEYS = {
 
 # gesto do Ronnie conforme a resposta da ferramenta (game/world.py use_tool)
 TOOL_GESTURES = [("Regou", "regar"), ("Plantou", "plantar"), ("Colheu", "colher"),
-                 ("Tirou a planta", "plantar"), ("Encheu", "plantar")]
+                 ("Tirou a planta", "plantar"), ("Encheu", "adubar")]
 GESTURE_SECONDS = 0.3       # por quadro, contando no máximo 2 (com 4 quadros o gesto dura o mesmo, mais fluido)
 HEAT_WORRY = (40, 70)       # movimento cruzando esses valores: o Ronnie coça a nuca
 
@@ -185,7 +185,7 @@ class GameScene(Scene):
         self.world = world
         self.held = set()                         # o que estava no meio (gesto, porta, vaso na mão) era do outro mundo
         self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = None
-        self.movendo = self.pick = self.dormindo = None
+        self.movendo = self.pick = self.dormindo = self.voa = None
         self.smoke_t = -1.0
         self.player = Player(world.player_pos)
         self._unstick()                           # save de antes da geladeira: não acorda dentro de um móvel
@@ -492,10 +492,19 @@ class GameScene(Scene):
                 self.na_bancada(t, "varrer" if "varrer" in self.sprites.actions else "mexer", gestos.duracao(gestos.VARRER),
                                 lambda: self.float_at(quarto.varrer(self.world, po), cx, cy, 40), pe=(cx - longe, cy + longe))
                 return
+            flip = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
+            peca = quarto.na_mao(self.world)
             msg = quarto.jogar(self.world) if obj else quarto.pegar(self.world, t)
             self.float_at(msg, cx, cy, 62)
-            sons.play("mochila")
             self.pick = None
+            if not obj and msg and "pegar" in self.sprites.actions:
+                self.play("pegar", flip=flip)                       # a peça só sai do chão no fim do gesto
+            elif obj and peca in self.sujeira:
+                x, y = self._foot(self.player.x, self.player.y)
+                self.voa = [peca, 0.0, (x, y - 22 - self.sujeira[peca][0].get_height() // 2), t]
+                self.player.facing = "o" if flip else "l"
+            else:
+                sons.play("mochila")
             return
         if obj is None and self.movendo is not None:
             self.float_at(self.world.muda_vaso(self.movendo, *t), cx, cy, 62)
@@ -555,8 +564,9 @@ class GameScene(Scene):
                 return
             msg = self.world.use_tool(self.tool_id, obj)
             self.float_at(msg, cx, cy, 62)
-            sons.play(sons.for_message(msg))
             gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
+            if gesture not in self.sprites.actions:                 # com gesto, o som sai na batida certa (game/gestos.py)
+                sons.play(sons.for_message(msg))
             if gesture:
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
@@ -730,6 +740,8 @@ class GameScene(Scene):
             return
         if flip is None:
             flip = self.player.facing == "o"
+        if name in gestos.GESTOS:
+            dur = gestos.duracao(gestos.GESTOS[name])
         self.action = [name, 0.0, dur or GESTURE_SECONDS * min(2, len(frames)), flip]
         self.player.moving = False
 
@@ -1088,11 +1100,18 @@ class GameScene(Scene):
         elif self.action is not None:
             self._gesto_step(dt)
             if self.action[1] >= self.action[2]:
+                if self.action[0] in gestos.GESTOS:                 # continua olhando para onde trabalhava
+                    self.player.facing = "o" if self.action[3] else "l"
                 self.action = None
         else:
             self.player.ritmo = tarefas.ritmo(self.world)
             self.player.update(dt, self.held, self.world.anda)
         self.fx.update(dt)
+        if self.voa:
+            self.voa[1] += dt
+            if self.voa[1] >= self.VOO:                             # caiu na lixeira (ou na cama): o som é daqui
+                self.voa = None
+                sons.play("mochila")
         self.sync_world()
         self.camera.follow(self.player.x, self.player.y)
         for f in self.floaters:
@@ -1410,20 +1429,22 @@ class GameScene(Scene):
             dx, dy = procedural.door_offset(self.pl.porta)
             surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
         self._draw_glow(surf)
-        for pid in quarto.no_chao(w):                               # a bagunça que ainda está no chão
+        abaixado = quarto.na_mao(w) if self.action and self.action[0] == "pegar" else None
+        for pid in [*quarto.no_chao(w), abaixado]:                  # a bagunça que ainda está no chão
             if pid in self.sujeira:
                 img, rects = self.sujeira[pid]
                 area = rects[0].unionall(rects[1:])
                 surf.blit(img, (x0 - 6 * TILE_W // 2 + area.x, y0 + area.y))
         for pid in quarto.sujeira(w):                               # o pó que estava embaixo das peças
-            self._draw_montinho(surf, pid)
+            if pid != abaixado:
+                self._draw_montinho(surf, pid)
         if self.pondo() and not self.busy() and not w.janela_fechada and not (self.movendo and self.movendo.lamp):       # sem sol, sem marcação
             self._draw_lugares(surf)
         # destaque
         t = self.target() if self.smoke_t < 0 and self.sit is None else None
         if self.mouse_tile and self.mouse_tile != t:
             surf.blit(self.hl_mouse, cam.tile_origin(*self.mouse_tile))
-        if t:
+        if t and not self.busy():
             surf.blit(self.hl_near, cam.tile_origin(*t))
         # objetos e jogador por profundidade
         self._anchors.clear()
@@ -1449,6 +1470,8 @@ class GameScene(Scene):
             items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
+        if self.voa:
+            self._draw_voa(surf)
         self.fx.draw(surf)
         self._draw_brilhos(surf)
         if self.chegada is not None:
@@ -1578,9 +1601,11 @@ class GameScene(Scene):
             surf.blit(self.mochila_img, self.mochila_img.get_rect(center=self.mochila_pos))
         self.moletom_pos = (rect.centerx - 14 * A, rect.top + 40 * A)
         self._draw_gato(surf, self.pl.cama[-1], (rect.centerx - 13 * A, rect.top + 44 * A))      # pãozinho no travesseiro
-        if (self.world.stats.get("quarto") or {}).get("na_cama") and "roupa" in self.sujeira:      # a roupa que estava no chão
+        self.roupa_pos = (rect.centerx + 26 * A * lado, rect.centery + 11 * A)
+        no_ar = self.voa and self.voa[0] == "roupa"
+        if (self.world.stats.get("quarto") or {}).get("na_cama") and "roupa" in self.sujeira and not no_ar:      # a roupa que estava no chão
             img = self.sujeira["roupa"][0]
-            surf.blit(img, img.get_rect(center=(rect.centerx + 26 * A * lado, rect.centery + 11 * A)))
+            surf.blit(img, img.get_rect(center=self.roupa_pos))
         if self.world.clock.dia == 0 and self.moletom_imgs and roteiro.etapa(self.world) != "intro" \
                 and (self.chegada.moletom_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
             img = self.moletom_imgs[1]
@@ -1740,9 +1765,20 @@ class GameScene(Scene):
             if self._rnd.random() < 0.25:
                 self.fx.solta("po", x + lado * self._rnd.uniform(10, 26) * A, y - self._rnd.uniform(0, 5) * A, vy=-20)
         lixo = quarto.na_mao(self.world)
-        if lixo in self.sujeira:                                    # levando a peça para a lixeira
+        if lixo in self.sujeira and not (self.action and self.action[0] == "pegar"):      # levando a peça para a lixeira
             peca = self.sujeira[lixo][0]
             surf.blit(peca, peca.get_rect(midbottom=(x, y - 22)))
+
+    voa: list | None = None               # a peça da bagunça no ar: [id, idade, de onde saiu, tile de destino]
+    roupa_pos = (0, 0)
+    VOO = 0.25
+
+    def _draw_voa(self, surf) -> None:
+        pid, t, (x0, y0), tile = self.voa
+        k = min(1.0, t / self.VOO)
+        x1, y1 = self.roupa_pos if pid == "roupa" else self._anchors.get(tile) or self._foot(tile[0] + 0.5, tile[1] + 0.5)
+        img = self.sujeira[pid][0]
+        surf.blit(img, img.get_rect(center=(round(x0 + (x1 - x0) * k), round(y0 + (y1 - y0) * k - 56 * k * (1 - k)))))
 
     def _smoke_frame(self) -> pygame.Surface:
         """Dichava, acende, traga e solta a fumaça duas vezes, e relaxa (gestos.FUMAR)."""
