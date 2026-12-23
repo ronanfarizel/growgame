@@ -163,3 +163,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Teste não faz barulho nem abre janela:** `tests/conftest.py` desliga som e vídeo antes do pygame. (Ronan, 23/12)
 - **Uma paleta só para o Ronnie do quarto** (`tools/paleta_ronnie.py`): todas as animações dividem as mesmas cores, e a cintilação entre quadros caiu cerca de 40%. Quadro novo dele: rode a ferramenta de novo. (23/12)
 - **A prancha do Gemini continua sendo reduzida com suavização antes da paleta** (`tools/prancha.py`). Ler o original direto foi testado e deixou a borda serrilhada. (23/12)
+- **Andar de lado com quadro de passagem:** `l_1` e `l_3` são a pose parada 1 px acima, entre as duas pernas abertas. Antes eram duas poses repetidas e ele patinava. (23/12)
