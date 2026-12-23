@@ -331,7 +331,7 @@ def _vassoura(tela, nome: str, t: float, d: float) -> None:
         _foto(tela, "vassoura", 2, z, f, tremor(t, 4 * voa))
         linhas(tela, _ponto("vassoura", z, f), t, 30, 240, (255, 240, 200), 65)
     else:
-        z = 1.04 + 0.16 * k
+        z = 1.04 + 0.08 * k
         _foto(tela, "vassoura", 3, z, f)
         faiscas(tela, t, 12, 67, SOL, 45)
 

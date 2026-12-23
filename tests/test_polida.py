@@ -122,3 +122,27 @@ def test_cartao_de_missao_nao_cobre_o_aviso_de_conversas():
         ui.GUIA_RECT.update(0, 0, 0, 0)
         ui.draw_missao(hud, "Primeira grana", "Chame o Atravessador", "", 1.0, 0.9)
         assert ui.GUIA_RECT.y == (64 if conversas else 46)
+
+
+def test_com_o_guia_escondido_o_texto_desvia_das_conversas_e_do_papel_da_planta():
+    """Sem o objetivo na tela, "Ainda é cedo pra dormir" passava por cima da linha do DarkChat e sumia atrás do papel."""
+    from game.plant import Plant
+    w, tela = Game(headless=True).scenes[0].world, pygame.Surface((640, 360), pygame.SRCALPHA)
+    w.market.orders.append(type("O", (), {"status": "novo", "unread": True})())
+    ui.draw_top(tela, w, 1)
+    assert ui.GUIA_RECT.w and ui.GUIA_RECT.top <= 50 <= ui.GUIA_RECT.bottom
+    linha = ui.GUIA_RECT.copy()
+    ui.draw_plant_tooltip(tela, Plant("prensado"))
+    assert ui.GUIA_RECT.contains(linha) and ui.GUIA_RECT.bottom >= 180
+
+
+def test_texto_velho_nao_volta_depois_de_dormir():
+    gs = Game(headless=True).scenes[0]
+    gs.update(0.01)
+    gs.float_at("Ainda não está pronta.", 1, 1)
+    gs.update(0.01)
+    assert gs.floaters
+    gs.world.clock.minutes += 120
+    gs.float_at("Pronta pra colher!", 2, 2)
+    gs.update(0.01)
+    assert [f.text for f in gs.floaters] == ["Pronta pra colher!"]

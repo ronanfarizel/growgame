@@ -205,6 +205,7 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
         FIM_DOS_AVISOS = FIM_DO_GUIA = y3 + 16                 # com o guia escondido (G), o cartão da missão também desce
         surf.blit(icon("folha"), (x3 + 7, y3 + 7))
         text(surf, label, (x3 + 21, y3 + 6), GOLD)
+        GUIA_RECT.update(x3, y3, w3, 16)                       # sem o guia, os textos que sobem desviam só desta linha
 
 
 # ---------------------------------------------------------------- hotbar
@@ -282,6 +283,9 @@ def draw_plant_tooltip(surf, plant) -> None:
     x, y = INTERNAL_W - w - 6, max(74, FIM_DO_GUIA + 4)
     if y + h > INTERNAL_H - 50:                                # encostaria na barra de itens
         x, y = 6, 92                                           # na esquerda, embaixo da linha dos avisos
+    else:
+        meu = pygame.Rect(x, y, w, h)                          # os textos que sobem e as dicas desviam do papel também
+        GUIA_RECT.update(GUIA_RECT.union(meu) if GUIA_RECT.w else meu)
     surf.blit(frame("papel", w, h), (x, y))
     st = plant.inspect_state()
     big = pixfont.width(st["genetica"], 2) + pixfont.width(st["fase"]) + 26 <= w

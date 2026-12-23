@@ -93,6 +93,7 @@ class GameScene(Scene):
         self.speed_i = 0
         self.t_vale = True               # False: aconteceu algo com o T apertado; só volta a correr apertando de novo
         self.floaters: list[ui.Floater] = []
+        self.visto = 0.0                     # minuto do jogo no último quadro desta tela
         self.banner = ""
         self.banner_t = 0.0
         self.banner_queue: list[tuple] = []   # avisos (quando, tipo, texto, minuto do jogo), um de cada vez
@@ -1065,6 +1066,8 @@ class GameScene(Scene):
 
     def update(self, dt: float) -> None:
         self.t += dt
+        if self._minuto() - self.visto > 30:                 # dormiu ou passou horas em outra tela: o que subia aqui já é velho
+            self.floaters = [f for f in self.floaters if f.age == 0]
         self._dinheiro_step(dt)
         self._fases_step(dt)
         if self.salvar_ao_acordar and self.game.scenes[-1] is self:
@@ -1073,6 +1076,7 @@ class GameScene(Scene):
                 self.avisar("Jogo salvo")
         pots, hora, na_mao = len(self.world.pots), self.world.abs_hour, self.world.inv.vasos
         self.world.update(dt, self.speed)
+        self.visto = self._minuto()
         self._chat_step(dt)
         if self.world.abs_hour == hora + 1 and not self.busy() and self.door is None:
             som = momentos.som_do_bairro(self.world.clock.dia, self.world.clock.hour)
