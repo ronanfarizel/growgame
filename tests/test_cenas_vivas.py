@@ -239,3 +239,30 @@ def test_os_dois_sons_das_cenas_fortes(monkeypatch):
     g.push(cena)
     cena.finish()
     assert calou == [400]
+
+
+def test_na_saida_o_ronnie_e_o_boneco_e_o_rosto_nao_muda():
+    """O colete é pintado do pescoço para baixo; a mão acompanha o braço até a testa."""
+    from game import colete
+    Game(headless=True)
+    for nome in ("idle_l_0", "idle_s_0", "l_0", "l_2"):
+        antes = pygame.image.load(str(colete.ASSETS / "png" / "player" / f"{nome}.png")).convert_alpha()
+        depois = colete.quadro(nome).convert_alpha()
+        assert pygame.image.tobytes(antes.subsurface((0, 0, 64, 40)), "RGBA") == pygame.image.tobytes(depois.subsurface((0, 0, 64, 40)), "RGBA")
+        assert pygame.image.tobytes(antes, "RGBA") != pygame.image.tobytes(depois, "RGBA")
+    maos = {p: colete.pose(p)[1] for p in colete.POSES}
+    assert maos["sol"][1] < 30 < maos["solto"][1] and maos["arma"][0] < 26 < maos["solta"][0]
+
+
+def test_a_saida_anima_o_cracha_ate_a_lata():
+    from game import saida
+    g = Game(headless=True)
+    s = v.CenaViva(g, "saida")
+    vistos = set()
+    for i, (nome, dur, _f, _s) in enumerate(v.CENAS["saida"]):
+        for k in range(12):
+            s.i, s.t = i, dur * k / 12
+            s.draw(g.canvas, g.hud)
+            vistos.add(pygame.image.tobytes(g.canvas, "RGB"))
+    assert len(vistos) >= 30                              # quase todo instante é diferente
+    assert saida.SOLTA < saida.BATE < saida.SOME < v.CENAS["saida"][1][1]

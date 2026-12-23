@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import sonho, ui
+from game import saida, sonho, ui
 from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, _suave, brilho, camera,
                         clarao, escurece, estrela, faiscas, linhas, poeira, pose_de, raios)
 from game.historia import legenda
@@ -30,9 +30,9 @@ CENAS = {
         ("ri", 3.4, "Tá linda. Dá até dó de vender. *Quase*.", []),
     ],
     "saida": [
-        ("cabisbaixo", 3.8, "Pediram o crachá de volta.", []),
-        ("solta", 3.4, "Vão ter que *procurar*.", [(1.5, "pedaco"), (2.5, "impacto")]),
-        ("anda", 5.4, "Segunda-feira, e eu vendo o *sol*. Fazia tempo.", [(0.2, "brilho")]),
+        ("cabisbaixo", 4.8, "Pediram o crachá de volta.", []),
+        ("solta", 3.4, "Vão ter que *procurar*.", [(saida.BATE, "impacto")]),
+        ("anda", 6.6, "Segunda-feira, e eu vendo o *sol*. Fazia tempo.", [(0.2, "brilho")]),
     ],
     "cartao": [
         ("encara", 3.4, "Você me custou caro.", [(0.2, "coracao"), (1.4, "coracao")]),
@@ -89,6 +89,8 @@ CENAS["sonho"] = sonho.BATIDAS                            # toca dentro da noite
 def tem_arte(nome: str) -> bool:
     if nome == "sonho":
         return sonho.tem_arte()
+    if nome == "saida":
+        return saida.ARTE.exists()
     return all(pose_de(f"{nome}_{n}") is not None for n in range(4))
 
 
@@ -147,23 +149,11 @@ def _colheita(tela, nome: str, t: float, d: float) -> None:
 
 
 def _saida(tela, nome: str, t: float, d: float) -> None:
-    if nome == "cabisbaixo":
-        _foto(tela, "saida", 0)
-        escurece(tela, 0.82, (214, 222, 255))
-    elif nome == "solta":
-        n = 1 if t < 1.5 else 2
-        _foto(tela, "saida", n, 1.5, (0.27, 0.40))
-        escurece(tela, 0.82, (214, 222, 255))
-        if 2.5 <= t < 2.9:
-            _grito(tela, "CLANG", W // 2 + 120, 210, 4, t, (236, 236, 226))
-    else:                                                      # o sol toma conta do quadro enquanto ele anda
-        luz = _suave(_entre(t, 0, 2.4))
-        _foto(tela, "saida", 3)
-        c = _ponto("saida", 1.0, FOCO["saida"])
-        raios(tela, c, t, 12, SOL, 0.20 * luz, 0.10)
-        brilho(tela, c, 200 + 120 * luz, SOL, 0.32 * luz)
-        faiscas(tela, t, int(20 * luz), 9, SOL, 40)
-        clarao(tela, _entre(t, d - 0.9, d) ** 2, (255, 246, 226))
+    """Em miniatura (folhas de conferência); no jogo a CenaViva desenha direto em 1280x720."""
+    grande = pygame.Surface((W * 2, H * 2))
+    saida.desenhar(grande, nome, t, d)
+    pygame.transform.scale(grande, (W, H), tela)
+    saida.por_cima(tela, nome, t)
 
 
 def _cartao(tela, nome: str, t: float, d: float) -> None:
@@ -328,7 +318,7 @@ DESENHOS = {"sonho": sonho.quadro, "venda": _venda, "vassoura": _vassoura, "oleo
 def quadro(tela, cena: str, i: int, t: float) -> None:
     nome, dur, _f, _s = CENAS[cena][i]
     DESENHOS[cena](tela, nome, t, dur)
-    if nome not in ("corte", "encara", *sonho.SEM_BARRAS):
+    if cena != "saida" and nome not in ("corte", "encara", *sonho.SEM_BARRAS):
         _barras(tela, 0.5 if cena == "vassoura" else 1.0)          # na vassoura, a faixa cortaria os pés
     if i == 0:
         escurece(tela, _entre(t, 0, 0.5))
@@ -390,8 +380,12 @@ class CenaViva(Scene):
 
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(self.batidas) - 1)
-        quadro(self.tela, self.cena, i, self.t)
-        hud.blit(self.tela, (0, 0))
+        if self.cena == "saida":                                # o boneco do jogo precisa da tela inteira, em 1280x720
+            saida.desenhar(surf, self.batidas[i][0], self.t, self.batidas[i][1])
+            saida.por_cima(hud, self.batidas[i][0], self.t)
+        else:
+            quadro(self.tela, self.cena, i, self.t)
+            hud.blit(self.tela, (0, 0))
         if self.falas[i]:
             legenda(hud, self.falas[i], min(1.0, max(0.0, self.t - 0.15) / 0.25))
         ui.text(hud, "Esc pula", (W - 8, 6), ui.SOFT, anchor="topright")

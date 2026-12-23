@@ -168,3 +168,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Luz do quarto (`game/luz.py`):** cada lâmpada ilumina com a sua cor, em degraus com pontinhos; sombra no chão com o contorno de cada coisa; luar pela janela. Sem biblioteca nova. Dá para voltar à luz simples em Opções > Luz do quarto. (Ronan, 23/12)
 - **Interruptor do lado da porta:** acende e apaga a luz do teto, no apê e no quartinho. Só ilumina: não muda a planta. O Ronnie apaga sozinho ao dormir. (Ronan, 23/12)
 - **Na rua, depois do despejo, o Ronnie é o boneco do jogo (`game/rua.py`):** na ilustração ele ficava pequeno e perdia o rosto. Vale para outras cenas em que ele apareça pequeno. (Ronan, 23/12)
+- **A saída do atacadão também é com o boneco, animada (`game/saida.py`):** o colete é pintado por cima do boneco (`game/colete.py`) e o braço se mexe por código: ele olha o crachá, joga na lata e tapa o sol com a mão. (Ronan, 23/12)
