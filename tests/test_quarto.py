@@ -168,3 +168,33 @@ def test_varrer_com_o_E():
             break
     g.draw()
     assert varreu and quarto.arrumado(w) and not quarto.sujeira(w)
+
+
+def test_a_palha_cai_no_montinho_e_ele_encolhe_no_contato():
+    from game import gestos, sons
+    from main import Game
+    assert abs(gestos.duracao(gestos.VARRER) - 1.8) < 1e-6
+    for pid, (t, *_) in quarto.PECAS.items():
+        g = Game(headless=True)
+        gs = g.scenes[0]
+        w = gs.world
+        w.stats["quarto"] = {"lixo": list(quarto.PECAS), "mao": None, "po": [pid]}
+        gs.player.x, gs.player.y, gs.pick = t[0] + 0.3, t[1] + 0.7, t
+        gs.act()
+        tocou, passou, play = [], [], sons.play
+        sons.play = lambda nome: tocou.append(nome)
+        try:
+            for _ in range(300):
+                g.step([], 1 / 60)
+                if gs.varrendo() is not None:
+                    passou.append(gestos.passadas(gs.action[1]))
+                    x, y = gs._foot(gs.player.x, gs.player.y)
+                    mx, my = gs._foot(t[0] + 0.5, t[1] + 0.5)
+                    lado = -1 if gs.action[3] else 1
+                    assert abs(x + lado * gestos.PALHA - mx) <= 8 and abs(y - my) <= 8, pid
+                if not gs.busy():
+                    break
+        finally:
+            sons.play = play
+        assert tocou.count("varre") == 3 and passou == sorted(passou) and set(passou) == {0, 1, 2, 3}, pid
+        assert not quarto.sujeira(w)

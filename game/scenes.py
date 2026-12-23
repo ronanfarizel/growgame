@@ -480,8 +480,11 @@ class GameScene(Scene):
             po = quarto.po_em(self.world, t)
             if po:
                 self.pick = None
-                self.na_bancada(t, "mexer", 1.5, lambda: self.float_at(quarto.varrer(self.world, po), cx, cy, 40),
-                                pe=(t[0] + 0.12, t[1] + 0.88))             # do lado do montinho, virado para ele
+                longe = gestos.PALHA / TILE_W                              # do lado que couber, com a palha caindo no montinho
+                if self.world.bate(cx - longe, cy + longe) and not self.world.bate(cx + longe, cy - longe):
+                    longe = -longe
+                self.na_bancada(t, "varrer" if "varrer" in self.sprites.actions else "mexer", gestos.duracao(gestos.VARRER),
+                                lambda: self.float_at(quarto.varrer(self.world, po), cx, cy, 40), pe=(cx - longe, cy + longe))
                 return
             msg = quarto.jogar(self.world) if obj else quarto.pegar(self.world, t)
             self.float_at(msg, cx, cy, 62)
@@ -661,23 +664,43 @@ class GameScene(Scene):
             self.usando = tile
             lado = self._foot(self.player.x, self.player.y)[0] > self._foot(tile[0] + 0.5, tile[1] + 0.5)[0]
             self.play(gesto, flip=lado if pe else not self.na_parede_dir(tile), dur=dur)
-            if pe:
-                sons.play("varre")
             if tile == self.pl.lugar("pia"):
                 sons.play("rega")
             return
         if self.action is not None:
-            self.action[1] += dt
+            self._gesto_step(dt)
             if tile == self.pl.lugar("fogareiro") and self._rnd.random() < dt * 6:                             # o vapor do café
                 x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
                 self.fx.solta("vapor", x + self._rnd.uniform(-4, 4), y - 46 * A, vy=-20)
             if self.action[1] < self.action[2]:
                 return
+        flip = bool(self.action and self.action[3])
         self.action = self.usando = self.bancada_t = None
-        if not pe:
+        if pe:
+            self.player.facing = "o" if flip else "l"
+        else:
             self.player.facing = "n" if self.na_parede_dir(tile) else "o"
         if fim:
             fim()
+
+    def _gesto_step(self, dt: float) -> None:
+        """Anda o gesto; o que tem tabela (gestos.GESTOS) toca o som e solta as partículas de cada batida."""
+        nome, antes, _dur, flip = self.action
+        self.action[1] = agora = antes + dt
+        tabela = gestos.GESTOS.get(nome)
+        if not tabela:
+            return
+        i = gestos.batida(tabela, agora)[0]
+        if i == gestos.batida(tabela, antes)[0] and antes > 0:
+            return
+        b = tabela[i]
+        if b.som:
+            sons.play(b.som)
+        if b.faz == "contato":                                     # a palha empurra a sujeira: o pó sai dela
+            lado = -1 if flip else 1
+            x, y = self._foot(self.player.x, self.player.y)
+            self.fx.solta("po", x + lado * (gestos.PALHA + 6), y - 3, lado * 26, -14, n=4, abre=12)
+            self.fx.solta("grao", x + lado * (gestos.PALHA + 8), y - 3, lado * 34, -52, n=3, abre=16)
 
     def play(self, name: str, flip: bool | None = None, dur: float | None = None) -> None:
         """Toca um gesto do Ronnie (se a arte existir). Durante o gesto ele não anda."""
@@ -1042,7 +1065,7 @@ class GameScene(Scene):
         elif self.bancada_t is not None:
             self._bancada_step(dt)
         elif self.action is not None:
-            self.action[1] += dt
+            self._gesto_step(dt)
             if self.action[1] >= self.action[2]:
                 self.action = None
         else:
@@ -1563,11 +1586,13 @@ class GameScene(Scene):
     def _draw_montinho(self, surf, pid: str) -> None:
         tile = quarto.PECAS[pid][0]
         x, y = self._foot(tile[0] + 0.5, tile[1] + 0.5)
-        k = self.varrendo() if self.usando == tile else None
         img = self.montinhos[pid]
-        if k:                                                       # vai juntando e sumindo
+        n = gestos.passadas(self.action[1]) if self.usando == tile and self.varrendo() is not None else 0
+        if n:                                                       # cada passada leva um pedaço e empurra o resto
             w, h = img.get_size()
-            img = pygame.transform.scale(img, (max(2, int(w * (1 - 0.75 * k)) // 2 * 2), max(2, int(h * (1 - 0.6 * k)) // 2 * 2)))
+            fica = (1, 0.74, 0.5, 0.28)[n]
+            img = pygame.transform.scale(img, (int(w * fica) // 2 * 2, int(h * (fica + 0.1)) // 2 * 2))
+            x += 3 * n * (-1 if self.action[3] else 1)
         surf.blit(img, img.get_rect(center=(x, y)))
 
     def _draw_movel(self, surf, obj):
@@ -1629,7 +1654,9 @@ class GameScene(Scene):
         elif self.action is not None:
             name, t, dur, flip = self.action
             frames = self.sprites.actions[name]
-            img = frames[min(len(frames) - 1, int(t / dur * len(frames)))]
+            tabela = gestos.GESTOS.get(name)
+            img = frames[int(tabela[gestos.batida(tabela, t)[0]].quadro.rsplit("_", 1)[1]) if tabela
+                         else min(len(frames) - 1, int(t / dur * len(frames)))]
             if flip:
                 img = pygame.transform.flip(img, True, False)
         elif self.chegada is not None and self.chegada.quadro is not None:
@@ -1642,7 +1669,7 @@ class GameScene(Scene):
             img = self.sprites.idle(p.facing, self.t)
         surf.blit(img, img.get_rect(midbottom=(x, y + A)))
         k = self.varrendo()
-        if k is not None:                                           # a vassoura vai e volta na frente dele, levantando pó
+        if k is not None and self.action[0] != "varrer":            # sem a arte de varrer: a vassoura vai e volta na frente dele, levantando pó
             lado = -1 if self.action[3] else 1
             v = math.sin(k * math.tau * 3)
             vass = self.vassouras[min(self.vassouras, key=lambda a: abs(a - v * 24))]

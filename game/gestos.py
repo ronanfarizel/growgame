@@ -83,3 +83,17 @@ def brasa(img: pygame.Surface, nome: str, k: int) -> pygame.Surface:
     for dy in (0, 1):
         s.set_at((x - 1, y + dy), pygame.Color(BRASAS[k]))
     return s
+
+
+# ---------------------------------------------------------------- varrer: três passadas em 1,8 s
+PASSADAS = 3
+VARRER = [Batida(0.12, "varrer_0"), Batida(0.09, "varrer_1", "varre"), Batida(0.22, "varrer_2", "", "contato"), Batida(0.17, "varrer_3")] * PASSADAS
+PALHA = 36                         # do meio do Ronnie até a palha, com a vassoura esticada
+
+
+def passadas(t: float) -> int:
+    """Quantas vezes a palha já encostou no montinho."""
+    return sum(1 for b in VARRER[:batida(VARRER, t)[0] + 1] if b.faz == "contato")
+
+
+GESTOS = {"varrer": VARRER}        # as ações tocadas por GameScene.play que têm tabela

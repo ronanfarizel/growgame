@@ -31,7 +31,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"player/moletom_(?:[snl]_[0-3]|idle_[snl]_0)", (64, 96), "chegando do trabalho, de moletom (tools/cenas_abertura.py)"),
     (r"player/tirar_moletom_[0-3]", (96, 96), "chegada do dia 0: tira o moletom, de frente (tools/ronnie_lote1.py)"),
     (r"player/fumar_[0-3]", (96, 96), "fumando: acende, traga, solta a fumaça, relaxa"),
-    (r"player/(?:regar|encher|adubar|plantar|colher|dichavar)_[0-3]", (96, 96), "ação com a ferramenta, de perfil p/ direita (2 ou 4 quadros)"),
+    (r"player/(?:regar|encher|varrer|adubar|plantar|colher|dichavar)_[0-3]", (96, 96), "ação com a ferramenta, de perfil p/ direita (2 ou 4 quadros)"),
     (r"player/(?:comemora|ansioso)_[01]", (96, 96), "reação: venda boa / bairro esquentou (2 quadros)"),
     (r"world/vaso", (64, 52), "vaso"),
     (r"world/timer_(?:12|18)", (40, 80), "poste do timer"),
