@@ -158,3 +158,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **A janela do quarto tem fundo:** a vista fica reta, atrás da parede, com o vão e o peitoril à mostra (`tools/janela_fundo.py`), e as paredes têm grossura (`procedural._espessura`). (Ronan, 23/12)
 - **O gato no diálogo é menor que o Ronnie.** (Ronan, 23/12)
 - **Ninguém desconfia de ninguém pela aparência:** roupa, óculos ou jeito de alguém não é motivo de medo nem piada. O medo da primeira venda é porque o Ronnie mal conhece o Antonio. (Ronan, 23/12)
+- **Som das cenas fortes (cartão e semente):** corte em silêncio, um grave no quadro em negativo e uma explosão no grito. Um som limpo por momento, escolhido de ouvido pelo Ronan; camadas e som sintético foram testados e reprovados. (Ronan, 23/12)

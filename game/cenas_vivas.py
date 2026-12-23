@@ -37,8 +37,8 @@ CENAS = {
     "cartao": [
         ("encara", 3.4, "Você me custou caro.", [(0.2, "coracao"), (1.4, "coracao")]),
         ("arma", 3.4, "Dez por cento. *Ao dia*.", [(0.3, "tensao")]),
-        ("corte", 0.8, "", [(0.0, "impacto")]),
-        ("grita", 2.6, "FATURA... *QUITADA*!", [(0.0, "chama")]),
+        ("corte", 0.8, "", [(0.4, "grave")]),                 # corta em silêncio; o grave cai no quadro em negativo
+        ("grita", 2.6, "FATURA... *QUITADA*!", [(0.0, "explosao")]),
         ("fim", 4.0, "Dava pra cancelar pelo aplicativo. Mas não ia ser a *mesma coisa*.", []),
     ],
     "luz": [                                               # na casa nova, depois do despejo
@@ -339,6 +339,8 @@ class CenaViva(Scene):
         self.falas = [f for _n, _d, f, _s in self.batidas]
         self.i, self.t = 0, 0.0
         self.tela = pygame.Surface((W, H))
+        from game import sons
+        sons.carregar_efeitos()
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
@@ -356,6 +358,8 @@ class CenaViva(Scene):
     def finish(self) -> None:
         if self not in self.game.scenes:
             return
+        from game import sons
+        sons.calar_efeitos(400)
         self.game.pop()
         if self.on_done:
             self.on_done()

@@ -1,4 +1,4 @@
-"""Efeitos sonoros curtos, gerados por código (nada de arquivo de som): porta, rega, DarkChat, moeda, correio,
+"""Efeitos sonoros curtos, gerados por código (só os EFEITOS das cenas são arquivo): porta, rega, DarkChat, moeda, correio,
 tesoura e meta cumprida.
 
 Cada som é montado uma vez, na primeira vez que toca, como uma lista de "notas" (frequência, duração, forma
@@ -9,6 +9,7 @@ from __future__ import annotations
 import array
 import math
 import random
+from pathlib import Path
 
 import pygame
 
@@ -137,6 +138,35 @@ def _sound(name: str, fator: float = 1.0) -> pygame.mixer.Sound | None:
     return _cache[(name, fator)]
 
 
+# os dois sons das cenas fortes, escolhidos de ouvido pelo Ronan (assets/trilha/efeito, CC0, ver LEIA.md lá): nome -> volume
+PASTA = Path(__file__).resolve().parent.parent / "assets" / "trilha" / "efeito"
+EFEITOS = {"grave": 0.48, "explosao": 0.69}
+_arquivo: dict[str, pygame.mixer.Sound | None] = {}
+
+
+def _efeito(name: str) -> pygame.mixer.Sound | None:
+    if name not in _arquivo:
+        try:
+            _arquivo[name] = pygame.mixer.Sound(str(PASTA / f"{name}.wav"))
+            _arquivo[name].set_volume(EFEITOS[name])
+        except (pygame.error, OSError):
+            _arquivo[name] = None
+    return _arquivo[name]
+
+
+def carregar_efeitos() -> None:
+    """Lê os arquivos antes da cena, para não engasgar no meio dela."""
+    if not muted and _ready():
+        for n in EFEITOS:
+            _efeito(n)
+
+
+def calar_efeitos(some_ms: int = 0) -> None:
+    for snd in _arquivo.values():
+        if snd is not None:
+            snd.fadeout(some_ms) if some_ms else snd.stop()
+
+
 def escolher_tom(name: str) -> float:
     fator = random.choice([t for t in TONS if t != _ultimo_tom.get(name)])
     _ultimo_tom[name] = fator
@@ -144,6 +174,11 @@ def escolher_tom(name: str) -> float:
 
 
 def play(name: str) -> None:
+    if name in EFEITOS:                          # sempre no mesmo tom: é a assinatura da cena
+        snd = None if muted or not _ready() else _efeito(name)
+        if snd is not None:
+            snd.play()
+        return
     if muted or name not in SONS or not _ready():
         return
     snd = _sound(name, escolher_tom(name))

@@ -37,12 +37,12 @@ BATIDAS = [
      [(0.2, "coracao"), (1.4, "coracao"), (2.5, "coracao"), (3.5, "coracao"), (4.4, "coracao"), (5.2, "coracao")]),
     ("rosto", 3.4, "", [(0.3, "brilho")]),
     ("olhos", 6.0, "Levaram o apartamento. Levaram o dinheiro.", [(1.0, "coracao"), (2.4, "coracao"), (3.6, "coracao"), (4.6, "chama")]),
-    ("explode", 4.0, "Mas *isso aqui* ninguém leva!", [(0.0, "chama"), (1.6, "chama")]),
+    ("explode", 4.0, "Mas *isso aqui* ninguém leva!", [(0.0, "explosao"), (1.6, "chama")]),
     ("punho", 3.0, "", [(2.1, "tensao")]),
-    ("impacto", 0.9, "", [(0.0, "impacto")]),
-    ("levanta", 6.6, "Um pé. É só disso que eu preciso: *um pé*.", [(1.6, "impacto"), (3.2, "impacto"), (4.9, "impacto"), (5.55, "chama")]),
+    ("impacto", 0.9, "", [(0.34, "grave")]),
+    ("levanta", 6.6, "Um pé. É só disso que eu preciso: *um pé*.", [(1.6, "impacto"), (3.2, "impacto"), (4.9, "grave"), (5.55, "chama")]),
     ("heroi", 4.2, "Pode anotar aí, Seu Nivaldo...", [(0.0, "chama")]),
-    ("grito", 5.6, "EU VOU VOLTAR *COM TUDO*!", [(0.0, "impacto"), (1.8, "chama")]),
+    ("grito", 5.6, "EU VOU VOLTAR *COM TUDO*!", [(0.0, "explosao"), (1.8, "chama")]),
     ("vizinho", 5.2, "\"Ô de cima! São *três da manhã*!\"", [(0.3, "porta"), (0.62, "porta"), (0.94, "porta")]),
     ("fim", 3.6, "...Foi mal, Marcão.", []),
 ]
@@ -616,6 +616,8 @@ class ChamaScene(Scene):
         self.falas = falas(game_scene.world)
         self.tela = pygame.Surface((W, H))
         self.som = None
+        from game import sons
+        sons.carregar_efeitos()
         self._toca_trilha()
 
     # ---------- som ----------
@@ -659,12 +661,17 @@ class ChamaScene(Scene):
         if self.i >= len(BATIDAS):
             self.finish()
         else:
+            if BATIDAS[self.i][0] == "vizinho":            # o vizinho reclama: silêncio na hora
+                from game import sons
+                sons.calar_efeitos()
             self._toca_trilha()
 
     def finish(self) -> None:
         if self not in self.game.scenes:
             return
         self._cala()
+        from game import sons
+        sons.calar_efeitos(400)
         if self._musica_ligada():
             pygame.mixer.music.unpause()
         self.game.pop()

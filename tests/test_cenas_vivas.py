@@ -36,7 +36,7 @@ def test_todo_instante_desenha_e_os_sons_existem(cena, arte):
     for i, (_n, dur, fala, toques) in enumerate(v.CENAS[cena]):
         for k in (0.0, 0.3, 0.7, 0.999):
             v.quadro(tela, cena, i, dur * k)
-        assert all(0 <= q < dur and s in sons.SONS for q, s in toques)
+        assert all(0 <= q < dur and (s in sons.SONS or s in sons.EFEITOS) for q, s in toques)
         assert "º" not in fala and "ª" not in fala
 
 
@@ -223,3 +223,19 @@ def test_a_camera_fica_parada(arte, monkeypatch):
         for k in range(24):
             desenha(dur * k / 24)
         assert sum(a != b for a, b in zip(vistos, vistos[1:])) <= 1
+
+
+def test_os_dois_sons_das_cenas_fortes(monkeypatch):
+    """O corte é mudo, o grave cai no quadro em negativo e a explosão no grito; sair da cena cala os dois."""
+    cartao = {b[0]: b[3] for b in v.CENAS["cartao"]}
+    assert cartao["corte"] == [(0.4, "grave")] and cartao["grita"] == [(0.0, "explosao")]
+    semente = {b[0]: b[3] for b in chama.BATIDAS}
+    assert semente["impacto"] == [(0.34, "grave")] and (0.0, "explosao") in semente["grito"]
+    assert all((sons.PASTA / f"{n}.wav").exists() and 0 < vol <= 1 for n, vol in sons.EFEITOS.items())
+    calou = []
+    monkeypatch.setattr(sons, "calar_efeitos", lambda some_ms=0: calou.append(some_ms))
+    g = Game(headless=True)
+    cena = v.CenaViva(g, "cartao", None)
+    g.push(cena)
+    cena.finish()
+    assert calou == [400]
