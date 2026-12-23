@@ -1,8 +1,8 @@
 r"""A ficha visual do jogo, para anexar em todo pedido de cena ao Gemini (regras em ARTE.md, "Antes de pedir ao Gemini").
 
-    .venv\Scripts\python tools\ficha_gemini.py <pasta>      grava ficha_ronnie.png, ficha_objetos.png e ficha_quartos.png
+    .venv\Scripts\python tools\ficha_gemini.py <pasta>      grava ficha_objetos.png e ficha_quartos.png
 
-Sai sempre da arte que está no jogo: mudou a arte, gere de novo.
+Personagem não sai daqui: é o tools/personagens.py. Sai sempre da arte que está no jogo: mudou a arte, gere de novo.
 """
 import os
 import sys
@@ -57,13 +57,7 @@ def recorte(img, centro, lado: int, tam: int) -> pygame.Surface:
 
 
 pygame.display.set_mode((1280, 720))
-# 1) o rosto: três cenas aprovadas, de perto
-f = pygame.Surface((1530, 510))
-f.fill(FUNDO)
-for i, (nome, centro) in enumerate((("colheita_0", (285, 105)), ("colheita_3", (270, 100)), ("sementes", (400, 105)))):
-    f.blit(recorte(cena(nome), centro, 200, 500), (5 + i * 510, 5))
-pygame.image.save(f, str(saida / "ficha_ronnie.png"))
-# 2) os objetos: cada lâmpada montada e o bud
+# 1) os objetos: cada lâmpada montada e o bud
 f = pygame.Surface((2040, 510))
 f.fill(FUNDO)
 for i, nivel in enumerate((1, 2, 3)):
@@ -71,7 +65,7 @@ for i, nivel in enumerate((1, 2, 3)):
     f.blit(recorte(img, (x, y - 60), 230, 500), (5 + i * 510, 5))
 f.blit(recorte(cena("colheita_2"), (425, 75), 150, 500), (5 + 3 * 510, 5))
 pygame.image.save(f, str(saida / "ficha_objetos.png"))
-# 3) os dois quartos
+# 2) os dois quartos
 f = pygame.Surface((1290, 725))
 f.fill(FUNDO)
 for i, (nova, perto) in enumerate(((False, "cama_desarrumada"), (True, "chama_colchao_0"))):

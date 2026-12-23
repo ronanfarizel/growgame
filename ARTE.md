@@ -61,20 +61,23 @@ A arte parada ganha movimento sozinha:
 ## Antes de pedir ao Gemini
 O Gemini tem limite de uso apertado, então cada imagem refeita sai caro. Pedido só sai com a referência pronta (Ronan, 22/12).
 
-1. **Gere a ficha:** `.venv\Scripts\python tools\ficha_gemini.py <pasta>`. Sai da arte do jogo: `ficha_ronnie.png` (o rosto),
-   `ficha_objetos.png` (HPS, LED, Quantum Bar, vaso, planta e bud) e `ficha_quartos.png` (o apê e o quartinho).
-2. **Anexe a ficha do que aparece na cena.** O Ronnie aparece: `ficha_ronnie`. Tem lâmpada, vaso, planta ou bud: `ficha_objetos`.
-   Se passa em casa: só o quarto certo, recortado de `ficha_quartos`. Objeto que não está na ficha: recorte do jogo, ampliado.
-   Descrever por escrito não substitui a imagem.
-3. **Diga para que serve cada anexo** ("a imagem 2 é só para o rosto"). Senão ele copia o cenário da referência errada.
-4. **Confira o pedido antes de enviar:** o lugar é o daquele dia da história? A roupa também? O objeto é o do jogo? O Ronnie tem uns
-   30 anos, pele lisa, barba curta e aparada? O quinto de baixo está livre para a legenda?
-5. **Confira a imagem antes de aprovar,** ampliada, quadro a quadro, ao lado da ficha: rosto e idade, objeto, planta, lugar.
+1. **Personagem: nunca descreva de cabeça.** Cada um tem uma ficha em `docs/personagens/FICHAS.md` (imagem, o que é sempre, o que é
+   nunca, roupa de cada lugar). Escreva num arquivo só o que acontece, o lugar e a luz, e rode
+   `.venv\Scripts\python tools\personagens.py pedido <pasta> --quem ronnie:casa,marta --cena cena.txt`. Sai o `pedido.txt` completo e as
+   imagens numeradas para anexar. Sem ficha ou sem a roupa, ele não gera. Personagem novo: aprove o retrato e crie a ficha antes de qualquer cena.
+2. **Objeto e quarto:** `.venv\Scripts\python tools\ficha_gemini.py <pasta>` gera `ficha_objetos.png` (HPS, LED, Quantum Bar, vaso, planta e
+   bud) e `ficha_quartos.png` (anexe só o quarto da cena). Objeto fora da ficha: recorte do jogo, ampliado. Escrever não substitui a imagem.
+3. **Referência só de arte conferida.** Personagem sai do retrato do diálogo, nunca de uma cena recém-gerada: erro na referência vira erro em tudo.
+4. **Confira o pedido antes de enviar:** o lugar é o daquele dia da história? O objeto é o do jogo? O quinto de baixo está livre para a legenda?
+5. **Confira a imagem antes de aprovar:** `tools\personagens.py conferir <prancha> <saida.png> --quem ... --rostos "x,y,lado;..."`. Um recorte
+   por rosto, em todos os quadros, e cada item da lista marcado. Um item errado reprova a prancha.
 6. **Pixel art de verdade, sempre** (Ronan, 23/12: "tá parecendo imagem de IA"). A imagem do Gemini nunca entra só reduzida: a redução suave
    borra o contorno e cria milhares de cores. Tudo passa por `tools/pixelar.py` (a `tools/prancha.py` já chama): contorno duro, cor chapada,
    até 72 cores por cena, a mesma paleta nos quatro quadros. Cena de plano fechado: `--pixel 2`; plano aberto, de rosto pequeno: `--pixel 1`. Objeto e retrato: `--pixel 1`, retrato com `--contorno`.
    `tools/checar_arte.py` e os testes recusam imagem com mais de 600 cores. Confira ampliada ao lado do Ronnie do quarto.
 7. **Errou, corrija numa mensagem só,** com tudo o que mudar de uma vez e a prancha anterior como modelo do resto.
+8. **Um chat fixo do Gemini para o jogo todo** (Ronan, 23/12). Comece com as fichas dos personagens e siga nele: ele lembra do que foi aprovado e
+   corrigido. Diga sempre qual prancha ficou certa. Chat novo só se esse travar ou misturar cenas, e aí reenvie as fichas.
 
 | O que já saiu errado | Por quê |
 |---|---|
@@ -83,6 +86,7 @@ O Gemini tem limite de uso apertado, então cada imagem refeita sai caro. Pedido
 | Colheita do dia 2 no quartinho do dia 9 | a referência do rosto era de uma cena na borracharia |
 | Cenas com cara de imagem de IA | reduzidas com suavização, sem `tools/pixelar.py` |
 | Ronnie envelheceu uns 15 anos | nenhuma referência de rosto, só "barba castanha" |
+| Ronnie com topete em 7 cenas | a referência do rosto era de uma cena que já tinha o topete, e a conferência olhou a prancha inteira, com a cabeça pequena |
 
 ## Fluxo
 0. Nomes e tamanhos oficiais: `game/artspec.py`. Confira qualquer entrega com
