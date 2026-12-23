@@ -174,7 +174,7 @@ class HistoriaScene(Scene):
             cenas_anim.desenhar(hud, self.cards[i][0], frames, self.t_cena, self.falas[i], self.t, antes)
         elif self.overlay:
             dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
-            dim.fill((6, 8, 12, 120))
+            dim.fill((6, 8, 12, round(120 * (1.0 if self.i else min(1.0, self.t / 0.2)))))      # escurece aos poucos, só na primeira fala
             hud.blit(dim, (0, 0))
         else:
             hud.fill((14, 16, 22))
@@ -186,6 +186,15 @@ class HistoriaScene(Scene):
             dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
             dark.fill((0, 0, 0, int(255 * (1 - self.t / FADE))))
             hud.blit(dark, (0, 0))
+
+
+def desenho_da_transicao(world, n: int) -> int | None:
+    """O desenho n (0 ensacando, 1 uma hora depois, 2 óleo, 3 ônibus) só vale na hora e na casa que ele mostra; senão, tela preta."""
+    from game import despejo
+    dia = 6 <= world.clock.hour < 18
+    if n != 3 and despejo.feito(world):                       # a parede é a do apê
+        return None
+    return n if dia == (n in (0, 3)) else None
 
 
 class TransicaoScene(Scene):

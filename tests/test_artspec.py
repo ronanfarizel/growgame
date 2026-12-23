@@ -49,3 +49,19 @@ def test_nomes_que_o_codigo_usa_estao_na_especificacao():
              "inspecao/lenta_bud_ambar", "inspecao/folha_fome", "inspecao/lupa", "inspecao/fundo"]
     assert all(expected(n) for n in nomes)
     assert expected("inspecao/default_semente") is None
+
+
+def test_imagem_borrada_e_recusada_e_o_pixelar_conserta(tmp_path):
+    """23/12: as cenas do Gemini entravam só reduzidas, com dezenas de milhares de cores e cara de imagem de IA."""
+    from pixelar import pixelar
+    borrada = pygame.Surface((640, 360), pygame.SRCALPHA)
+    for x in range(640):
+        for y in range(0, 360, 4):
+            borrada.fill((x * 255 // 640, y * 255 // 360, 90, 255), (x, y, 1, 4))
+    (tmp_path / "cenas").mkdir()
+    pygame.image.save(borrada, str(tmp_path / "cenas" / "venda_0.png"))
+    assert any("pixelar" in e for e in checar_arte.check(tmp_path)[0])
+    boa = pixelar([borrada], (640, 360))[0]
+    pygame.image.save(boa, str(tmp_path / "cenas" / "venda_0.png"))
+    assert not checar_arte.check(tmp_path)[0]
+    assert all(boa.get_at((x, y)) == boa.get_at((x + 1, y + 1)) for x in range(0, 640, 38) for y in range(0, 360, 38))   # pixel de 2

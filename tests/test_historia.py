@@ -111,3 +111,27 @@ def test_transicao_com_desenho_cobre_o_quarto_e_faz_a_acao_uma_vez():
     g.push(p)
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, unicode="", mod=0)], 1 / 30)
     assert feito == [1, 2]
+
+
+def test_o_desenho_da_transicao_nao_desmente_a_hora_nem_a_casa():
+    from game.historia import desenho_da_transicao as d
+    from game.world import World
+    w = World()
+    w.clock.minutes = 12 * 60
+    assert [d(w, n) for n in range(4)] == [0, None, None, 3]
+    w.clock.minutes = 22 * 60
+    assert [d(w, n) for n in range(4)] == [None, 1, 2, None]
+    w.stats["despejo"] = True                                     # no quartinho a parede é outra
+    assert [d(w, n) for n in range(4)] == [None] * 4
+
+
+def test_entre_o_gesto_e_o_pensamento_ele_respira():
+    g = Game(headless=True)
+    gs, feito = g.scenes[0], []
+    gs.respira(lambda: feito.append(1))
+    for _ in range(9):
+        g.step([], 1 / 30)
+    assert gs.busy() and not feito                                # 0,3 s: ainda parado, sem outra ação
+    for _ in range(4):
+        g.step([], 1 / 30)
+    assert feito == [1] and gs.respiro is None

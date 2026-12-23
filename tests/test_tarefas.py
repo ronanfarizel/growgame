@@ -30,6 +30,10 @@ def _faz(g, gs, tile):
         if gs.bancada_t is None:
             break
     assert gs.bancada_t is None and gs.usando is None and gs.action is None
+    for _ in range(15):                                            # o respiro entre o gesto e o pensamento
+        if gs.respiro is not None:
+            g.step([], 1 / 30)
+    assert gs.respiro is None
     while g.scenes[-1] is not gs:
         g.pop()
 

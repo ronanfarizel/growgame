@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pygame  # noqa: E402
 
 from grade_pixel import _init, sem_franja  # noqa: E402
+from pixelar import pixelar  # noqa: E402
 
 W, H = 640, 360
 BORDA = 6                                 # px da prancha descartados em volta de cada quadro (a emenda entre eles)
@@ -59,9 +60,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("entrada"); ap.add_argument("nome")
     ap.add_argument("--recorta", action="store_true"); ap.add_argument("--uma", action="store_true")
+    ap.add_argument("--pixel", type=int, default=2, help="1 no plano aberto (rosto pequeno)")
     ap.add_argument("--saida", default=str(Path(__file__).resolve().parents[1] / "assets" / "png" / "cenas"))
     a = ap.parse_args()
     _init()
-    for n, q in enumerate(quadros(pygame.image.load(a.entrada), a.uma)):
-        pygame.image.save(recorta(q) if a.recorta else q.convert_alpha(), f"{a.saida}/{a.nome}_{n}.png")
+    qs = [recorta(q) if a.recorta else q.convert_alpha() for q in quadros(pygame.image.load(a.entrada), a.uma)]
+    for n, q in enumerate(pixelar(qs, (W, H), a.pixel)):             # pixel de arte de 2 px, paleta única: nunca gravar o quadro só reduzido
+        pygame.image.save(q, f"{a.saida}/{a.nome}_{n}.png")
         print(f"{a.nome}_{n}")

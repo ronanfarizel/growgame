@@ -62,6 +62,16 @@ def pack_all(world) -> int:
 POTE_N = 7                   # quantos buds aparecem no pote (1 bud = 1 g)
 
 
+def fecho_azul(img) -> None:
+    """O fecho vermelho da arte vira o azul do zip lock da barra (vermelho é o pacote de semente). O bud, embaixo, fica como está."""
+    for y in range(round(img.get_height() * 0.36)):
+        for x in range(img.get_width()):
+            c = img.get_at((x, y))
+            menor = min(c.g, c.b)
+            if c.a and c.r > menor + 14 and c.r > c.g + 10:
+                img.set_at((x, y), (menor, (c.r + menor) // 2, c.r, c.a))
+
+
 class EmbalarScene:
     """Mesa do PC vista de cima. Um saquinho por vez, 1 bud = 1 g = 1 zip lock:
     1) arraste um saquinho vazio da pilha para a balança;
@@ -71,7 +81,7 @@ class EmbalarScene:
     E faz um saquinho inteiro de uma vez (atalho, e o bot usa). Esc/Q volta."""
     overlay = False
     POTE = (230, 330)
-    PILHA = (230, 572)
+    PILHA = (230, 586)
     BALANCA = (640, 470)
     SACO = (640, 360)                 # centro do saquinho em cima do prato (a arte da balança acerta, abaixo)
     VISOR = (640, 560)
@@ -113,6 +123,8 @@ class EmbalarScene:
             if not p.exists():
                 return None
             img = pygame.image.load(str(p)).convert_alpha()
+            if nome.startswith(("pilha", "saco_")):
+                fecho_azul(img)
             return pygame.transform.scale_by(img, escala) if escala != 1 else img
 
         self.fundo = arte(base, "fundo")
@@ -381,10 +393,10 @@ class EmbalarScene:
             arte = img is not None
             a, b, y = r.left + 18, r.right - 18, r.top + (40 if arte else 26)
             if not arte:
-                pg.draw.line(surf, (120, 40, 40), (a, y), (b, y), 6)
+                pg.draw.line(surf, (40, 80, 130), (a, y), (b, y), 6)
             if zip_k > 0:                                   # o puxador correndo pela boca
                 x = a + int((b - a) * zip_k)
-                pg.draw.line(surf, (150, 30, 30), (a, y), (x, y), 6)
+                pg.draw.line(surf, (40, 96, 170), (a, y), (x, y), 6)
                 pg.draw.rect(surf, (60, 60, 70), (x - 7, y - 12, 14, 24), border_radius=3)
                 pg.draw.rect(surf, (200, 200, 210), (x - 4, y - 9, 8, 18), border_radius=2)
             elif cheio and self.fase == "fechar" and centro == self.SACO:   # chama: puxe daqui
@@ -468,7 +480,7 @@ class EmbalarScene:
                 rr = pg.Rect(0, 0, 120, 70)
                 rr.center = (self.PILHA[0] + k * 3, self.PILHA[1] - k * 6)
                 pg.draw.rect(surf, (226, 232, 240), rr, border_radius=6)
-                pg.draw.line(surf, (200, 60, 60), (rr.left + 8, rr.top + 10), (rr.right - 8, rr.top + 10), 4)
+                pg.draw.line(surf, (60, 130, 210), (rr.left + 8, rr.top + 10), (rr.right - 8, rr.top + 10), 4)
         if not self._blit(surf, "balanca", self.BALANCA):
             rb = pg.Rect(0, 0, 300, 360)
             rb.center = self.BALANCA
@@ -531,7 +543,8 @@ class EmbalarScene:
                 "encher": "Arraste um bud do pote pro saquinho",
                 "fechar": "Passe o mouse pelo zíper pra fechar",
                 "pronto": "Jogue o saquinho na caixa"}[self.fase]
-        dica += f"  ·  E faz {'um inteiro' if lote(self.world) == 1 else f'{LOTE} de uma vez'} · Esc volta"
+        n = min(lote(self.world), int(inv.loose_grams()), inv.ziplock)
+        dica += f"  ·  E faz {'um inteiro' if n <= 1 else f'{n} de uma vez'} · Esc volta"
         if not ok and self.saco is None:
             dica = f"{why}  ·  Esc volta"
         ui.text(hud, dica, (INTERNAL_W // 2, INTERNAL_H - 22), ui.CREAM,

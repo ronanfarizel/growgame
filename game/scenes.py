@@ -187,7 +187,7 @@ class GameScene(Scene):
         self.brilhos: list[list[float]] = []                  # [gx, gy, idade, força] brilho de fase nova
         self.world = world
         self.held = set()                         # o que estava no meio (gesto, porta, vaso na mão) era do outro mundo
-        self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = None
+        self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = self.respiro = None
         self.movendo = self.pick = self.dormindo = self.voa = self.passo = self.perto_de = None
         self.smoke_t = -1.0
         self.player = Player(world.player_pos)
@@ -423,8 +423,9 @@ class GameScene(Scene):
             from game.corredor import CorredorScene
             sons.play("trinco")
             if despejo.feito(self.world):                       # ela continua no prédio antigo: ele vai de ônibus
-                from game.historia import TransicaoScene
-                self.game.push(TransicaoScene(self.game, "Dois ônibus até a Dona Marta...", self.visita_marta, 3))
+                from game.historia import TransicaoScene, desenho_da_transicao
+                self.game.push(TransicaoScene(self.game, "Dois ônibus até a Dona Marta...", self.visita_marta,
+                                               desenho_da_transicao(self.world, 3)))
                 return
             self.game.push(CorredorScene(self.game, self))  # ele vai a pé até a porta dela
             return
@@ -444,12 +445,13 @@ class GameScene(Scene):
         if self.selected() == "oleo":
             self.held.clear()
             from game import cenas_vivas
-            from game.historia import TransicaoScene
+            from game.historia import TransicaoScene, desenho_da_transicao
             if "oleo" not in self.world.stats.get("vivas_vistas", []) and cenas_vivas.tem_arte("oleo"):      # a primeira é a cena do químico
                 self.world.stats.setdefault("vivas_vistas", []).append("oleo")
                 self.game.push(cenas_vivas.CenaViva(self.game, "oleo", lambda: self.say(oleo.fazer(self.world))))
                 return
-            self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world)), 2))
+            self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world)),
+                                           desenho_da_transicao(self.world, 2)))
             return
         if self.selected() == "embalar":
             self.held.clear()
@@ -470,7 +472,7 @@ class GameScene(Scene):
             if t == self.pl.lugar("pia") and quarto.lava_louca(self.world):
                 tarefas.fazer(self.world, "louca")
                 self.na_bancada(t, "louca" if "louca" in self.sprites.actions else "mexer", gestos.duracao(gestos.LOUCA),
-                                lambda: self.pensar([tarefas.LOUCA_FALA]))
+                                lambda: self.respira(lambda: self.pensar([tarefas.LOUCA_FALA])))
                 return
             if t == self.pl.lugar("fogareiro") and tarefas.pode_cafe(self.world):
                 falas = tarefas.tomar_cafe(self.world)
@@ -478,7 +480,7 @@ class GameScene(Scene):
                 def tomou() -> None:
                     self.float_at("Café: hoje ele anda mais rápido", cx, cy, 62)
                     if falas:
-                        self.pensar(falas)
+                        self.respira(lambda: self.pensar(falas))
                 self.na_bancada(t, "cafe" if "cafe" in self.sprites.actions else "mexer", gestos.duracao(gestos.CAFE), tomou)
                 return
             if t == self.pl.lugar("pia") and quarto.pode_encher(self.world):
@@ -670,7 +672,7 @@ class GameScene(Scene):
 
     def busy(self) -> bool:
         return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None or self.bancada_t is not None \
-            or self.chegada is not None or self.dormindo is not None
+            or self.chegada is not None or self.dormindo is not None or self.respiro is not None
 
     bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando, onde pisa]: indo até a pia, o fogão ou o pó
     usando: tuple | None = None           # o tile da bancada em uso enquanto o gesto toca
@@ -716,6 +718,12 @@ class GameScene(Scene):
         if self.action and abs(vaso - ele) > 4:                          # parou no caminho: vira para onde o vaso está
             self.action[3] = vaso < ele
         self.pick, self.perto_de, self.passo = tile, (tile, p.x, p.y), None
+
+    RESPIRO = 0.35
+    respiro: list | None = None           # [segundos que faltam, o que vem]: parado um instante entre o gesto e o pensamento
+
+    def respira(self, depois) -> None:
+        self.respiro = [self.RESPIRO, depois]
 
     def na_bancada(self, tile, gesto: str, dur: float, fim=None, pe=None) -> None:
         """Dá os passos que faltam até a bancada (ou até `pe`, no chão do quarto), faz o gesto virado para ela e chama fim()."""
@@ -1157,6 +1165,11 @@ class GameScene(Scene):
             self._walk_step(dt)
         elif self.bancada_t is not None:
             self._bancada_step(dt)
+        elif self.respiro is not None:
+            self.respiro[0] -= dt
+            if self.respiro[0] <= 0:
+                depois, self.respiro = self.respiro[1], None
+                depois()
         elif self.passo is not None:
             self._passo_step(dt)
         elif self.action is not None:
@@ -1235,13 +1248,13 @@ class GameScene(Scene):
                 self.game.push(cenas_vivas.CenaViva(self.game, viva))
                 return True
         if w.stats.get("saco") == "vazio" and w.inv.harvest_grams() > 0:      # 1ª colheita: ele ensaca sozinho
-            from game.historia import TransicaoScene
+            from game.historia import TransicaoScene, desenho_da_transicao
 
             def ensaca() -> None:
                 w.stats["saco"] = "cheio"
                 self.say("Coube tudo no saco do tijolinho. Agora é chamar o Atravessador.")
             self.held.clear()
-            self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca, 0))
+            self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca, desenho_da_transicao(w, 0)))
             return True
         cid = roteiro.cena_atual(w)
         if cid:
@@ -1263,11 +1276,11 @@ class GameScene(Scene):
             return True
         if roteiro.etapa(w) == "espera_antonio" and not roteiro.has(w, "pulo_local") \
                 and w.antonio["chega"] is not None:
-            from game.historia import TransicaoScene
+            from game.historia import TransicaoScene, desenho_da_transicao
             roteiro.flag(w, "pulo_local")
             alvo = w.antonio["chega"]
             self.game.push(TransicaoScene(self.game, "1 hora depois...",
-                                          lambda: roteiro.skip_to(self.world, alvo), 1))
+                                          lambda: roteiro.skip_to(self.world, alvo), desenho_da_transicao(w, 1)))
             return True
         if w.pending_encounter:
             return False
@@ -1567,7 +1580,7 @@ class GameScene(Scene):
             obj = w.object_at(*t) if t else None
             olha = "inspecionar" if self.para_olhar() or isinstance(obj, Pot) and obj.plant else "janela" if self.near_window() else ""
             ui.draw_opcoes(hud, [nome for _, nome in lista], [o for o, _ in lista].index(self.selected()), px // A, py // A - 54, olha)
-        elif t and t in self._anchors and self.bancada_t is None:
+        elif t and t in self._anchors and self.bancada_t is None and self.respiro is None:
             label = self.action_label(t)
             ax, ay = self._anchors[t]
             if label:

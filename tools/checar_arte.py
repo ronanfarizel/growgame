@@ -23,6 +23,7 @@ import pygame  # noqa: E402
 from game.artspec import SHEETS, expected  # noqa: E402
 from game.config import ASSETS  # noqa: E402
 
+MAX_CORES = 600         # pixel art tem dezenas de cores; milhares é imagem reduzida com suavização (passe tools/pixelar.py)
 MAX_ALPHA_LEVELS = 4    # níveis de semitransparência aceitos numa imagem (transparência de propósito)
 
 
@@ -51,6 +52,10 @@ def check(root: Path) -> tuple[list[str], list[str], list[tuple[str, pygame.Surf
             errors.append(f"{rel}: não abre ({e})")
             continue
         size = img.get_size()
+        buf = pygame.image.tobytes(img, "RGBA")
+        cores = len({buf[i:i + 3] for i in range(0, len(buf), 4) if buf[i + 3] > 127})
+        if cores > MAX_CORES:
+            errors.append(f"{rel}: {cores} cores, o máximo é {MAX_CORES}. Está borrada, com cara de imagem de IA: passe por tools/pixelar.py")
         if rel in SHEETS:
             if size not in SHEETS[rel]:
                 errors.append(f"{rel}: {size}, esperado um de {SHEETS[rel]}")

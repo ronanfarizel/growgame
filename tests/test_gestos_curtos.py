@@ -92,3 +92,15 @@ def test_bagunca_sai_do_chao_no_fim_e_o_som_e_na_lixeira(monkeypatch):
         g.step([], 1 / 60)
     assert gs.voa is None and tocou.count("mochila") == 2
     g.draw()
+
+
+def test_zip_lock_da_mesa_e_azul_e_o_bud_nao_muda():
+    import pygame
+    from game.embalar import fecho_azul
+    im = pygame.Surface((20, 50), pygame.SRCALPHA)
+    im.fill((200, 210, 220))
+    pygame.draw.line(im, (220, 70, 70), (0, 8), (19, 8))
+    pygame.draw.line(im, (180, 90, 40), (0, 40), (19, 40))
+    fecho_azul(im)
+    c = im.get_at((5, 8))
+    assert c.b > c.g > c.r and im.get_at((5, 40))[:3] == (180, 90, 40) and im.get_at((5, 20))[:3] == (200, 210, 220)

@@ -70,13 +70,18 @@ O Gemini tem limite de uso apertado, então cada imagem refeita sai caro. Pedido
 4. **Confira o pedido antes de enviar:** o lugar é o daquele dia da história? A roupa também? O objeto é o do jogo? O Ronnie tem uns
    30 anos, pele lisa, barba curta e aparada? O quinto de baixo está livre para a legenda?
 5. **Confira a imagem antes de aprovar,** ampliada, quadro a quadro, ao lado da ficha: rosto e idade, objeto, planta, lugar.
-6. **Errou, corrija numa mensagem só,** com tudo o que mudar de uma vez e a prancha anterior como modelo do resto.
+6. **Pixel art de verdade, sempre** (Ronan, 23/12: "tá parecendo imagem de IA"). A imagem do Gemini nunca entra só reduzida: a redução suave
+   borra o contorno e cria milhares de cores. Tudo passa por `tools/pixelar.py` (a `tools/prancha.py` já chama): contorno duro, cor chapada,
+   até 72 cores por cena, a mesma paleta nos quatro quadros. Cena de plano fechado: `--pixel 2`; plano aberto, de rosto pequeno: `--pixel 1`. Objeto e retrato: `--pixel 1`, retrato com `--contorno`.
+   `tools/checar_arte.py` e os testes recusam imagem com mais de 600 cores. Confira ampliada ao lado do Ronnie do quarto.
+7. **Errou, corrija numa mensagem só,** com tudo o que mudar de uma vez e a prancha anterior como modelo do resto.
 
 | O que já saiu errado | Por quê |
 |---|---|
 | HPS virou luminária redonda de cozinha | descrita por escrito, sem a lâmpada do jogo |
 | Bud virou margarida | "flor verde", sem foto do bud |
 | Colheita do dia 2 no quartinho do dia 9 | a referência do rosto era de uma cena na borracharia |
+| Cenas com cara de imagem de IA | reduzidas com suavização, sem `tools/pixelar.py` |
 | Ronnie envelheceu uns 15 anos | nenhuma referência de rosto, só "barba castanha" |
 
 ## Fluxo
