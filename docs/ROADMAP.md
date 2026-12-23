@@ -19,6 +19,7 @@ Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md)
 Pronta quando tudo isto estiver marcado:
 - [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo, com uma pessoa jogando. (O bot já termina pelo código.)
 - [x] Introdução curta: atacadão, ônibus, elevador (19/12).
+- [x] Cenas com o boneco do jogo: abertura, rua, demissão, delegacia, sementes, contas e duas passagens (23/12).
 - [x] Comprador na porta como evento do dia 7 (18/12). A arte `cenas/fim_demo` ainda não é usada.
 - [x] Corrida do Antonio: $ 30 fixos, descontados do pagamento do cliente (18/12).
 - [x] Efeitos sonoros (18/12).

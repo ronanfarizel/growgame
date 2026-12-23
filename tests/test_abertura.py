@@ -238,23 +238,84 @@ def test_so_quem_fala_abre_a_boca(jogo):
 
 def test_chefe_fala_na_tela(jogo):
     """Pela HistoriaScene de verdade: a boca do chefe muda no cartão dele e fica parada no da narração."""
-    from game import historia, roteiro
+    from game import historia, roteiro, salas
     cena = historia.HistoriaScene(jogo, jogo.scenes[0], roteiro.CENAS["demissao"], on_done=lambda: None)
-    cena.t = cena.t_cena = 1.0
-    labios = pygame.Rect(496, 141, 14, 10)
+    nomes = [n for n, _f in cena.cards]
 
-    def vermelho_escuro(segundos):
-        n = set()
+    def bocas(nome, segundos):
+        cena.i, cena.t, cena.t_cena, n = nomes.index(nome), 1.0, 1.0, set()
+        pose = "gerente_envelope" if nome == "demissao_envelope" else "gerente"
+        x, y, w = salas.BOCA[pose]
+        canto = salas.MESA_XY[0] * 2 - 96 * salas.Z // 2 + x * salas.Z, salas.MESA_XY[1] * 2 - 72 * salas.Z + y * salas.Z
         for _ in range(int(segundos * 20)):
             cena.update(0.05)
-            hud = pygame.Surface((640, 360), pygame.SRCALPHA)
-            cena.draw(hud, hud)
-            boca = hud.subsurface(labios)
-            n.add(pygame.mask.from_threshold(boca, (69, 34, 30), (30, 25, 25, 255)).count() > 8)
+            tela = pygame.Surface((1280, 720))
+            cena.draw(tela, pygame.Surface((640, 360), pygame.SRCALPHA))
+            labios = tela.subsurface((*canto, w * salas.Z, 2 * salas.Z))
+            n.add(pygame.mask.from_threshold(labios, (80, 25, 26), (12, 12, 12, 255)).count() > 50)
         return n
-    assert vermelho_escuro(3) == {False}
-    cena.next()
-    assert vermelho_escuro(4) == {False, True}
+    assert bocas("demissao_gerente", 3) == {False}
+    assert bocas("demissao_envelope", 4) == {False, True}
+    assert bocas("demissao_abatido", 3) == {False}
+
+
+def _sala(nome, t, t_fala, fala=""):
+    from game import salas
+    tela = pygame.Surface((1280, 720))
+    salas.desenhar(tela, nome, t, t_fala, fala)
+    return pygame.image.tobytes(tela, "RGB")
+
+
+def test_cenas_sentadas_com_o_boneco(jogo, monkeypatch):
+    """As seis cenas de 23/12: todas têm arte, se mexem, cabem no tempo de um quadro e obedecem ao movimento reduzido."""
+    import time
+    from game import abertura, salas, ui
+    for nome in salas.LUGAR:
+        assert abertura.tem_arte(nome), nome
+        salas.preparar(nome)
+        custos, vistas = [], set()
+        for i in range(120):
+            ini = time.perf_counter()
+            tela = pygame.Surface((1280, 720))
+            salas.desenhar(tela, nome, i / 15, i / 15, FALA_DO_CHEFE)
+            custos.append(time.perf_counter() - ini)
+            vistas.add(pygame.image.tobytes(tela, "RGB"))
+        assert len(vistas) > 1, nome
+        assert sorted(custos)[len(custos) // 2] < 0.008, nome
+    monkeypatch.setattr(ui, "MOVIMENTO", False)
+    for nome in salas.LUGAR:
+        assert _sala(nome, 6.0, 6.0) == _sala(nome, 9.0, 9.0), nome
+
+
+def test_olhos_e_boca_caem_dentro_do_rosto(jogo):
+    """A pálpebra e a boca são pintadas por cima: têm de cair onde já existe rosto."""
+    from game import salas
+    for quem, mapa in (("sentado", salas.POSES), ("mesa", salas.MESA)):
+        for pose in {p for ps in mapa.values() for p in ps}:
+            img = salas._quadro(quem, pose)
+            for x, y, w, h in salas.OLHOS[pose]:
+                assert all(img.get_at((i, j)).a == 255 for i in range(x, x + w) for j in range(y, y + h + 2)), pose
+            if pose in salas.BOCA:
+                x, y, w = salas.BOCA[pose]
+                assert all(img.get_at((i, j)).a == 255 for i in range(x, x + w) for j in range(y, y + 3)), pose
+
+
+def test_delegada_so_fala_a_parte_dela(jogo):
+    from game import cenas_anim, salas
+    fala = '"Então eu tô livre?" "Livre, tá."'
+    dele = cenas_anim._ritmo('"Então eu tô livre?"')[2]
+    fala_dela = [i / 30 for i in range(300) if salas._delegada_fala(fala, i / 30)]
+    assert fala_dela and fala_dela[0] > dele and fala_dela[-1] < 9
+
+
+def test_carimbo_bate_uma_vez_com_o_som(jogo):
+    from game import salas, sons
+    assert salas.sons_entre("delegacia_3", 0.0, 5.0) == ["impacto"] and salas.sons_entre("delegacia_3", 5.0, 9.0) == []
+    assert _sala("delegacia_3", 9.0, 0.1) != _sala("delegacia_3", 9.0, salas.CARIMBA + 0.1)
+    sons.carregar_efeitos()
+    for lista in salas.SONS.values():
+        for _t, nome in lista:
+            assert nome in sons.EFEITOS or nome in sons.SONS, nome
 
 
 def test_recorte_parado_e_igual_a_imagem(jogo, monkeypatch):

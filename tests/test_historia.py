@@ -113,6 +113,21 @@ def test_transicao_com_desenho_cobre_o_quarto_e_faz_a_acao_uma_vez():
     assert feito == [1, 2]
 
 
+def test_passagens_com_o_boneco_cobrem_o_quarto():
+    from game.historia import TransicaoScene
+    for n, nome in TransicaoScene.BONECO.items():
+        g, feito = Game(headless=True), []
+        t = TransicaoScene(g, "...", lambda: feito.append(1), n)
+        assert t.viva == nome and t.desenho is None and t.SECONDS == t.COM_DESENHO
+        g.push(t)
+        while not feito:
+            g.step([], 1 / 30)
+        assert g.hud.get_at((10, 10)).a == 0 and len({tuple(g.canvas.get_at((x, 300))) for x in range(0, 1280, 40)}) > 5
+        for _ in range(90):
+            g.step([], 1 / 30)
+        assert feito == [1] and g.scenes[-1] is not t
+
+
 def test_o_desenho_da_transicao_nao_desmente_a_hora_nem_a_casa():
     from game.historia import desenho_da_transicao as d
     from game.world import World

@@ -11,11 +11,12 @@ from functools import lru_cache
 
 import pygame
 
-from game import poses_rua, ui
+from game import poses_rua, salas, ui
 from game.config import ASSETS
 
 PASTA = ASSETS / "png" / "cenas"
 ARTE = {"atacadao": ("galpao",), "onibus": ("vermelhao", "onibus_cidade"), "onibus_olhos": ("vermelhao", "onibus_cidade"),
+        "onibus_oleo": ("vermelhao", "onibus_cidade_dia"),      # indo levar o óleo da Dona Marta (TransicaoScene)
         "elevador": ("elevador_fechado", "elevador_aberto")}
 
 Z = 4                                        # o boneco no atacadão; no ônibus e no elevador ele está mais perto da gente
@@ -43,7 +44,7 @@ SONS = {"atacadao": [*_passos("atacadao", "bota", 0.2, ANDA), (LARGA + 0.06, "ca
 
 
 def tem_arte(nome) -> bool:
-    return nome in ARTE and all((PASTA / f"{n}.png").exists() for n in ARTE[nome])
+    return salas.tem_arte(nome) or nome in ARTE and all((PASTA / f"{n}.png").exists() for n in ARTE[nome])
 
 
 @lru_cache(maxsize=None)
@@ -57,13 +58,15 @@ def _arte(nome: str) -> pygame.Surface:
 
 def preparar(nome) -> None:
     """Lê a arte antes da cena, para não engasgar no primeiro quadro."""
+    if nome not in ARTE:
+        return salas.preparar(nome)
     for n in ARTE[nome]:
         _arte(n)
 
 
 def ambiente(nome, t: float) -> str | None:
     """O som de fundo: o motor do vermelhão; a cabine subindo, até chegar no andar."""
-    if nome in ("onibus", "onibus_olhos"):
+    if nome in ("onibus", "onibus_olhos", "onibus_oleo"):
         return "onibus"
     return "cabine" if nome == "elevador" and t < ABRE - 0.4 else None
 
@@ -209,13 +212,21 @@ def _alca_solta(surf, x: int, t: float, fase: float) -> None:
     pygame.draw.polygon(surf, luz, [(x + balanco // 2, y1), (b - 13, y1 + 29), (b + 13, y1 + 29)], 4)
 
 
-def _onibus(surf, sprites, t: float, olhos: bool, t_fala: float) -> None:
-    rua = _arte("onibus_cidade")
+@lru_cache(maxsize=1)
+def _vermelhao_dia() -> pygame.Surface:
+    img = _arte("vermelhao").copy()
+    img.fill((34, 33, 27), special_flags=pygame.BLEND_RGB_ADD)
+    return img
+
+
+def _onibus(surf, sprites, t: float, olhos: bool, t_fala: float, boneco=None) -> None:
+    """De noite, voltando do trabalho; com boneco (o do vidrinho), de dia."""
+    rua = _arte("onibus_cidade_dia" if boneco else "onibus_cidade")
     x = -(int(t * RUA_PX_S * ui.MOVIMENTO) * 2 % rua.get_width())
     while x < surf.get_width():
         surf.blit(rua, (x, 0))
         x += rua.get_width()
-    surf.blit(_arte("vermelhao"), (0, 0))
+    surf.blit(_vermelhao_dia() if boneco else _arte("vermelhao"), (0, 0))
     for n, ax in enumerate((250, 560, 1000)):
         _alca_solta(surf, ax, t, n * 1.7)
     z, px, chao = 5, 610, 319
@@ -224,10 +235,12 @@ def _onibus(surf, sprites, t: float, olhos: bool, t_fala: float) -> None:
         fechado = t_fala > 0.5
     else:
         fechado = t % 3.7 > 3.58
-    img = poses_rua.balanca(poses_rua.na_alca(fechado), round(balanco))
+    img = poses_rua.balanca(boneco or poses_rua.na_alca(fechado), round(balanco))
     # a rua ilumina o rosto quando passa um poste
     poste = max(0.0, math.sin(t * 1.35)) ** 6 * ui.MOVIMENTO
     luz = (round(196 + 34 * poste), round(192 + 24 * poste), round(206 + 4 * poste))
+    if boneco:
+        luz = (246, 242, 234)
     canto = px - 32 * z, chao * 2 - 95 * z
     mx = canto[0] + (poses_rua.MAO_ALCA[0] + round(balanco)) * z + z // 2
     my = canto[1] + (poses_rua.MAO_ALCA[1] + 2) * z
@@ -308,11 +321,13 @@ def _luz_do_corredor(surf, k: float) -> None:
     surf.blit(m, (VAO.centerx * 2 - m.get_width() // 2, VAO.bottom * 2), special_flags=pygame.BLEND_RGB_ADD)
 
 
-def desenhar(surf, sprites, nome: str, t: float, t_fala: float) -> None:
+def desenhar(surf, sprites, nome: str, t: float, t_fala: float, fala: str = "") -> None:
     """t = desde que a cena começou; t_fala = desde que esta fala entrou (o ônibus tem duas)."""
-    if nome == "atacadao":
+    if nome in salas.LUGAR:
+        salas.desenhar(surf, nome, t, t_fala, fala)
+    elif nome == "atacadao":
         _atacadao(surf, sprites, t)
     elif nome == "elevador":
         _elevador(surf, sprites, t)
     else:
-        _onibus(surf, sprites, t, nome == "onibus_olhos", t_fala)
+        _onibus(surf, sprites, t, nome == "onibus_olhos", t_fala, salas.com_vidrinho() if nome == "onibus_oleo" else None)

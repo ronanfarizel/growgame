@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import abertura, cenas_anim, pixfont, rua, sons, ui
+from game import abertura, cenas_anim, pixfont, rua, salas, sons, ui
 from game.config import ASSETS, INTERNAL_W, INTERNAL_H, PLAYER_SPEED
 from game.hudart import keycap
 from game.scenes import Scene
@@ -26,7 +26,6 @@ FALAS = [
 ]
 FINAL = "Ideia: plantar as sementes do prensado. Compre um vaso e terra na Loja do PC."
 FADE = 0.35
-SONS_DO_CARTAO = {"delegacia_3": "impacto"}       # o carimbo
 
 
 def _quadro(path) -> pygame.Surface:
@@ -148,8 +147,6 @@ class HistoriaScene(Scene):
                 sons.calar_efeitos(200)
         if self.i >= len(self.falas):
             self.finish()
-        elif self.cards[self.i][0] in SONS_DO_CARTAO:
-            sons.play(SONS_DO_CARTAO[self.cards[self.i][0]])
 
     def finish(self) -> None:
         if self.sonora:
@@ -167,7 +164,7 @@ class HistoriaScene(Scene):
         return a == b and a not in ("None", "")
 
     def update(self, dt: float) -> None:
-        antes = self.t_cena
+        antes, antes_fala = self.t_cena, self.t
         self.t += dt
         self.t_cena += dt
         nome = self.cards[self.i][0] if self.i < len(self.cards) else None
@@ -176,7 +173,7 @@ class HistoriaScene(Scene):
         if self.sonora:
             sons.ambiente(abertura.ambiente(nome, self.t_cena) if abertura.tem_arte(nome) else None)
         if abertura.tem_arte(nome):
-            for s in abertura.sons_entre(nome, antes, self.t_cena):
+            for s in abertura.sons_entre(nome, antes, self.t_cena) + salas.sons_entre(nome, antes_fala, self.t):
                 sons.play(s)
         if any(antes < b <= self.t_cena for b in cenas_anim.BIPES.get(nome, ())):      # o despertador
             sons.play("bip")
@@ -187,7 +184,7 @@ class HistoriaScene(Scene):
         if rua.etapa(self.cards[i][0]) is not None:
             self.rua.draw(surf)
         elif abertura.tem_arte(self.cards[i][0]):
-            abertura.desenhar(surf, self.gs.sprites, self.cards[i][0], self.t_cena, self.t)
+            abertura.desenhar(surf, self.gs.sprites, self.cards[i][0], self.t_cena, self.t, self.falas[i])
         elif frames:
             antes = None                     # mesmo lugar, imagem nova: passa de uma para a outra
             if 0 < self.i < len(self.cards) and self._mesma_cena() and self.cards[i][0] != self.cards[i - 1][0]:
@@ -224,24 +221,32 @@ class TransicaoScene(Scene):
     overlay = True
     SECONDS = 1.6
     COM_DESENHO, ENTRA = 2.4, 0.35             # com desenho (cenas/transicao_<n>): quanto dura, e cada escurecer ou clarear
-    depois = desenho = None
+    BONECO = {1: "espera", 3: "onibus_oleo"}   # estes são com o boneco do jogo (game/abertura.py), não com o desenho
+    depois = desenho = viva = None
 
     def __init__(self, game, texto: str, acao, desenho: int | None = None) -> None:
         super().__init__(game)
         self.texto, self.acao, self.t, self.feito = texto, acao, 0.0, False
         p = ASSETS / "png" / "cenas" / f"transicao_{desenho}.png"
-        if desenho is not None and p.exists():
+        if abertura.tem_arte(self.BONECO.get(desenho)):
+            self.viva, self.SECONDS = self.BONECO[desenho], self.COM_DESENHO
+            abertura.preparar(self.viva)
+            if self.viva == "onibus_oleo":
+                sons.carregar_efeitos()
+        elif desenho is not None and p.exists():
             self.desenho, self.SECONDS = pygame.image.load(str(p)).convert(), self.COM_DESENHO
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN, pygame.K_ESCAPE):
-            self.t = max(self.t, self.SECONDS - 2 * self.ENTRA if self.desenho else self.SECONDS / 2)
+            self.t = max(self.t, self.SECONDS - 2 * self.ENTRA if self.desenho or self.viva else self.SECONDS / 2)
 
     def update(self, dt: float) -> None:
         self.t += dt
         if not self.feito and self.t >= self.SECONDS / 2:
             self.feito = True
             self.acao()
+        if self.viva:
+            sons.ambiente(abertura.ambiente(self.viva, self.t) if self.t < self.SECONDS - self.ENTRA else None)
         if self.t >= self.SECONDS:
             self.game.pop()
             if self.depois:
@@ -252,6 +257,8 @@ class TransicaoScene(Scene):
         return self.t / (half * 0.6) if self.t < half else 1.0 if self.depois else (self.SECONDS - self.t) / (half * 0.6)
 
     def draw(self, surf, hud) -> None:
+        if self.viva:
+            return self._draw_viva(surf, hud)
         if self.desenho:
             return self._draw_desenho(hud)
         a = self.escuro()
@@ -260,6 +267,21 @@ class TransicaoScene(Scene):
         hud.blit(dark, (0, 0))
         if a > 0.6:
             ui.text(hud, self.texto, (INTERNAL_W // 2, INTERNAL_H // 2 - 8), ui.CREAM, scale=2, anchor="midtop")
+
+    def _draw_viva(self, surf, hud) -> None:
+        """Como o desenho, mas com o boneco se mexendo: o quarto escurece, a cena clareia, escurece, e o quarto volta."""
+        borda = min(self.t, self.SECONDS - self.t) / self.ENTRA
+        if borda < 1:
+            hud_escuro = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+            hud_escuro.fill((0, 0, 0, int(255 * max(0.0, borda))))
+            hud.blit(hud_escuro, (0, 0))
+            return
+        a = min(1.0, borda - 1)
+        hud.fill((0, 0, 0, 0))                                          # a barra do quarto não fica por cima da cena
+        abertura.desenhar(surf, self.game.scenes[0].sprites, self.viva, self.t, self.t)
+        if a < 1:
+            surf.fill((round(255 * a),) * 3, special_flags=pygame.BLEND_RGB_MULT)
+        legenda(hud, self.texto, a)
 
     def _draw_desenho(self, hud) -> None:
         """O quarto escurece, o desenho aparece com a frase embaixo, some, e o quarto clareia."""
