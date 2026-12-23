@@ -34,3 +34,17 @@ def test_fonte_renderiza_com_contorno():
     s = pixfont.render("Água ç", (255, 255, 255), 2, outline=(0, 0, 0))
     assert s.get_height() == (pixfont.CELL_H + 2) * 2
     assert s.get_width() == (pixfont.width("Água ç") + 2) * 2
+
+
+def test_cartao_da_missao_nao_entra_na_barra_de_itens(monkeypatch):
+    from game import ui
+    from game.config import INTERNAL_H, INTERNAL_W
+    for escala in (1, 2):
+        monkeypatch.setattr(ui, "TEXTO", escala)
+        for fim in range(40, 241, 10):                         # o guia pode ter uma linha ou ocupar quase o lado todo
+            monkeypatch.setattr(ui, "FIM_DO_GUIA", fim)
+            hud = pygame.Surface((INTERNAL_W, INTERNAL_H), pygame.SRCALPHA)
+            ui.draw_missao(hud, "Agora o grow paga as contas", "Compre o segundo vaso pra aumentar a produção (Loja)",
+                           "Ligue o PC, abra a Loja e procure na aba Agricultura.", 1.0, 0.9)
+            r = hud.get_bounding_rect()
+            assert r.bottom <= INTERNAL_H - 61 and r.h > 25, (escala, fim, r)

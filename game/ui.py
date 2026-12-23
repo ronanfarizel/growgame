@@ -575,8 +575,14 @@ def draw_missao(surf, titulo: str, sub: str, como: str, k: float, resto: float) 
     faz, how = wrap_px(sub, (w - 20) // esc), wrap_px(como, (w - 20) // esc)
     lh = 11 * esc
     alto = lambda: 20 + lh * (len(tit) + len(faz) + len(how)) + (4 if how else 0) + 10
-    if FIM_DO_GUIA + 4 + alto() > INTERNAL_H - 62:            # Texto grande: a explicação não cabe acima da barra de itens
+    cabe = lambda: FIM_DO_GUIA + 4 + alto() <= INTERNAL_H - 62      # acima da barra de itens e do nome do que está na mão
+    if not cabe():                                            # Texto grande: sai a explicação e, se for preciso, o título (já está no guia)
         how = []
+    if not cabe():
+        tit = []
+    if not cabe():                                            # o guia comprido demais: o que fazer vai na letra normal
+        esc, lh = 1, 11
+        faz = wrap_px(sub, w - 20)
     h = alto()
     cartao = pygame.Surface((w, h), pygame.SRCALPHA)
     pygame.draw.rect(cartao, (20, 15, 12, 236), (0, 0, w, h), border_radius=4)
