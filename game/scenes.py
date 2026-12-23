@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, contatos, despejo, embalar, gatos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, contatos, despejo, embalar, fx, gatos, gestos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -73,7 +73,7 @@ class GameScene(Scene):
         self.digitacao = contatos.Digitacao()     # as mensagens dos contatos chegam com o PC aberto ou fechado
         self.chegada = None                 # a entrada no quarto, no dia 0 (game/chegada.py)
         self.action: list | None = None     # gesto do Ronnie: [nome, segundos, duração, espelhado]
-        self.puffs: list[list[float]] = []  # [x, y, idade, vida, raio, vx] em pixels do mundo
+        self.fx = fx.Fx()                   # fumaça, vapor, pó e água das ações
         self._rnd = random.Random(7)
         self.hl_near = procedural.highlight_tile((255, 230, 120, 230), 1)
         self.hl_mouse = procedural.highlight_tile((255, 255, 255, 90))
@@ -182,6 +182,10 @@ class GameScene(Scene):
         self._colheitas_vistas = world.stats.get("colheitas", 0)
         self.brilhos: list[list[float]] = []                  # [gx, gy, idade, força] brilho de fase nova
         self.world = world
+        self.held = set()                         # o que estava no meio (gesto, porta, vaso na mão) era do outro mundo
+        self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = None
+        self.movendo = self.pick = None
+        self.smoke_t = -1.0
         self.player = Player(world.player_pos)
         self._unstick()                           # save de antes da geladeira: não acorda dentro de um móvel
         self.camera.follow(self.player.x, self.player.y)     # já começa enquadrado (cenas abrem antes do 1º passo)
@@ -666,7 +670,7 @@ class GameScene(Scene):
             self.action[1] += dt
             if tile == self.pl.lugar("fogareiro") and self._rnd.random() < dt * 6:                             # o vapor do café
                 x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
-                self.puffs.append([x + self._rnd.uniform(-4, 4), y - 46 * A, 0.0, 1.2, 2.0, self._rnd.uniform(-4, 4)])
+                self.fx.solta("vapor", x + self._rnd.uniform(-4, 4), y - 46 * A, vy=-20)
             if self.action[1] < self.action[2]:
                 return
         self.action = self.usando = self.bancada_t = None
@@ -820,6 +824,9 @@ class GameScene(Scene):
                 self.speed_i = (self.speed_i + 1) % len(SPEEDS)
                 self.say(f"Velocidade do tempo x{self.speed}")
             elif ev.key == pygame.K_F5:
+                if not savefile.da_para_salvar(self.game):          # quem está batendo na porta não fica no save
+                    self.say("Agora não dá pra salvar")
+                    return
                 self.sync_world()
                 p = savefile.save(self.world, savefile.DEFAULT)
                 self.say(f"Jogo salvo ({p.name})")
@@ -1041,7 +1048,7 @@ class GameScene(Scene):
         else:
             self.player.ritmo = tarefas.ritmo(self.world)
             self.player.update(dt, self.held, self.world.anda)
-        self._update_puffs(dt)
+        self.fx.update(dt)
         self.sync_world()
         self.camera.follow(self.player.x, self.player.y)
         for f in self.floaters:
@@ -1252,12 +1259,13 @@ class GameScene(Scene):
         """Pixel do desenho do personagem -> ponto na tela do mundo."""
         x, y = self._foot(self.player.x, self.player.y)
         img = self.sprites.smoke[0]
-        return x - img.get_width() / 2 + px, y + A - img.get_height() + py
+        return x - img.get_width() // 2 + px, y + A - img.get_height() + py
 
     def update_smoke(self, dt: float) -> None:
         before = self.smoke_t
         self.smoke_t += dt
-        if self.sprites.smoke_custom:                              # a fumaça já vem desenhada nos quadros
+        if self.sprites.smoke_custom:
+            self._fumar_step(before, dt)
             if self.smoke_t >= SMOKE_SECONDS:
                 self._end_smoke()
             return
@@ -1266,15 +1274,24 @@ class GameScene(Scene):
         raised = self.smoke_raised()
         if int(before / 0.22) != int(self.smoke_t / 0.22):        # fio de fumaça da ponta acesa
             tx, ty = self._sprite_px(*animate.joint_tip(base, raised))
-            self.puffs.append([tx, ty, 0.0, 1.4, 1.5, self._rnd.uniform(-4, 4)])
+            self.fx.solta("fio", tx, ty, vy=-14)
         for mark in (1.5, 3.1):                                    # solta a fumaça da tragada
             if before < mark <= self.smoke_t:
                 mx, my = self._sprite_px(*animate.mouth(base))
-                for k in range(7):
-                    self.puffs.append([mx + k * 2, my + self._rnd.uniform(-2, 2), -k * 0.06, 1.9,
-                                       3 + k * 0.6, 10 + self._rnd.uniform(-6, 10)])
+                self.fx.solta("fumaca", mx, my, 24, -8, n=7, abre=10)
         if self.smoke_t >= SMOKE_SECONDS:
             self._end_smoke()
+
+    def _fumar_step(self, antes: float, dt: float) -> None:
+        """Os sons e a fumaça de cada batida (gestos.FUMAR)."""
+        i, k = gestos.batida(gestos.FUMAR, self.smoke_t)
+        b = gestos.FUMAR[i]
+        if b.som and gestos.batida(gestos.FUMAR, antes)[0] != i:
+            sons.play(b.som)
+        if b.faz == "sopra" and k < 0.65 and self._rnd.random() < dt * 26:          # a baforada: rápida na boca, lenta no ar
+            self.fx.solta("fumaca", *self._sprite_px(*gestos.BOCA), 46, -10, abre=9, escala=1.0 if self.smoke_t < 4 else 1.25)
+        if b.quadro in gestos.PONTA and int(antes / 0.13) != int(self.smoke_t / 0.13):
+            self.fx.solta("fio", *self._sprite_px(*gestos.PONTA[b.quadro]), vy=-16, abre=2)
 
     def _end_smoke(self) -> None:
         self.smoke_t = -1.0
@@ -1329,26 +1346,6 @@ class GameScene(Scene):
     def story_done(self) -> None:
         self.world.stats["historia"] = True
         roteiro.flag(self.world, "janela0")
-
-    def _update_puffs(self, dt: float) -> None:
-        for p in self.puffs:
-            p[2] += dt
-            if p[2] > 0:
-                p[0] += p[5] * dt
-                p[1] -= 26 * dt
-                p[4] += 5 * dt
-        self.puffs = [p for p in self.puffs if p[2] < p[3]]
-
-    def _draw_puffs(self, surf) -> None:
-        for x, y, age, life, rad, _ in self.puffs:
-            if age < 0:
-                continue
-            a = int(150 * (1 - age / life))
-            r = max(1, int(rad))
-            puff = pygame.Surface((r * 2 + 2, r * 2 + 2), pygame.SRCALPHA)
-            pygame.draw.circle(puff, (214, 214, 206, a), (r + 1, r + 1), r)
-            pygame.draw.circle(puff, (240, 240, 232, a), (r, r), max(1, r // 2))
-            surf.blit(puff, (round(x) - r, round(y) - r))
 
     # ---------- desenho ----------
     def draw(self, surf, hud) -> None:
@@ -1408,7 +1405,7 @@ class GameScene(Scene):
             items.append((depth(self.player.x, self.player.y), "player", None))
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             getattr(self, f"_draw_{kind}")(surf, obj)
-        self._draw_puffs(surf)
+        self.fx.draw(surf)
         self._draw_brilhos(surf)
         if self.chegada is not None:
             self.chegada.draw(surf)                                 # a mochila voando até a cama
@@ -1651,23 +1648,29 @@ class GameScene(Scene):
             vass = self.vassouras[min(self.vassouras, key=lambda a: abs(a - v * 24))]
             surf.blit(vass, vass.get_rect(center=(x + lado * 17 * A // 2 + round(v * 3) * A, y - 21 * A)))
             if self._rnd.random() < 0.25:
-                self.puffs.append([x + lado * self._rnd.uniform(10, 26) * A, y - self._rnd.uniform(0, 5) * A, 0.0, 0.6, 1.5, 0.0])
+                self.fx.solta("po", x + lado * self._rnd.uniform(10, 26) * A, y - self._rnd.uniform(0, 5) * A, vy=-20)
         lixo = quarto.na_mao(self.world)
         if lixo in self.sujeira:                                    # levando a peça para a lixeira
             peca = self.sujeira[lixo][0]
             surf.blit(peca, peca.get_rect(midbottom=(x, y - 22)))
 
     def _smoke_frame(self) -> pygame.Surface:
-        """Dichava (se tiver a arte), acende, traga, solta a fumaça e relaxa."""
+        """Dichava, acende, traga e solta a fumaça duas vezes, e relaxa (gestos.FUMAR)."""
         s = self.sprites
         if not s.smoke_custom:
             return s.smoke[1 if self.smoke_raised() else 0]
-        t = self.smoke_t / SMOKE_SECONDS
-        dich = s.actions.get("dichavar")
-        if dich and t < 0.3:
-            return dich[min(len(dich) - 1, int(t / 0.3 * len(dich)))]
-        k = (t - 0.3) / 0.7 if dich else t
-        return s.smoke[min(len(s.smoke) - 1, int(max(0.0, k) * len(s.smoke)))]
+        i, k = gestos.batida(gestos.FUMAR, self.smoke_t)
+        b = gestos.FUMAR[i]
+        nome, n = b.quadro.rsplit("_", 1)
+        if nome == "dichavar":
+            return s.actions[nome][int(n)] if nome in s.actions else s.smoke[0]
+        if b.faz == "acende":                                      # a chama do isqueiro treme
+            return s.fumar["chama", int(self.t * 8) % 2 if ui.MOVIMENTO else 1]
+        if b.faz == "traga" and k > 0.15:                          # o peito enche e a brasa acende junto
+            return s.fumar["traga", 2 if 0.4 < k < 0.85 else 1]
+        if b.faz == "solta" and k > 0.3:                           # relaxou: os ombros descem
+            return s.fumar["solta", 0]
+        return s.smoke[int(n)]
 
     # ---------- sol da janela ----------
     def _sun(self):

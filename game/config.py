@@ -102,7 +102,7 @@ START_SEEDS = {"prensado": 0, "rapida": 0, "lenta": 0}
 START_PRENSADO = 0            # o prensado vem do Antonio (DarkChat): cada pedaço, dichavado, solta 2 ou 3 sementes
 START_TERRA = 0               # sem terra e sem vaso: o vaso e a terra vêm no cartão (história do dia 0)
 START_POTS = 0
-SMOKE_SECONDS = 4.0           # duração da animação de fumar
+SMOKE_SECONDS = 6.0           # duração da animação de fumar (a soma das batidas de game/gestos.py)
 # Antonio: o tijolinho do cliente que deu pra trás (game/antonio.py)
 TIJOLO_PRICE, TIJOLO_PIECES, ANTONIO_HOURS = 70, 3, 1
 # Terra. O vaso vem vazio: a terra dura N colheitas inteiras, de qualquer genética.

@@ -72,7 +72,8 @@ def test_fumar_passa_pelos_quadros_e_solta_sementes():
             seen.add(id(gs._smoke_frame()))
         g.step([], 1 / 60)
     s = gs.sprites
-    assert {id(f) for f in s.smoke} <= seen and {id(f) for f in s.actions["dichavar"]} <= seen
+    assert {id(f) for f in s.smoke[1:]} <= seen and {id(f) for f in s.actions["dichavar"]} <= seen
+    assert {id(f) for f in s.fumar.values()} <= seen          # a chama, a brasa acendendo e o relaxo
     assert gs.smoke_t < 0 and gs.world.inv.prensado == before - 1
 
 
@@ -88,3 +89,26 @@ def test_reacoes_venda_e_calor():
     gs.action = None
     g.step([], 1 / 60)
     assert gs.action is None                     # só na hora que cruza
+
+
+def test_fumar_fumaca_sai_da_boca_e_os_pes_ficam():
+    from game import gestos
+    assert abs(gestos.duracao(gestos.FUMAR) - SMOKE_SECONDS) < 1e-6
+    g, gs = _game()
+    s = gs.sprites
+    pes = lambda im: pygame.image.tobytes(im.subsurface((0, 64, 96, 32)), "RGBA")
+    assert pes(s.fumar["traga", 2]) == pes(s.smoke[1]) and pes(s.fumar["solta", 0]) == pes(s.smoke[3])
+    assert s.smoke[2].get_at((68, 30)).a == 0                  # a nuvem desenhada saiu
+    gs.start_smoke()
+    nasceu = []
+    solta = gs.fx.solta
+    gs.fx.solta = lambda tipo, x, y, *a, **k: (nasceu.append((round(gs.smoke_t, 2), tipo, x, y)), solta(tipo, x, y, *a, **k))
+    while gs.smoke_t >= 0:
+        g.step([], 1 / 60)
+    boca = gs._sprite_px(*gestos.BOCA)
+    baforada = [n for n in nasceu if n[1] == "fumaca"]
+    assert len(baforada) > 15 and all(n[2:] == boca for n in baforada)
+    assert all(2.7 <= n[0] < 3.6 or 4.7 <= n[0] < 5.5 for n in baforada)
+    for _ in range(180):
+        g.step([], 1 / 60)
+    assert not gs.fx.p                                        # e some

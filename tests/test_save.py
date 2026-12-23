@@ -1,7 +1,10 @@
 from game.config import GAME_MINUTES_PER_SECOND
 HORA = 60 / GAME_MINUTES_PER_SECOND          # segundos reais para 1 hora de jogo
+import pygame
+
 from game import save
 from game.world import World
+from main import Game
 
 
 def test_save_load_identico(tmp_path):
@@ -120,3 +123,34 @@ def test_loja_nao_vende_vaso_sem_sobrar_para_a_terra():
     buy(w, "terra")
     w.inv.money = POT_PRICE + TERRA_PRICE
     assert vaso()["ok"]
+
+
+def _tecla(k):
+    return pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="")
+
+
+def test_f9_com_um_vaso_na_mao_nao_quebra(tmp_path, monkeypatch):
+    """O vaso que ele carregava é do jogo de antes: carregar outro solta tudo o que estava no meio."""
+    monkeypatch.setattr(save, "DEFAULT", tmp_path / "save.json")
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    g.step([], 1 / 60)
+    g.step([_tecla(pygame.K_F5)], 1 / 60)
+    p = gs.world.pots[0]
+    gs.player.x, gs.player.y = p.col + 0.5, p.row + 1.5
+    g.step([_tecla(pygame.K_r)], 1 / 60)
+    assert gs.movendo is p
+    g.step([_tecla(pygame.K_F9)], 1 / 60)
+    assert gs.movendo is None and gs.world.pots[0] is not p
+
+
+def test_f5_nao_perde_quem_bate_na_porta(tmp_path, monkeypatch):
+    monkeypatch.setattr(save, "DEFAULT", tmp_path / "save.json")
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    gs.world.pending_encounter = "sindico"
+    for _ in range(5):
+        g.step([], 1 / 60)
+    assert gs.door is not None
+    g.step([_tecla(pygame.K_F5)], 1 / 60)
+    assert not save.DEFAULT.exists() and "não dá" in gs.banner

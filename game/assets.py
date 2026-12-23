@@ -15,7 +15,7 @@ from functools import lru_cache
 
 import pygame
 
-from game import animate, sprites_gen
+from game import animate, gestos, sprites_gen
 from game.config import ASSETS, SPRITE_W, SPRITE_H, GENETICS, ART_SCALE
 
 TXT = ASSETS / "txt"
@@ -200,6 +200,15 @@ class Sprites:
         drawn = [_load_png(PNG / "player" / f"fumar_{i}.png", ACTION_SIZE) for i in range(SMOKE_FRAMES)]
         self.smoke_custom = all(f is not None for f in drawn)
         self.smoke = drawn if self.smoke_custom else [animate.smoke_pose(base, bool(i)) for i in range(2)]
+        self.fumar: dict[tuple[str, int], pygame.Surface] = {}           # os quadros de fumar retocados (game/gestos.py)
+        if self.smoke_custom:
+            acende, traga, sopra, fim = self.smoke
+            self.smoke[2] = gestos.sem_nuvem(sopra)
+            for k in range(2):
+                self.fumar["chama", k] = gestos.chama(acende, k)
+            for k in (1, 2):
+                self.fumar["traga", k] = gestos.tronco(gestos.brasa(traga, "fumar_1", k), -1)
+            self.fumar["solta", 0] = gestos.tronco(fim, 1)
 
         # vestido da rua (moletom, jeans e tênis), só na chegada do dia 0: moletom_<dir>_<n> e moletom_idle_<dir>_<n>
         self.moletom: dict[tuple[str, int], pygame.Surface] = {}
