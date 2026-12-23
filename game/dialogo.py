@@ -337,7 +337,6 @@ def draw_knock(hud, t: float) -> None:
     """"TOC TOC" no quarto, antes de a porta abrir (GameScene, fase "batendo")."""
     for j, quando in enumerate(TOCS):
         if t >= quando:
-            shake = int(math.sin(t * 60) * 2) if t < quando + 0.12 and ui.MOVIMENTO else 0
-            ui.text(hud, "TOC", (INTERNAL_W // 2 - 50 + j * 100 + shake, INTERNAL_H // 2 - 20), CREAM, 3,
+            ui.text(hud, "TOC", (INTERNAL_W // 2 - 50 + j * 100, INTERNAL_H // 2 - 20), CREAM, 3,
                     anchor="midtop")
     ui.text(hud, "Alguém na porta...", (INTERNAL_W // 2, INTERNAL_H // 2 + 22), CREAM, anchor="midtop")

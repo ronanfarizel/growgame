@@ -206,3 +206,20 @@ def test_dona_marta_danca_na_manha_seguinte_ao_oleo(arte):
     _roda(g, "vassoura")
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 30)
     assert (w.inv.money, w.market.rep) == (dinheiro, rep) and not oleo.cena_da_vassoura(w)
+
+
+def test_a_camera_fica_parada(arte, monkeypatch):
+    """Zoom lento e tremor faziam a imagem inteira tremer (Ronan, 23/12): por batida, um enquadramento, ou um corte seco."""
+    Game(headless=True)
+    vistos = []
+    anota = lambda tela, img, zoom=1.0, foco=(0.5, 0.5): vistos.append((zoom, foco))
+    monkeypatch.setattr(v, "camera", anota)
+    monkeypatch.setattr(chama, "camera", anota)
+    tela = pygame.Surface((v.W, v.H))
+    cenas = [(b[1], lambda t, c=c, i=i: v.quadro(tela, c, i, t)) for c, bs in v.CENAS.items() for i, b in enumerate(bs)]
+    cenas += [(b[1], lambda t, b=b: chama.quadro(tela, b[0], t, b[1])) for b in chama.BATIDAS]
+    for dur, desenha in cenas:
+        vistos.clear()
+        for k in range(24):
+            desenha(dur * k / 24)
+        assert sum(a != b for a, b in zip(vistos, vistos[1:])) <= 1

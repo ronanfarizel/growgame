@@ -248,9 +248,8 @@ class TransicaoScene(Scene):
         hud.blit(dark, (0, 0))
         a = max(0.0, min(1.0, borda - 1))
         if a:
-            from game.chama import camera
             cena = pygame.Surface(hud.get_size())
-            camera(cena, self.desenho, 1 + 0.04 * self.t / self.SECONDS if ui.MOVIMENTO else 1.0)
+            cena.blit(self.desenho, (0, 0))
             cena.set_alpha(int(255 * a))
             hud.blit(cena, (0, 0))
             legenda(hud, self.texto, a)

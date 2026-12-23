@@ -31,7 +31,9 @@ def test_cenario_com_png_usa_a_arte():
     assert _bytes(procedural.switch(True)) == _bytes(procedural.world_png("timer_12"))
     bg_png, o1 = procedural.room_background()
     bg_code, o2 = procedural._room_code()
-    assert o1 == o2 and bg_png.get_size() == bg_code.get_size()
+    g = procedural.GROSSA                        # a arte tem a grossura das paredes em volta; o piso cai no mesmo lugar
+    assert o1 == (o2[0] + g, o2[1] + g)
+    assert bg_png.get_size() == (bg_code.get_width() + 2 * g, bg_code.get_height() + g)
 
 
 def test_png_de_tamanho_errado_encaixa(tmp_path, monkeypatch):

@@ -4,10 +4,10 @@ O Gemini desenha "imitando" pixel art numa imagem grande. Reduzir com suavizaç�
 nascem dezenas de milhares de cores e a cena fica com cara de imagem de IA. Aqui cada pixel do jogo recebe UMA cor da paleta, a mais
 votada dentro da casa dele (o contorno escuro pesa mais, para a linha não quebrar), e a paleta é a mesma em todos os quadros da cena.
 
-    .venv\Scripts\python tools\pixelar.py <saida_dir> <img0.png> [<img1.png> ...] [--cores 72] [--pixel 2] [--contorno]
+    .venv\Scripts\python tools\pixelar.py <saida_dir> <img0.png> [<img1.png> ...] [--cores 128] [--pixel 1] [--linha 1] [--contorno]
 
 Todas as imagens da mesma chamada dividem a paleta. A saída tem o tamanho da entrada; `--pixel` é o lado do pixel de arte:
-2 no plano fechado; 1 (o pixel dos retratos) no plano aberto, em que o rosto tem menos de uns 60 px e o 2 desmancharia óculos e boca.
+1 (o dos retratos) nas cenas, com 128 cores e `--linha 1`. O 2 deixa o desenho serrilhado na tela cheia (Ronan, 23/12).
 """
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ def pixelar(imgs: list[pygame.Surface], tamanho: tuple[int, int] | None = None, 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("saida"); ap.add_argument("imagens", nargs="+")
-    ap.add_argument("--cores", type=int, default=CORES); ap.add_argument("--pixel", type=int, default=2)
+    ap.add_argument("--cores", type=int, default=CORES); ap.add_argument("--pixel", type=int, default=1)
     ap.add_argument("--linha", type=float, default=PESO_LINHA, help="1.0 onde há persiana ou grade: listra fina vira chuvisco com reforço")
     ap.add_argument("--contorno", action="store_true", help="retrato com fundo transparente: contorno escuro na silhueta")
     a = ap.parse_args()

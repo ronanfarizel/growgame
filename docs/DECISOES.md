@@ -153,3 +153,8 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O cabelo do Ronnie é raspado baixinho, nunca topete.** Todo personagem tem ficha padrão em `docs/personagens/`, e o pedido ao Gemini sai dela. (Ronan, 23/12)
 - **Um chat fixo do Gemini para o jogo todo,** em vez de um por cena. (Ronan, 23/12)
 - **Tela cheia nítida:** em 1920x1080 o quadro não é mais suavizado inteiro; cada bloco de 2x2 vira 3x3 exato (`game/video.py`, `ampliar`). (23/12)
+- **Câmera parada nas cenas:** sem tremor, sem zoom lento e sem balanço da imagem inteira. O movimento é da luz, das faíscas, da fumaça e da troca de desenho. (Ronan, 23/12)
+- **Pixel fino nas cenas:** pixel de 1 em 640x360, 128 cores. O de 2 ficou serrilhado demais. (Ronan, 23/12)
+- **A janela do quarto tem fundo:** a vista fica reta, atrás da parede, com o vão e o peitoril à mostra (`tools/janela_fundo.py`), e as paredes têm grossura (`procedural._espessura`). (Ronan, 23/12)
+- **O gato no diálogo é menor que o Ronnie.** (Ronan, 23/12)
+- **Ninguém desconfia de ninguém pela aparência:** roupa, óculos ou jeito de alguém não é motivo de medo nem piada. O medo da primeira venda é porque o Ronnie mal conhece o Antonio. (Ronan, 23/12)

@@ -3,7 +3,7 @@ r"""O retrato do Mingau (o gato da Dona Marta), da prancha 2x2 em fundo magenta 
     .venv\Scripts\python tools\mingau.py <prancha.png> [pasta de saída]
 
 Quadros da prancha: sentado, piscando, miando e sendo levantado. A prancha (1728x2304) tem pixels de 9: são lidos um a um
-e dobrados com Scale2x, que mantém a borda limpa. Sai mingau_anim.png/.json e mingau_pego.png, olhando para a direita
+e entram no tamanho deles: dobrado, o gato ficava maior que o Ronnie (Ronan, 23/12). Sai mingau_anim.png/.json e mingau_pego.png, olhando para a direita
 como todo retrato (o diálogo espelha o visitante).
 """
 import json
@@ -29,9 +29,9 @@ def sem_magenta(s: pygame.Surface) -> pygame.Surface:
 
 
 def no_retrato(s: pygame.Surface, encosta: bool) -> pygame.Surface:
-    """Dobra o tamanho, espelha e põe no chão do retrato; encosta: os braços saem pela borda."""
+    """Espelha e põe no chão do retrato; encosta: os braços saem pela borda."""
     r = s.get_bounding_rect()
-    s = pygame.transform.flip(pygame.transform.scale2x(s.subsurface(r)), True, False)
+    s = pygame.transform.flip(s.subsurface(r), True, False)
     out = pygame.Surface((W, H), pygame.SRCALPHA)
     out.blit(s, (0 if encosta else (W - s.get_width()) // 2, H - min(H, s.get_height())))
     print("tamanho no retrato:", s.get_size())

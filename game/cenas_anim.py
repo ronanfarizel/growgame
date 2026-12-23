@@ -740,7 +740,7 @@ def _cena(hud, nome, frames: list[pygame.Surface], t: float, fala: str, t_fala: 
         while x < INTERNAL_W:
             hud.blit(rua, (x, CIDADE_Y))
             x += rua.get_width()
-    dy = balanco(nome, t)
+    dy = 0                                                 # o ônibus não sacode a imagem: só as alças e as cabeças sentem a rua
     m = montar(nome, k, frames)
     if m is None:
         hud.blit(frames[k], (0, dy))

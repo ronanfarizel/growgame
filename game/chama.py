@@ -4,7 +4,7 @@ tira do bolso a última semente de Santa Marta, e ela acende alguma coisa nele. 
 As poses são do Gemini (cenas/chama_<pose>_<n>.png, 640x360); o resto é desenhado aqui, em função do tempo: câmera, fogo, aura,
 raios, linhas de velocidade, faíscas, quadro de impacto. Nada guarda estado entre quadros: `Quadro(batida, t)` sai sempre igual, e
 dá para revisar qualquer instante (tools/ver_chama.py). O fogo e a aura andam a 12 quadros por segundo, como em anime, e a câmera
-a 60. Com Movimento reduzido não tem tremor, clarão nem linhas piscando.
+a 60. Com Movimento reduzido não tem clarão nem linhas piscando.
 
 E passa para a próxima batida, Esc pula tudo. No fim a semente vai para o inventário (despejo.dar_semente).
 """
@@ -124,20 +124,23 @@ def _ruido(i: float, t: float) -> float:
     return 0.5 + 0.25 * math.sin(i * 1.7 + t * 9.1) + 0.15 * math.sin(i * 3.9 - t * 13.7) + 0.10 * math.sin(i * 0.6 + t * 5.3)
 
 
-def tremor(t: float, forca: float) -> tuple[int, int]:
-    if not ui.MOVIMENTO or forca <= 0:
-        return 0, 0
-    r = random.Random(int(t * 30))
-    return round(r.uniform(-forca, forca)), round(r.uniform(-forca, forca))
+@lru_cache(maxsize=12)
+def _aproxima(img: pygame.Surface, r: tuple[int, int, int, int]) -> pygame.Surface:
+    """Um recorte da pose na tela inteira. Amplia seco e só depois reduz: o pixel sai todo do mesmo tamanho, sem serrilhado."""
+    vezes = -(-W // r[2])
+    grande = pygame.transform.scale_by(img.subsurface(r), vezes)
+    return grande if grande.get_size() == (W, H) else pygame.transform.smoothscale(grande, (W, H))
 
 
-def camera(tela, img, zoom: float = 1.0, foco=(0.5, 0.5), treme=(0, 0)) -> None:
-    """A imagem com zoom em volta de um ponto (0 a 1), sem nunca mostrar a borda."""
+def camera(tela, img, zoom: float = 1.0, foco=(0.5, 0.5)) -> None:
+    """A imagem com zoom em volta de um ponto (0 a 1), sem nunca mostrar a borda. A câmera fica PARADA em cada batida: zoom
+    lento muda o tamanho dos pixels a cada quadro, e o desenho parece tremer (Ronan, 23/12)."""
+    if zoom == 1.0:
+        tela.blit(img, (0, 0))
+        return
     w, h = W / zoom, H / zoom
-    x = max(0.0, min(W - w, foco[0] * W - w / 2 - treme[0] / zoom))
-    y = max(0.0, min(H - h, foco[1] * H - h / 2 - treme[1] / zoom))
-    recorte = img.subsurface((int(x), int(y), max(1, int(w)), max(1, int(h))))
-    tela.blit(pygame.transform.scale(recorte, (W, H)), (0, 0))
+    x, y = max(0.0, min(W - w, foco[0] * W - w / 2)), max(0.0, min(H - h, foco[1] * H - h / 2))
+    tela.blit(_aproxima(img, (int(x), int(y), int(w), int(h))), (0, 0))
 
 
 def sprite(tela, nome: str, n: int, zoom: float = 1.0, dx: int = 0, dy: int = 0, pb: bool = False) -> None:
@@ -316,10 +319,9 @@ def _barras(tela, k: float) -> None:
 
 def _grito(tela, texto: str, x: int, y: int, escala: int, t: float, cor=OURO) -> None:
     """Onomatopeia de mangá, com contorno grosso."""
-    j = tremor(t, 1.5)
     for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-2, 2), (2, 2), (2, -2), (-2, -2)):
-        ui.text(tela, texto, (x + j[0] + ox, y + j[1] + oy), pygame.Color(20, 6, 10), scale=escala, anchor="center")
-    ui.text(tela, texto, (x + j[0], y + j[1]), pygame.Color(*cor), scale=escala, anchor="center")
+        ui.text(tela, texto, (x + ox, y + oy), pygame.Color(20, 6, 10), scale=escala, anchor="center")
+    ui.text(tela, texto, (x, y), pygame.Color(*cor), scale=escala, anchor="center")
 
 
 def batida_do_peito(t: float, quando: list[float]) -> float:
@@ -352,33 +354,34 @@ def _quarto(tela, n: int, t: float, zoom: float, foco, luz: float = 1.0) -> None
 
 
 def _sozinho(tela, t, d):
-    k = _entre(t, 0, d)
-    _quarto(tela, 0, t, 1.0 + 0.10 * k, (0.5, 0.5), 0.72 * _entre(t, 0, 1.6))
+    _quarto(tela, 0, t, 1.0, (0.5, 0.5), 0.72 * _entre(t, 0, 1.6))
 
 
 def _divida(tela, t, d):
-    _quarto(tela, 0, t + 5, 1.55 + 0.22 * _suave(_entre(t, 0, d)), (0.5, 0.50), 0.62)
+    _quarto(tela, 0, t + 5, 1.6, (0.5, 0.50), 0.62)
 
 
 def _bolso(tela, t, d):
-    k = _solta(_entre(t, 0.9, 1.7))
-    _quarto(tela, 0 if t < 0.9 else 1, t, 1.3 + 0.55 * k, (0.5 - 0.06 * k, 0.55), 0.7)
+    if t < 0.9:
+        _quarto(tela, 0, t, 1.6, (0.5, 0.50), 0.7)
+    else:
+        _quarto(tela, 1, t, 1.6, (0.5, 0.50), 0.7)
 
 
-def _mao(tela, n: int, zoom: float, treme=(0, 0)) -> None:
+def _mao(tela, n: int) -> None:
     img = pose("mao", n)
     if img is None:
         tela.fill(NOITE)
     else:
-        camera(tela, img, zoom, (0.5, 0.52), treme)
+        camera(tela, img)
 
 
 def _punho_fechado(tela, t, d):
     if t < 2.0:
-        _quarto(tela, 2, t, 1.5 + 0.35 * _suave(_entre(t, 0, 2.0)), (0.5, 0.45), 0.72)
+        _quarto(tela, 2, t, 1.6, (0.5, 0.45), 0.72)
         return
     b = batida_do_peito(t, [2.6])
-    _mao(tela, 0, 1.04 + 0.05 * _entre(t, 2, d) + 0.03 * b)
+    _mao(tela, 0)
     escurece(tela, 0.75 + 0.25 * b)
     faiscas(tela, t, int(10 * _entre(t, 3.4, d)), 4, vel=60, abre=160)
 
@@ -387,7 +390,7 @@ def _abre(tela, t, d):
     """Os dedos abrem, é uma sementinha comum... e um segundo depois ela acende."""
     n = 0 if t < 0.35 else 1 if t < 1.2 else 2 if t < ACENDE else 3
     fresta, luz = _entre(t, 0.35, 0.8) * (n == 1), _solta(_entre(t, ACENDE, ACENDE + 0.9))
-    _mao(tela, n, 1.0 + 0.05 * _entre(t, 1.2, d) + 0.04 * luz, tremor(t, 1.5 * (1 - _entre(t, ACENDE, ACENDE + 0.5)) * (n == 3)))
+    _mao(tela, n)
     c = (W * 0.507, H * 0.60)
     if n == 2:
         escurece(tela, 0.72)
@@ -415,7 +418,7 @@ def _semente(tela, t, d):
             pygame.draw.circle(tela, FOGO[3 if idade < 0.4 else 2], c, int(60 + 420 * _solta(idade / 0.9)), max(1, int(6 * (1 - idade / 0.9))))
     img = pose("semente")
     if img is not None:
-        z = 0.98 + 0.16 * k + 0.08 * b
+        z = 1.0
         s = pygame.transform.scale(img, (int(img.get_width() * z), int(img.get_height() * z)))
         s.fill((int(50 * k + 70 * b), int(34 * k + 50 * b), 10), special_flags=pygame.BLEND_RGB_ADD)      # ela vai acendendo
         tela.blit(s, s.get_rect(center=c))
@@ -431,7 +434,7 @@ def _semente(tela, t, d):
 
 def _rosto(tela, t, d):
     k = _solta(_entre(t, 0, d))
-    _quarto(tela, 3, t, 1.7 + 0.5 * k, (0.5, 0.36), 0.95)
+    _quarto(tela, 3, t, 2.0, (0.5, 0.36), 0.95)
     raios(tela, (W / 2, H * 0.78), t, 12, forca=0.10 + 0.05 * k)
     brilho(tela, (W / 2, H * 0.80), 260, forca=0.35 + 0.08 * math.sin(t * 6))
     faiscas(tela, t, 40, 15, vel=130, abre=420)
@@ -444,7 +447,7 @@ def _olhos(tela, t, d):
     if img is None:
         tela.fill(NOITE)
     else:
-        camera(tela, img, 1.04 + 0.07 * _entre(t, 0, 4.6) + 0.22 * _solta(acende), (0.5, 0.5), tremor(t, 4 * acende))
+        camera(tela, img, 1.0 if n < 3 else 1.3, (0.5, 0.48))
     if n < 3:                                              # o quarto é escuro: a luz só chega com a semente
         escurece(tela, (0.55, 0.62, 0.74)[n], (240, 226, 255))
     if n == 2:                                             # a luz da semente dançando no rosto
@@ -459,11 +462,10 @@ def _olhos(tela, t, d):
 def _explode(tela, t, d):
     """O fogo toma a tela, com o olhar dele no meio."""
     img = pose("olhos", 3)
-    treme = tremor(t, 5)
     if img is None:
         tela.fill((40, 8, 10))
     else:
-        camera(tela, img, 1.28 + 0.25 * _entre(t, 0, d), (0.5, 0.48), treme)
+        camera(tela, img, 1.3, (0.5, 0.48))
     escurece(tela, 1.0, (255, 190, 150))
     linhas(tela, (W / 2, H * 0.46), t, 46, 215, (255, 226, 150), 3)
     sobe = _suave(_entre(t, 0.1, 1.4))
@@ -481,10 +483,9 @@ def _punho(tela, t, d):
     raios(tela, (W / 2, H / 2), t, 16, (230, 80, 30), 0.6, 0.5)
     linhas(tela, (W / 2, H / 2), t, 70, 175 - 40 * aperta, (255, 214, 120), 7)
     if pose("punho", n) is not None:
-        z = 0.88 + 0.12 * _solta(_entre(t, 0, 1.1)) + 0.28 * _solta(_entre(t, 1.9, 2.15))
-        dx, dy = tremor(t, 1 + 6 * aperta)
-        aura(tela, "punho", n, t, 0.35 + 0.9 * aperta, z, dx, dy)
-        sprite(tela, "punho", n, z, dx, dy)
+        z = 1.0 if n < 3 else 1.28
+        aura(tela, "punho", n, t, 0.35 + 0.9 * aperta, z)
+        sprite(tela, "punho", n, z)
     faiscas(tela, t, 60, 51, vel=380)
     clarao(tela, 1 - _entre(t, 0, 0.3))
 
@@ -525,13 +526,12 @@ def _levanta(tela, t, d):
     if n == 3:
         linhas(tela, (W / 2, H * 0.45), t, 44, 210, (255, 226, 150), 13)
     pedras(tela, t - 1.0)
-    dx, dy = tremor(t, 5 * passo * (n > 0) + 1.2 * (n == 3))
     if pose("levanta", n) is not None:
-        z = 0.84 + 0.03 * _entre(t, ini, ini + 1.6) + 0.10 * passo * (n > 0)
+        z, dy = 0.87, 0
         if t > RUGIDO:                                     # corta para o rosto
-            z, dy = 1.95 + 0.12 * _solta(_entre(t, RUGIDO, d)), dy + 402
-        aura(tela, "levanta", n, t, 0.2 + 0.9 * forca * (1 + 0.6 * passo), z, dx, dy)
-        sprite(tela, "levanta", n, z, dx, dy)
+            z, dy = 2.0, 402
+        aura(tela, "levanta", n, t, 0.2 + 0.9 * forca * (1 + 0.6 * passo), z, 0, dy)
+        sprite(tela, "levanta", n, z, 0, dy)
     fogo(tela, t, 34 + 26 * forca, semente=8.0)
     faiscas(tela, t, int(30 + 60 * forca), 61, vel=200 + 160 * forca)
     clarao(tela, 0.8 * passo * (n > 0 or t < 0.45), (255, 190, 90))
@@ -540,36 +540,33 @@ def _levanta(tela, t, d):
 VENTO = (0, 1, 2, 3, 2, 1)
 
 
-def _de_pe(tela, t: float, forca: float, z: float, dy: int) -> tuple[int, int]:
-    """Ele de punho erguido, com a aura, no enquadramento pedido. Devolve o tremor usado."""
+def _de_pe(tela, t: float, forca: float, z: float, dy: int) -> None:
+    """Ele de punho erguido, com a aura, no enquadramento pedido."""
     n = VENTO[int(t * 9) % len(VENTO)] if ui.MOVIMENTO and pose("heroi", 3) is not None else 0      # uma pose só também serve
     _palco(tela, t, forca)
-    dx, ty = tremor(t, 1.5 * forca)
     if pose("heroi", n) is not None:
-        aura(tela, "heroi", n, t, 0.6 + 0.5 * forca, z, dx, dy + ty)
-        sprite(tela, "heroi", n, z, dx, dy + ty)
+        aura(tela, "heroi", n, t, 0.6 + 0.5 * forca, z, 0, dy)
+        sprite(tela, "heroi", n, z, 0, dy)
     fogo(tela, t, 40 + 24 * forca, semente=8.0)
     faiscas(tela, t, 90, 71, vel=340)
-    return dx, dy + ty
 
 
 def _heroi(tela, t, d):
     """Fechado no rosto: o punho ainda não aparece."""
-    k = _entre(t, 0, d)
-    _de_pe(tela, t, 0.8, 1.75 + 0.14 * k, int(200 + 32 * k))
+    _de_pe(tela, t, 0.8, 1.89, 232)
     clarao(tela, 0.9 * (1 - _entre(t, 0, 0.35)), (255, 210, 130))
 
 
 def _grita(tela, t, d):
     """A câmera recua de uma vez, as faixas de cinema abrem e o punho está no alto, com a semente brilhando dentro."""
     k = _solta(_entre(t, 0.0, 0.45))
-    z, dy = 1.89 - 0.97 * k + 0.05 * _entre(t, 0.5, d), int(232 - 208 * k)
-    dx, dy = _de_pe(tela, t, 1.0 + 0.5 * _suave(_entre(t, 1.6, 3.2)), z, dy)
+    z, dy = 1.89 - 0.97 * k, int(232 - 208 * k)
+    _de_pe(tela, t, 1.0 + 0.5 * _suave(_entre(t, 1.6, 3.2)), z, dy)
     linhas(tela, (W / 2, H * 0.42), t, 56, 235, (255, 240, 190), 17)
     if pose("heroi", 0) is not None and t > 0.3:
         _m, pts = _silhueta("heroi", 0)
         x, y = min(pts, key=lambda p: p[1])                # o ponto mais alto da silhueta é o punho
-        px, py = (W - W * z) / 2 + (x + 2) * z + dx, H - H * z + (y + 22) * z + dy
+        px, py = (W - W * z) / 2 + (x + 2) * z, H - H * z + (y + 22) * z + dy
         acende = _solta(_entre(t, 0.3, 1.0))
         raios(tela, (px, py), t, 10, OURO, 0.22 * acende, 0.5)
         brilho(tela, (px, py), (110 + 20 * math.sin(_tq(t) * 11)) * acende, forca=0.32)
@@ -583,13 +580,11 @@ def _vizinho(tela, t, d):
     _quarto(tela, 2, 1.0, 1.0, (0.5, 0.5), 0.72)
     bate = batida_do_peito(t, [0.3, 0.62, 0.94])
     if bate:
-        copia = tela.copy()
-        tela.blit(copia, (0, round(3 * bate) if ui.MOVIMENTO else 0))
         _grito(tela, "TOC", (150, 330, 500)[min(2, int((t - 0.3) / 0.32))], H - 104, 5, t, (246, 236, 210))
 
 
 def _fim(tela, t, d):
-    _quarto(tela, 2, t + 1, 1.0 + 0.06 * _entre(t, 0, d), (0.5, 0.5), 0.72)
+    _quarto(tela, 2, t + 1, 1.0, (0.5, 0.5), 0.72)
     escurece(tela, 1 - _entre(t, d - 1.0, d - 0.1))
 
 

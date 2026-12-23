@@ -73,7 +73,7 @@ O Gemini tem limite de uso apertado, então cada imagem refeita sai caro. Pedido
    por rosto, em todos os quadros, e cada item da lista marcado. Um item errado reprova a prancha.
 6. **Pixel art de verdade, sempre** (Ronan, 23/12: "tá parecendo imagem de IA"). A imagem do Gemini nunca entra só reduzida: a redução suave
    borra o contorno e cria milhares de cores. Tudo passa por `tools/pixelar.py` (a `tools/prancha.py` já chama): contorno duro, cor chapada,
-   até 72 cores por cena, a mesma paleta nos quatro quadros. Cena de plano fechado: `--pixel 2`; plano aberto, de rosto pequeno: `--pixel 1`. Objeto e retrato: `--pixel 1`, retrato com `--contorno`.
+   até 128 cores por cena, a mesma paleta nos quatro quadros. Cena: `--pixel 1 --cores 128 --linha 1` (o padrão da `prancha.py`); o pixel 2 ficou serrilhado demais na tela cheia (Ronan, 23/12). Objeto e retrato: `--pixel 1`, retrato com `--contorno`.
    `tools/checar_arte.py` e os testes recusam imagem com mais de 600 cores. Confira ampliada ao lado do Ronnie do quarto.
 7. **Errou, corrija numa mensagem só,** com tudo o que mudar de uma vez e a prancha anterior como modelo do resto.
 8. **Um chat fixo do Gemini para o jogo todo** (Ronan, 23/12). Comece com as fichas dos personagens e siga nele: ele lembra do que foi aprovado e

@@ -346,10 +346,10 @@ VISTAS = {
     (5, "tarde"): "Quatro gatos no muro, tudo da Dona Marta. Me olham como se soubessem.",
     (5, "noite"): "Antes, a essa hora, eu ainda tava no ônibus.",
     (6, "manhã"): "Dormi oito horas seguidas. Que emprego é esse?",
-    (6, "tarde"): "Aquele cara de boné já passou aqui duas vezes.",
+    (6, "tarde"): "Aquele carro cinza já passou aqui duas vezes.",
     (6, "noite"): "Bairro quieto. Quieto demais, diria um filme ruim.",
     (7, "manhã"): "Sexta de novo. Semana passada eu tava carregando palete.",
-    (7, "tarde"): "O cara de boné tá na esquina. Olhando pra cima.",
+    (7, "tarde"): "O carro cinza parou na esquina. Ninguém desce.",
     (7, "noite"): "Uma semana. Cabe muita coisa numa semana.",
 }
 

@@ -60,11 +60,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("entrada"); ap.add_argument("nome")
     ap.add_argument("--recorta", action="store_true"); ap.add_argument("--uma", action="store_true")
-    ap.add_argument("--pixel", type=int, default=2, help="1 no plano aberto (rosto pequeno)")
+    ap.add_argument("--pixel", type=int, default=1, help="1: o das cenas; 2 fica serrilhado na tela cheia")
     ap.add_argument("--saida", default=str(Path(__file__).resolve().parents[1] / "assets" / "png" / "cenas"))
     a = ap.parse_args()
     _init()
     qs = [recorta(q) if a.recorta else q.convert_alpha() for q in quadros(pygame.image.load(a.entrada), a.uma)]
-    for n, q in enumerate(pixelar(qs, (W, H), a.pixel)):             # pixel de arte de 2 px, paleta única: nunca gravar o quadro só reduzido
+    for n, q in enumerate(pixelar(qs, (W, H), a.pixel, 128, 1.0)):   # paleta única: nunca gravar o quadro só reduzido
         pygame.image.save(q, f"{a.saida}/{a.nome}_{n}.png")
         print(f"{a.nome}_{n}")

@@ -320,12 +320,34 @@ def _tem_quartinho() -> bool:
     return all((WORLD_PNG / f"quartinho_{n}.png").exists() for n in ("esq", "dir_dia", "dir_noite", "piso"))
 
 
+GROSSA = 10                                      # espessura das paredes, vista de cima, em px
+
+
+def _espessura(s: pygame.Surface, ox: int, oy: int, dir_w: int, esq_w: int, wh: int) -> None:
+    """O topo e as pontas das duas paredes: dá para ver que elas têm grossura. A cor sai da própria parede."""
+    g, alto = GROSSA, oy - (wh - 1)
+    tom = lambda p, k: tuple(min(255, int(v * k)) for v in s.get_at(p)[:3])  # noqa: E731
+    cor = tom((ox + dir_w // 2, alto + dir_w // 4 + 2), 1.0)
+    claro, escuro = tuple(min(255, int(v * 1.18) + 8) for v in cor), tuple(int(v * 0.52) for v in cor)
+    d, e = (ox + dir_w, alto + dir_w // 2), (ox - esq_w, alto + esq_w // 2)
+    pygame.draw.polygon(s, claro, [(ox, alto), (ox, alto - g), (d[0] + g, d[1] - g // 2), d])
+    pygame.draw.polygon(s, claro, [(ox, alto), (ox, alto - g), (e[0] - g, e[1] - g // 2), e])
+    for (x, y), lado in ((d, 1), (e, -1)):           # as pontas, na sombra, até o chão
+        for i in range(g):
+            s.fill(escuro, (x + i if lado > 0 else x - 1 - i, y - i // 2, 1, wh - 1))
+    fio = tuple(int(v * 0.72) for v in cor)          # a quina de dentro
+    for x in range(dir_w):
+        s.set_at((ox + x, alto + x // 2), fio)
+    for x in range(1, esq_w + 1):
+        s.set_at((ox - x, alto + x // 2), fio)
+
+
 def _quartinho_png(night: bool) -> tuple[pygame.Surface, tuple[int, int]]:
     """O quartinho da borracharia: cada parede e o piso são uma imagem inteira (tools/quartinho.py), para as rachaduras não repetirem."""
     from game.planta import QUARTINHO as pl
     hw, hh, wh = TILE_W * ART_SCALE // 2, TILE_H * ART_SCALE // 2, WALL_H * ART_SCALE
-    ox, oy = pl.rows * hw + 4, wh + 4
-    s = pygame.Surface(((pl.cols + pl.rows) * hw + 8, (pl.cols + pl.rows) * hh + wh + 8), pygame.SRCALPHA)
+    ox, oy = pl.rows * hw + 4 + GROSSA, wh + 4 + GROSSA
+    s = pygame.Surface(((pl.cols + pl.rows) * hw + 8 + 2 * GROSSA, (pl.cols + pl.rows) * hh + wh + 8 + GROSSA), pygame.SRCALPHA)
     s.blit(world_png("quartinho_dir_" + ("noite" if night else "dia")), (ox, oy - (wh - 1)))
     s.blit(world_png("quartinho_esq"), (ox - pl.rows * hw, oy - (wh - 1)))
     for y in range(wh):                          # quina escura onde as duas paredes se encontram
@@ -333,6 +355,7 @@ def _quartinho_png(night: bool) -> tuple[pygame.Surface, tuple[int, int]]:
     dx, dy = door_offset(pl.porta)
     if portas := door_frames("quartinho"):
         s.blit(portas[0], (ox + dx, oy + dy))
+    _espessura(s, ox, oy, pl.cols * hw, pl.rows * hw, wh)
     s.blit(world_png("quartinho_piso"), (ox - pl.rows * hw, oy))
     return s, (ox, oy)
 
@@ -356,9 +379,9 @@ def _room_png(night: bool = False, novo: str = ""):
         for img in base:
             img.fill((26, 17, 8) if novo == "ape" else (30, 26, 14), special_flags=pygame.BLEND_RGB_ADD if novo == "ape"
                      else pygame.BLEND_RGB_SUB)
-    width = (ROOM_COLS + ROOM_ROWS) * hw + 8
-    height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8
-    ox, oy = ROOM_ROWS * hw + 4, wh + 4
+    width = (ROOM_COLS + ROOM_ROWS) * hw + 8 + 2 * GROSSA
+    height = (ROOM_COLS + ROOM_ROWS) * hh + wh + 8 + GROSSA
+    ox, oy = ROOM_ROWS * hw + 4 + GROSSA, wh + 4 + GROSSA
     s = pygame.Surface((width, height), pygame.SRCALPHA)
     for c, img in enumerate(walls_r):            # parede de trás à direita (ao longo de r = 0)
         s.blit(img, (ox + c * hw, oy + c * hh - (wh - 1)))
@@ -366,6 +389,7 @@ def _room_png(night: bool = False, novo: str = ""):
         s.blit(img, (ox - (r + 1) * hw, oy + r * hh - (wh - 1)))
     for y in range(wh):                          # quina escura onde as duas paredes se encontram
         s.fill((22, 22, 22), pygame.Rect(ox - 1, oy - y, 2, 1), special_flags=pygame.BLEND_RGB_SUB)
+    _espessura(s, ox, oy, ROOM_COLS * hw, ROOM_ROWS * hw, wh)
     rnd = random.Random(seed_of("taco"))
     for r in range(ROOM_ROWS):
         for c in range(ROOM_COLS):
