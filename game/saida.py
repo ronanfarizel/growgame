@@ -1,5 +1,5 @@
 """A saída do atacadão (dia 3), com o boneco do jogo (pedido do Ronan, 23/12): ele sai do galpão de cabeça baixa, olha o crachá, joga na
-lata e vai embora tapando o sol com a mão. As batidas e as falas ficam em game/cenas_vivas.py. Arte: cenas/patio.png, sem ninguém.
+lata e vai embora; no meio do caminho ergue o rosto para o sol, de olho fechado, e respira. As batidas e as falas ficam em game/cenas_vivas.py. Arte: cenas/patio.png, sem ninguém.
 
 Desenha em 1280x720 (o boneco entra em 3x, como no corredor). As medidas de lugar são em pixels do HUD (640x360).
 """
@@ -126,7 +126,8 @@ def _embora(tela, t: float, d: float, luz) -> None:
     if a < 1:
         return _boneco(tela, colete.andando(int(t * 7) % 4), _meio(LATA, SOL_PARA, a), luz, False)
     if t < 4.9:
-        img, _mao = colete.pose("solto", "sol", _suave(_k(t, 2.8, 3.2)) - _suave(_k(t, 4.4, 4.8)))
+        ergue = _suave(_k(t, 2.9, 3.4)) - _suave(_k(t, 4.4, 4.8))
+        img = colete.no_sol(round(2 * ergue), 3.5 <= t < 4.2, ergue > 0.6)
         return _boneco(tela, img, SOL_PARA, luz, False)
     _boneco(tela, colete.andando(int(t * 7) % 4), _meio(SOL_PARA, PORTAO, b), luz, False)
 

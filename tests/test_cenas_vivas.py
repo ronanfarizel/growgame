@@ -242,7 +242,7 @@ def test_os_dois_sons_das_cenas_fortes(monkeypatch):
 
 
 def test_na_saida_o_ronnie_e_o_boneco_e_o_rosto_nao_muda():
-    """O colete é pintado do pescoço para baixo; a mão acompanha o braço até a testa."""
+    """O colete é pintado do pescoço para baixo; a mão acompanha o braço e nunca some."""
     from game import colete
     Game(headless=True)
     for nome in ("idle_l_0", "idle_s_0", "l_0", "l_2"):
@@ -251,7 +251,13 @@ def test_na_saida_o_ronnie_e_o_boneco_e_o_rosto_nao_muda():
         assert pygame.image.tobytes(antes.subsurface((0, 0, 64, 40)), "RGBA") == pygame.image.tobytes(depois.subsurface((0, 0, 64, 40)), "RGBA")
         assert pygame.image.tobytes(antes, "RGBA") != pygame.image.tobytes(depois, "RGBA")
     maos = {p: colete.pose(p)[1] for p in colete.POSES}
-    assert maos["sol"][1] < 30 < maos["solto"][1] and maos["arma"][0] < 26 < maos["solta"][0]
+    assert maos["olha"][1] < 50 < maos["solto"][1] and maos["arma"][0] < 26 < maos["solta"][0]
+    caminho = (("triste", "peito"), ("peito", "olha"), ("olha", "baixa"), ("baixa", "arma"), ("arma", "solta"), ("solta", "estica"), ("estica", "solto"))
+    for a, b in caminho:
+        for k in range(1, 20):
+            img, (x, y) = colete.pose(a, b, k / 20)
+            perto = [img.get_at((round(x) + i, round(y) + j)) for i in range(-3, 4) for j in range(-3, 4) if 0 <= round(x) + i < 64]
+            assert sum(colete._pele(c) for c in perto) >= 20, (a, b, k)
 
 
 def test_a_saida_anima_o_cracha_ate_a_lata():

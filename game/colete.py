@@ -1,7 +1,7 @@
 """O Ronnie com a roupa do atacadão (colete laranja, camiseta cinza e bota), pintada por cima do boneco do jogo.
 
 Sem arte nova: parte dos quadros de assets/png/player, então rosto, cabelo e tamanho são sempre os do boneco. De perfil, o braço da
-frente é redesenhado em qualquer posição (`pose`), para ele segurar, jogar e tapar o sol. Tudo em 64x96, virado para a direita.
+frente é redesenhado em qualquer posição (`pose`), para ele segurar e jogar; `no_sol` ergue o rosto. Tudo em 64x96, virado para a direita.
 """
 from __future__ import annotations
 
@@ -21,8 +21,7 @@ OMBRO, BRACO, ANTEBRACO = (27.0, 46.5), 11, 13
 # pose -> (ângulo do braço, do antebraço, cabeça para a frente, cabeça para baixo, tronco para a frente, mão); 0 = para baixo, 90 = para a frente
 POSES = {"solto": (2, 12, 0, 0, 0, "punho"), "triste": (0, 10, 1, 1, 0, "punho"), "peito": (6, 132, 1, 1, 0, "punho"),
          "olha": (34, 138, 1, 2, 0, "punho"), "baixa": (20, 86, 1, 2, 0, "punho"), "arma": (-46, -22, 0, 0, -1, "punho"),
-         "solta": (70, 88, 1, 0, 2, "aberta"), "estica": (72, 94, 1, 0, 2, "aberta"), "sol": (100, 188, 0, 0, 0, "aba")}
-ABAIXADO = (22, 14)                                                   # o braço de trás, parado
+         "solta": (70, 88, 1, 0, 2, "aberta"), "estica": (72, 94, 1, 0, 2, "aberta")}
 
 
 def _pele(c) -> bool:
@@ -118,13 +117,34 @@ def _inclina(img: pygame.Surface, quanto: int) -> pygame.Surface:
     return out
 
 
-def _mao(pele: set, mao, ante: float, jeito: str) -> None:
-    """Punho fechado; aberta: os dedos esticados e o polegar."""
-    _disco(pele, *mao, 3.1)
-    if jeito == "aberta":
-        palma = _ponta(mao, ante, 2)
-        _tubo(pele, palma, _ponta(palma, ante - 8, 4.5), 2.2, 1.3)
-        _tubo(pele, mao, _ponta(mao, ante + 62, 4.6), 1.5, 1.0)
+DOBRA = (196, 92, 74)                                                # as linhas entre os dedos
+
+
+def _mao(mao, ante: float, jeito: str) -> tuple[set, list]:
+    """Os pontos da mão, mais larga que o punho, e as dobras dos dedos."""
+    pele: set = set()
+    de_lado = ante + 90
+    if jeito == "aberta":                                            # palma para cima, quatro dedos juntos e o polegar solto
+        palma = _ponta(mao, ante, 1.5)
+        _disco(pele, *palma, 3.2)
+        _tubo(pele, palma, _ponta(palma, ante - 4, 6), 2.7, 1.7)
+        _tubo(pele, mao, _ponta(mao, ante + 40, 4.4), 1.5, 1.1)
+        meio = _ponta(palma, ante - 4, 3.4)
+        return pele, [_ponta(meio, ante - 4, n) for n in (0, 1, 2)]
+    centro = _ponta(mao, ante, 1.2)                                  # punho: um bloco arredondado, com os dedos dobrados
+    _tubo(pele, _ponta(centro, de_lado, -0.7), _ponta(centro, de_lado, 0.7), 3.5, 3.5)
+    dedos = _ponta(centro, ante, 0.8)
+    return pele, [_ponta(dedos, de_lado, n) for n in (-1.6, -0.6, 0.4)] + [_ponta(_ponta(dedos, de_lado, 0.4), ante, 1)]
+
+
+def _pinta_mao(out: pygame.Surface, pele: set, dobras: list) -> None:
+    for x, y in pele:
+        if 0 <= x < out.get_width() and 0 <= y < 96:
+            borda = any((x + i, y + j) not in pele for i, j in LADOS)
+            out.set_at((x, y), PELE[0 if borda else 1 if (x, y + 2) not in pele else 2])
+    for x, y in dobras:
+        if (round(x), round(y)) in pele:
+            out.set_at((round(x), round(y)), DOBRA)
 
 
 @lru_cache(maxsize=256)
@@ -158,8 +178,7 @@ def _montado(braco: int, ante: int, dx: int, dy: int, tronco: int, jeito: str) -
     barra = _ponta(ombro, braco, BRACO * 0.72)
     _tubo(pele, ombro, cotovelo, 3.2, 3.1)
     _tubo(pele, cotovelo, _ponta(cotovelo, ante, ANTEBRACO * 0.45), 3.1, 3.3)       # o antebraço engrossa e afina até o punho
-    _tubo(pele, _ponta(cotovelo, ante, ANTEBRACO * 0.45), mao, 3.3, 2.3)
-    _mao(pele, mao, ante, jeito)
+    _tubo(pele, _ponta(cotovelo, ante, ANTEBRACO * 0.45), mao, 3.3, 2.1)
     _tubo(manga, ombro, barra, 3.9, 4.2)
     corte = math.sin(math.radians(braco)), math.cos(math.radians(braco))
     manga = {(x, y) for x, y in manga if (x - barra[0]) * corte[0] + (y - barra[1]) * corte[1] <= 1.0}      # a boca da manga é reta
@@ -177,38 +196,29 @@ def _montado(braco: int, ante: int, dx: int, dy: int, tronco: int, jeito: str) -
         else:
             perto_da_manga = any((round(x - corte[0] * n), round(y - corte[1] * n)) in manga for n in (1, 2))
             out.set_at((x, y), PELE[0 if borda else 1 if sombra or perto_da_manga else 2])
-    if jeito == "punho":                                             # a dobra dos dedos
-        d = _ponta(mao, ante, 0.6)
-        for n in (-1, 0):
-            x, y = round(d[0] + n * math.cos(math.radians(ante))), round(d[1] - n * math.sin(math.radians(ante)))
-            if 0 <= x < 64 and 0 <= y < 96:
-                out.set_at((x, y), (196, 92, 74))
+    _pinta_mao(out, *_mao(mao, ante, jeito))
     return out, _ponta(mao, ante, 1.5)
 
 
-@lru_cache(maxsize=64)
-def _braco_de_tras(braco: int, ante: int) -> pygame.Surface:
-    """O braço de trás subindo até a testa: passa por trás do rosto, e só a mão reta fica por cima dos olhos."""
-    out = quadro("idle_l_0").copy()
-    out.fill((0, 0, 0, 0), (41, 58, 9, 18))                          # tira a mão de trás que estava abaixada
-    ombro = (35.0, 47.0)
-    cotovelo = _ponta(ombro, braco, 13)
-    mao = _ponta(cotovelo, ante, 20 if braco > 60 else 14)
-    manga, pele, frente = set(), set(), set()
-    _tubo(manga, ombro, _ponta(ombro, braco, 9), 3.9, 3.7)
-    _tubo(pele, ombro, cotovelo, 3.0, 2.9)
-    _tubo(pele, cotovelo, mao, 3.1, 2.2)
-    _disco(pele, *mao, 2.8)
-    if ante > 150 and braco > 74:
-        _tubo(frente, (mao[0] - 3.5, mao[1] - 0.5), (mao[0] + 5, mao[1] - 1), 1.7, 1.4)
-    tudo = manga | pele | frente
-    for x, y in tudo:
-        if not (0 <= x < 64 and 0 <= y < 96) or (x, y) not in frente and out.get_at((x, y)).a:
-            continue
-        borda = any((x + i, y + j) not in tudo for i, j in LADOS) or (x, y) in frente and (x, y + 1) not in frente
-        sombra = (x, y + 2) not in tudo or (x - 2, y) not in tudo
-        cores = CAMISA[:3] if (x, y) in manga else PELE
-        out.set_at((x, y), cores[0 if borda else 1 if sombra else 2])
+@lru_cache(maxsize=None)
+def no_sol(cabeca: int, fundo: bool, olho_fechado: bool) -> pygame.Surface:
+    """De perfil, com o rosto erguido para o sol (cabeca: 0 a 2 pixels para trás no topo); fundo = o peito cheio de ar."""
+    img = quadro("idle_l_0").copy()
+    if olho_fechado:                                                 # some o branco do olho; fica o risco da pálpebra
+        for y in range(24, 30):
+            for x in range(36, 46):
+                c = img.get_at((x, y))
+                if c.a and (c.r - c.b < 60 and max(c.r, c.g, c.b) > 60):
+                    img.set_at((x, y), (232, 128, 98) if y < 28 else (110, 48, 40))
+    out = pygame.Surface(img.get_size(), pygame.SRCALPHA, 32)
+    out.blit(img, (0, 40), (0, 40, 64, 56))
+    for y in range(40):
+        out.blit(img, (-round(cabeca * (40 - y) / 40), y), (0, y, 64, 1))
+    if fundo:                                                        # do peito para cima sobe um pixel
+        cheio = out.copy()
+        cheio.fill((0, 0, 0, 0), (0, 0, 64, 58))
+        cheio.blit(out, (0, 0), (0, 1, 64, 58))
+        return cheio
     return out
 
 
@@ -216,16 +226,6 @@ def pose(a: str, b: str | None = None, k: float = 0.0) -> tuple[pygame.Surface, 
     """O perfil parado na pose a, ou a caminho da b (k de 0 a 1), e onde está a mão."""
     p, q = POSES[a], POSES[b or a]
     k = max(0.0, min(1.0, k))
-    if p[5] == "aba" or q[5] == "aba":
-        sobe = k if q[5] == "aba" else 1 - k
-        if a == b or b is None:
-            sobe = 1.0
-        if sobe < 0.04:
-            return quadro("idle_l_0"), (26.0, 70.0)
-        fim = POSES["sol"]                                           # dobra o cotovelo primeiro, e só depois sobe: nunca de braço esticado
-        br = ABAIXADO[0] + (fim[0] - ABAIXADO[0]) * sobe ** 1.8
-        an = ABAIXADO[1] + (fim[1] - ABAIXADO[1]) * min(1.0, sobe * 1.7)
-        return _braco_de_tras(round(br / 4) * 4, round(an / 4) * 4), (45.0, 25.0)
     br, an, dx, dy, tr = (x + (y - x) * k for x, y in zip(p[:5], q[:5]))
     return _montado(round(br / 4) * 4, round(an / 4) * 4, round(dx), round(dy), round(tr), (q if k > 0.6 else p)[5])
 
