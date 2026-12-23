@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from game import inventario, oleo, orders
+from game import inventario, moeda, oleo, orders
 from game.config import (TIJOLO_PRICE, TERRA_PRICE, ZIPLOCK_PRICE, TESOURA_PRICE, POT_PRICE,
                          LAMPS, LUZ_RAPIDA, POT_SLOTS, GENETICS, ENC_HOURS, HEAT_RISK_FROM, ORDER_HOURS, WAKE_HOUR, SITE_GENES)
 from game import casa
@@ -300,8 +300,8 @@ def _divida(world) -> Objetivo | None:
     sobra = world.inv.money - reserva(world)
     paga = round(min(valor, sobra), 2)
     if paga >= valor or paga >= 20:
-        txt = "Quite" if paga >= valor else f"Adiante $ {paga:.0f} d"
-        return Objetivo("pagar", f"{txt}{' ' if paga >= valor else ''}a fatura no Banco: $ {valor:.0f} hoje, $ {divida.amanha(world):.0f} amanhã",
+        txt = "Quite" if paga >= valor else f"Adiante {moeda.grana(paga)} d"
+        return Objetivo("pagar", f"{txt}{' ' if paga >= valor else ''}a fatura no Banco: {moeda.grana(valor)} hoje, {moeda.grana(divida.amanha(world))} amanhã",
                         "pc", app="banco", itens=(paga,))
     return None
 

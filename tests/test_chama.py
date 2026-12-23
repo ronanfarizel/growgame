@@ -22,7 +22,7 @@ def test_a_multa_leva_o_que_tem_e_o_resto_fica_no_banco_sem_juros():
         divida.tick(w, w.abs_hour + h)
     assert World.from_dict(w.to_dict()).divida["multa"] == 3957
     w.inv.money = 157
-    assert "3800" in divida.pagar_multa(w, 157) and w.inv.money == 0
+    assert "3.800" in divida.pagar_multa(w, 157) and w.inv.money == 0
     w.inv.money = 4000
     assert "limpo" in divida.pagar_multa(w, 9999) and w.divida["multa"] == 0 and w.inv.money == 200
 

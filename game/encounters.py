@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import random
 
+from game import moeda
 from game.config import (DEMO_DAYS, ROSTOS, VAREJO_GRAMS, VAREJO_BONUS, VAREJO_HEAT, VAREJO_COOLDOWN, VAREJO_CHANCE, BUYERS, MOTOBOY_FEE, MOTOBOY_HOURS, ENC_PORTA_REP, ENC_PORTA_CHANCE,
                          ENC_PORTA_COOLDOWN, ENC_PORTA_HEAT, ENC_PORTA_GRAMS, ENC_HOURS, OLEO_GRAMS, OLEO_PRICE, OLEO_SEMENTES)
 from game.economy import gram_price
@@ -176,7 +177,7 @@ def varejo(world, rnd: random.Random) -> Encounter:
         w.note_sale(grams, total)
         w.stats["varejo"] = w.stats.get("varejo", 0) + 1
         m.heat = min(100.0, m.heat + VAREJO_HEAT)
-        return [say("npc", f"Valeu! *$ {total}*, trocadinho.", "feliz")]
+        return [say("npc", f"Valeu! *{moeda.grana(total)}*, trocadinho.", "feliz")]
 
     def nao(w):
         return [say("npc", "Beleza, passo outra hora.", "sem_graca")]
@@ -203,7 +204,7 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
         inv.money += total
         world.note_sale(grams, total)
         m.heat = min(100.0, m.heat + ENC_PORTA_HEAT)
-        return [say("npc", f"Valeu! Tá aqui os *$ {total:.0f}*.", "feliz"),
+        return [say("npc", f"Valeu! Tá aqui os *{moeda.grana(total)}*.", "feliz"),
                 say("eu", "(Gente batendo na porta chama atenção... mais *movimento*.)", "sem_graca", act="drag")]
 
     def papo(w):
@@ -224,9 +225,9 @@ def door_buyer(world, rnd: random.Random) -> Encounter:
     return Encounter("porta", buyer, ROSTOS.get(buyer, "comprador"), [
         say("npc", f"Fala! *{buyer}*, do pessoal do DarkChat.", "feliz"),
         say("eu", "(Quem foi que deu meu endereço?)", "desconfiado", act="drink"),
-        say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *$ {total:.0f}* na mão.", "sem_graca"),
+        say("npc", f"Tava passando aqui... tem {grams} g aí? Pago *{moeda.grana(total)}* na mão.", "sem_graca"),
         {"choices": [
-            choice(f"Tenho, toma. (+$ {total:.0f}, mais movimento)", vender, not why, why),
+            choice(f"Tenho, toma. (+{moeda.grana(total)}, mais movimento)", vender, not why, why),
             choice("Aqui não. Me chama no DarkChat.", papo),
             choice("Nunca mais aparece aqui.", expulsar),
         ]},

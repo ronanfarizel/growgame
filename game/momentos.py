@@ -12,6 +12,8 @@ Os pensamentos na janela (VISTAS) mudam com o dia e com a parte do dia; ficam em
 """
 from __future__ import annotations
 
+from game import moeda
+
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -210,7 +212,7 @@ def _efeito(world, rep: int = 0, calor: int = 0, grana: int = 0) -> str:
     mk.heat = max(0.0, min(100.0, mk.heat + calor))
     if grana:
         world.inv.money += grana
-        partes.append(f"+ $ {grana}")
+        partes.append(f"+{moeda.grana(grana)}")
     if round(mk.heat - antes):
         partes.append(f"Movimento {mk.heat - antes:+.0f}")
     antes_rep, mk.rep = mk.rep, max(0, min(100, mk.rep + rep))

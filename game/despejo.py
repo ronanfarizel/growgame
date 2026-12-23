@@ -19,6 +19,7 @@ Python puro (sem pygame). Estado em world.stats["despejo"]: {"multa", "levou", "
 """
 from __future__ import annotations
 
+from game import moeda
 from game.config import DEMO_DAYS, GENETICS, LAMPS, LIGHT_TIER_CAP, ORDER_MIN_GRAMS, POT_PRICE, TERRA_PRICE, TIER_PRICE, VARAL_USADO
 
 DIA = DEMO_DAYS + 1
@@ -93,7 +94,7 @@ def _pes(world) -> str:
 def cartoes(world) -> list[tuple]:
     """A cena do jogo completo, até a rua: [(imagem, fala)]. Depois dela vem a chama (game/chama.py)."""
     c = conta(world)
-    pago, resto = f"$ {c['multa']:,.0f}".replace(",", "."), MULTA - c["multa"]
+    pago, resto = moeda.grana(c['multa']), MULTA - c["multa"]
     paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
             else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
         else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]
@@ -103,7 +104,7 @@ def cartoes(world) -> list[tuple]:
             ("delegacia_1", _pes(world)),
             ("delegacia_1", f"\"Lei Seis Pés: até *{LIMITE_PES}*, não é tráfico. O senhor não vai preso.\""),
             ("delegacia_1", "\"Então eu tô livre?\" \"Livre, tá.\""),
-            ("delegacia_2", f"\"Mas tem a multa. *$ {MULTA:,}*.\"".replace(",", ".")),
+            ("delegacia_2", f"\"Mas tem a multa. *{moeda.grana(MULTA)}*.\""),
             *paga,
             ("mudanca", "O Seu Nivaldo já tinha trocado a fechadura. O que ficou lá dentro, ficou."),
             *([("mudanca", "E quem vai assinar a encomenda da Loja é *ele*.")] if world.market.deliveries else []),
@@ -308,7 +309,7 @@ def meta(world) -> str | None:
         return {"hps": "Ligar a lâmpada que você tem", "vaso": "Pôr o segundo vaso no chão"}[p]
     if _a_caminho(world, p):
         return f"{nome} · a caminho"
-    return f"{nome} · $ {min(max(0, int(world.inv.money)), _preco(p))} de {_preco(p)}"
+    return f"{nome} · {moeda.grana(min(max(0, int(world.inv.money)), _preco(p)))} de {moeda.numero(_preco(p))}"
 
 
 def compra(world, sobra: float):
@@ -335,9 +336,9 @@ def cartao(world) -> tuple[str, str, str] | None:
     v = {n: ORDER_MIN_GRAMS * TIER_PRICE[n] for n in (janela, janela + 1, hps + 1)}
     g = ORDER_MIN_GRAMS
     return {"varal": (TITULOS[p], f"Junte $ {VARAL_USADO} e compre o varal do Marcão (Loja)",
-                      f"A flor passa uma noite no varal e sobe uma estrela: {g} g vão de $ {v[janela]} pra $ {v[janela + 1]}."),
-            "hps": (TITULOS[p], f"Junte $ {_preco(p)} e compre a HPS (Loja, Grow)",
-                    f"A flor já nasce ★{hps}, e no varal vira ★{hps + 1}: {g} g por $ {v[hps + 1]}."),
+                      f"A flor passa uma noite no varal e sobe uma estrela: {g} g vão de {moeda.grana(v[janela])} pra {moeda.grana(v[janela + 1])}."),
+            "hps": (TITULOS[p], f"Junte {moeda.grana(_preco(p))} e compre a HPS (Loja, Grow)",
+                    f"A flor já nasce ★{hps}, e no varal vira ★{hps + 1}: {g} g por {moeda.grana(v[hps + 1])}."),
             "vaso": (TITULOS[p], "Compre o segundo vaso e terra (Loja, Grow)",
                      "Cabe mais um no cantinho. São duas plantas por vez, o dobro de flor.")}[p]
 

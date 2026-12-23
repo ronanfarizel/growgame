@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import pygame
 
-from game import hudart, inventario, pixfont
+from game import hudart, inventario, moeda, pixfont
 from game.config import INTERNAL_W, INTERNAL_H, GENETICS, LAMPS, TIER_COLORS, TIER_NAMES, LIGHT_TIER_CAP, SITE_GENES
 from game.hudart import INK, INK_MUTED, CREAM, OUTLINE, GOLD, icon, frame, keycap
 
@@ -186,8 +186,8 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
         surf.blit(icon("relampago"), (305, 15))
         text(surf, f"x{speed}", (318, 12), GOLD)
     # dinheiro e colheita
-    money = f"{world.inv.money if mostrado is None else mostrado:.0f}"
-    w = 18 + 8 + max(pixfont.width(f"{world.inv.money:.0f}", 2), pixfont.width(money, 2)) + 16
+    money = moeda.numero(world.inv.money if mostrado is None else mostrado)
+    w = 18 + 8 + max(pixfont.width(moeda.numero(world.inv.money), 2), pixfont.width(money, 2)) + 16
     x = INTERNAL_W - 6 - w
     surf.blit(icon("moeda", 2), (x + 8, 15))
     cor = GOLD if not pulso else C("#fff3b0") if pulso > 0 else C("#ff9a80")
@@ -616,7 +616,7 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     label = "ESPERANDO · segure T" if obj.espera else "MISSÃO" if obj.titulo else "OBJETIVO"
     livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
     dir_ = x + gw - 9                                  # sem moldura e à direita: o texto fica no fundo escuro
-    regua = text(surf, f"patrimônio $ {patrimonio:,.0f}".replace(",", ".") if livre else f"metas {feitas}/{total}", (dir_, y + 6), SOFT, anchor="topright")
+    regua = text(surf, f"patrimônio {moeda.grana(patrimonio)}" if livre else f"metas {feitas}/{total}", (dir_, y + 6), SOFT, anchor="topright")
     GUIA_RECT.union_ip(text(surf, label, (regua.x - 8, y + 6), SOFT if obj.espera else GOLD, anchor="topright"))
     yy = y + 18
     for ln in tit_lines:

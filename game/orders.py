@@ -25,7 +25,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field, asdict
 
-from game import casa
+from game import casa, moeda
 from game.config import (GENETICS, TIER_NAMES, LOWER_ACCEPT_BASE, LOWER_ACCEPT_CONF, LOWER_ACCEPT_OUTRA, TOP_TIER,
                          CONF_START, CONF_VITIN, CONF_ENTREGA, CONF_BRINDE, BRINDE_MAX, CONF_FUROU, CONF_RODOU, CONF_IGNORADO, CONF_TROCA_RUIM,
                          LOWER_ACCEPT_RUSH, LOWER_ACCEPT_RUSH_HOURS, LOWER_ACCEPT_MIN, LOWER_ACCEPT_MAX, BUYERS,
@@ -78,7 +78,7 @@ class Order:
             else:
                 oi = GREETINGS[self.id % len(GREETINGS)].format(q=f"{self.grams} g{gen}{stars}")
             self.say(self.created, "ele",
-                     f"{oi} Pago $ {self.total:.0f}, até {fmt_hour(self.deliver_by, self.created)}.")
+                     f"{oi} Pago {moeda.grana(self.total)}, até {fmt_hour(self.deliver_by, self.created)}.")
 
     def say(self, hour: int, who: str, text: str) -> None:
         self.chat.append([hour, who, text])
@@ -307,8 +307,8 @@ def _oferecer(world, o: Order) -> bool:
     o.say(now, "eu", f"Da que você pediu acabou. Tenho {nome}, serve?")
     if random.Random(world.market.seed * 17 + o.id * 13).random() < chance:
         o.price_g, o.troca = pay / o.grams, True
-        o.say(now, "ele", f"Vindo de você, eu confio. Pago $ {pay:.0f}." if world.market.confia(o.buyer) >= 60
-              else f"Pode ser, vai. Mas aí pago $ {pay:.0f}.")
+        o.say(now, "ele", f"Vindo de você, eu confio. Pago {moeda.grana(pay)}." if world.market.confia(o.buyer) >= 60
+              else f"Pode ser, vai. Mas aí pago {moeda.grana(pay)}.")
         return True
     o.ofereceu = True
     o.say(now, "ele", "Ah, essa não. Queria aquela mesmo.")
@@ -616,12 +616,12 @@ def tick(world, now: int) -> list[str]:
                 world.stats["encomendas"] = world.stats.get("encomendas", 0) + 1
             _rep(m, 0 if o.troca else REP_DELIVERED)
             conf = m.confiar(o.buyer, (0 if o.troca else CONF_ENTREGA) + CONF_BRINDE * o.brinde)
-            o.say(now, "ele", f"Opa, veio {o.brinde} g a mais! Tu é firmeza. Mandei os $ {o.total:.0f}." if o.brinde
-                  else f"Chegou! Mandei os $ {o.total:.0f}. Valeu!")
-            fee = f" (menos $ {o.fee:.0f} do Antonio)" if o.fee else ""
-            o.say(now, "info", f"+ $ {o.net:.0f}{fee}" + ("" if o.troca else f" · reputação +{REP_DELIVERED}")
+            o.say(now, "ele", f"Opa, veio {o.brinde} g a mais! Tu é firmeza. Mandei os {moeda.grana(o.total)}." if o.brinde
+                  else f"Chegou! Mandei os {moeda.grana(o.total)}. Valeu!")
+            fee = f" (menos {moeda.grana(o.fee)} do Antonio)" if o.fee else ""
+            o.say(now, "info", f"+{moeda.grana(o.net)}{fee}" + ("" if o.troca else f" · reputação +{REP_DELIVERED}")
                   + (f" · confiança +{conf}" if conf else ""))
-            msgs.append(f"{o.buyer} recebeu e pagou: + $ {o.net:.0f}{fee}.")
+            msgs.append(f"{o.buyer} recebeu e pagou: +{moeda.grana(o.net)}{fee}.")
     if viagem:
         msgs.append(aviso if len(viagem["pedidos"]) == 1 else _resumo(viagem))
     m.orders = [o for o in m.orders if o.status in OPEN or (o.closed or 0) > now - 24]   # histórico de 1 dia

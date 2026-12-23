@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 
-from game import casa, pragas
+from game import casa, moeda, pragas
 from game.config import (GENETICS, LAMPS, START_MONEY, START_SEEDS, REGADOR_PRICE, START_PRENSADO, START_ZIPLOCK,
                          START_TERRA, TERRA_PRICE,
                          SUPER_SOLO_PRICE, SOIL_CYCLES, POT_PRICE, FIRST_POT_PRICE, TIER_PRICE, ATRAVESSADOR,
@@ -94,7 +94,7 @@ def sell(world, index: int | None = None) -> str:
     inv.money += value
     world.stats["atravessador_g"] = round(world.stats.get("atravessador_g", 0) + grams, 1)
     world.stats["atravessador_rs"] = round(world.stats.get("atravessador_rs", 0) + value, 2)
-    return f"Atravessador levou {grams:.0f} g por $ {value:.0f}"
+    return f"Atravessador levou {grams:.0f} g por {moeda.grana(value)}"
 
 
 def merge_lot(inv: Inventory, lot: dict) -> None:
@@ -149,7 +149,7 @@ def shop_items(world, cat: str | None = None) -> list[dict]:
     for it in items:                                # a Loja segura o dinheiro da missão (senão a história trava)
         if guarda and it["ok"] and not it["cartao"] and it["id"] not in da_missao \
                 and world.inv.money - it["preco"] < guarda:
-            it["ok"], it["desc"] = False, f"Guarde $ {guarda} pra {para}"
+            it["ok"], it["desc"] = False, f"Guarde {moeda.grana(guarda)} pra {para}"
     return items if cat is None else [i for i in items if i["cat"] == cat]
 
 

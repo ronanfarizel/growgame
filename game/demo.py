@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import cenas_anim, ui
+from game import cenas_anim, moeda, ui
 from game import config
 from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
@@ -39,8 +39,8 @@ def summary(world) -> list[tuple[str, str]]:
         ("Dias de corre", f"{DEMO_DAYS}"),
         ("Colheitas", f"{s['colheitas']}  ({s['colhido_g']:.0f} g)"),
         ("Vendas", f"{s['vendas']}  ({s['vendido_g']:.0f} g)"),
-        ("Faturado", f"$ {s['faturado']:.0f}"),
-        ("No bolso", f"$ {inv.money:.0f}"),
+        ("Faturado", moeda.grana(s['faturado'])),
+        ("No bolso", moeda.grana(inv.money)),
         ("Ficou pra trás", _cabe(c["perdeu"]) or "nada"),
         ("Você salvou", _cabe(c["levou"]) or "nada"),
         ("Reputação", f"{m.rep}"),

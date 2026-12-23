@@ -9,6 +9,8 @@ Python puro (sem pygame). Estado em world.divida:
 """
 from __future__ import annotations
 
+from game import moeda
+
 JUROS_DIA = 0.10
 VIRADA = 6               # hora em que os juros entram (só acontece dormindo)
 
@@ -41,7 +43,7 @@ def close(world) -> str:
     d["fechou"], d["valor"], d["cartao"] = world.clock.dia, d["fatura"], []
     if d["valor"] <= 0:
         d["paga"] = True
-    return f"Carta do banco: a fatura do cartão fechou em $ {d['valor']:.0f}. Sobe 10% por dia até pagar."
+    return f"Carta do banco: a fatura do cartão fechou em {moeda.grana(d['valor'])}. Sobe 10% por dia até pagar."
 
 
 def ativa(world) -> bool:
@@ -59,7 +61,7 @@ def tick(world, now: int) -> list[str]:
     if now % 24 != VIRADA or not ativa(world) or now // 24 <= d["fechou"]:
         return []
     d["valor"] = amanha(world)
-    return [f"A fatura do cartão subiu 10%: agora $ {d['valor']:.0f}."]
+    return [f"A fatura do cartão subiu 10%: agora {moeda.grana(d['valor'])}."]
 
 
 def multar(world, valor: float) -> None:
@@ -77,7 +79,7 @@ def pagar_multa(world, valor: float) -> str:
         d["multa"] = 0.0
         world.stats["quitou_multa"] = world.clock.dia
         return "Multa quitada! Nome limpo."
-    return f"Pagou $ {val:.0f}. Faltam $ {d['multa']:.0f}, sem juros."
+    return f"Pagou {moeda.grana(val)}. Faltam {moeda.grana(d['multa'])}, sem juros."
 
 
 def pay(world, amount: float | None = None) -> str:
@@ -95,5 +97,5 @@ def pay(world, amount: float | None = None) -> str:
         d["valor"], d["paga"] = 0.0, True
         world.stats["quitou_dia"] = world.clock.dia
         world.pede_cena("cartao")
-        return f"Pagou $ {val:.0f}: fatura quitada!"
-    return f"Pagou $ {val:.0f}. Faltam $ {d['valor']:.0f} (amanhã sobe 10%)."
+        return f"Pagou {moeda.grana(val)}: fatura quitada!"
+    return f"Pagou {moeda.grana(val)}. Faltam {moeda.grana(d['valor'])} (amanhã sobe 10%)."

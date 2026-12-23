@@ -15,7 +15,7 @@ import math
 
 import pygame
 
-from game import pixfont, ui
+from game import moeda, pixfont, ui
 from game.config import INTERNAL_W, INTERNAL_H
 from game.hudart import keycap, GOLD, CREAM
 from game.retratos import portrait, animated, SIZE
@@ -153,7 +153,7 @@ class DialogScene(Scene):
         if round(w.market.heat - heat):
             parts.append(f"Movimento {w.market.heat - heat:+.0f}")
         if round(w.inv.money - money):
-            parts.append(f"{'+' if w.inv.money > money else '-'}$ {abs(w.inv.money - money):.0f}")
+            parts.append(f"{'+' if w.inv.money > money else '-'}{moeda.grana(abs(w.inv.money - money))}")
             if w.inv.money > money:
                 from game import sons
                 sons.play("moeda")

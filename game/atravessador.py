@@ -6,7 +6,7 @@ Python puro (sem pygame). O contato vem do Antonio (dia 1). Estado em world.atra
 """
 from __future__ import annotations
 
-from game import contatos
+from game import contatos, moeda
 from game.config import ATRAVESSADOR_HOURS
 from game.economy import fence_value, sell
 
@@ -71,12 +71,12 @@ def encounter(world):
     def nao(w):
         return [say("npc", "Me fez vir até aqui à toa. Hoje não volto mais.", "sem_graca")]
 
-    preco = f"um terço do preço: *$ {total:.0f}*" if inv.harvest else "nada aqui pra mim"
+    preco = f"um terço do preço: *{moeda.grana(total)}*" if inv.harvest else "nada aqui pra mim"
     return Encounter(ID, contatos.nome(ID), ID, [
         say("npc", "Sou eu. Rápido.", "neutro", act="drag"),
         say("npc", f"Deixa eu ver... {grams:.0f} g. Pago {preco}." if inv.harvest else
                    "Cadê a mercadoria? Não tem nada aqui.", "neutro"),
-        {"choices": [choice(f"Fechado: leva tudo (+$ {total:.0f})", vender, not why, why),
+        {"choices": [choice(f"Fechado: leva tudo (+{moeda.grana(total)})", vender, not why, why),
                      choice("Só isso? Paga mais.", chorar) if inv.harvest and not world.stats.get("atrav_vendas")
                      else choice("Deixa pra outro dia", nao)]},
     ])

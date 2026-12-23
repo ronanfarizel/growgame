@@ -16,7 +16,7 @@ from functools import lru_cache
 
 import pygame
 
-from game import ui
+from game import moeda, ui
 from game.config import ASSETS, INTERNAL_H as H, INTERNAL_W as W
 from game.historia import legenda
 from game.scenes import Scene
@@ -608,7 +608,7 @@ def quadro(tela, nome: str, t: float, dur: float) -> None:
 
 def falas(world) -> list[str]:
     deve = world.divida.get("multa", 0)
-    saldo = f"E ainda devo *$ {deve:,.0f}* por causa de meia dúzia de pé.".replace(",", ".") if deve > 0 \
+    saldo = f"E ainda devo *{moeda.grana(deve)}* por causa de meia dúzia de pé." if deve > 0 \
         else "Um colchão mais velho que eu. E uma goteira no ritmo."
     return [f.replace("{saldo}", saldo) for _n, _d, f, _s in BATIDAS]
 

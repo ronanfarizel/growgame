@@ -13,7 +13,7 @@ joga isso pelas mesmas funções.
 """
 from __future__ import annotations
 
-from game import contatos, divida, inventario
+from game import contatos, divida, inventario, moeda
 from game.config import TIJOLO_PRICE, MOTOBOY_FEE
 
 FALA_VIDEO = "É isso. Vou plantar."
@@ -581,7 +581,7 @@ def missao(world):
         from game.config import POT_PRICE, TERRA_PRICE
         precisa = POT_PRICE + TERRA_PRICE + guia.reserva(world)
         if world.inv.money < precisa:
-            return O(e, f"Junte $ {precisa} pro segundo vaso com terra: venda o embalado (tem $ {world.inv.money:.0f})",
+            return O(e, f"Junte $ {precisa} pro segundo vaso com terra: venda o embalado (tem {moeda.grana(world.inv.money)})",
                      espera=True, titulo=titulo)
         return O(e, sub, "pc", app="loja", itens=("vaso", "terra"), titulo=titulo)
     if e in ("cartao0", "tesoura1", "comprar2"):

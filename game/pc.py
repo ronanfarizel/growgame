@@ -10,7 +10,7 @@ import random
 
 import pygame
 
-from game import orders, pixfont, ui
+from game import moeda, orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, DELIVERY_HOURS, TIER_NAMES,
                          TIER_INK)
 from game.economy import abas, shop_items, buy, SHOP_CATS, SITE_CATS
@@ -268,11 +268,11 @@ class PCScene(Scene):
         if not divida.ativa(w):
             return self.multa_rows()
         d, money = w.divida, w.inv.money
-        rows = [{"kind": "pagar", "valor": None, "label": f"Pagar tudo ($ {d['valor']:.0f})",
+        rows = [{"kind": "pagar", "valor": None, "label": f"Pagar tudo ({moeda.grana(d['valor'])})",
                  "ok": money >= d["valor"], "why": "falta grana"}]
         part = min(money, d["valor"])
         if 0 < part < d["valor"]:
-            rows.append({"kind": "pagar", "valor": part, "label": f"Pagar o que tenho ($ {part:.0f})", "ok": True,
+            rows.append({"kind": "pagar", "valor": part, "label": f"Pagar o que tenho ({moeda.grana(part)})", "ok": True,
                          "why": ""})
         if momentos.pode_chorar(w):
             rows.append({"kind": "chorar", "label": "Ligar pro banco e chorar um desconto", "ok": True, "why": ""})
@@ -283,7 +283,7 @@ class PCScene(Scene):
         money, falta = self.world.inv.money, self.world.divida["multa"]
         if falta <= 0:
             return []
-        rows = [{"kind": "multa", "valor": falta, "label": f"Quitar a multa ($ {falta:.0f})", "ok": money >= falta, "why": "falta grana"}]
+        rows = [{"kind": "multa", "valor": falta, "label": f"Quitar a multa ({moeda.grana(falta)})", "ok": money >= falta, "why": "falta grana"}]
         if money < falta:
             rows.insert(0, {"kind": "multa", "valor": 100, "label": "Pagar $ 100 da multa", "ok": money >= 100, "why": "falta grana"})
         return rows
@@ -695,7 +695,7 @@ class PCScene(Scene):
         pygame.draw.rect(s, WIN_BG, self.close_rect)
         _bevel(s, self.close_rect)
         _ink(s, "x", (self.close_rect.centerx, self.close_rect.y + 1), INK, "midtop")
-        money = f"$ {self.world.inv.money:.0f}"
+        money = moeda.grana(self.world.inv.money)
         ui.text(s, money, (title.right - 18, title.y + 2), C("#ffe07a"), anchor="topright", outline=None)
         body = pygame.Rect(r.x + 4, title.bottom + 3, r.w - 8, r.h - (title.h + 26))
         pygame.draw.rect(s, C("#ece8de"), body)
@@ -720,7 +720,10 @@ class PCScene(Scene):
         if self.app == "videos":
             return "E: assistir" if self.video is None else "E: pular · Esc: voltar aos vídeos"
         if self.app == "banco":
-            return "E: pagar · a fatura sobe 10% por dia"
+            itens = self.items()
+            if not itens:
+                return "Nada em aberto"
+            return "E: pagar · a multa não tem juros" if itens[min(self.sel, len(itens) - 1)]["kind"] == "multa" else "E: pagar · a fatura sobe 10% por dia"
         if self.app in ("loja", "genes"):
             return "E: comprar" if ui.TEXTO == 1 else ENTREGA_TXT
         if self.detail is not None:
@@ -843,7 +846,7 @@ class PCScene(Scene):
              GREEN if conf >= 60 else RED if conf < 25 else MUTED)
         _ink(s, f"{o.want_text()} · até {orders.fmt_hour(o.deliver_by, now)}", (body.x + 26, body.y + 13),
              MUTED)
-        _ink(s, f"$ {o.total:.0f}", (body.right - 6, body.y + 3), GREEN, "topright")
+        _ink(s, moeda.grana(o.total), (body.right - 6, body.y + 3), GREEN, "topright")
         have = orders.stock_for(w, o)
         if o.status in ("novo", "aceito"):
             _ink(s, f"tem {have:.0f} g", (body.right - 6, body.y + 13), GREEN if have >= o.grams else RED,
@@ -967,7 +970,7 @@ class PCScene(Scene):
             ic = self._shop_icon(it["id"])
             s.blit(ic, ic.get_rect(center=(row.x + 14, row.centery)))
             _ink(s, it["rotulo"], (row.x + 30, row.y), fg, scale=2)
-            preco = f"$ {it['preco']:.0f}"
+            preco = moeda.grana(it['preco'])
             if it.get("cartao"):
                 cor = C("#d8b8ff") if sel else C("#6a3aa8")
                 _ink(s, "no cartão", (row.right - 10 - pixfont.width(preco, 2), row.y + 7), cor, "topright")
@@ -1016,12 +1019,12 @@ class PCScene(Scene):
             _ink(s, it["rotulo"], (row.x + 30, row.y + 2), fg)
             _ink(s, it["desc"], (row.x + 30, row.y + 11), C("#c8c8e8") if sel else MUTED)
             if it.get("cartao"):
-                _ink(s, f"$ {it['preco']:.0f} no cartão", (row.right - 4, row.y + 6),
+                _ink(s, f"{moeda.grana(it['preco'])} no cartão", (row.right - 4, row.y + 6),
                      C("#d8b8ff") if sel else C("#6a3aa8"), "topright")
                 continue
             cara = it["preco"] > self.world.inv.money
             pc = (C("#ffb0a0") if sel else RED) if cara else fg
-            _ink(s, f"$ {it['preco']:.0f}", (row.right - 4, row.y + 6), pc, "topright")
+            _ink(s, moeda.grana(it['preco']), (row.right - 4, row.y + 6), pc, "topright")
         y = body.bottom - 13                             # uma regra só para tudo, em vez da lista do que vem (Ronan, 21/12)
         if not self.rows or self.rows[-1].bottom < y - 3:
             pygame.draw.line(s, WIN_LO, (body.x + 4, y - 3), (body.right - 5, y - 3))
@@ -1107,14 +1110,14 @@ class PCScene(Scene):
     def _draw_patrimonio(self, s, body, y: int) -> None:
         """Quanto vale tudo o que ele tem (game/patrimonio.py): a régua do jogo livre."""
         _ink(s, "Seu patrimônio", (body.x + 8, y), MUTED)
-        _ink(s, f"$ {patrimonio.total(self.world):,.0f}".replace(",", "."), (body.x + 8, y + 12), INK, scale=2)
+        _ink(s, moeda.grana(patrimonio.total(self.world)), (body.x + 8, y + 11), INK, scale=2)
         for i, (nome, v) in enumerate(patrimonio.partes(self.world)):
-            yy = y + 38 + i * 13
-            _ink(s, nome, (body.x + 8, yy))
-            _ink(s, f"$ {v:,.0f}".replace(",", "."), (body.x + 160, yy), INK if v >= 0 else RED, "topright")
+            x, yy = body.x + 8 + i % 2 * (body.w // 2), y + 33 + i // 2 * 12               # duas colunas: cabe com fatura e multa
+            _ink(s, nome, (x, yy))
+            _ink(s, moeda.grana(v), (x + body.w // 2 - 24, yy), INK if v >= 0 else RED, "topright")
         prox = patrimonio.proxima(self.world)
         if prox and guia.metas_feitas(self.world) >= len(guia.METAS):
-            _ink(s, f"Próxima meta: {prox}", (body.x + 8, y + 96), GREEN)
+            _ink(s, f"Próxima meta: {prox}", (body.x + 8, y + (70 if i > 3 else 64)), GREEN)
 
     def _draw_banco(self, s, body) -> None:
         w = self.world
@@ -1123,23 +1126,25 @@ class PCScene(Scene):
         _ink(s, "Cartão de crédito", (body.x + 6, body.y + 5), INK)
         pygame.draw.line(s, WIN_LO, (body.x + 4, body.y + 19), (body.right - 5, body.y + 19))
         if d["multa"] > 0 and not divida.ativa(w):
-            _ink(s, f"Multa da Lei Seis Pés: $ {d['multa']:.0f}", (body.x + 8, body.y + 26), RED)
+            _ink(s, f"Multa da Lei Seis Pés: {moeda.grana(d['multa'])}", (body.x + 8, body.y + 26), RED)
             _ink(s, "Sem juros e sem prazo.", (body.x + 8, body.y + 39), MUTED)
             self._linhas_banco(s, body, body.y + 54)
-            self._draw_patrimonio(s, body, body.y + 104)
+            self._draw_patrimonio(s, body, body.y + 102)
             return
         if d["paga"]:
             _ink(s, "Fatura paga. Nada em aberto.", (body.x + 8, body.y + 26), GREEN)
             self._draw_patrimonio(s, body, body.y + 46)
             return
-        _ink(s, f"Fatura em atraso: $ {d['valor']:.2f}", (body.x + 8, body.y + 26), RED, scale=2)
-        _ink(s, f"Amanhã: $ {divida.amanha(w):.2f} (juros de 10% ao dia)", (body.x + 8, body.y + 48), MUTED)
-        _ink(s, f"Seu dinheiro: $ {w.inv.money:.0f}", (body.x + 8, body.y + 60), INK)
+        _ink(s, f"Fatura em atraso: {moeda.grana(d['valor'], centavos=True)}", (body.x + 8, body.y + 26), RED, scale=2)
+        _ink(s, f"Amanhã: {moeda.grana(divida.amanha(w), centavos=True)} (juros de 10% ao dia)", (body.x + 8, body.y + 48), MUTED)
+        _ink(s, f"Seu dinheiro: {moeda.grana(w.inv.money)}", (body.x + 8, body.y + 60), INK)
         self._linhas_banco(s, body, body.y + 78)
 
     def _linhas_banco(self, s, body, y0: int) -> None:
-        for i, it in enumerate(self.items()):
-            row = self._row(s, body, i, 22, y0)
+        itens = self.items()
+        alto = min(22, (body.bottom - 5 - y0) // max(1, len(itens)))                   # cinco linhas também cabem
+        for i, it in enumerate(itens):
+            row = self._row(s, body, i, alto, y0)
             self.rows.append(row)
             sel = i == self.sel
             fg = C("#ffffff") if sel else INK if it["ok"] else MUTED
