@@ -167,3 +167,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Um jogo só:** gera-se apenas `dist/GrowGame` (`tools/gerar_exe.py --sem-zip`). A demo é o mesmo jogo com o corte no dia 8 (`--demo`) e só se gera quando for distribuir. (Ronan, 23/12)
 - **Luz do quarto (`game/luz.py`):** cada lâmpada ilumina com a sua cor, em degraus com pontinhos; sombra no chão com o contorno de cada coisa; luar pela janela. Sem biblioteca nova. Dá para voltar à luz simples em Opções > Luz do quarto. (Ronan, 23/12)
 - **Interruptor do lado da porta:** acende e apaga a luz do teto, no apê e no quartinho. Só ilumina: não muda a planta. O Ronnie apaga sozinho ao dormir. (Ronan, 23/12)
+- **Na rua, depois do despejo, o Ronnie é o boneco do jogo (`game/rua.py`):** na ilustração ele ficava pequeno e perdia o rosto. Vale para outras cenas em que ele apareça pequeno. (Ronan, 23/12)

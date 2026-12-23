@@ -98,7 +98,7 @@ def cartoes(world) -> list[tuple]:
     paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
             else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
         else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]
-    rua = [f"mudanca_{n}" if (ASSETS / "png" / "cenas" / f"mudanca_{n}.png").exists() else "mudanca" for n in range(4)]
+    rua = [f"rua_{n}" if (ASSETS / "png" / "cenas" / "rua.png").exists() else "mudanca" for n in range(4)]      # o boneco do jogo: game/rua.py
     return [*(("fim_demo", f) for f in OLHO_MAGICO),
             ("fim_demo", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\""),
             ("delegacia_0", "Duas horas de banco duro. O ventilador fazia mais barulho que eu."),
@@ -110,7 +110,7 @@ def cartoes(world) -> list[tuple]:
             (rua[0], "O Seu Nivaldo já tinha trocado a fechadura. O que ficou lá dentro, ficou."),
             *([(rua[0], "E quem vai assinar a encomenda da Loja é *ele*.")] if world.market.deliveries else []),
             (rua[1], "Saí com " + (", ".join(c["levou"]) if c["levou"] else "a roupa do corpo e a tesoura no bolso") + "."),
-            (rua[2], "\"Meu filho, senta aí que eu tô ligando pro *Marcão*.\" Era a Dona Marta."),
+            (rua[2], "\"Meu filho, espera aí que eu tô ligando pro *Marcão*.\" Era a Dona Marta."),
             (rua[2], "O Marcão é filho dela. Tem uma borracharia, e um quartinho vazio em cima."),
             (rua[3], "\"Mãe pediu, tá pedido. Mas é *temporário*, hein?\"")]
 

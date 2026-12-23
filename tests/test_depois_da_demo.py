@@ -208,10 +208,28 @@ def test_mudanca_para_o_ape_novo():
     assert not gs.fundo_novo
 
 
+def test_na_calcada_o_ronnie_e_o_boneco_do_jogo_e_anda():
+    from game import despejo, rua
+    from game.historia import HistoriaScene
+    from main import Game
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    s = HistoriaScene(g, gs, [c for c in despejo.cartoes(gs.world) if c[0].startswith("rua")], on_done=lambda: None)
+    g.push(s)
+    andou = []
+    while g.scenes[-1] is s:
+        for _ in range(180):
+            s.update(1 / 60)
+        s.draw(g.canvas, g.hud)
+        andou.append(s.rua.x)
+        s.next()
+    assert andou == [rua.CALCADA] * 4 + [rua.ESQUINA] and s.rua.passo == 0
+
+
 def test_a_calcada_da_mudanca_tem_o_ronnie_em_cada_fala(monkeypatch, tmp_path):
     from game import despejo
     w = World()
-    nomes = [n for n, _ in despejo.cartoes(w) if n.startswith("mudanca")]
-    assert nomes == ["mudanca_0", "mudanca_1", "mudanca_2", "mudanca_2", "mudanca_3"]
+    nomes = [n for n, _ in despejo.cartoes(w) if n.startswith("rua")]
+    assert nomes == ["rua_0", "rua_1", "rua_2", "rua_2", "rua_3"]
     monkeypatch.setattr(despejo, "ASSETS", tmp_path)              # sem a arte nova, a rua de antes
     assert {n for n, _ in despejo.cartoes(w) if n.startswith("mudanca")} == {"mudanca"}

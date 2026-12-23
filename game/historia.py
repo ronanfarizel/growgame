@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import cenas_anim, pixfont, sons, ui
+from game import cenas_anim, pixfont, rua, sons, ui
 from game.config import ASSETS, INTERNAL_W, INTERNAL_H, PLAYER_SPEED
 from game.hudart import keycap
 from game.scenes import Scene
@@ -118,6 +118,7 @@ class HistoriaScene(Scene):
         for (img, _f), frames in zip(self.cards, self.imgs):
             cenas_anim.preparar(img, frames)
         self.on_done = on_done
+        self.rua = rua.Rua(game_scene.sprites) if any(rua.etapa(img) is not None for img, _f in self.cards) else None
         self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento: o quarto aparece atrás
 
     def handle(self, ev) -> None:
@@ -160,6 +161,8 @@ class HistoriaScene(Scene):
         self.t += dt
         self.t_cena += dt
         nome = self.cards[self.i][0] if self.i < len(self.cards) else None
+        if rua.etapa(nome) is not None:
+            self.rua.update(rua.etapa(nome), dt)
         if any(antes < b <= self.t_cena for b in cenas_anim.BIPES.get(nome, ())):      # o despertador
             from game import sons
             sons.play("bip")
@@ -167,7 +170,9 @@ class HistoriaScene(Scene):
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(self.falas) - 1)
         frames = self.imgs[i]
-        if frames:
+        if rua.etapa(self.cards[i][0]) is not None:
+            self.rua.draw(surf)
+        elif frames:
             antes = None                     # mesmo lugar, imagem nova: passa de uma para a outra
             if 0 < self.i < len(self.cards) and self._mesma_cena() and self.cards[i][0] != self.cards[i - 1][0]:
                 antes = (self.cards[i - 1][0], self.imgs[i - 1])
