@@ -317,21 +317,21 @@ def _venda(tela, nome: str, t: float, d: float) -> None:
 
 
 def _vassoura(tela, nome: str, t: float, d: float) -> None:
-    k, f = _suave(_entre(t, 0, d)), FOCO["vassoura"]
+    k, f = _suave(_entre(t, 0, d)), (0.5, 1.0)              # câmera no chão: a faixa de baixo não corta os pés
     if nome == "varre":
-        _foto(tela, "vassoura", 0, 1.0 + 0.05 * k)
+        _foto(tela, "vassoura", 0, 1.10 + 0.03 * k, f)
         poeira(tela, t)
     elif nome == "danca":                                      # balança no compasso, com a folga do zoom
         passo = round(3 * math.sin(t * math.tau / 1.2)) if ui.MOVIMENTO else 0
-        _foto(tela, "vassoura", 1, 1.06, f, (passo, 0))
+        _foto(tela, "vassoura", 1, 1.12, f, (passo, 0))
         poeira(tela, t)
     elif nome == "roda":
         voa = max(0.0, 1 - _entre(t, 0.6, 1.0)) if t >= 0.6 else 0.0
-        z = 1.08 + 0.06 * k
+        z = 1.10 + 0.04 * k
         _foto(tela, "vassoura", 2, z, f, tremor(t, 4 * voa))
         linhas(tela, _ponto("vassoura", z, f), t, 30, 240, (255, 240, 200), 65)
     else:
-        z = 1.04 + 0.08 * k
+        z = 1.10 + 0.04 * k
         _foto(tela, "vassoura", 3, z, f)
         faiscas(tela, t, 12, 67, SOL, 45)
 
