@@ -67,6 +67,7 @@ class GameScene(Scene):
         self.armario = procedural.movel("armario")                 # o armário de oficina do quartinho
         self.bancada = procedural.world_png("quarto_bancada")      # pia e fogareiro numa peça só (None: os móveis soltos)
         self.monitor_glow = procedural.glow(44, (3, 9, 9), 0.55)
+        self._glow_key, self._glow = None, self.monitor_glow
         self.smoke_t = -1.0                 # >= 0: fumando (segundos desde o começo)
         self.walk_to: tuple[float, float] | None = None   # andando sozinho (a caminho da janela, na história)
         self.walk_t = 0.0
@@ -1832,7 +1833,7 @@ class GameScene(Scene):
         elif self.chegada is not None and self.chegada.quadro is not None:
             img = self.sprites.actions["tirar_moletom"][self.chegada.quadro]
         elif self.chegada is not None and self.chegada.de_moletom and self.sprites.moletom:
-            img = self.sprites.vestido(p.facing, p.frame if p.moving else None)
+            img = self.sprites.vestido(p.facing, p.frame if p.moving else None, self.t)
         elif p.moving:
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:
@@ -2027,6 +2028,13 @@ class GameScene(Scene):
         if not on:
             mx, my = self.pl.mesa
             gx, gy = cam.to_screen(mx + 0.4, my + 1.0) if self.pl.espelhada else cam.to_screen(mx + 1.0, my + 0.4)   # brilho do monitor no escuro
-            surf.blit(self.monitor_glow, self.monitor_glow.get_rect(center=(gx, gy)),
-                      special_flags=pygame.BLEND_RGB_ADD)
+            r, x0, y0 = self.monitor_glow.get_rect(center=(gx, gy)), *cam.to_screen(0, 0)
+            onde = (r.x - x0 + self.bg_origin[0], r.y - y0 + self.bg_origin[1])
+            if self._glow_key != onde:                              # a luz não passa da parede (a mesa do quartinho fica na ponta)
+                self._glow_key, self._glow = onde, self.monitor_glow.copy()
+                dentro = self._quarto.to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 255))
+                corte = pygame.Surface(r.size)
+                corte.blit(dentro, (-onde[0], -onde[1]))
+                self._glow.blit(corte, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            surf.blit(self._glow, r, special_flags=pygame.BLEND_RGB_ADD)
         self._draw_sun_beam(surf)

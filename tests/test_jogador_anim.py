@@ -8,6 +8,7 @@ import pygame  # noqa: E402
 
 from main import Game  # noqa: E402
 from game import ui  # noqa: E402
+from game.assets import Sprites  # noqa: E402
 from game.config import SMOKE_SECONDS  # noqa: E402
 
 
@@ -35,6 +36,24 @@ def test_arte_nova_carregada():
         assert name in s.actions
     assert s.smoke_custom and len(s.smoke) == 4
     assert s.player_idle["o"][0].get_size() == (64, 96)
+
+
+def test_parado_de_lado_fica_de_perfil_e_pisca():
+    """Ao parar de andar de lado a cabeça não pula; de vez em quando ele pisca, de regata ou de moletom."""
+    pygame.init()
+    pygame.display.set_mode((8, 8))
+    s = Sprites()
+
+    def cabeca(img):                                          # coluna da nuca e do nariz, e a linha do cabelo
+        r = img.get_bounding_rect()
+        c = img.subsurface((0, r.y, img.get_width(), 26)).get_bounding_rect()
+        return c.x, c.right, r.y
+
+    for d in ("l", "o"):
+        for andando, parado in ((s.player[d, 0], s.idle(d, 0.0)), (s.moletom[d, 0], s.vestido(d, None, 0.0))):
+            assert all(abs(a - b) <= 1 for a, b in zip(cabeca(andando), cabeca(parado)))
+        assert s.idle(d, 3.05) is s.pisca[d, False] and s.vestido(d, None, 3.05) is s.pisca[d, True]
+        assert s.idle(d, 3.2) is not s.pisca[d, False]
 
 
 def test_plantar_e_regar_tocam_gesto_e_param_o_boneco():

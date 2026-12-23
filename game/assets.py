@@ -80,6 +80,13 @@ def _load_png(path, expect: tuple[int, int] | None = None) -> pygame.Surface | N
     return img
 
 
+PISCADAS, PISCA_S = (3.0, 6.6, 11.4), 0.12           # num ciclo de 12 s: de 3,6 em 3,6 ou 4,8 s, por 0,12 s
+
+
+def _piscando(t: float) -> bool:
+    return any(p <= t % 12 < p + PISCA_S for p in PISCADAS)
+
+
 class Sprites:
     def __init__(self) -> None:
         self._plant_cache: dict[tuple, pygame.Surface] = {}
@@ -171,11 +178,14 @@ class Sprites:
             for f, img in enumerate(frames):
                 self.player[(d, f)] = img
             self.player_idle[d] = [base, animate.breathe(base)]
-        # parado desenhado (idle_<dir>_<n>): respira trocando 0 e 1; sem o 1, respira por código
+        # parado desenhado (idle_<dir>_<n>): respira trocando 0 e 1; sem o 1, respira por código. De lado, o 1 é ele piscando
+        self.pisca: dict[tuple[str, bool], pygame.Surface] = {}               # (lado, de moletom) -> olho fechado
         for d in ("s", "n", "l"):
             img = _load_png(PNG / "player" / f"idle_{d}_0.png", exp)
             if img is not None:
                 second = _load_png(PNG / "player" / f"idle_{d}_1.png", exp)
+                if d == "l" and second is not None:
+                    self.pisca["l", False], second = second, None
                 self.player_idle[d] = [img, second or animate.breathe(img)]
         if (PNG / "player" / "idle_l_0.png").exists():
             self.player_idle["o"] = [pygame.transform.flip(i, True, False) for i in self.player_idle["l"]]
@@ -232,12 +242,21 @@ class Sprites:
             self.moletom[("o", f)] = pygame.transform.flip(self.moletom[("l", f)], True, False)
         if self.moletom:
             self.moletom_idle["o"] = pygame.transform.flip(self.moletom_idle["l"], True, False)
+            img = _load_png(PNG / "player" / "moletom_idle_l_1.png", exp)
+            if img is not None:
+                self.pisca["l", True] = img
+        for (_, rua), img in list(self.pisca.items()):
+            self.pisca["o", rua] = pygame.transform.flip(img, True, False)
 
-    def vestido(self, d: str, frame: int | None) -> pygame.Surface:
+    def vestido(self, d: str, frame: int | None, t: float = 0.0) -> pygame.Surface:
         """O Ronnie com a roupa da rua: andando (frame) ou parado (None)."""
-        return self.moletom_idle[d] if frame is None else self.moletom[(d, frame)]
+        if frame is not None:
+            return self.moletom[(d, frame)]
+        return self.pisca[d, True] if (d, True) in self.pisca and _piscando(t) else self.moletom_idle[d]
 
     def idle(self, d: str, t: float) -> pygame.Surface:
         """Parado: respira (quadro 1 por ~0,5 s a cada ~1,6 s)."""
+        if (d, False) in self.pisca and _piscando(t):
+            return self.pisca[d, False]
         frames = self.player_idle.get(d) or self.player_idle["s"]
         return frames[1] if (t % 1.6) > 1.1 else frames[0]

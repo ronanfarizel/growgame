@@ -103,3 +103,22 @@ def test_cartao_de_missao_com_o_guia_escondido():
     assert hud.get_rect().contains(ui.OCUPADO[-1])
     ui.OCUPADO.clear()
     ui.GUIA_RECT.update(0, 0, 0, 0)
+
+
+def test_cartao_de_missao_nao_cobre_o_aviso_de_conversas():
+    """Com o guia escondido (G), o cartão "Missão nova" entrava por cima de "2 conversas no DarkChat"."""
+    from game import contatos
+    from main import Game
+    g = Game(headless=True)
+    w = g.scenes[0].world
+    hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+    for conversas in (0, 2):
+        contatos.total_unread, velho = (lambda _w, n=conversas: n), contatos.total_unread
+        try:
+            ui.draw_top(hud, w, 0.0)
+        finally:
+            contatos.total_unread = velho
+        assert ui.FIM_DO_GUIA == ui.FIM_DOS_AVISOS == (60 if conversas else 42)
+        ui.GUIA_RECT.update(0, 0, 0, 0)
+        ui.draw_missao(hud, "Primeira grana", "Chame o Atravessador", "", 1.0, 0.9)
+        assert ui.GUIA_RECT.y == (64 if conversas else 46)

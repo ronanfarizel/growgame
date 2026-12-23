@@ -202,7 +202,7 @@ def draw_top(surf, world, speed: int, mostrado: float | None = None, pulso: floa
         label = f"{novos} conversa{'s' if novos > 1 else ''} no DarkChat"
         w3 = 9 + 6 + pixfont.width(label) + 18
         x3, y3 = INTERNAL_W - 6 - w3, 44
-        FIM_DOS_AVISOS = y3 + 16
+        FIM_DOS_AVISOS = FIM_DO_GUIA = y3 + 16                 # com o guia escondido (G), o cartão da missão também desce
         surf.blit(icon("folha"), (x3 + 7, y3 + 7))
         text(surf, label, (x3 + 21, y3 + 6), GOLD)
 

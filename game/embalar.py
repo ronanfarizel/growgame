@@ -407,12 +407,12 @@ class EmbalarScene:
         if n not in self._potes:
             im = vazio.copy()
             topo = 96 + (POTE_N - n) * 21
-            for x in range(im.get_width() if n else 0):
-                borda = topo + (0, 5, 9, 5, 0, -4, -6, -4)[x // 11 % 8]          # os buds não acabam em linha reta
-                for y in range(borda, im.get_height()):
-                    c = arte.get_at((x, y))
-                    if c.a > 200 and c.g > c.b + 14:
-                        im.set_at((x, y), (46, 70, 38, 255) if y < borda + 6 else c)
+            for y in range(topo - 6, im.get_height() if n else 0):
+                verde = [x for x in range(im.get_width()) if (c := arte.get_at((x, y))).a > 200 and c.g > c.b + 14]
+                for x in range(verde[0], verde[-1] + 1) if verde else ():        # a faixa inteira, com o reflexo do vidro por cima
+                    borda = topo + (0, 5, 9, 5, 0, -4, -6, -4)[x // 11 % 8]      # os buds não acabam em linha reta
+                    if y >= borda:
+                        im.set_at((x, y), (46, 70, 38, 255) if y < borda + 6 else arte.get_at((x, y)))
             self._potes[n] = im
         return self._potes[n]
 
