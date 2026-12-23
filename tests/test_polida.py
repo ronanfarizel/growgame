@@ -89,3 +89,17 @@ def test_com_entrega_na_rua_o_guia_fala_do_antonio():
 def test_dinheiro_nao_se_separa_do_cifrao():
     for larg in range(60, 200, 7):
         assert not any(ln.endswith("$") for ln in ui.wrap_px("Próxima meta: Segundo vaso · $ 105 de 105", larg))
+
+
+def test_cartao_de_missao_com_o_guia_escondido():
+    """Sem o objetivo na tela (G), o cartão empurrava avisos e lista de ações para fora, pela esquerda."""
+    hud = pygame.Surface((640, 360), pygame.SRCALPHA)
+    ui.GUIA_RECT.update(0, 0, 0, 0)
+    ui.draw_missao(hud, "Primeira grana", "Chame o Atravessador", "No DarkChat, chame o Atravessador.", 1.0, 0.9)
+    assert ui.GUIA_RECT.left > 320
+    assert len(ui.linhas_do_aviso("Missão nova: óleo pra Dona Marta.")) == 1
+    ui.OCUPADO.clear()
+    ui.draw_opcoes(hud, ["Abrir a mochila", "Colher", "Dormir"], 0, 600, 200)
+    assert hud.get_rect().contains(ui.OCUPADO[-1])
+    ui.OCUPADO.clear()
+    ui.GUIA_RECT.update(0, 0, 0, 0)

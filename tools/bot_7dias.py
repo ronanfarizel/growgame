@@ -182,6 +182,8 @@ class Bot:
                     best = (d, x, y)
         if best:
             p.x, p.y = best[1], best[2]
+        elif (c, r) == w.planta.mesa:                          # vaso do lado da mesa: usa pela cadeira, como o jogador
+            self.near(*w.planta.cadeira)
 
     def press(self, *keys) -> list:
         return [key(k) for k in keys]

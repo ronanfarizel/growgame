@@ -402,7 +402,7 @@ def draw_opcoes(surf, nomes: list[str], i: int, x: int, y: int, olha: str = "") 
     r.midbottom = (x, y)
     r.clamp_ip(pygame.Rect(2, 74, INTERNAL_W - 4, INTERNAL_H - 124))
     if r.colliderect(GUIA_RECT):
-        r.right = GUIA_RECT.left - 3
+        r.right = max(r.w + 4, GUIA_RECT.left - 3)
     OCUPADO.append(r)
     for j, nome in enumerate(nomes[topo:topo + n]):
         yy, sel = r.y + 5 + 15 * j, topo + j == i
@@ -589,7 +589,8 @@ def draw_missao(surf, titulo: str, sub: str, como: str, k: float, resto: float) 
         r.y -= round((1 - k) * 26)                            # saindo: sobe e some na quest
         cartao.set_alpha(int(255 * k))
     surf.blit(cartao, r)
-    GUIA_RECT.union_ip(pygame.Rect(INTERNAL_W - 6 - w, FIM_DO_GUIA + 4, w, h))
+    meu = pygame.Rect(INTERNAL_W - 6 - w, FIM_DO_GUIA + 4, w, h)
+    GUIA_RECT.update(GUIA_RECT.union(meu) if GUIA_RECT.w else meu)      # com o guia escondido (G) só tem este cartão
     FIM_DO_GUIA += 4 + h
 
 
