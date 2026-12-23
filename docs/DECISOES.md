@@ -149,3 +149,6 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **Olhar a janela não é missão:** já tem conteúdo de sobra. Q na janela continua valendo, só quando ele quiser. (Ronan, 22/12)
 - **Caixa de 50 zip locks por $ 90,** na Loja a partir de 3 vasos: com quatro colheitas por dia eram 6 compras seguidas de 10. (22/12)
 - **A demo dura uns 40 minutos.** A meta antiga era 30; não cortar regas nem visitas do síndico para encurtar. (Ronan, 22/12)
+- **Arte do Gemini só entra como pixel art de verdade:** passa por `tools/pixelar.py` e é conferida ampliada. (Ronan, 23/12)
+- **O cabelo do Ronnie é raspado baixinho, nunca topete.** Todo personagem tem ficha padrão em `docs/personagens/`, e o pedido ao Gemini sai dela. (Ronan, 23/12)
+- **Um chat fixo do Gemini para o jogo todo,** em vez de um por cena. (Ronan, 23/12)

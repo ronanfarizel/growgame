@@ -146,3 +146,6 @@ Pronta quando tudo isto estiver marcado:
   dinheiro do HUD subindo contando (claro quando entra, vermelho-claro quando sai), Opções > Movimento reduzido, Texto
   grande também no objetivo e no DarkChat. Para depois: brilho quando a planta muda de fase; a 1ª colheita como momento
   marcante.
+- 23/12: **pixel art de verdade** em todas as cenas (`tools/pixelar.py`; a redução suave borrava tudo) e `checar_arte` recusa imagem borrada.
+  **Fichas dos personagens** (`tools/personagens.py`, `docs/personagens/`): pedido pronto e conferência rosto a rosto. Cabelo do Ronnie
+  corrigido em 27 quadros de 7 cenas.
