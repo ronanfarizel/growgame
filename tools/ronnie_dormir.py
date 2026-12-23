@@ -1,6 +1,7 @@
 r"""O Ronnie dormindo na cama: imagem do Gemini (22/12) -> assets/png/world/quarto_cama_dormindo.png (192x160).
 
     .venv\Scripts\python tools\ronnie_dormir.py <gemini.png> [saida.png]
+    .venv\Scripts\python tools\ronnie_dormir.py --colchao <gemini.png>      -> quarto_colchao_dormindo.png (192x128)
 
 A referência mandada ao Gemini foi a quarto_cama.png ampliada, então cada pixel do jogo voltou com 10x10 px no mesmo lugar.
 Madeira, colchão e contorno ficam os da cama original, para nada pular quando uma arte troca pela outra.
@@ -49,5 +50,40 @@ def main(entrada: str, saida: str = str(WORLD / "quarto_cama_dormindo.png")) -> 
     print(saida)
 
 
+COLCHAO_X0, COLCHAO_Y0 = 64, 294               # onde o pixel (0, 0) de quarto_colchao.png caiu na imagem
+
+
+def colchao(entrada: str, saida: str = str(WORLD / "quarto_colchao_dormindo.png")) -> None:
+    """A manta muda de lugar (ele se cobriu); onde é colchão nas duas, fica o pixel de antes."""
+    _init()
+    img = pygame.image.load(entrada).convert(24)
+    velho = pygame.image.load(str(WORLD / "quarto_colchao.png")).convert_alpha()
+
+    def bege(c) -> bool:
+        return c[0] >= c[2] and max(c[:3]) - min(c[:3]) < 90 and c[1] > c[0] * 0.8
+
+    out = pygame.Surface(velho.get_size(), pygame.SRCALPHA)
+    for y in range(velho.get_height()):
+        for x in range(velho.get_width()):
+            a, (px, py) = velho.get_at((x, y)), (COLCHAO_X0 + x * CASA, COLCHAO_Y0 + y * CASA)
+            dentro = px >= 0 and px + CASA <= img.get_width() and py + CASA <= img.get_height()
+            c = _mediana(img, px, py, CASA, CASA) if dentro else (255, 0, 255)
+            rosa = min(c[0], c[2]) - c[1]
+            if rosa > 24:                                                    # fundo, ou borda misturada com ele
+                if rosa < 110 and a.a > 127 and bege(a):
+                    out.set_at((x, y), a)
+            elif a.a > 127 and bege(a) and bege(c) and sum(abs(a[i] - c[i]) for i in range(3)) < 60:
+                out.set_at((x, y), a)
+            else:
+                out.set_at((x, y), (*c, 255))
+    novo = paleta(out, 48, paleta_comum([velho, out, out], 48))
+    for y in range(velho.get_height()):
+        for x in range(velho.get_width()):
+            if out.get_at((x, y)) == velho.get_at((x, y)):                   # o que era do colchão fica idêntico
+                novo.set_at((x, y), velho.get_at((x, y)))
+    pygame.image.save(novo, saida)
+    print(saida)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    colchao(*sys.argv[2:]) if sys.argv[1] == "--colchao" else main(*sys.argv[1:])

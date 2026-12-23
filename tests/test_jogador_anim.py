@@ -42,11 +42,14 @@ def test_plantar_e_regar_tocam_gesto_e_param_o_boneco():
     gs.world.inv.seeds["rapida"] = 1
     pot = _use(gs, "semente:rapida")
     assert pot.plant is not None and gs.action[0] == "plantar"
+    while gs.passo is not None:                  # antes, o passo até o lado do vaso
+        g.step([], 1 / 60)
     x = gs.player.x
     gs.held.add("l")
     for _ in range(10):
         g.step([], 1 / 60)
     assert gs.player.x == x                      # durante o gesto não anda
+    gs.held.clear()                              # senão, livre, ele anda até a cama
     for _ in range(60):
         g.step([], 1 / 60)
     assert gs.action is None

@@ -6,6 +6,7 @@ r"""Põe no jogo a arte do minijogo de embalar (lote 3 do Gemini, JPEG):
 
 Uso:
     .venv\Scripts\python tools\embalar_arte.py <pasta com as folhas> [--saida <pasta assets/png>]
+    .venv\Scripts\python tools\embalar_arte.py --pote-vazio <gemini.png>          -> embalar/pote_vazio.png
 
 Os objetos saem no tamanho em que aparecem na tela de 1280x720 (ALTURAS); o saquinho tem a mesma altura nos três
 estados, para não pular quando enche ou fecha.
@@ -64,7 +65,27 @@ def objetos(src: Path, saida: Path) -> None:
         print(f"  {nome}: {img.get_width()}x{img.get_height()}")
 
 
+def pote_vazio(src: str) -> None:
+    """O mesmo pote sem os buds: a referência foi pote.png ampliado, então cada pixel voltou com 6x6 px no mesmo lugar."""
+    from grade_pixel import _mediana
+    img = pygame.image.load(src).convert(24)
+    w, h, k = 198, 270, 6
+    x0, y0 = (img.get_width() - w * k) // 2, (img.get_height() - h * k) // 2
+    out = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y in range(h):
+        for x in range(w):
+            c = _mediana(img, x0 + x * k, y0 + y * k, k, k)
+            if min(c[0], c[2]) - c[1] < 40:                     # o fundo é magenta
+                out.set_at((x, y), (*c, 255))
+    pygame.image.save(out, str(ASSETS / "png" / "embalar" / "pote_vazio.png"))
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--pote-vazio"]:
+        pygame.init()
+        pygame.display.set_mode((1, 1))
+        pote_vazio(sys.argv[2])
+        return
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pasta", type=Path)
     ap.add_argument("--saida", type=Path, default=ASSETS / "png")

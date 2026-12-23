@@ -608,10 +608,21 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     extra_lines = wrap_px(extra[0].upper() + extra[1:], (gw - 20) // esc)[:3] if extra else []
     tit_lines = wrap_px(obj.titulo, (gw - 20) // esc)[:2] if obj.titulo else []       # missão da história: o nome da quest
     h = 20 + lh * (len(tit_lines) + len(lines) + len(extra_lines)) + (3 if extra_lines else 0) + 6 + 11 * len(meta_lines) + 6
+    em = 1                                             # a meta do dia cresce junto, se ainda sobrar lugar para o cartão da missão
+    if esc > 1 and meta:
+        grande = wrap_px(" ".join(meta_lines), (gw - 20) // esc)
+        if FIM_DOS_AVISOS + 4 + h + lh * len(grande) - 11 * len(meta_lines) <= 190:
+            h += lh * len(grande) - 11 * len(meta_lines)
+            meta_lines, em = grande, esc
     global FIM_DO_GUIA
     x, y = INTERNAL_W - 6 - gw, FIM_DOS_AVISOS + 4
     FIM_DO_GUIA = y + h
     GUIA_RECT.update(x, y, gw, h)
+    if esc > 1:                                        # Texto grande passa por cima da janela: fundo escuro só nele
+        largo = max(pixfont.width(ln) * e for ls, e in ((tit_lines + lines + extra_lines, esc), (meta_lines, em)) for ln in ls)
+        fundo = pygame.Surface((largo + 14, h), pygame.SRCALPHA)
+        fundo.fill((20, 15, 12, 178))
+        surf.blit(fundo, (x + gw - 9 - largo - 7, y))
     pisca = flash > 0 and int(flash * 6) % 2 == 0      # 3 piscadas por segundo, no máximo
     label = "ESPERANDO · segure T" if obj.espera else "MISSÃO" if obj.titulo else "OBJETIVO"
     livre = feitas >= total                            # jogo livre: a régua vira o patrimônio
@@ -632,8 +643,8 @@ def draw_guia(surf, obj, meta, feitas: int, total: int, flash: float, t: float, 
     yy += 4
     late = meta and meta[2]
     for ln in meta_lines:
-        text(surf, ln, (dir_, yy), BAD if late else SOFT, anchor="topright")
-        yy += 11
+        text(surf, ln, (dir_, yy), BAD if late else SOFT, em, anchor="topright")
+        yy += 11 * em
 
 
 def draw_guide_arrow(surf, x: int, y: int, t: float) -> None:

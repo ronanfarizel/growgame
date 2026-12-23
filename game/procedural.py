@@ -505,12 +505,16 @@ def bed() -> tuple[pygame.Surface, tuple[int, int]]:
     return _bed()
 
 
-def cama_dormindo() -> list[pygame.Surface]:
-    """A mesma cama com ele deitado: [quieto, com o peito cheio]. [] sem a arte."""
-    img = world_png("quarto_cama_dormindo")
+def cama_dormindo(colchao: bool = False) -> list[pygame.Surface]:
+    """A mesma cama (ou o colchão) com ele deitado: [quieto, com o peito cheio]. [] sem a arte."""
+    img = world_png("quarto_colchao_dormindo" if colchao else "quarto_cama_dormindo")
     if img is None:
         return []
     cheio = img.copy()
+    if colchao:                                                # de lado: quem sobe 1 px é o ombro e a manta em cima dele
+        area = pygame.Rect(74, 30, 34, 26)
+        cheio.blit(img, area.move(0, -1), area)
+        return [img, cheio]
     for x in range(72, 122):                                   # a dobra do lençol sobe 1 px em cima do peito, coluna por coluna
         for y in range(48, 90):
             c = img.get_at((x, y))

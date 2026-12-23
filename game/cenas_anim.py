@@ -192,6 +192,8 @@ POEIRA = {"atacadao": (440, 62, 180, 110), "cama_desarrumada": (110, 6, 200, 110
 TELA = {"sementes": (152, 100, 76, 84), "sementes_ideia": (152, 106, 72, 78)}              # o monitor de tubo
 RAIOS = {"sementes_ideia": [(459, 19, 9, 10), (483, 17, 8, 10), (443, 37, 12, 8), (499, 33, 12, 8),
                             (446, 57, 12, 8), (501, 55, 12, 8), (491, 69, 9, 9)]}          # os risquinhos da ideia
+RELOGIO = {"cama_madrugada": (39, 238)}                    # o rádio-relógio: o brilho vermelho cresce a cada bip
+BIPES = {"cama_madrugada": (0.7, 1.0, 2.2, 2.5)}           # segundos da cena (game/historia.py toca)
 PORTA = (458, 62, 3, 296)                                  # a fresta da porta do elevador
 
 # Bocas pintadas com cores da própria imagem: canto do desenho, de onde vem cada cor e os desenhos.
@@ -709,6 +711,16 @@ def _poeira(hud, area, t: float) -> None:
         hud.fill((forca,) * 3, (int(x), int(y), 1, 1), special_flags=pygame.BLEND_RGB_ADD)
 
 
+def _relogio(hud, nome, t: float) -> None:
+    bip = max((1 - (t - b) / 0.35 for b in BIPES[nome] if 0 <= t - b < 0.35), default=0.0)
+    forca = round(5 + 3 * math.sin(t * 2.2) + 12 * bip)
+    x, y = RELOGIO[nome]
+    for r in (44, 32, 20):                                 # em degraus, como o resto do pixel art
+        s = pygame.Surface((r * 2, r * 2))
+        pygame.draw.circle(s, (forca, forca // 7, forca // 9), (r, r), r)
+        hud.blit(s, (x - r, y - r), special_flags=pygame.BLEND_RGB_ADD)
+
+
 def _cena(hud, nome, frames: list[pygame.Surface], t: float, fala: str, t_fala: float) -> None:
     k, local, dur, antes = momento(nome, len(frames), t_fala if nome in DO_CARTAO else t)
     parado, fechado = PARADO.get(nome, 0) if len(frames) > 1 else 0, None
@@ -743,6 +755,8 @@ def _cena(hud, nome, frames: list[pygame.Surface], t: float, fala: str, t_fala: 
             hud.fill((9, 13, 11), (x, y + int(t * 24) % (h - 3), w, 3), special_flags=pygame.BLEND_RGB_ADD)
         if nome == "elevador":
             _elevador(hud, t)
+        if nome in RELOGIO:
+            _relogio(hud, nome, t)
         if nome in POEIRA:
             _poeira(hud, POEIRA[nome], t)
 

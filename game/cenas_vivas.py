@@ -65,7 +65,7 @@ CENAS = {
     ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.40), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66)}
+FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66)}
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
 
@@ -158,7 +158,7 @@ def _cartao(tela, nome: str, t: float, d: float) -> None:
         escurece(tela, 0.88)
         _barras(tela, 1.5 * _solta(_entre(t, 0, 0.8)))
     elif nome == "arma":
-        _foto(tela, "cartao", 1, 1.05 + 0.20 * _solta(_entre(t, 0, 0.5)) + 0.06 * k, FOCO["cartao"], tremor(t, 2.5 * k))
+        _foto(tela, "cartao", 1, 1.02 + 0.12 * _solta(_entre(t, 0, 0.5)) + 0.04 * k, FOCO["cartao"], tremor(t, 2.5 * k))
         linhas(tela, meio, t, 40, 230, (255, 226, 150), 5)
         faiscas(tela, t, 40, 21, vel=260)
         clarao(tela, 0.7 * (1 - _entre(t, 0, 0.3)), OURO)

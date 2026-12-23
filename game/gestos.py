@@ -97,7 +97,9 @@ def passadas(t: float) -> int:
 
 
 # ---------------------------------------------------------------- a lida do dia: curta, porque repete muito
-REGAR = [Batida(0.15, "regar_0"), Batida(0.12, "regar_1", "rega"), Batida(0.40, "regar_2"), Batida(0.23, "regar_3")]
+ALCANCE = 26                       # px do meio do Ronnie até onde a água de regar_2 cai
+BOCA_DO_VASO = 30                  # px do pé do vaso até a terra dele
+REGAR = [Batida(0.15, "regar_0"), Batida(0.12, "regar_1", "rega"), Batida(0.40, "regar_2", "", "respinga"), Batida(0.23, "regar_3")]
 COLHER = [Batida(0.13, "colher_0"), Batida(0.20, "colher_1"), Batida(0.22, "colher_2", "colher"), Batida(0.35, "colher_3")]
 PLANTAR = [Batida(0.12, "plantar_0"), Batida(0.14, "plantar_1"), Batida(0.22, "plantar_2"), Batida(0.22, "plantar_3")]
 ADUBAR = [Batida(0.12, "adubar_0"), Batida(0.16, "adubar_1"), Batida(0.22, "adubar_2", "terra"), Batida(0.10, "adubar_3")]

@@ -156,8 +156,13 @@ class HistoriaScene(Scene):
         return a == b and a not in ("None", "")
 
     def update(self, dt: float) -> None:
+        antes = self.t_cena
         self.t += dt
         self.t_cena += dt
+        nome = self.cards[self.i][0] if self.i < len(self.cards) else None
+        if any(antes < b <= self.t_cena for b in cenas_anim.BIPES.get(nome, ())):      # o despertador
+            from game import sons
+            sons.play("bip")
 
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(self.falas) - 1)

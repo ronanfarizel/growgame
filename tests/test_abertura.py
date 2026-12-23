@@ -169,7 +169,7 @@ def test_cidade_passa_atras_dos_vidros(jogo):
 
 CENAS_COM_GENTE = ("demissao_gerente", "demissao_envelope", "demissao_abatido", "atacadao", "onibus", "onibus_olhos",
                    "elevador", "contas", "sementes", "sementes_ideia")
-CENAS_SO_COM_POEIRA = ("carta_banco", "cama_desarrumada", "abertura_mesa_vazia")
+CENAS_SO_COM_POEIRA = ("carta_banco", "cama_desarrumada", "abertura_mesa_vazia", "cama_madrugada")
 FALA_DO_CHEFE = '"Ronnie, a empresa tá cortando gente. Infelizmente você tá na lista."'
 
 

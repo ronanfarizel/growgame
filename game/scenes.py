@@ -94,7 +94,7 @@ class GameScene(Scene):
         self.floaters: list[ui.Floater] = []
         self.banner = ""
         self.banner_t = 0.0
-        self.banner_queue: list[tuple[float, str, str]] = []   # avisos (quando, tipo, texto), um de cada vez
+        self.banner_queue: list[tuple] = []   # avisos (quando, tipo, texto, minuto do jogo), um de cada vez
         self.missao: list | None = None       # cartão da missão nova: [título, o que fazer, como, segundos, duração, etapa]
         self.show_help = False
         self._anchors: dict[tuple[int, int], tuple[int, int]] = {}
@@ -130,6 +130,7 @@ class GameScene(Scene):
         self.bed_img = vira(colchao or procedural.bed())
         self.cama_img = vira(procedural.bed())                       # a "Cama de verdade" da Loja aposenta o colchão
         self.dormindo_imgs = [vira((img, procedural.bed()[1])) for img in procedural.cama_dormindo()]
+        self.dormindo_colchao = [vira((img, colchao[1])) for img in procedural.cama_dormindo(True)] if colchao else []
         self.desk_img = vira(procedural.desk())
         self.chair_img = vira(procedural.chair())
         sentado = procedural.chair_seated(self.sprites.player_idle["n"][0])
@@ -185,7 +186,7 @@ class GameScene(Scene):
         self.world = world
         self.held = set()                         # o que estava no meio (gesto, porta, vaso na mão) era do outro mundo
         self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = None
-        self.movendo = self.pick = self.dormindo = self.voa = None
+        self.movendo = self.pick = self.dormindo = self.voa = self.passo = self.perto_de = None
         self.smoke_t = -1.0
         self.player = Player(world.player_pos)
         self._unstick()                           # save de antes da geladeira: não acorda dentro de um móvel
@@ -202,12 +203,20 @@ class GameScene(Scene):
         return bool(pygame.key.get_pressed()[pygame.K_t])
 
     AVISO_VELHO = 6.0        # segundos que um aviso espera na fila antes de perder a graça
+    AVISO_PASSOU = 20        # minutos do jogo: depois disso nem "meta cumprida" faz sentido (dormiu, conversou, adiantou a hora)
+
+    def _minuto(self) -> float:
+        return self.world.clock.day * 1440 + self.world.clock.minutes
 
     def avisar(self, txt: str, tipo: str = "evento") -> None:
         """Põe um aviso na fila, na ordem em que as coisas aconteceram."""
         if txt.startswith("Bateram na porta"):
             return                                   # a porta já toca e abre na hora
-        self.banner_queue.append((self.t, tipo, txt))
+        aviso = (self.t, tipo, txt, self._minuto())
+        if tipo == "dinheiro":                       # o que a conversa acabou de render aparece antes dos outros
+            self.banner_queue.insert(0, aviso)
+        else:
+            self.banner_queue.append(aviso)
 
     def _chat_step(self, dt: float) -> None:
         """Os contatos respondem mesmo com o PC desligado: toca o som e a faixa diz de quem é."""
@@ -218,7 +227,7 @@ class GameScene(Scene):
                 continue
             sons.play("chat")
             nome = contatos.nome(cid)
-            na_faixa = [self.banner] + [txt for _, _, txt in self.banner_queue]
+            na_faixa = [self.banner] + [txt for _, _, txt, _ in self.banner_queue]
             if contatos.unread(w, cid) == 1 and not any("te chamou" in t and nome.split()[0] in t for t in na_faixa):
                 self.avisar(f"{nome} respondeu no DarkChat.")
 
@@ -550,8 +559,7 @@ class GameScene(Scene):
                     noite.depois = lambda: self.update(0.0)
                 elif demo.over(self.world) or despejo.devido(self.world):
                     noite.depois = lambda: self.update(0.0)
-            deita = self.dormindo_imgs and (casa.tem(w, "cama") or not self.no_colchao)       # no colchão ainda não tem desenho
-            noite = DormirScene(self.game, self, acorda) if deita else TransicaoScene(self.game, "Zzz...", acorda)
+            noite = DormirScene(self.game, self, acorda) if self._dormindo_arte() else TransicaoScene(self.game, "Zzz...", acorda)
             noite.SECONDS = 3.2 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)
         elif isinstance(obj, Pot):
@@ -570,6 +578,7 @@ class GameScene(Scene):
             if gesture:
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
+                self._encosta_no_vaso(t)
 
     dormindo: tuple | None = None                     # (segundos deitado, já é de manhã): ele está na cama, não em pé
     salvar_ao_acordar = False                         # o dia virou: salva no 1º quadro de volta ao quarto
@@ -664,6 +673,48 @@ class GameScene(Scene):
     bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando, onde pisa]: indo até a pia, o fogão ou o pó
     usando: tuple | None = None           # o tile da bancada em uso enquanto o gesto toca
 
+    PASSO = 0.25                          # o passo até o vaso, por mais longe que ele esteja, cabe nisto
+    passo: list | None = None             # [onde pisa, velocidade, segundos, teclas que já estavam apertadas, tile]
+    perto_de: tuple | None = None         # (tile, x, y): o vaso em que acabou de mexer continua sendo o alvo até ele sair dali
+
+    def lado_do_vaso(self, tile) -> tuple[float, float, bool] | None:
+        """Onde pisar para a água cair dentro do vaso: atrás dele, à esquerda ou à direita, o lado mais perto.
+        Devolve (x, y, virado para a esquerda). Contra a parede, encosta mais; sem lugar nenhum, None."""
+        w, p = self.world, self.player
+        for sobe in (30, 22, 14):                                        # px acima do pé do vaso: a boca dele fica a 30
+            livres = []
+            for lado in (-1, 1):
+                a, b = lado * gestos.ALCANCE / (TILE_W / 2), -sobe / (TILE_H / 2)
+                x, y = tile[0] + 0.5 + (a + b) / 2, tile[1] + 0.5 + (b - a) / 2
+                if not w.bate(x, y):
+                    livres.append((math.dist((x, y), (p.x, p.y)), x, y, lado > 0))
+            if livres:
+                return min(livres)[1:]
+        return None
+
+    def _encosta_no_vaso(self, tile) -> None:
+        """Antes do gesto, um passo rápido até o lado do vaso. O efeito no mundo já aconteceu: só o desenho espera."""
+        alvo = self.lado_do_vaso(tile)
+        if alvo is None or self.action is None:
+            return
+        x, y, flip = alvo
+        d = math.dist((x, y), (self.player.x, self.player.y))
+        self.action[3] = flip
+        self.passo = [(x, y), max(PLAYER_SPEED, d / (self.PASSO - 0.04)), 0.0, set(self.held), tile]
+
+    def _passo_step(self, dt: float) -> None:
+        (x, y), vel, t, teclas, tile = self.passo
+        self.passo[2] += dt
+        p = self.player
+        chegou = self.andar_para(x, y, vel, dt)
+        if not chegou and t + dt < self.PASSO and not (self.held - teclas):      # tecla nova: faz dali mesmo
+            return
+        p.moving, p.anim_t = False, 0.0
+        vaso, ele = self._foot(tile[0] + 0.5, tile[1] + 0.5)[0], self._foot(p.x, p.y)[0]
+        if self.action and abs(vaso - ele) > 4:                          # parou no caminho: vira para onde o vaso está
+            self.action[3] = vaso < ele
+        self.pick, self.perto_de, self.passo = tile, (tile, p.x, p.y), None
+
     def na_bancada(self, tile, gesto: str, dur: float, fim=None, pe=None) -> None:
         """Dá os passos que faltam até a bancada (ou até `pe`, no chão do quarto), faz o gesto virado para ela e chama fim()."""
         self.held.clear()
@@ -729,6 +780,10 @@ class GameScene(Scene):
             self.fx.solta("espuma", x + lado * 20, y - 44, lado * 4, -10, n=2, abre=14)
         elif b.faz == "enxagua":
             self.fx.solta("gota", x + lado * 28, y - 46, lado * 6, -20, n=5, abre=24)
+        elif b.faz == "respinga" and self.perto_de:                # a água batendo na terra do vaso
+            c, r = self.perto_de[0]
+            x, y = self._foot(c + 0.5, r + 0.5)
+            self.fx.solta("gota", x, y - gestos.BOCA_DO_VASO, 0, -24, n=3, abre=26)
         elif b.faz == "contato":                                   # a palha empurra a sujeira: o pó sai dela
             self.fx.solta("po", x + lado * (gestos.PALHA + 6), y - 3, lado * 26, -14, n=4, abre=12)
             self.fx.solta("grao", x + lado * (gestos.PALHA + 8), y - 3, lado * 34, -52, n=3, abre=16)
@@ -1097,6 +1152,8 @@ class GameScene(Scene):
             self._walk_step(dt)
         elif self.bancada_t is not None:
             self._bancada_step(dt)
+        elif self.passo is not None:
+            self._passo_step(dt)
         elif self.action is not None:
             self._gesto_step(dt)
             if self.action[1] >= self.action[2]:
@@ -1106,6 +1163,10 @@ class GameScene(Scene):
         else:
             self.player.ritmo = tarefas.ritmo(self.world)
             self.player.update(dt, self.held, self.world.anda)
+            if self.perto_de and math.dist(self.perto_de[1:], (self.player.x, self.player.y)) > 0.25:
+                if self.pick == self.perto_de[0]:
+                    self.pick = None
+                self.perto_de = None
         self.fx.update(dt)
         if self.voa:
             self.voa[1] += dt
@@ -1127,9 +1188,11 @@ class GameScene(Scene):
             if self.missao[3] >= self.missao[4] or self.missao[5] != etapa:      # deu o tempo, ou a missão já passou
                 self.missao = None
         while self.banner_t <= 0 and self.banner_queue:
-            nasceu, tipo, txt = self.banner_queue.pop(0)
-            if tipo == "evento" and self.t - nasceu > self.AVISO_VELHO:
+            nasceu, tipo, txt, minuto = self.banner_queue.pop(0)
+            if tipo == "evento" and self.t - nasceu > self.AVISO_VELHO or self._minuto() - minuto > self.AVISO_PASSOU:
                 continue                                         # ficou velho na fila: não mostra fora de hora
+            if txt.startswith("Primeira colheita") and not self.world.inv.harvest:
+                continue                                         # já vendeu
             if txt.startswith("Mensagem nova") and not any(o.status == "novo" for o in self.world.market.orders):
                 continue                                         # já respondeu
             self.banner = txt
@@ -1564,6 +1627,7 @@ class GameScene(Scene):
         img = self.pot_img if pot.soil else self.pot_empty
         r = img.get_rect(midbottom=(x, y + 6 * A))
         surf.blit(img, r)
+        self._draw_agua(surf, pot, x, y)
         pl = pot.plant
         if pl:
             st = pl.inspect_state()
@@ -1579,6 +1643,20 @@ class GameScene(Scene):
             self._anchors[(pot.col, pot.row)] = (x, top - 2 * A)
         else:
             self._anchors[(pot.col, pot.row)] = (x, r.top - 4 * A)
+
+    def _draw_agua(self, surf, pot, x: int, y: int) -> None:
+        """O fim do fio de água, por dentro da boca do vaso: passa na frente da borda de trás e some na terra."""
+        if self.action is None or self.action[0] != "regar" or self.passo or not self.perto_de \
+                or self.perto_de[0] != (pot.col, pot.row) or gestos.batida(gestos.REGAR, self.action[1])[0] != 2:
+            return
+        px, py = self._foot(self.player.x, self.player.y)
+        if py >= y:                                                 # ele está na frente do vaso: o fio já é desenhado por cima
+            return
+        wx = px + (-gestos.ALCANCE if self.action[3] else gestos.ALCANCE)
+        topo, fim = y - gestos.BOCA_DO_VASO - 8, y - gestos.BOCA_DO_VASO + 1
+        for yy in range(topo, fim):
+            k = (yy + int(self.t * 40)) % 6
+            surf.fill(("#8fd0ff", "#5fa8f0", "#cfeaff")[k // 2], (wx - 1, yy, 3, 1))
 
     def _blit_furniture(self, surf, art, c: int, r: int) -> pygame.Rect:
         img, (ox, oy) = art
@@ -1611,10 +1689,14 @@ class GameScene(Scene):
             img = self.moletom_imgs[1]
             surf.blit(img, img.get_rect(center=self.moletom_pos))
 
+    def _dormindo_arte(self) -> list:
+        """Os quadros dele deitado onde ele dorme hoje: a cama ou o colchão do quartinho."""
+        return self.dormindo_colchao if self.no_colchao and not casa.tem(self.world, "cama") else self.dormindo_imgs
+
     def _draw_dormindo(self, surf) -> None:
         """Ele na cama, respirando. O que estava em cima dela dá lugar: a mochila no chão, o gato nos pés."""
         t, manha = self.dormindo
-        rect = self._blit_furniture(surf, self.dormindo_imgs[1 if ui.MOVIMENTO and t % 2.0 > 1.0 else 0], *self.pl.cama[0])
+        rect = self._blit_furniture(surf, self._dormindo_arte()[1 if ui.MOVIMENTO and t % 2.0 > 1.0 else 0], *self.pl.cama[0])
         lado = -1 if self.pl.espelhada else 1
         if self.mochila_na_cama():
             surf.blit(self.mochila_img, self.mochila_img.get_rect(center=(rect.centerx - 30 * lado, rect.bottom - 18)))
@@ -1739,7 +1821,7 @@ class GameScene(Scene):
         surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
         if self.smoke_t >= 0:
             img = self._smoke_frame()
-        elif self.action is not None:
+        elif self.action is not None and self.passo is None:
             name, t, dur, flip = self.action
             frames = self.sprites.actions[name]
             tabela = gestos.GESTOS.get(name)

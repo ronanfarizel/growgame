@@ -31,7 +31,7 @@ CENAS = {
         ("sementes_ideia", FALA_VIDEO),
     ],
     "demissao": [
-        ("cama_desarrumada", "Segunda-feira, 4h50. O despertador não tem pena de ninguém."),
+        ("cama_madrugada", "Segunda-feira, 4h50. O despertador não tem pena de ninguém."),
         ("onibus", "Uma hora e meia de pé no vermelhão. Domingo já parece que foi mês passado."),
         ("atacadao", "Mais uma semana de palete, fila e crachá. Pelo menos em casa tem planta crescendo."),
         ("demissao_gerente", "7h. Mal bati o ponto e o gerente me chamou na salinha."),

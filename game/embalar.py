@@ -97,6 +97,7 @@ class EmbalarScene:
         self.mexeu_t = 9.0
         self.inicio = None
         self.na_caixa = 0
+        self.total = 0                            # gramas embaladas desde que sentou
         self.voos: list[list] = []                # saquinhos voando até a caixa: [x0, y0, idade, duração, giro]
         self.auto: list | None = None             # o E em andamento, só o desenho: [idade, quantos saquinhos]
         self._mini = None                         # o saquinho em pé dentro da caixa
@@ -116,7 +117,7 @@ class EmbalarScene:
 
         self.fundo = arte(base, "fundo")
         self.img = {n: arte(base, n) for n in ("pote", "pilha", "saco_vazio", "saco_cheio", "saco_fechado",
-                                               "balanca", "caixa")}
+                                               "balanca", "caixa", "pote_vazio")}
         self.bud = arte(base, "bud") or arte(insp, "bud_mesa")
         bal, saco = self.img["balanca"], self.img["saco_vazio"]
         if bal is not None:
@@ -150,6 +151,8 @@ class EmbalarScene:
         if ok:
             sons.play(som)
             self.na_caixa += 1
+            self.total += 1
+            msg = f"Embalou {self.total} g ({self.world.inv.packed_grams():.0f} g embalado)"      # um aviso só, com a sentada toda
         self.gs.say(msg)
         roteiro.check(self.world)
         return ok
@@ -398,23 +401,18 @@ class EmbalarScene:
 
     def _pote_com(self, n: int):
         """O pote com n buds: a pilha baixa e em cima fica só o vidro."""
-        arte = self.img["pote"]
-        if n >= POTE_N:
+        arte, vazio = self.img["pote"], self.img["pote_vazio"]
+        if n >= POTE_N or vazio is None:
             return arte
         if n not in self._potes:
-            im = arte.copy()
-            topo = 96 + (POTE_N - n) * 21 if n else 999
-            for x in range(im.get_width()):
+            im = vazio.copy()
+            topo = 96 + (POTE_N - n) * 21
+            for x in range(im.get_width() if n else 0):
                 borda = topo + (0, 5, 9, 5, 0, -4, -6, -4)[x // 11 % 8]          # os buds não acabam em linha reta
-                for y in range(48, min(im.get_height(), borda + 6)):
-                    c = im.get_at((x, y))
+                for y in range(borda, im.get_height()):
+                    c = arte.get_at((x, y))
                     if c.a > 200 and c.g > c.b + 14:
-                        if y >= borda:
-                            c = (46, 70, 38, 255)
-                        else:
-                            claro = min(235, 128 + (c.r + c.g + c.b) // 6)
-                            c = (claro - 10, claro + 8, claro + 18, 165)
-                        im.set_at((x, y), c)
+                        im.set_at((x, y), (46, 70, 38, 255) if y < borda + 6 else c)
             self._potes[n] = im
         return self._potes[n]
 

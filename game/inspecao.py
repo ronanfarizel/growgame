@@ -208,10 +208,13 @@ class InspectScene(Scene):
     def _regua(self, hud, painel) -> None:
         """Os três pontos do tricoma em cima do painel, com o de agora aceso: ensina quando colher."""
         x = painel.x + 10
+        faixa = pygame.Surface((painel.w, 16), pygame.SRCALPHA)
+        faixa.fill((20, 15, 12, 205))                                  # o texto passa em cima do aro da lupa
+        hud.blit(faixa, (painel.x, painel.y - 24))
         for nome, estados, cor in self.PONTOS:
             aceso = self.bud_state in estados
-            pygame.draw.rect(hud, C(cor) if aceso else C("#6a5a46"), (x, painel.y - 19, 7, 7))
-            ui.text(hud, nome, (x + 11, painel.y - 21), C(cor) if aceso else C("#8f7f68"))
+            pygame.draw.rect(hud, C(cor) if aceso else C("#8f7f68"), (x, painel.y - 19, 7, 7))
+            ui.text(hud, nome, (x + 11, painel.y - 21), C(cor) if aceso else C("#b3a285"))
             x += 11 + ui.pixfont.width(nome) + 9
 
 
