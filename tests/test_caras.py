@@ -1,7 +1,7 @@
 """A cara que a fala pede aparece por cima do retrato animado; a fotinha do DarkChat é de quem está falando."""
 import pygame
 
-from game import contatos, pc, retratos
+from game import config, contatos, pc, retratos
 from game.config import BUYERS
 
 
@@ -45,3 +45,22 @@ def test_cada_contato_tem_a_sua_fotinha(monkeypatch):
     assert pedidos[:3] == ["vitin", "antonio", "atravessador"] and pedidos[-1] == "sombra"
     assert set(pedidos[3:-1]) == {"comprador", "comprador_b", "comprador_c", "comprador_d", "comprador_e"}
     assert s.get_at((9, 1)) != (0, 0, 0, 255)
+
+
+def test_ninguem_tem_olho_furado():
+    """O branco do olho do Professor e da Cachinhos saiu com o fundo da arte: atrás do retrato, aparecia o cenário."""
+    import sys
+    sys.path.insert(0, str(config.ROOT / "tools"))
+    import rosto_vivo
+    pygame.init()
+    pygame.display.set_mode((8, 8))
+    for nome, r in rosto_vivo.ROSTOS.items():
+        folha = pygame.image.load(str(config.ASSETS / "png" / "retratos" / f"{nome}_anim.png")).convert_alpha()
+        assert not rosto_vivo.furos_nos_olhos(folha, r), nome
+
+
+def test_as_caras_que_as_falas_pedem_tem_arte():
+    pygame.init()
+    pygame.display.set_mode((8, 8))
+    assert set(retratos.animated("eu").caras) == {"desconfiado", "sem_graca"}
+    assert set(retratos.animated("motoboy").caras) == {"negociando", "rindo"}
