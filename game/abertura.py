@@ -18,14 +18,16 @@ PASTA = ASSETS / "png" / "cenas"
 ARTE = {"atacadao": ("galpao",), "onibus": ("vermelhao", "onibus_cidade"), "onibus_olhos": ("vermelhao", "onibus_cidade"),
         "elevador": ("elevador_fechado", "elevador_aberto")}
 
-Z = 4                                        # o boneco nestas três cenas; no ônibus ele está mais perto da gente
+Z = 4                                        # o boneco no atacadão; no ônibus e no elevador ele está mais perto da gente
 # atacadão: de onde vem, onde para, a pilha em cima da paleteira
 VEM, PILHA_X, CHAO = 96, 400, 317
 ANDA, LARGA, SOLTA, VIRA = 2.6, 3.35, 3.9, 4.5
 # ônibus
 BARRA_Y, RUA_PX_S = 40, 90
 # elevador
-VAO = pygame.Rect(377, 65, 152, 224)
+PERTO = pygame.Rect(128, 28, 512, 288)       # o pedaço da arte que enche a tela: com ela inteira, a cabine parecia uma sala
+ZE = 6                                       # ele quase alcança o alto da porta
+VAO = pygame.Rect(311, 46, 190, 280)         # o vão da porta, já aproximado
 ABRE, ABRINDO, SAI, ENTRA = 2.5, 1.4, 4.1, 5.5
 PASSOS_S = {"atacadao": 6, "elevador": 6.5}  # quadros do andar por segundo; o pé toca o chão nos quadros pares
 
@@ -47,6 +49,8 @@ def tem_arte(nome) -> bool:
 @lru_cache(maxsize=None)
 def _arte(nome: str) -> pygame.Surface:
     img = pygame.image.load(str(PASTA / f"{nome}.png"))
+    if nome.startswith("elevador"):               # 2,5x: amplia sem borrar e reduz à metade, para o pixel não sair torto
+        return pygame.transform.smoothscale(pygame.transform.scale_by(img.convert().subsurface(PERTO), 5), (1280, 720)).convert()
     img = pygame.transform.scale_by(img, 2)
     return img.convert_alpha() if nome == "vermelhao" else img.convert()
 
@@ -234,7 +238,7 @@ def _onibus(surf, sprites, t: float, olhos: bool, t_fala: float) -> None:
 # --- o elevador --------------------------------------------------------------------------------------------------
 def _visor(surf, t: float) -> None:
     """A seta subindo; quando chega, fica acesa."""
-    x, y = 906, 74
+    x, y = 812, 23
     acesa = t >= ABRE - 0.1 or t % 0.7 < 0.42 or not ui.MOVIMENTO
     cor = (255, 150, 58) if acesa else (96, 52, 30)
     for i, w in enumerate((2, 6, 10, 14)):
@@ -265,23 +269,24 @@ def _elevador(surf, sprites, t: float) -> None:
     _visor(surf, t)
     if 0 < k:                                                 # a luz quente do corredor entra no chão da cabine
         _luz_do_corredor(surf, k)
-    luz, meio = (226, 232, 226), VAO.centerx
+    luz, meio, vem = (226, 232, 226), VAO.centerx, 146
     if t < SAI:
-        _poe(surf, _moletom(sprites, "l", None, t), 250, 324, luz)
+        _poe(surf, _moletom(sprites, "l", None, t), vem, 340, luz, ZE)
         return
+    passo = int(t * PASSOS_S["elevador"]) % 4
     if t < ENTRA:                                             # até a frente da porta
         a = _k(t, SAI, ENTRA)
-        _poe(surf, _moletom(sprites, "l", int(t * PASSOS_S["elevador"]) % 4, t), 250 + (meio - 250) * a, 324 - 14 * a, luz)
+        _poe(surf, _moletom(sprites, "l", passo, t), vem + (meio - vem) * a, 340 - 4 * a, luz, ZE)
         return
     b = _k(t, ENTRA, ENTRA + 0.9)
     if b < 1:                                                 # de costas, passa pela porta
-        _poe(surf, _moletom(sprites, "n", int(t * PASSOS_S["elevador"]) % 4, t), meio, 310 - 26 * b, luz)
+        _poe(surf, _moletom(sprites, "n", passo, t), meio, 336 - 15 * b, luz, ZE)
         return
     c = _k(t, ENTRA + 0.9, ENTRA + 2.5)                       # já no corredor, vira e some atrás da parede
     if c < 1:
         antes = surf.get_clip()
-        surf.set_clip((VAO.x * 2 + 16, VAO.y * 2, VAO.w * 2 - 38, VAO.h * 2))
-        _poe(surf, _moletom(sprites, "l", int(t * PASSOS_S["elevador"]) % 4, t), meio + 110 * c, 284, (255, 240, 214))
+        surf.set_clip((VAO.x * 2 + 20, VAO.y * 2, VAO.w * 2 - 48, VAO.h * 2))
+        _poe(surf, _moletom(sprites, "l", passo, t), meio + 175 * c, 321, (255, 240, 214), ZE)
         surf.set_clip(antes)
 
 
@@ -292,7 +297,7 @@ def _mancha_de_luz() -> pygame.Surface:
         d = 34 * i
         pygame.draw.polygon(s, tuple(sum((10, 9, 8)[:i + 1]) * v // 10 for v in (13, 10, 5)),
                             [(122 + d // 2, 0), (398 - d // 2, 0), (510 - d, 149 - d), (10 + d, 149 - d)])
-    return s
+    return pygame.transform.scale(s, (650, 188))
 
 
 def _luz_do_corredor(surf, k: float) -> None:
@@ -300,7 +305,7 @@ def _luz_do_corredor(surf, k: float) -> None:
     if k < 1:
         m = m.copy()
         m.fill((round(255 * k),) * 3, special_flags=pygame.BLEND_RGB_MULT)
-    surf.blit(m, (VAO.centerx * 2 - 260, VAO.bottom * 2), special_flags=pygame.BLEND_RGB_ADD)
+    surf.blit(m, (VAO.centerx * 2 - m.get_width() // 2, VAO.bottom * 2), special_flags=pygame.BLEND_RGB_ADD)
 
 
 def desenhar(surf, sprites, nome: str, t: float, t_fala: float) -> None:

@@ -369,7 +369,7 @@ def test_onibus_fecha_o_olho_na_fala_do_metro_e_os_vidros_mostram_a_rua(jogo):
 
 def test_elevador_abre_e_ele_sai(jogo):
     fechada, saiu, depois = (_tela(jogo, "elevador", t) for t in (1.0, 9.5, 20.0))
-    vao = pygame.Rect(790, 200, 220, 300)
+    vao = pygame.Rect(690, 200, 260, 380)
     assert _onde_mudou(fechada.subsurface(vao), saiu.subsurface(vao)).count() > 0.9 * vao.w * vao.h
     assert _onde_mudou(saiu, depois).count() == 0                         # cabine vazia, porta aberta, seta acesa
 
