@@ -33,13 +33,13 @@ OLHOS = {"colete": ((23, 19, 6, 4), (34, 19, 3, 4)), "colete_baixo": ((30, 26, 5
          "papel": ((22, 21, 6, 3), (33, 21, 3, 3)), "testa": ((24, 24, 5, 4), (34, 25, 3, 4)),
          "semente": ((22, 20, 5, 4), (33, 21, 3, 3)), "semente_ideia": ((22, 20, 5, 4), (33, 21, 3, 3)), "queixo": ((29, 25, 6, 3), (40, 25, 3, 3)),
          "gerente": ((54, 20, 4, 2), (64, 19, 3, 3)), "gerente_envelope": ((56, 21, 3, 2), (65, 20, 3, 3)),
-         "delegada": ((61, 23, 2, 2), (68, 23, 5, 2)), "delegada_carimbo": ((59, 25, 3, 2), (68, 24, 3, 2))}
-BOCA = {"gerente": (59, 31, 3), "gerente_envelope": (60, 32, 3), "delegada": (65, 33, 4), "delegada_carimbo": (63, 34, 4)}
+         "delegada": ((66, 32, 3, 2), (73, 32, 3, 2)), "delegada_carimbo": ((65, 33, 3, 2), (73, 33, 3, 2))}
+BOCA = {"gerente": (59, 31, 3), "gerente_envelope": (60, 32, 3), "delegada": (70, 40, 3), "delegada_carimbo": (68, 41, 4)}
 CORTE = {"mesa": 47, "sentado": 60}           # acima desta linha o corpo sobe 1 px quando ele respira
 CHAO, CADEIRA_X, MESA_XY = 346, 224, (470, 233)
 ENTREGA, BAIXA = 0.5, 0.7         # o envelope estica; o carimbo desce; a cabeça cai
 CARIMBA, LE_CONTA = 0.45, 2.2
-FOLHA = (786, 440)                            # a multa, embaixo do carimbo
+FOLHA = (812, 440)                            # a multa, embaixo do carimbo
 LAMPADA = 0.45
 # (segundo da fala, som)
 SONS = {"demissao_envelope": ((ENTREGA, "pedaco"),), "demissao_abatido": ((BAIXA + 0.3, "suspiro"),), "delegacia_3": ((CARIMBA, "impacto"),),
@@ -103,11 +103,11 @@ def _pronta(quem: str, pose: str, olho: int, ar: int, fala: bool, lugar: str, de
         cheia.blit(img, (0, c), (0, c, img.get_width(), 1))
         img = cheia
     if desce:                                                 # o braço do carimbo gira do ombro para baixo
-        a, b = 22, 52
-        braco = img.subsurface((a, 30, b - a, 34)).copy()
-        img.fill((0, 0, 0, 0), (a, 30, b - a, 34))
+        a, b = 34, 64
+        braco = img.subsurface((a, 44, b - a, 24)).copy()
+        img.fill((0, 0, 0, 0), (a, 44, b - a, 24))
         for x in range(b - a):
-            img.blit(braco, (a + x, 30 + round(desce * (b - a - x) / (b - a))), (x, 0, 1, 34))
+            img.blit(braco, (a + x, 44 + round(desce * (b - a - x) / (b - a))), (x, 0, 1, 24))
     img = pygame.transform.scale_by(img, Z)
     img.fill((*LUZ[lugar], 255), special_flags=pygame.BLEND_RGBA_MULT)
     return img
@@ -192,7 +192,7 @@ def _delegacia(surf, nome: str, t: float, t_fala: float, fala: str) -> None:
     desce = 0
     if n == 3 and ui.MOVIMENTO:                                # levanta um pouco e bate
         desce = -3 if t_fala < CARIMBA - 0.06 else 5 if t_fala < CARIMBA + 0.3 else 0
-    _pessoa(surf, "mesa", "delegada_carimbo" if n >= 2 else "delegada", lugar, MESA_XY[0] + 4, MESA_XY[1], t, 4.6, 0.8, abre, desce=desce)
+    _pessoa(surf, "mesa", "delegada_carimbo" if n >= 2 else "delegada", lugar, MESA_XY[0] - 8, MESA_XY[1], t, 4.6, 0.8, abre, desce=desce)
     baixo = n in (0, 3)
     _pessoa(surf, "sentado", "regata_baixo" if baixo else "regata", lugar, CADEIRA_X, CHAO, t, 3.9, 0.3,
             fecha=bateu and t_fala < CARIMBA + 0.25)
