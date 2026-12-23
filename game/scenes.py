@@ -563,6 +563,11 @@ class GameScene(Scene):
                     noite.depois = lambda: self.update(0.0)
                 elif demo.over(self.world) or despejo.devido(self.world):
                     noite.depois = lambda: self.update(0.0)
+                elif self.salvar_ao_acordar:
+                    from game import cenas_vivas, sonho
+                    if sonho.e_hoje(self.world):                 # no escuro, por cima da noite: quando acaba, o dia clareia
+                        self.world.stats["sonho"] = "visto"
+                        self.game.push(cenas_vivas.CenaViva(self.game, "sonho"))
             noite = DormirScene(self.game, self, acorda) if self._dormindo_arte() else TransicaoScene(self.game, "Zzz...", acorda)
             noite.SECONDS = 3.2 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)

@@ -50,6 +50,8 @@ diálogos e briefings de arte. As falas completas estão no código: `game/rotei
 | **5 a 7** | Jogo livre, guiado pelas metas: quitar o cartão, faturar $ 400 e ter 3 vasos. No dia 7, o comprador aparece na porta. O síndico solta uma pista por dia, sem avisar de nada. |
 | **8 (sábado)** | 7h: o síndico no olho mágico, com as chaves e **dois policiais atrás**. A demo acaba aqui. No jogo completo, a delegacia: pela Lei Seis Pés, até 6 pés não é tráfico, é multa de $ 5.000 (leva o que ele tem; o resto fica no Banco, sem juros). A Dona Marta liga para o filho e ele ganha o quartinho em cima da borracharia. De noite, no colchão velho, a **cena da chama**: a última semente de Santa Marta. Quem saiu sem nada fala com o Antonio: 5 g de um pedido pago e nunca entregue. |
 
+**O sonho (na noite da 2ª reclamação da vaga):** o síndico volta por causa da moto do Antonio na vaga da dona Cida, que nem carro tem. O Ronnie responde conforme a 1ª conversa (já falou com o motoboy, ou pagou a taxa). De noite ele sonha que o seu Nivaldo está possuído pelo *Regulamento* e abre o domínio *Assembleia Extraordinária*. O Ronnie luta de venda nos olhos. Os cortes acertam nele; ele se cura, arranca a venda, para os ataques no ar e solta o *Gorila Roxo*. Acorda com o Mingau dormindo na cara dele.
+
 ## Depois da demo (ideias do Ronan, ainda não fazer)
 - **O óleo da Dona Marta** (feito em 21/12): a ideia vem do Ronnie, a partir do dia 4; com um frasco da
   Loja e 5 g ele faz o óleo na escrivaninha. Ela paga $ 200 e dá uma semente de Santa Marta, genética única.

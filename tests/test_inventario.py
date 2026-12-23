@@ -85,7 +85,7 @@ def test_sindico_vem_mais_com_movimento_e_deixa_bilhete():
 
 def test_todas_as_visitas_do_sindico_funcionam():
     w = World()
-    for i in range(12):
+    for i in range(13):
         w.inv.money = 100
         w.market.heat = 50
         sindico.estado(w)["ate"] = w.abs_hour + 2

@@ -608,37 +608,30 @@ def falas(world) -> list[str]:
     return [f.replace("{saldo}", saldo) for _n, _d, f, _s in BATIDAS]
 
 
-class ChamaScene(Scene):
-    def __init__(self, game, game_scene, on_done) -> None:
-        super().__init__(game)
-        self.gs, self.on_done = game_scene, on_done
-        self.i, self.t = 0, 0.0
-        self.falas = falas(game_scene.world)
-        self.tela = pygame.Surface((W, H))
-        self.som = None
-        from game import sons
-        sons.carregar_efeitos()
-        self._toca_trilha()
+class Trilha:
+    """A música de uma cena: a do quarto pausa, e cada batida do mapa entra com a faixa dela (None = silêncio)."""
 
-    # ---------- som ----------
-    def _musica_ligada(self) -> bool:
+    def __init__(self, game, mapa: dict) -> None:
+        self.game, self.mapa, self.som = game, mapa, None
+
+    def _ligada(self) -> bool:
         m = getattr(self.game, "music", None)
         return bool(m and m.ok and m.on)
 
-    def _toca_trilha(self) -> None:
-        nome = BATIDAS[self.i][0]
-        if nome not in TRILHA:
+    def toca(self, batida: str) -> None:
+        if batida not in self.mapa:
             return
         self._cala()
-        faixa = TRILHA[nome]
+        faixa = self.mapa[batida]
         p = ASSETS / "trilha" / "cena" / f"chama_{faixa}.wav"
-        if faixa is None or not p.exists() or not self._musica_ligada():
+        if not self._ligada():
             return
         try:
             pygame.mixer.music.pause()
-            self.som = pygame.mixer.Sound(str(p))
-            self.som.set_volume(0.55)
-            self.som.play(-1 if faixa == "calma" else 0)
+            if faixa is not None and p.exists():
+                self.som = pygame.mixer.Sound(str(p))
+                self.som.set_volume(0.55)
+                self.som.play(-1 if faixa == "calma" else 0)
         except pygame.error:
             self.som = None
 
@@ -646,6 +639,24 @@ class ChamaScene(Scene):
         if self.som is not None:
             self.som.stop()
             self.som = None
+
+    def fim(self) -> None:
+        self._cala()
+        if self._ligada():
+            pygame.mixer.music.unpause()
+
+
+class ChamaScene(Scene):
+    def __init__(self, game, game_scene, on_done) -> None:
+        super().__init__(game)
+        self.gs, self.on_done = game_scene, on_done
+        self.i, self.t = 0, 0.0
+        self.falas = falas(game_scene.world)
+        self.tela = pygame.Surface((W, H))
+        from game import sons
+        sons.carregar_efeitos()
+        self.trilha = Trilha(game, TRILHA)
+        self.trilha.toca(BATIDAS[0][0])
 
     # ---------- andar ----------
     def handle(self, ev) -> None:
@@ -664,16 +675,14 @@ class ChamaScene(Scene):
             if BATIDAS[self.i][0] == "vizinho":            # o vizinho reclama: silêncio na hora
                 from game import sons
                 sons.calar_efeitos()
-            self._toca_trilha()
+            self.trilha.toca(BATIDAS[self.i][0])
 
     def finish(self) -> None:
         if self not in self.game.scenes:
             return
-        self._cala()
         from game import sons
         sons.calar_efeitos(400)
-        if self._musica_ligada():
-            pygame.mixer.music.unpause()
+        self.trilha.fim()
         self.game.pop()
         self.on_done()
 

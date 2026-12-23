@@ -150,3 +150,5 @@ Pronta quando tudo isto estiver marcado:
 - 23/12: **pixel art de verdade** em todas as cenas (`tools/pixelar.py`; a redução suave borrava tudo) e `checar_arte` recusa imagem borrada.
   **Fichas dos personagens** (`tools/personagens.py`, `docs/personagens/`): pedido pronto e conferência rosto a rosto. Cabelo do Ronnie
   corrigido em 27 quadros de 7 cenas.
+- 23/12: **o sonho do Ronnie** (`game/sonho.py`, 27 batidas, 83 s, 6 pranchas do Gemini): toca na noite da 2ª visita do síndico pela vaga.
+  A conversa nova está em `game/sindico.py`, e a música de cena virou a classe `chama.Trilha`, usada pelas duas cenas.

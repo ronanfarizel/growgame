@@ -159,3 +159,5 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O gato no diálogo é menor que o Ronnie.** (Ronan, 23/12)
 - **Ninguém desconfia de ninguém pela aparência:** roupa, óculos ou jeito de alguém não é motivo de medo nem piada. O medo da primeira venda é porque o Ronnie mal conhece o Antonio. (Ronan, 23/12)
 - **Som das cenas fortes (cartão e semente):** corte em silêncio, um grave no quadro em negativo e uma explosão no grito. Um som limpo por momento, escolhido de ouvido pelo Ronan; camadas e som sintético foram testados e reprovados. (Ronan, 23/12)
+- **O sonho do Ronnie** (`game/sonho.py`): na noite da 2ª reclamação da vaga da dona Cida ele sonha uma luta de anime com o síndico possuído. É homenagem ao Jujutsu Kaisen: a referência tem que ser reconhecida, mas nomes, rostos, marcas e sons são nossos. O herói é o Ronnie, os cortes do síndico acertam nele antes da virada, e ele acorda com o Mingau na cara. (Ronan, 23/12)
+- **Teste não faz barulho nem abre janela:** `tests/conftest.py` desliga som e vídeo antes do pygame. (Ronan, 23/12)

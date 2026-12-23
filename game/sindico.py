@@ -75,7 +75,10 @@ def encontro(world):
     hoje = saidas[1] if saidas[0] == world.clock.dia else 0
     st["ate"] = None
     dia = world.clock.dia
-    if dia in PISTAS and dia not in st.setdefault("pistas", []) and n > 0:
+    de_novo = n == 2 and "sonho" not in world.stats              # a 2ª bronca da vaga (a do sonho) vem antes da pista do dia
+    if de_novo and dia in PISTAS:
+        st["last"] -= intervalo(world) - 4                       # e a pista vem mais tarde, no mesmo dia
+    if dia in PISTAS and dia not in st.setdefault("pistas", []) and n > 0 and not de_novo:
         st["pistas"].append(dia)
         falas, respostas = PISTAS[dia]
 
@@ -94,14 +97,38 @@ def encontro(world):
     ele, eu = (lambda t, p="neutro": say("npc", t, p)), (lambda t, p="neutro": say("eu", t, p))
     sem = "" if world.inv.money >= TAXA else "falta grana"
     conta = f"Só hoje foram *{hoje}* entregas." if hoje > 1 else "É moto que chega, é moto que sai."
+    def vaga(resposta, *falas, mov: int = 0, grana: int = 0):       # o que ele respondeu na 1ª vez volta na 2ª
+        def do(w):
+            estado(w)["vaga"] = resposta
+            return fim(*falas, mov=mov, grana=grana)(w)
+        return do
+
+    def discute(*falas, mov: int = 0):                              # a discussão que vira sonho naquela noite (game/sonho.py)
+        def do(w):
+            w.stats.setdefault("sonho", "hoje")
+            return fim(*falas, mov=mov)(w)
+        return do
+
+    if st.get("vaga") == "falou":
+        lembra = choice("Eu já falei com ele, ele não vai parar mais lá", discute(
+            ele("Ele está parado lá *agora*.", "bravo"), eu("(Eu falei por mensagem. Ele mandou um joinha.)", "sem_graca"),
+            ele("Isso não fica assim. *Durma bem*.", "desconfiado"), mov=2))
+    else:
+        lembra = choice("Mas eu paguei a taxa", discute(
+            ele("A taxa é da *portaria*. A vaga é da *dona Cida*.", "bravo"), eu("(Dez reais. Sem recibo.)", "sem_graca"),
+            ele("Isso não fica assim. *Durma bem*.", "desconfiado"), mov=2))
     visitas = [
         ([ele("Boa tarde. Síndico. O senhor é o do atacadão, não é?"), eu("Era.", "sem_graca"),
           ele(f"Pois é. Notei um *movimento* nesta porta. {conta}", "desconfiado")],
          [choice("Vendo doce caseiro", fim(ele("Doce. Sei. Vou anotar: *doce*.", "desconfiado"), mov=-8)),
           choice("Que movimento?", fim(ele("Este que eu anotei aqui. Com horário.", "bravo"), mov=4))]),
         ([ele(f"O motoboy de novo. {conta}", "bravo"), ele("Ele para na vaga da dona Cida. A dona Cida não tem carro. É o princípio.")],
-         [choice(f"Pagar a taxa de portaria (-$ {TAXA})", fim(ele("Obrigado. Não tem recibo.", "desconfiado"), mov=-20, grana=-TAXA), not sem, sem),
-          choice("Vou falar com ele", fim(ele("Fale. Eu tô de olho na câmera.", "desconfiado"), eu("(O prédio não tem câmera.)"), mov=-4))]),
+         [choice(f"Pagar a taxa de portaria (-$ {TAXA})", vaga("pagou", ele("Obrigado. Não tem recibo.", "desconfiado"), mov=-20, grana=-TAXA), not sem, sem),
+          choice("Vou falar com ele", vaga("falou", ele("Fale. Eu tô de olho na câmera.", "desconfiado"), eu("(O prédio não tem câmera.)"), mov=-4))]),
+        ([ele("De *novo*. O motoboy, na vaga da dona Cida.", "bravo"), ele("A dona Cida desceu pra ver. De *chinelo*.", "bravo")],
+         [lembra, choice("Ela nem tem carro, seu Nivaldo", discute(
+             ele("E se ela *comprar*?", "bravo"), eu("(...Ele tem um ponto.)", "sem_graca"),
+             ele("Isso não fica assim. *Durma bem*.", "desconfiado"), mov=4))]),
         ([ele("A conta de água do prédio subiu. O senhor tá enchendo piscina?", "desconfiado"), eu("(Vaso. Tô enchendo vaso.)", "sem_graca")],
          [choice("Tomo muito banho", fim(ele("Não parece.", "desconfiado"), mov=-4)),
           choice("Deve ser a torneira pingando", fim(ele("Então conserte. Regulamento, artigo doze.", "bravo"), mov=-6))]),

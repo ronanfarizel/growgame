@@ -13,8 +13,8 @@ import math
 
 import pygame
 
-from game import ui
-from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, _suave, brilho, camera,
+from game import sonho, ui
+from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, _suave, brilho, camera,
                         clarao, escurece, estrela, faiscas, linhas, poeira, pose_de, raios)
 from game.historia import legenda
 from game.scenes import Scene
@@ -82,8 +82,13 @@ FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.36),
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
 
+CENAS["sonho"] = sonho.BATIDAS                            # toca dentro da noite, não pela fila (scenes: acorda)
+
+
 # ---------------------------------------------------------------- a fila
 def tem_arte(nome: str) -> bool:
+    if nome == "sonho":
+        return sonho.tem_arte()
     return all(pose_de(f"{nome}_{n}") is not None for n in range(4))
 
 
@@ -317,13 +322,13 @@ def _vassoura(tela, nome: str, t: float, d: float) -> None:
         faiscas(tela, t, 12, 67, SOL, 45)
 
 
-DESENHOS = {"venda": _venda, "vassoura": _vassoura, "oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
+DESENHOS = {"sonho": sonho.quadro, "venda": _venda, "vassoura": _vassoura, "oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:
     nome, dur, _f, _s = CENAS[cena][i]
     DESENHOS[cena](tela, nome, t, dur)
-    if nome not in ("corte", "encara"):
+    if nome not in ("corte", "encara", *sonho.SEM_BARRAS):
         _barras(tela, 0.5 if cena == "vassoura" else 1.0)          # na vassoura, a faixa cortaria os pés
     if i == 0:
         escurece(tela, _entre(t, 0, 0.5))
@@ -337,10 +342,15 @@ class CenaViva(Scene):
         self.cena, self.on_done = cena, on_done
         self.batidas = CENAS[cena]
         self.falas = [f for _n, _d, f, _s in self.batidas]
+        if cena == "sonho":
+            self.falas = sonho.falas(game.scenes[0].world, self.falas)
         self.i, self.t = 0, 0.0
         self.tela = pygame.Surface((W, H))
         from game import sons
         sons.carregar_efeitos()
+        self.trilha = Trilha(game, sonho.TRILHA) if cena == "sonho" else None
+        if self.trilha:
+            self.trilha.toca(self.batidas[0][0])
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
@@ -354,12 +364,16 @@ class CenaViva(Scene):
         self.i, self.t = self.i + 1, 0.0
         if self.i >= len(self.batidas):
             self.finish()
+        elif self.trilha:
+            self.trilha.toca(self.batidas[self.i][0])
 
     def finish(self) -> None:
         if self not in self.game.scenes:
             return
         from game import sons
         sons.calar_efeitos(400)
+        if self.trilha:
+            self.trilha.fim()
         self.game.pop()
         if self.on_done:
             self.on_done()

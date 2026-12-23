@@ -1,7 +1,12 @@
 """Os testes antigos foram escritos com 1 vaso já no quarto. O jogo agora começa sem vaso (compra na Loja);
 para não repetir a compra em todo teste, eles ganham o vaso de partida. Os testes do começo real usam
 @pytest.mark.comeco_real e veem o quarto vazio."""
-import pytest
+import os
+
+# antes de qualquer pygame: teste não abre janela nem toca som na caixa de quem está no PC
+os.environ["SDL_VIDEODRIVER"] = os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+import pytest  # noqa: E402
 
 
 def pytest_configure(config):
