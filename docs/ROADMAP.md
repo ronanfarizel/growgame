@@ -13,7 +13,7 @@ Ao terminar, mova para **Feito** com a data. Regras em [AGENTS.md](../AGENTS.md)
 - [x] Missão secundária sem "se quiser", e na frente enquanto se espera.
 - [x] Gesto próprio para encher o regador; bancada nova na cozinha; PC pela cadeira; roda do mouse escolhe a ação.
 - [x] Inventário: bud solto e zip lock com bud. 4 vasos juntos no sol.
-- [ ] Encurtar a demo: o robô estima 42 min seguindo o guia (22/12; o que sobra é cena, conversa e rega, não espera) e de 43 a 63 nos outros jeitos (meta: ~30).
+- [x] Duração da demo fechada em uns 40 minutos (Ronan, 22/12): 42 min no robô seguindo o guia. O que resta é cena, conversa e cuidado com as plantas, não espera.
 
 ## Demo redondinha (meta atual)
 Pronta quando tudo isto estiver marcado:

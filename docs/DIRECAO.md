@@ -125,7 +125,7 @@ do dia 3 em diante; os dias 1 e 4 são os mais calmos (8 e 7 horas paradas, que 
 | 8 | Vídeo de cultivo de verdade | ROADMAP (ele grava) | precisa do Ronan |
 
 ### Jogo livre e fila (21/12, à noite)
-Prioridade dele: **fechar a demo**, uns 30 minutos, redonda e sem ficar chata. O que está abaixo pode esperar.
+Prioridade dele: **fechar a demo**, uns 40 minutos, redonda e sem ficar chata. O que está abaixo pode esperar.
 
 | Item | Estado |
 |---|---|
@@ -136,7 +136,7 @@ Prioridade dele: **fechar a demo**, uns 30 minutos, redonda e sem ficar chata. O
 | Mudar para uma casa maior | fila |
 | Sentir as horas do dia passando | feito: luz do quarto pela hora, sons do bairro, conversas com hora marcada (`game/momentos.py`) |
 | O óleo da Dona Marta e os momentos opcionais (dias 1 a 7) | feito |
-| Demo de ~30 minutos | perto: 35 a 39 min no bot (era 47 a 51) |
+| Demo de ~40 minutos (era ~30; Ronan, 22/12) | feito: 42 min no bot |
 
 O bot (`tools/bot_7dias.py --jeito todos`) joga de cinco jeitos: guia, distraído, do contra, apressado e curioso. Mude
 `--inicio` para partidas novas; o mesmo número repete a partida, para reproduzir um defeito.

@@ -148,3 +148,4 @@ Decisão nova entra aqui, com data, no mesmo pull request que a implementa.
 - **O primeiro óleo é uma cena de química,** com óculos de natação e luva de louça (`cenas_vivas`, "oleo"). (Ronan, 22/12)
 - **Olhar a janela não é missão:** já tem conteúdo de sobra. Q na janela continua valendo, só quando ele quiser. (Ronan, 22/12)
 - **Caixa de 50 zip locks por $ 90,** na Loja a partir de 3 vasos: com quatro colheitas por dia eram 6 compras seguidas de 10. (22/12)
+- **A demo dura uns 40 minutos.** A meta antiga era 30; não cortar regas nem visitas do síndico para encurtar. (Ronan, 22/12)
