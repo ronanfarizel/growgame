@@ -121,3 +121,76 @@ def test_o_primeiro_oleo_e_a_cena_do_quimico_e_o_segundo_nao(arte):
                 break
             g.step([], 1 / 30)
         assert g.scenes[-1] is gs and w.inv.oleo == 1 and w.inv.frasco == 0
+
+
+
+def _pago(w, troca=False, buyer="Bia"):
+    """Um pedido do DarkChat que chega ao cliente nesta hora."""
+    from game import orders
+    now = w.abs_hour
+    o = orders.Order(id=w.market.next_id, buyer=buyer, grams=5, min_stars=1, genetic=None, price_g=10, created=now - 3,
+                     answer_by=now + 9, deliver_by=now + 9, status="a_caminho", eta=now, troca=troca)
+    w.market.next_id += 1
+    w.market.orders.append(o)
+    return orders.tick(w, now)
+
+
+def test_a_primeira_venda_tem_cena_uma_vez(arte):
+    g = Game(headless=True)
+    w = g.scenes[0].world
+    antes = w.inv.money
+    _pago(w, troca=True)                                     # flor trocada por outra: ainda não conta
+    assert not w.stats.get("vivas")
+    _pago(w)
+    assert w.stats["vivas"] == ["venda"] and w.inv.money > antes      # o dinheiro já entrou
+    _roda(g, "venda")
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 30)
+    _pago(w)
+    assert w.stats["vivas"] == [] and w.stats["clientes"] == 2
+
+
+def test_duas_cenas_nao_vem_na_mesma_hora(arte):
+    w = World()
+    w.pede_cena("colheita")
+    w.pede_cena("venda")
+    assert v.proxima(w) == "colheita" and v.proxima(w) is None and w.stats["vivas"] == ["venda"]
+    w.clock.minutes += 60
+    assert v.proxima(w) == "venda"
+
+
+def test_save_antigo_nao_ve_cena_atrasada():
+    w = World()
+    w.clock.day, w.clock.minutes = 6, 10 * 60
+    w.stats["oleo"] = {"pediu": True, "vendidos": 1, "dia": 4}
+    d = w.to_dict()
+    assert "venda" not in World.from_dict(d).stats.get("vivas_vistas", [])        # save novo: fica como está
+    del d["stats"]["clientes"]
+    velho = World.from_dict(d)
+    assert set(velho.stats["vivas_vistas"]) == {"venda", "vassoura"}
+    _pago(velho)
+    assert not velho.stats.get("vivas")
+
+
+def test_dona_marta_danca_na_manha_seguinte_ao_oleo(arte):
+    from game import oleo
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    w = gs.world
+    w.roteiro = roteiro.done_state()
+    w.clock.day, w.clock.minutes = 4, 10 * 60
+    w.inv.oleo = 1
+    assert not oleo.cena_da_vassoura(w)
+    oleo.entregar(w)
+    assert not oleo.cena_da_vassoura(w)                       # no mesmo dia não
+    w.clock.day, w.clock.minutes = 5, 8 * 60
+    assert not oleo.cena_da_vassoura(w)                       # cedo demais
+    w.clock.minutes = 13 * 60
+    assert not oleo.cena_da_vassoura(w)                       # a manhã passou: fica para amanhã
+    w.clock.day, w.clock.minutes = 6, 9 * 60 + 30
+    w.pending_encounter = "entrega"
+    assert not oleo.cena_da_vassoura(w)                       # visita na porta
+    w.pending_encounter = None
+    dinheiro, rep = w.inv.money, w.market.rep
+    _roda(g, "vassoura")
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 30)
+    assert (w.inv.money, w.market.rep) == (dinheiro, rep) and not oleo.cena_da_vassoura(w)

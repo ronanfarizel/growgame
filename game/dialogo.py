@@ -269,7 +269,7 @@ class DialogScene(Scene):
     def _img(self, side: str) -> pygame.Surface:
         a = self.anim.get(side)
         if a and self.pose[side] not in POSES_PARADAS:
-            return a.frame()
+            return a.frame(self.pose[side])
         return portrait("eu" if side == "eu" else self.quem, self.pose[side])
 
     def espelha_visitante(self) -> bool:

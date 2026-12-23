@@ -85,6 +85,13 @@ def entregar(world, presente: bool = False) -> float:
     return OLEO_PRICE
 
 
+def cena_da_vassoura(world) -> bool:
+    """Na manhã depois do primeiro óleo, ela dança com a vassoura no corredor (só cena: não dá nada)."""
+    st = world.stats.get("oleo") or {}
+    return bool(st.get("vendidos")) and world.clock.dia > st["dia"] and 9 <= world.clock.hour < 12 and not world.pending_encounter \
+        and not world.stats.get("despejo") and not world.stats.get("vivas") and "vassoura" not in world.stats.get("vivas_vistas", [])
+
+
 def objetivo(world):
     """O passo da missão que dá para fazer agora, para o guia."""
     from game import roteiro

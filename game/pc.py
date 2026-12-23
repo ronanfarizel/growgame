@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import math
 import random
+from functools import lru_cache
 
 import pygame
 
 from game import moeda, orders, pixfont, ui
 from game.config import (GENETICS, INTERNAL_W, INTERNAL_H, ASSETS, MOTOBOY_FEE, SHOP_DELIVERY_HOURS, DELIVERY_HOURS, TIER_NAMES,
-                         TIER_INK)
+                         TIER_INK, BUYERS, ROSTOS)
 from game.economy import abas, shop_items, buy, SHOP_CATS, SITE_CATS
 from game import atravessador, contatos, cure, divida, guia, momentos, patrimonio, roteiro, sons, videos
 from game.hudart import icon, hud_png
@@ -73,8 +74,20 @@ def _tier_color(tier: int) -> pygame.Color:
 AVATAR_COLORS = ["#7a4a8c", "#2f7a6a", "#a3602a", "#3a5a9c", "#8c3a4a", "#5a7a2a", "#6a5a3a", "#2a6a8c"]
 
 
+@lru_cache(maxsize=None)
+def _rosto(nome: str) -> pygame.Surface | None:
+    p = ASSETS / "png" / "pc" / f"rosto_{nome}.png"
+    return pygame.image.load(str(p)).convert_alpha() if p.exists() else None
+
+
 def _avatar(s, name: str, pos, color=None) -> None:
-    """Quadradinho com a inicial do contato (cor fixa por nome)."""
+    """A fotinha do contato; sem a arte, um quadradinho com a inicial (cor fixa por nome)."""
+    nome = name.split()[0].lower()                     # "Atravessador Sinistro"
+    quem = nome if nome in contatos.INFO else ROSTOS.get(name, "comprador") if name in BUYERS else "sombra"
+    foto = _rosto(quem)
+    if foto is not None:
+        s.blit(foto, pos)
+        return
     col = color or C(AVATAR_COLORS[sum(map(ord, name)) % len(AVATAR_COLORS)])
     r = pygame.Rect(pos, (18, 18))
     pygame.draw.rect(s, col, r, border_radius=5)

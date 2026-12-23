@@ -43,7 +43,8 @@ class Pot:
 
 def new_stats() -> dict:
     return {"colheitas": 0, "colhido_g": 0.0, "vendas": 0, "vendido_g": 0.0, "faturado": 0.0,
-            "colheu_azul": False}            # libera o varal de cura na Loja
+            "colheu_azul": False,            # libera o varal de cura na Loja
+            "clientes": 0}                   # pedidos do DarkChat entregues e pagos (o primeiro tem cena)
 
 
 class World:
@@ -482,6 +483,9 @@ class World:
             w.inv.regador = etapa not in roteiro.IDS[:roteiro.IDS.index("dormir0")]
             w.inv.agua = REGADOR_CABE if w.inv.regador else 0
         w.stats = {**new_stats(), **d.get("stats", {})}
+        if "clientes" not in d.get("stats", {}):    # save de antes das cenas da venda e da vassoura: o que já passou não volta
+            passou = ["venda"] * (w.clock.day >= 3) + ["vassoura"] * (w.clock.dia - w.stats.get("oleo", {}).get("dia", -99) in range(2, 90))
+            w.stats["vivas_vistas"] = w.stats.get("vivas_vistas", []) + passou
         w.contatos = {**contatos.new_state(), **d.get("contatos", {})}
         w.atrav = {**atravessador.new_state(), **d.get("atrav", {})}
         w.divida = {**divida.new_state(), **d.get("divida", {})}

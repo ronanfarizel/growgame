@@ -57,6 +57,8 @@ class AnimPortrait:
     def __init__(self, frames: list[pygame.Surface], anims: dict, rnd=None) -> None:
         import random
         self.frames, self.anims = frames, anims
+        self.caras: dict[str, list[pygame.Surface]] = {}         # pose -> o rosto dela, de boca fechada e aberta
+        self._com_cara: dict[tuple, pygame.Surface] = {}
         self.rnd = rnd or random.Random()
         self.t = 0.0                 # relógio do loop (idle/talk)
         self.talking = False
@@ -110,8 +112,16 @@ class AnimPortrait:
             t -= d
         return steps[-1][0]
 
-    def frame(self) -> pygame.Surface:
-        return self.frames[self.index()]
+    def frame(self, pose: str = "neutro") -> pygame.Surface:
+        """O quadro de agora; com outra cara, só o rosto muda (na piscada, no trago e no gole vale o quadro de sempre)."""
+        i = self.index()
+        if pose not in self.caras or self.action or self.blink_t >= 0:
+            return self.frames[i]
+        if (pose, i) not in self._com_cara:
+            img = self.frames[i].copy()
+            img.blit(self.caras[pose][i == ANIM_FRAMES.index("talk")], (0, 0))
+            self._com_cara[pose, i] = img
+        return self._com_cara[pose, i]
 
 
 def animated(name: str, rnd=None) -> AnimPortrait | None:
@@ -136,7 +146,12 @@ def animated(name: str, rnd=None) -> AnimPortrait | None:
     except (ValueError, KeyError, TypeError, pygame.error) as e:
         print(f"[retratos] {png.name} ignorado: {e}")
         return None
-    return AnimPortrait(frames, anims, rnd)
+    retrato = AnimPortrait(frames, anims, rnd)
+    for pose in POSES.get(name, ()):                 # <nome>_cara_<pose>_0 e _1: só o rosto, no lugar certo do quadro
+        caras = [_load(f"{name}_cara_{pose}_{b}") for b in (0, 1)]
+        if all(caras):
+            retrato.caras[pose] = caras
+    return retrato
 
 
 def _load(stem: str) -> pygame.Surface | None:

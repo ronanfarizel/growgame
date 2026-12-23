@@ -1220,6 +1220,8 @@ class GameScene(Scene):
         if nova:
             self.missao_nova(*nova)
             sons.play("meta")
+        if self.action is None and oleo.cena_da_vassoura(w):
+            w.pede_cena("vassoura")
         if w.stats.get("vivas") and self.action is None and not self.festa:      # um momento-chave: a cena animada
             from game import cenas_vivas
             viva = cenas_vivas.proxima(w)

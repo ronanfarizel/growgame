@@ -614,6 +614,10 @@ def tick(world, now: int) -> list[str]:
             world.note_sale(o.grams, o.total)
             if o.encomenda:
                 world.stats["encomendas"] = world.stats.get("encomendas", 0) + 1
+            if not o.troca:
+                world.stats["clientes"] = world.stats.get("clientes", 0) + 1
+                if world.stats["clientes"] == 1:
+                    world.pede_cena("venda")
             _rep(m, 0 if o.troca else REP_DELIVERED)
             conf = m.confiar(o.buyer, (0 if o.troca else CONF_ENTREGA) + CONF_BRINDE * o.brinde)
             o.say(now, "ele", f"Opa, veio {o.brinde} g a mais! Tu é firmeza. Mandei os {moeda.grana(o.total)}." if o.brinde

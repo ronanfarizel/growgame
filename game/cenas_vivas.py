@@ -1,11 +1,11 @@
 """As cenas curtas e animadas dos momentos-chave (ideia do Ronan, 22/12): a primeira colheita, a saída do atacadão, o cartão
-quitado, a primeira HPS acesa e o primeiro óleo da Dona Marta. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
+quitado, a primeira HPS acesa, o primeiro óleo da Dona Marta, a primeira venda e a Dona Marta curada, na manhã seguinte. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
 
 As poses são do Gemini (cenas/<cena>_<0..3>.png, 640x360, a mesma câmera nos quatro quadros); o movimento é desenhado aqui em função
 do tempo, sem estado: `quadro(cena, i, t)` sai sempre igual (tools/ver_vivas.py). Cada cena roda uma vez por jogo.
 
 `World.pede_cena` põe a cena na fila (world.stats["vivas"]) na hora em que a coisa acontece, e a tela mostra quando ele está livre no quarto.
-Sem a arte, a cena não existe. E passa a batida, Esc pula tudo.
+Duas cenas nunca vêm na mesma hora do jogo: a segunda espera. Sem a arte, a cena não existe. E passa a batida, Esc pula tudo.
 """
 from __future__ import annotations
 
@@ -63,9 +63,22 @@ CENAS = {
         ("fuligem", 3.4, "...Acho que era pra fazer isso.", []),
         ("pronto", 4.6, "*PERFEITO*. Segura essa coluna, Dona Marta!", [(0.0, "chama"), (0.4, "brilho")]),
     ],
+    "venda": [                                             # o primeiro cliente do DarkChat pagou
+        ("entrega", 3.6, "Eu dei meu *trabalho* na mão de um cara de óculos espelhado.", [(0.4, "pedaco")]),
+        ("espera", 3.6, "E se ele não voltar? E se ele... *fumar tudo*?", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao")]),
+        ("plim", 2.6, "*PLIM*!", [(0.0, "brilho"), (0.1, "impacto")]),
+        ("festa", 4.2, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.0, "chama")]),
+    ],
+    "vassoura": [                                          # o óleo funcionou
+        ("varre", 3.0, "(Música no corredor. A essa hora?)", [(0.3, "brilho")]),
+        ("danca", 3.2, "Ontem ela não abaixava nem pra pegar o *gato*.", []),
+        ("roda", 2.6, "", [(0.6, "impacto")]),
+        ("pisca", 4.2, "Costas, meu filho? *Que costas*?", [(0.2, "brilho")]),
+    ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66)}
+FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),
+        "venda": (0.79, 0.49), "vassoura": (0.50, 0.36)}
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
 
@@ -77,10 +90,13 @@ def tem_arte(nome: str) -> bool:
 def proxima(world) -> str | None:
     """Tira da fila a próxima cena que tem arte e marca como vista."""
     fila = world.stats.get("vivas") or []
+    if world.stats.get("viva_hora") == world.abs_hour:
+        return None
     while fila:
         nome = fila.pop(0)
         if nome in CENAS and nome not in world.stats["vivas_vistas"] and tem_arte(nome):
             world.stats["vivas_vistas"].append(nome)
+            world.stats["viva_hora"] = world.abs_hour
             return nome
     return None
 
@@ -275,7 +291,52 @@ def _oleo(tela, nome: str, t: float, d: float) -> None:
         clarao(tela, 0.7 * (1 - _entre(t, 0, 0.35)), OURO)
 
 
-DESENHOS = {"oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
+def _venda(tela, nome: str, t: float, d: float) -> None:
+    k, f = _suave(_entre(t, 0, d)), FOCO["venda"]
+    if nome == "entrega":                                      # lembrança: mais escuro e quente
+        _foto(tela, "venda", 0, 1.0 + 0.08 * k)
+        escurece(tela, 0.88, (255, 232, 200))
+        poeira(tela, t)
+    elif nome == "espera":
+        _foto(tela, "venda", 1, 1.0 + 0.16 * k, (0.5, 0.40), tremor(t, 1))
+        escurece(tela, 1 - 0.14 * k)
+    elif nome == "plim":
+        z = 1.14 - 0.12 * _solta(_entre(t, 0, 0.5))
+        _foto(tela, "venda", 2, z, f, tremor(t, 4 * (1 - _entre(t, 0, 0.5))))
+        c = _ponto("venda", z, f)
+        linhas(tela, c, t, 44, 210, (255, 226, 150), 61)
+        brilho(tela, c, 130 + 10 * math.sin(t * 6), OURO, 0.30)
+        clarao(tela, 0.9 * (1 - _entre(t, 0, 0.4)), OURO)
+    else:
+        z = 1.0 + 0.05 * k
+        _foto(tela, "venda", 3, z, f)
+        c = _ponto("venda", z, f)
+        raios(tela, c, t, 14, OURO, 0.08 * _solta(_entre(t, 0, 0.6)), 0.2)
+        faiscas(tela, t, 44, 63, OURO, 130)
+        clarao(tela, 0.6 * (1 - _entre(t, 0, 0.35)), OURO)
+
+
+def _vassoura(tela, nome: str, t: float, d: float) -> None:
+    k, f = _suave(_entre(t, 0, d)), FOCO["vassoura"]
+    if nome == "varre":
+        _foto(tela, "vassoura", 0, 1.0 + 0.05 * k)
+        poeira(tela, t)
+    elif nome == "danca":                                      # balança no compasso, com a folga do zoom
+        passo = round(3 * math.sin(t * math.tau / 1.2)) if ui.MOVIMENTO else 0
+        _foto(tela, "vassoura", 1, 1.06, f, (passo, 0))
+        poeira(tela, t)
+    elif nome == "roda":
+        voa = max(0.0, 1 - _entre(t, 0.6, 1.0)) if t >= 0.6 else 0.0
+        z = 1.08 + 0.06 * k
+        _foto(tela, "vassoura", 2, z, f, tremor(t, 4 * voa))
+        linhas(tela, _ponto("vassoura", z, f), t, 30, 240, (255, 240, 200), 65)
+    else:
+        z = 1.04 + 0.16 * k
+        _foto(tela, "vassoura", 3, z, f)
+        faiscas(tela, t, 12, 67, SOL, 45)
+
+
+DESENHOS = {"venda": _venda, "vassoura": _vassoura, "oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:
