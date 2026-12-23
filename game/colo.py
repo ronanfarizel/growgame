@@ -50,5 +50,5 @@ class Colo:
         s.blit(self.mingau, (X0 + 23, Y0 + 33 + balanca(0.8, 1.4)))
         s.blit(self.braco, (X0, Y0 + b))
         g = self.farofa
-        s.blit(g, (X0 + 31 - g.get_width() // 2 + balanca(2.4, 1), Y0 + 13 - g.get_height() + b + balanca(2.2, 1)))
+        s.blit(g, (X0 + 31 - g.get_width() // 2 + balanca(2.4, 1), Y0 + 15 - g.get_height() + b + balanca(2.2, 1)))
         return s if lado == "l" else pygame.transform.flip(s, True, False)
