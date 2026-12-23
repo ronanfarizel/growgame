@@ -424,7 +424,7 @@ class GameScene(Scene):
             sons.play("trinco")
             if despejo.feito(self.world):                       # ela continua no prédio antigo: ele vai de ônibus
                 from game.historia import TransicaoScene
-                self.game.push(TransicaoScene(self.game, "Dois ônibus até a Dona Marta...", self.visita_marta))
+                self.game.push(TransicaoScene(self.game, "Dois ônibus até a Dona Marta...", self.visita_marta, 3))
                 return
             self.game.push(CorredorScene(self.game, self))  # ele vai a pé até a porta dela
             return
@@ -449,7 +449,7 @@ class GameScene(Scene):
                 self.world.stats.setdefault("vivas_vistas", []).append("oleo")
                 self.game.push(cenas_vivas.CenaViva(self.game, "oleo", lambda: self.say(oleo.fazer(self.world))))
                 return
-            self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world))))
+            self.game.push(TransicaoScene(self.game, "Fazendo o óleo...", lambda: self.say(oleo.fazer(self.world)), 2))
             return
         if self.selected() == "embalar":
             self.held.clear()
@@ -1241,7 +1241,7 @@ class GameScene(Scene):
                 w.stats["saco"] = "cheio"
                 self.say("Coube tudo no saco do tijolinho. Agora é chamar o Atravessador.")
             self.held.clear()
-            self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca))
+            self.game.push(TransicaoScene(self.game, "Ensacando a colheita...", ensaca, 0))
             return True
         cid = roteiro.cena_atual(w)
         if cid:
@@ -1267,7 +1267,7 @@ class GameScene(Scene):
             roteiro.flag(w, "pulo_local")
             alvo = w.antonio["chega"]
             self.game.push(TransicaoScene(self.game, "1 hora depois...",
-                                          lambda: roteiro.skip_to(self.world, alvo)))
+                                          lambda: roteiro.skip_to(self.world, alvo), 1))
             return True
         if w.pending_encounter:
             return False

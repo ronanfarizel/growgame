@@ -64,3 +64,4 @@ def test_as_caras_que_as_falas_pedem_tem_arte():
     pygame.display.set_mode((8, 8))
     assert set(retratos.animated("eu").caras) == {"desconfiado", "sem_graca"}
     assert set(retratos.animated("motoboy").caras) == {"negociando", "rindo"}
+    assert set(retratos.animated("vizinha").caras) == {"esperta", "brava"}

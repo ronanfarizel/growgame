@@ -193,15 +193,19 @@ class TransicaoScene(Scene):
     clareia: continua escuro e chama depois(), que abre a próxima cena sem o quarto aparecer no meio."""
     overlay = True
     SECONDS = 1.6
-    depois = None
+    COM_DESENHO, ENTRA = 2.4, 0.35             # com desenho (cenas/transicao_<n>): quanto dura, e cada escurecer ou clarear
+    depois = desenho = None
 
-    def __init__(self, game, texto: str, acao) -> None:
+    def __init__(self, game, texto: str, acao, desenho: int | None = None) -> None:
         super().__init__(game)
         self.texto, self.acao, self.t, self.feito = texto, acao, 0.0, False
+        p = ASSETS / "png" / "cenas" / f"transicao_{desenho}.png"
+        if desenho is not None and p.exists():
+            self.desenho, self.SECONDS = pygame.image.load(str(p)).convert(), self.COM_DESENHO
 
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN, pygame.K_ESCAPE):
-            self.t = max(self.t, self.SECONDS / 2)
+            self.t = max(self.t, self.SECONDS - 2 * self.ENTRA if self.desenho else self.SECONDS / 2)
 
     def update(self, dt: float) -> None:
         self.t += dt
@@ -218,12 +222,29 @@ class TransicaoScene(Scene):
         return self.t / (half * 0.6) if self.t < half else 1.0 if self.depois else (self.SECONDS - self.t) / (half * 0.6)
 
     def draw(self, surf, hud) -> None:
+        if self.desenho:
+            return self._draw_desenho(hud)
         a = self.escuro()
         dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
         dark.fill((0, 0, 0, int(255 * max(0.0, min(1.0, a)))))
         hud.blit(dark, (0, 0))
         if a > 0.6:
             ui.text(hud, self.texto, (INTERNAL_W // 2, INTERNAL_H // 2 - 8), ui.CREAM, scale=2, anchor="midtop")
+
+    def _draw_desenho(self, hud) -> None:
+        """O quarto escurece, o desenho aparece com a frase embaixo, some, e o quarto clareia."""
+        borda = min(self.t, self.SECONDS - self.t) / self.ENTRA          # 0 a 1: o quarto; 1 a 2: o desenho
+        dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
+        dark.fill((0, 0, 0, int(255 * max(0.0, min(1.0, borda)))))
+        hud.blit(dark, (0, 0))
+        a = max(0.0, min(1.0, borda - 1))
+        if a:
+            from game.chama import camera
+            cena = pygame.Surface(hud.get_size())
+            camera(cena, self.desenho, 1 + 0.04 * self.t / self.SECONDS if ui.MOVIMENTO else 1.0)
+            cena.set_alpha(int(255 * a))
+            hud.blit(cena, (0, 0))
+            legenda(hud, self.texto, a)
 
 
 class DormirScene(TransicaoScene):

@@ -86,10 +86,12 @@ def entregar(world, presente: bool = False) -> float:
 
 
 def cena_da_vassoura(world) -> bool:
-    """Na manhã depois do primeiro óleo, ela dança com a vassoura no corredor (só cena: não dá nada)."""
+    """Na manhã depois do primeiro óleo, ela dança com a vassoura no corredor (só cena: não dá nada). Espera a porta sossegar."""
+    from game import momentos
     st = world.stats.get("oleo") or {}
-    return bool(st.get("vendidos")) and world.clock.dia > st["dia"] and 9 <= world.clock.hour < 12 and not world.pending_encounter \
-        and not world.stats.get("despejo") and not world.stats.get("vivas") and "vassoura" not in world.stats.get("vivas_vistas", [])
+    return bool(st.get("vendidos")) and world.clock.dia > st["dia"] and 9 <= world.clock.hour < 12 \
+        and not world.stats.get("despejo") and not world.stats.get("vivas") and "vassoura" not in world.stats.get("vivas_vistas", []) \
+        and momentos.porta_tranquila(world)
 
 
 def objetivo(world):

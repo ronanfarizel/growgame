@@ -172,7 +172,7 @@ def test_save_antigo_nao_ve_cena_atrasada():
 
 
 def test_dona_marta_danca_na_manha_seguinte_ao_oleo(arte):
-    from game import oleo
+    from game import oleo, sindico
     g = Game(headless=True)
     gs = g.scenes[0]
     w = gs.world
@@ -187,9 +187,21 @@ def test_dona_marta_danca_na_manha_seguinte_ao_oleo(arte):
     w.clock.minutes = 13 * 60
     assert not oleo.cena_da_vassoura(w)                       # a manhã passou: fica para amanhã
     w.clock.day, w.clock.minutes = 6, 9 * 60 + 30
+    sindico.estado(w)["last"] = w.abs_hour - 1
+    assert oleo.cena_da_vassoura(w)
     w.pending_encounter = "entrega"
     assert not oleo.cena_da_vassoura(w)                       # visita na porta
     w.pending_encounter = None
+    sindico.estado(w).update(last=w.abs_hour, ate=w.abs_hour + 3)
+    assert not oleo.cena_da_vassoura(w)                       # o síndico está batendo
+    sindico.estado(w)["ate"] = None
+    assert not oleo.cena_da_vassoura(w)                       # ele acabou de sair: não emenda uma coisa na outra
+    sindico.estado(w)["last"] = w.abs_hour - sindico.intervalo(w) + 1
+    assert not oleo.cena_da_vassoura(w)                       # ele bate na próxima hora
+    sindico.estado(w)["last"] = w.abs_hour - 1
+    w.market.deliveries.append({"item": "terra", "arrive": w.abs_hour + 1})
+    assert not oleo.cena_da_vassoura(w)                       # o Antonio chega na próxima hora
+    w.market.deliveries.clear()
     dinheiro, rep = w.inv.money, w.market.rep
     _roda(g, "vassoura")
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 30)

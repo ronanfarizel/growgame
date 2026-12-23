@@ -40,6 +40,12 @@ def na_porta(world) -> bool:
     return (world.stats.get("sindico") or {}).get("ate") is not None
 
 
+def intervalo(world) -> int:
+    """Horas entre uma visita e outra."""
+    from game import casa
+    return (2 if casa.tem(world, "olho_magico") else 1) * (INTERVALO if world.market.heat >= MOVIMENTO else INTERVALO_CALMO)
+
+
 def tick(world, now: int) -> list[str]:
     from game import despejo, momentos, roteiro
     if despejo.feito(world):                                     # ele ficou no prédio antigo
@@ -55,9 +61,7 @@ def tick(world, now: int) -> list[str]:
             or not (roteiro.livre(world) or roteiro.etapa(world) in roteiro.ABERTAS):
         return []
     st = estado(world)
-    from game import casa
-    folga = 2 if casa.tem(world, "olho_magico") else 1
-    if now - st["last"] < folga * (INTERVALO if world.market.heat >= MOVIMENTO else INTERVALO_CALMO):
+    if now - st["last"] < intervalo(world):
         return []
     st["last"], st["ate"] = now, now + ESPERA
     return [BATIDAS[st["n"] % len(BATIDAS)]]

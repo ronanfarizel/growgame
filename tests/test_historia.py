@@ -90,3 +90,24 @@ def test_cartoes_do_roteiro_e_pensamento():
             break
     assert isinstance(g.scenes[-1], HistoriaScene) and g.scenes[-1].overlay
     g.draw()
+
+
+def test_transicao_com_desenho_cobre_o_quarto_e_faz_a_acao_uma_vez():
+    from game.historia import TransicaoScene
+    g, feito = Game(headless=True), []
+    t = TransicaoScene(g, "1 hora depois...", lambda: feito.append(1))
+    assert t.desenho is None and t.SECONDS == 1.6                 # sem número, tela preta como antes
+    t.desenho, t.SECONDS = pygame.Surface((640, 360)), t.COM_DESENHO
+    t.desenho.fill((200, 30, 30))
+    g.push(t)
+    while not feito:
+        g.step([], 1 / 30)
+    assert g.hud.get_at((10, 10)) == (200, 30, 30, 255)           # na hora do pulo o quarto não aparece
+    for _ in range(60):
+        g.step([], 1 / 30)
+    assert feito == [1] and g.scenes[-1] is not t
+    p = TransicaoScene(g, "...", lambda: feito.append(2))          # com tecla: faz a ação e já vai saindo
+    p.desenho, p.SECONDS = t.desenho, t.COM_DESENHO
+    g.push(p)
+    g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, unicode="", mod=0)], 1 / 30)
+    assert feito == [1, 2]

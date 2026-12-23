@@ -96,16 +96,22 @@ def _bud_icon(no_zip: bool) -> pygame.Surface | None:
     for x in range(img.get_width()):                          # borda dura, de pixel
         for y in range(img.get_height()):
             c = img.get_at((x, y))
-            img.set_at((x, y), (*c[:3], 255) if c.a > 110 else (0, 0, 0, 0))
+            rosa = min(c.r, c.b) > c.g + 4                    # franja do fundo da arte
+            img.set_at((x, y), (*c[:3], 255) if c.a > 110 and not rosa else (0, 0, 0, 0))
+    inteiro = pygame.mask.from_surface(img).connected_component()      # sem os farelos soltos em volta
+    img = inteiro.to_surface(setsurface=img, unsetcolor=(0, 0, 0, 0))
     out = pygame.Surface((24, 24), pygame.SRCALPHA)
     if no_zip:
-        r = pygame.Rect(3, 2, 18, 21)
-        pygame.draw.rect(out, (206, 226, 236, 120), r)
+        from game.hudart import hud_png
+        saco = hud_png("saco")
+        if saco is None:
+            return None
+        saco = saco.subsurface(saco.get_bounding_rect())
+        out.blit(pygame.transform.scale(saco, (18, 22)), (3, 1))
     out.blit(img, img.get_rect(center=(12, 15 if no_zip else 12)))
     if no_zip:
-        pygame.draw.rect(out, (232, 244, 250, 255), r, 1)
-        pygame.draw.rect(out, (74, 140, 200, 255), (3, 4, 18, 2))         # o fecho azul
-        pygame.draw.line(out, (255, 255, 255, 200), (6, 9), (6, 17))       # brilho do plástico
+        for y in range(11, 17):                               # brilho do plástico por cima do bud
+            out.set_at((8 + (y > 13), y), out.get_at((8 + (y > 13), y)).lerp((255, 255, 255), 0.6))
     return out
 
 

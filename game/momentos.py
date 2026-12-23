@@ -180,6 +180,24 @@ def na_porta(world) -> Momento | None:
     return next((m for m in abertos(world) if m.tipo == "porta"), None)
 
 
+def porta_tranquila(world) -> bool:
+    """Ninguém na porta, ninguém bateu nesta hora e ninguém tem hora marcada para a próxima (para uma cena não atropelar a visita)."""
+    from game import despejo, sindico
+    if world.pending_encounter or world.entregue or na_porta(world):
+        return False
+    now = world.abs_hour
+    marcados = [world.antonio["chega"], world.atrav["chega"], *(d["arrive"] for d in world.market.deliveries)]
+    if any(h is not None and h <= now + 1 for h in marcados):
+        return False
+    st, dia = estado(world), _dia(now)
+    if any(m.tipo == "porta" and m.dia == dia and m.id not in st and m.horas[0] <= now % 24 + 1 < m.horas[1] and m.se(world) for m in MOMENTOS):
+        return False
+    if despejo.feito(world):
+        return True
+    ultima = sindico.estado(world)["last"]
+    return now > ultima and now + 1 - ultima < sindico.intervalo(world)
+
+
 # ---------------------------------------------------------------- DarkChat
 PREFIXO = "m:"
 

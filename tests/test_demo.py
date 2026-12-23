@@ -55,6 +55,9 @@ def test_fim_da_demo_aparece_no_dia_8(monkeypatch):
     g.step([], 1 / 60)
     end = g.scenes[-1]
     assert isinstance(end, demo.DemoEndScene)
+    if end.cena is not None:                  # desde o primeiro quadro: nada do quarto atrás do síndico
+        assert all(max(g.hud.get_at((x, y))[:3]) < 24 and g.hud.get_at((x, y)).a == 255
+                   for x in range(0, config.INTERNAL_W, 3) for y in range(0, config.INTERNAL_H, 3))
     day = gs.world.clock.day
     for _ in range(90):                       # o tempo para por baixo
         g.step([], 1 / 60)
