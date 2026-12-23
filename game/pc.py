@@ -41,7 +41,7 @@ PLASTIC = [C(h) for h in ("#5e5543", "#7d735b", "#9e9475", "#bdb392", "#d6ceb0",
 AVISO_SEGUNDOS = 4.5         # quanto o aviso de mensagem nova fica na tela do PC
 APPS = [("papo", "DarkChat", "folha"), ("loja", "Loja", "moeda"), ("vitrine", "Vitrine", "pote"),
         ("genes", "Sementeca", "folha"), ("videos", "Vídeos", "lampada"), ("banco", "Banco", "moeda"), ("desligar", "Desligar", "lampada_off")]
-VIDEO = [   # vídeo de cultivo provisório (desenhado por código) até entrar o vídeo de verdade (assets/video/cultivo)
+VIDEO = [   # as partes do vídeo de cultivo (videos.cultivo desenha; assets/video/cultivo, se existir, entra no lugar)
     ("semente", "1. A semente vai na terra úmida, 1 dedo de fundo."),
     ("muda", "2. Brotou: as primeiras folhas serrilhadas aparecem."),
     ("vega", "3. Regue quando a terra secar. O resto a terra resolve."),
@@ -132,7 +132,8 @@ def _miniatura(vid: str, size) -> pygame.Surface | None:
     """assets/png/videos/<id>.png no tamanho da lista. None: o desenho por código."""
     if vid not in _MINIS:
         p = ASSETS / "png" / "videos" / f"{vid}.png"
-        _MINIS[vid] = pygame.transform.smoothscale(pygame.image.load(str(p)).convert(24), size) if p.exists() else None
+        img = pygame.image.load(str(p)) if p.exists() else videos.cultivo("flor", 2.9, False) if vid == videos.CULTIVO else None
+        _MINIS[vid] = pygame.transform.smoothscale(img.convert(24), size) if img is not None else None
     return _MINIS[vid]
 
 
@@ -1079,7 +1080,7 @@ class PCScene(Scene):
                 _ink(s, "visto", (row.right - 6, row.y + 8), C("#c8c8e8") if sel else MUTED, "topright")
 
     def _draw_video(self, s, body) -> None:
-        """O vídeo tocando. O de cultivo usa os quadros de assets/video/cultivo (se existirem) ou o provisório daqui."""
+        """O vídeo tocando. O de cultivo usa os quadros de assets/video/cultivo (se existirem) ou videos.cultivo."""
         self.rows = [pygame.Rect(body.x, body.y, body.w, body.h)]
         if self.video != videos.CULTIVO:
             v = videos.POR_ID[self.video]
@@ -1102,7 +1103,11 @@ class PCScene(Scene):
             img = pygame.transform.scale(img, tela.size)
             s.blit(img, tela)
         else:
-            _video_frame(s, tela, part, (self.video_t % VIDEO_SECONDS) / VIDEO_SECONDS)
+            img = videos.cultivo(part, self.video_t - n * VIDEO_SECONDS, ui.MOVIMENTO)
+            if img is None:
+                videos.desenhar(s, tela, videos.CULTIVO, 0.0)
+            else:
+                videos.na_tela(s, tela, img)
         bar = pygame.Rect(tela.x, tela.bottom + 3, tela.w, 4)
         pygame.draw.rect(s, C("#b9b3a5"), bar)
         done = min(1.0, self.video_t / (VIDEO_SECONDS * len(VIDEO)))
@@ -1194,53 +1199,3 @@ class PCScene(Scene):
         g = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
         pygame.draw.polygon(g, (255, 255, 255, 14), [(20, 0), (120, 0), (40, SCREEN_H // 2), (0, SCREEN_H // 2)])
         hud.blit(g, SCREEN_POS)
-
-
-def _leaf(s, x: int, y: int, size: int, ang: float, col) -> None:
-    """Folha serrilhada de cannabis (5 dedos), desenhada com polígonos."""
-    import math
-    for k, spread in enumerate((-0.9, -0.45, 0.0, 0.45, 0.9)):
-        a = ang + spread
-        ln = size * (1.0 - abs(spread) * 0.45)
-        tip = (x + math.cos(a) * ln, y - math.sin(a) * ln)
-        side = (math.cos(a + 1.57) * size * 0.12, -math.sin(a + 1.57) * size * 0.12)
-        mid = (x + math.cos(a) * ln * 0.5, y - math.sin(a) * ln * 0.5)
-        pygame.draw.polygon(s, col, [(x, y), (mid[0] + side[0], mid[1] + side[1]), tip,
-                                     (mid[0] - side[0], mid[1] - side[1])])
-
-
-def _video_frame(s, r: pygame.Rect, part: str, t: float) -> None:
-    """Quadro do vídeo provisório: o vaso e a planta crescendo conforme a parte do vídeo."""
-    pygame.draw.rect(s, C("#2a3a2a"), r)
-    pygame.draw.rect(s, C("#3e3020"), (r.x, r.bottom - 18, r.w, 18))
-    cx, base = r.centerx, r.bottom - 22
-    pot = [(cx - 26, base - 30), (cx + 26, base - 30), (cx + 20, base + 4), (cx - 20, base + 4)]
-    pygame.draw.polygon(s, C("#b5562c"), pot)
-    pygame.draw.rect(s, C("#3a2616"), (cx - 24, base - 33, 48, 6))
-    soil = base - 31
-    green, dark = C("#4caf3c"), C("#2e7a26")
-    if part == "semente":
-        y = soil - 30 + int(min(1.0, t * 1.5) * 26)
-        pygame.draw.ellipse(s, C("#7a5a32"), (cx - 4, y, 8, 6))
-        return
-    grow = {"muda": 0.25 + 0.15 * t, "vega": 0.45 + 0.3 * t, "flor": 0.8, "colher": 0.8}[part]
-    h = int(grow * (r.h - 60))
-    pygame.draw.line(s, dark, (cx, soil), (cx, soil - h), 3)
-    n = max(1, int(grow * 5))
-    for i in range(n):
-        y = soil - h * (i + 1) // (n + 1)
-        size = 10 + int(grow * 14) - i * 2
-        _leaf(s, cx - 2, y, size, 2.6, green)
-        _leaf(s, cx + 2, y, size, 0.55, green)
-    _leaf(s, cx, soil - h, 8 + int(grow * 6), 1.57, green)
-    if part in ("flor", "colher"):
-        for i in range(n):
-            y = soil - h * (i + 1) // (n + 1) - 4
-            pygame.draw.circle(s, C("#d8e8c8"), (cx, y), 5)
-            pygame.draw.circle(s, C("#e09040"), (cx + 2, y - 2), 1)
-        pygame.draw.circle(s, C("#e8f0d8"), (cx, soil - h - 4), 7)
-    if part == "colher":
-        bx = r.right - 50
-        pygame.draw.rect(s, C("#e8e8f0"), (bx, base - 20, 22, 26))
-        pygame.draw.rect(s, C("#4caf3c"), (bx + 6, base - 10, 10, 10))
-        pygame.draw.line(s, C("#c0c0c8"), (bx - 30 + int(t * 20), base - 50), (bx - 10 + int(t * 20), base - 30), 2)

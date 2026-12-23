@@ -4,6 +4,7 @@ Arte, na ordem de preferência:
 1. inspecao/janela_hora_<horário>.png + _cortina.png (8 horários, docs/BRIEFING_JANELA_HORARIOS.md): a cena
    da hora (fundindo com o horário vizinho) e a cortina balançando por código em 12 quadros;
 2. inspecao/janela_00..11.png (12 quadros prontos da cortina; janela_noite_* de noite);
+No quartinho a janela é outra (inspecao/janela_quartinho_<horário>.png, a tela inteira): sem cortina, e fechada fica escura.
 3. a janela desenhada por código.
 A janela fica no centro. Depois das falas a caixa some e dá para ficar olhando o quanto quiser (pássaros de dia, um avião
 de noite); Q, Esc, E ou clique = voltar; F abre e fecha.
@@ -44,20 +45,26 @@ def load_frames(night: bool = False) -> list[pygame.Surface]:
 # Horários da arte e a hora (do dia) em que cada um vale inteiro; entre dois, a cena funde.
 HOURS = [("madrugada", 2.5), ("amanhecer", 6.0), ("manha", 8.5), ("meio_dia", 12.0), ("tarde", 15.5),
          ("por_do_sol", 18.0), ("anoitecer", 20.0), ("noite", 22.5)]
+# A do quartinho tem quatro pinturas; as repetidas seguram o tom no meio do dia e a noite inteira.
+HOURS_QUARTINHO = [("amanhecer", 6.0), ("meio_dia", 10.0), ("meio_dia", 15.0), ("fim_de_tarde", 17.75), ("noite", 19.75),
+                   ("noite", 28.5)]
+VIDROS = [pygame.Rect(364, 122, 260, 94), pygame.Rect(656, 122, 260, 94),      # os vidros do quartinho (px da tela)
+          pygame.Rect(364, 248, 260, 338), pygame.Rect(656, 248, 260, 338)]
+CEU_QUARTINHO = pygame.Rect(364, 122, 552, 190)
 CEU = pygame.Rect(178, 96, 336, 210)     # o céu livre entre a cortina e a folha aberta (px da tela, a partir da arte)
 PASSA_S, PASSA_CADA = 11.0, 19.0         # quanto um pássaro ou avião leva para cruzar o céu, e de quanto em quanto tempo
 SAIR_DEPOIS = 0.8                        # quem está apertando E nas falas não sai da janela sem querer
 SWAY_PX, TIE_F = 7, 0.5          # balanço máximo da ponta da cortina (px na tela) e altura da abraçadeira
 
 
-def hour_mix(hour: float) -> tuple[str, str, float]:
+def hour_mix(hour: float, horas=HOURS) -> tuple[str, str, float]:
     """(horário de antes, horário de depois, peso do de depois) para uma hora do dia."""
-    pts = HOURS + [(HOURS[0][0], HOURS[0][1] + 24)]
-    h = hour if hour >= HOURS[0][1] else hour + 24
+    pts = horas + [(horas[0][0], horas[0][1] + 24)]
+    h = hour if hour >= horas[0][1] else hour + 24
     for (a, ha), (b, hb) in zip(pts, pts[1:]):
         if ha <= h < hb:
             return a, b, (h - ha) / (hb - ha)
-    return HOURS[-1][0], HOURS[0][0], 0.0
+    return horas[-1][0], horas[0][0], 0.0
 
 
 def _hora(name: str, part: str = "") -> pygame.Surface | None:
@@ -70,17 +77,37 @@ def load_hour(minutes: float) -> tuple[pygame.Surface, pygame.Surface] | None:
     nítida; só o tom caminha para o do vizinho (fundir as duas pinturas deixava a vista turva)."""
     if any(_hora(n) is None or _hora(n, "_cortina") is None for n, _ in HOURS):
         return None
-    a, b, wb = hour_mix(minutes / 60)
-    perto, outro, peso = (a, b, wb) if wb < 0.5 else (b, a, 1 - wb)
+    perto, outro, peso = _mais_perto(hour_mix(minutes / 60))
     cena, cortina = _hora(perto).convert_alpha(), _hora(perto, "_cortina").convert_alpha()
-    de, para = pygame.transform.average_color(cena)[:3], pygame.transform.average_color(_hora(outro).convert_alpha())[:3]
+    _tom(cena, _hora(outro).convert_alpha(), peso, cena, cortina)
+    return cena, cortina
+
+
+def load_quartinho(minutes: float) -> pygame.Surface | None:
+    """A janela do quartinho na hora, com a parede em volta. None se faltar arte."""
+    pasta = ASSETS / "png" / "inspecao"
+    if any(not (pasta / f"janela_quartinho_{n}.png").exists() for n, _ in HOURS_QUARTINHO):
+        return None
+    perto, outro, peso = _mais_perto(hour_mix(minutes / 60, HOURS_QUARTINHO))
+    cena, vizinha = (pygame.image.load(str(pasta / f"janela_quartinho_{n}.png")).convert_alpha() for n in (perto, outro))
+    _tom(cena, vizinha, peso, cena)
+    return cena
+
+
+def _mais_perto(mix: tuple[str, str, float]) -> tuple[str, str, float]:
+    a, b, wb = mix
+    return (a, b, wb) if wb < 0.5 else (b, a, 1 - wb)
+
+
+def _tom(cena: pygame.Surface, vizinha: pygame.Surface, peso: float, *imgs: pygame.Surface) -> None:
+    """Leva o tom das imagens para o da pintura vizinha, sem misturar os desenhos."""
+    de, para = pygame.transform.average_color(cena)[:3], pygame.transform.average_color(vizinha)[:3]
     tom = [d + (p - d) * peso * 0.6 for d, p in zip(de, para)]
     escurece = [min(255, round(255 * t / max(1, d))) for t, d in zip(tom, de)]
     clareia = [max(0, round(t - d)) for t, d in zip(tom, de)]
-    for img in (cena, cortina):
+    for img in imgs:
         img.fill(escurece, special_flags=pygame.BLEND_RGB_MULT)
         img.fill(clareia, special_flags=pygame.BLEND_RGB_ADD)
-    return cena, cortina
 
 
 def sway_curtain(layer: pygame.Surface) -> list[pygame.Surface]:
@@ -123,8 +150,13 @@ class WindowScene:
         self.curtain: list[pygame.Surface] = []
         self.frames: list[pygame.Surface] = []
         self.pano: pygame.Surface | None = None
-        hour = load_hour(self.minutos)
-        if hour is not None:
+        from game import casa
+        no_quartinho = game_scene is not None and casa.lugar(game_scene.world) == "quartinho"
+        self.quartinho = load_quartinho(self.minutos) if no_quartinho else None
+        hour = load_hour(self.minutos) if self.quartinho is None else None
+        if self.quartinho is not None:
+            self.quartinho = pygame.transform.scale_by(self.quartinho, 2)
+        elif hour is not None:
             plate, layer = (pygame.transform.scale_by(i, SCREEN_H / i.get_height()) for i in hour)
             self.scene_img = plate
             k = SCREEN_H / hour[0].get_height()
@@ -227,8 +259,18 @@ class WindowScene:
             surf.blit(puff, (int(x) - rr, int(y) - rr))
 
     def _draw_scene(self, surf, hud) -> None:
-        surf.blit(self.bg, (0, 0))
         k = sun_strength(self.minutos)
+        if self.quartinho is not None:
+            surf.blit(self.quartinho, (0, 0))
+            if self.fechada:
+                for v in VIDROS:
+                    surf.fill((62, 58, 66), v, special_flags=pygame.BLEND_RGB_MULT)
+            else:
+                for v in VIDROS:                                    # os caixilhos ficam na frente do que passa
+                    self._draw_passando(surf, k > 0, CEU_QUARTINHO, v)
+            self._draw_hud(hud, k)
+            return
+        surf.blit(self.bg, (0, 0))
         if self.scene_img is not None:                              # a arte já tem a luz da hora
             surf.blit(self.scene_img, (self.art_x, 0))
             if self.fechada and self.pano is not None:
@@ -252,14 +294,14 @@ class WindowScene:
             surf.blit(beam, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         self._draw_hud(hud, k)
 
-    def _draw_passando(self, surf, dia: bool) -> None:
+    def _draw_passando(self, surf, dia: bool, ceu: pygame.Rect | None = None, vidro: pygame.Rect | None = None) -> None:
         """De tempos em tempos algo cruza o céu: três pássaros de dia, um avião piscando de noite."""
         p = ((self.t + PASSA_CADA - 3.0) % PASSA_CADA) / PASSA_S       # o primeiro aparece aos 3 s
         if p >= 1:
             return
         volta = int((self.t + PASSA_CADA - 3.0) // PASSA_CADA)
-        ceu = CEU.move(self.art_x, 0)
-        surf.set_clip(ceu)
+        ceu = ceu or CEU.move(self.art_x, 0)
+        surf.set_clip(ceu.clip(vidro) if vidro else ceu)
         x = ceu.x + p * (ceu.w + 90) - 45
         y = ceu.y + 40 + (volta * 53) % 80 - p * 24
         if dia:
@@ -343,7 +385,7 @@ class WindowScene:
         k_img = keycap("Q")
         hud.blit(k_img, (12, INTERNAL_H - 20))
         ui.text(hud, "voltar", (12 + k_img.get_width() + 5, INTERNAL_H - 19), CREAM)
-        if self.gs is not None and not self.falando() and self.pano is not None:
+        if self.gs is not None and not self.falando() and (self.pano is not None or self.quartinho is not None):
             f_img, x = keycap("F"), 12 + k_img.get_width() + 5 + 60
             hud.blit(f_img, (x, INTERNAL_H - 20))
             ui.text(hud, "abrir" if self.fechada else "fechar a janela", (x + f_img.get_width() + 5, INTERNAL_H - 19), CREAM)

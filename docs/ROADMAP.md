@@ -22,7 +22,7 @@ Pronta quando tudo isto estiver marcado:
 - [x] Comprador na porta como evento do dia 7 (18/12). A arte `cenas/fim_demo` ainda não é usada.
 - [x] Corrida do Antonio: $ 30 fixos, descontados do pagamento do cliente (18/12).
 - [x] Efeitos sonoros (18/12).
-- [ ] Vídeo de cultivo de verdade, gravado pelo Ronan (`assets/video/cultivo`). Hoje é um provisório desenhado por código.
+- [ ] Vídeo de cultivo de verdade, gravado pelo Ronan (`assets/video/cultivo`). Hoje é a planta do jogo num cenário pintado (23/12).
 - [x] Uma música original: 2 faixas lo-fi compostas por código (`tools/compor_trilha.py`, `assets/trilha`), 21/12.
 - [ ] Testada por alguém que nunca jogou (entende o que fazer sem ajuda?).
 
@@ -47,6 +47,10 @@ Pronta quando tudo isto estiver marcado:
 - [x] O apê novo: com a chave, a mudança se faz pela porta; quarto limpo, sol em todo canto e 6 vasos. Feito em 22/12.
 
 ## Feito
+- 23/12 (madrugada): **gestos e cenas polidos.** Fumar, varrer, lavar louça, passar café, regar, colher e embalar com som e partícula
+  na hora do contato (`game/gestos.py`, `game/fx.py`); ele dá um passo até o vaso antes de cuidar dele; dorme deitado na cama ou no
+  colchão; vídeos do PC, cartão da fatura e madrugada com arte nova; pote que esvazia de verdade; janela e lupa próprias no
+  quartinho; avisos velhos não aparecem fora de hora e dinheiro passa na frente. Consertados: F9 com o vaso na mão, F5 com visita na porta.
 - 22/12: **polida geral**, com um robô fotografando cada tela do dia 0 à casa nova: o "í" ganhou acento na fonte; aviso comprido quebra em
   linhas e nada passa por cima do objetivo; ações iguais viram uma linha ("Regar (3)"); a seta fica atrás dos textos; Esc ou E fecha a
   ajuda; objetivo próprio para "o Antonio saiu com a entrega" e "o Atravessador tá vindo". Quem fica zerado no prédio (do dia 3 em

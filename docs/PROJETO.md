@@ -77,6 +77,9 @@ Todos os números estão em `game/config.py` (fonte única do balanço).
 | `game/antonio.py`, `game/atravessador.py` | as cenas dos dois na porta |
 | `game/divida.py` | a fatura do cartão |
 | `game/embalar.py` | a mesa de embalar |
+| `game/gestos.py`, `game/fx.py` | os gestos do Ronnie (quanto dura cada quadro, quando toca o som) e as partículas (pó, água, fumaça) |
+| `game/moeda.py` | como o dinheiro se escreve na tela |
+| `game/videos.py` | os vídeos do TuboVídeos: gato, piscina, chuva e "Da semente à colheita" |
 | `game/historia.py` | a tela dos cartões da história |
 | `game/encounters.py`, `game/dialogo.py` | encontros no quarto e a cena de diálogo com retratos |
 | `game/cure.py` | varal de cura |

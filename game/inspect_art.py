@@ -274,8 +274,8 @@ def glare(center=LENS_CENTER, radius: int = LENS_R) -> pygame.Surface:
     return s
 
 
-def background() -> pygame.Surface:
-    img = _png("fundo", BG_SIZE)
+def background(quartinho: bool = False) -> pygame.Surface:
+    img = (_png("fundo_quartinho", BG_SIZE) if quartinho else None) or _png("fundo", BG_SIZE)
     return img if img is not None else _background_code()
 
 

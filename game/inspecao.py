@@ -11,7 +11,7 @@ import random
 
 import pygame
 
-from game import animate, diagnose, inspect_art as art, ui
+from game import animate, casa, diagnose, inspect_art as art, ui
 from game.config import INTERNAL_W, INTERNAL_H
 from game.hudart import frame, keycap, CREAM
 from game.scenes import Scene
@@ -42,7 +42,7 @@ class InspectScene(Scene):
         self.mode = "folha"            # _build decide pela fase: folha ou bud
         self.glints: list[list[float]] = []
         self._rnd = random.Random(3)
-        self.bg = pygame.transform.scale_by(art.background(), 2)
+        self.bg = pygame.transform.scale_by(art.background(casa.lugar(game_scene.world) == "quartinho"), 2)
         self._build()
 
     # ---------- arte ----------
