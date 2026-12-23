@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, contatos, despejo, embalar, fx, gatos, gestos, inventario, guia, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, contatos, despejo, embalar, fx, gatos, gestos, inventario, guia, luz, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -123,6 +123,7 @@ class GameScene(Scene):
         self.bg_night = procedural.room_background(night=True, novo=novo)[0]      # a janela com céu de noite
         self.door_imgs = procedural.door_frames(novo)     # porta fechada → aberta ([] sem a arte)
         self._quarto, self._dark_key = pygame.mask.from_surface(self.bg), None
+        self.luz = luz.Luz(self)
 
     def _monta_moveis(self) -> None:
         """A cama, a mesa e a cadeira desta casa; no quartinho elas encostam nas outras paredes (arte virada)."""
@@ -294,7 +295,8 @@ class GameScene(Scene):
         if bichos:
             tiles, moveis = [t for t in tiles if t not in bichos], [t for t in moveis if t not in bichos]
         return bichos + com_lixo + (["fumar"] if smoke else []) + marta + pack + tiles + ([] if quarto.na_mao(self.world) else lixo) + moveis \
-            + (["corredor"] if self.near_door() and "marta" not in marta and roteiro.pode_sair(self.world) else [])
+            + (["interruptor"] if self.near_interruptor() else []) \
+            + (["corredor"] if self.near_door() and "marta" not in marta and roteiro.pode_sair(self.world) else [])      # por último: ninguém sai sem querer
 
     def mochila_na_cama(self) -> bool:
         """Ele joga a mochila na cama ao chegar no dia 0, e ela fica lá."""
@@ -342,15 +344,18 @@ class GameScene(Scene):
     MESA = {"embalar": "Embalar", "oleo": f"Fazer óleo ({OLEO_GRAMS} g)"}
 
     ACOES = {**MESA, "fumar": "Dichavar e fumar", "marta": "Levar o óleo pra Dona Marta", "corredor": "Ir pro corredor", "mudar": "Mudar para o apê novo", "mochila": "Abrir a mochila",
-             "abrir_porta": "Abrir a porta"}
+             "abrir_porta": "Abrir a porta", "interruptor": "Acender a luz"}
 
     def lista_de_acoes(self) -> list[tuple]:
         """[(opção, texto)] de tudo o que dá para fazer daqui, para escolher na roda. Vazia com uma só, ocupado ou
         escolhendo o lugar de um vaso (aí são todos iguais)."""
         if self.busy() or self.pondo():
             return []
-        out = [(o, self.ACOES.get(o) if isinstance(o, str) else self.action_label(o) or "Olhar") for o in self.options()]
+        out = [(o, self.nome_da_acao(o) if isinstance(o, str) else self.action_label(o) or "Olhar") for o in self.options()]
         return out if len(out) > 1 else []
+
+    def nome_da_acao(self, o: str) -> str | None:
+        return "Apagar a luz" if o == "interruptor" and self.world.luz_acesa else self.ACOES.get(o)
 
     def para_olhar(self) -> str | None:
         """O que o Q inspeciona daqui na missão do dia 2: "prensado" (na mão, ou o saco vazio na mesa) ou "cama"."""
@@ -431,6 +436,10 @@ class GameScene(Scene):
             return
         if self.selected() == "mudar":
             self.mudar_de_casa()
+            return
+        if self.selected() == "interruptor":
+            self.world.mexe_luz()
+            sons.play("interruptor")
             return
         if self.selected() == "abrir_porta":
             self.held.clear()
@@ -568,6 +577,7 @@ class GameScene(Scene):
                     if sonho.e_hoje(self.world):                 # no escuro, por cima da noite: quando acaba, o dia clareia
                         self.world.stats["sonho"] = "visto"
                         self.game.push(cenas_vivas.CenaViva(self.game, "sonho"))
+            self.world.stats["luz_teto"] = False                     # ele apaga a luz para dormir
             noite = DormirScene(self.game, self, acorda) if self._dormindo_arte() else TransicaoScene(self.game, "Zzz...", acorda)
             noite.SECONDS = 3.2 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)
@@ -868,6 +878,11 @@ class GameScene(Scene):
         p = self.player
         return p.x <= self.DOOR_NEAR and self.pl.porta - 0.4 <= p.y <= self.pl.porta + 1.4
 
+    def near_interruptor(self) -> bool:
+        """Ao alcance do interruptor, do lado da porta."""
+        p = self.player
+        return p.x <= 1.6 and abs(p.y - luz.lugar_do_interruptor(self.pl)) <= 0.8
+
     def near_window(self) -> bool:
         """Encostado na parede da janela: na faixa da primeira fileira de tiles, embaixo dos 2 pedaços dela."""
         p = self.player
@@ -1090,6 +1105,9 @@ class GameScene(Scene):
         pots, hora, na_mao = len(self.world.pots), self.world.abs_hour, self.world.inv.vasos
         self.world.update(dt, self.speed)
         self.visto = self._minuto()
+        if self.world.clock.dia >= 1 and self.world.clock.hour >= 19 and not self.world.luz_acesa and not self.world.stats.get("viu_interruptor"):
+            self.world.stats["viu_interruptor"] = True          # a primeira noite de luz apagada: ele lembra onde fica, uma vez só
+            roteiro.fala(self.world, "Escureceu. O interruptor é ali, do lado da porta.")
         self._chat_step(dt)
         if self.world.abs_hour == hora + 1 and not self.busy() and self.door is None:
             som = momentos.som_do_bairro(self.world.clock.dia, self.world.clock.hour)
@@ -1516,6 +1534,7 @@ class GameScene(Scene):
         if k:                                                       # porta abrindo (o fundo tem ela fechada)
             dx, dy = procedural.door_offset(self.pl.porta)
             surf.blit(self.door_imgs[k], (x0 + dx, y0 + dy))
+        luz.draw_interruptor(surf, self)
         self._draw_glow(surf)
         abaixado = quarto.na_mao(w) if self.action and self.action[0] == "pegar" else None
         for pid in [*quarto.no_chao(w), abaixado]:                  # a bagunça que ainda está no chão
@@ -1564,9 +1583,13 @@ class GameScene(Scene):
         self._draw_brilhos(surf)
         if self.chegada is not None:
             self.chegada.draw(surf)                                 # a mochila voando até a cama
-        self._draw_light(surf)
-        if self.pl.espelhada:
-            self._draw_bulbo(surf, noite)
+        if luz.NOVA:
+            self.luz.ilumina(surf)
+            self._draw_sun_beam(surf)
+        else:
+            self._draw_light(surf)
+        self._draw_bulbo(surf)
+        luz.draw_interruptor(surf, self, luzinha=True)
         if self.door is not None and self.door[0] == "batendo":
             from game.dialogo import draw_knock
             draw_knock(hud, self.door[1])
@@ -1594,9 +1617,9 @@ class GameScene(Scene):
                 extra = (("Q", "inspecionar") if self.para_olhar() else ("Q", "janela") if self.near_window()
                          else ("Q", "inspecionar") if isinstance(obj, Pot) and obj.plant else None)
                 ui.draw_prompt(hud, label, ax // A, ay // A - (24 if bubble else 4), extra, roda=roda)
-        elif self.selected() in ("marta", "corredor", "mudar", "abrir_porta", "embalar", "oleo", "mochila") and not self.busy():
+        elif self.selected() in ("marta", "corredor", "mudar", "abrir_porta", "embalar", "oleo", "mochila", "interruptor") and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
-            label = self.ACOES[self.selected()]
+            label = self.nome_da_acao(self.selected())
             ui.draw_prompt(hud, label, px // A, py // A - 54, roda=roda)
         elif self.smoke_aim() and not self.busy():
             px, py = cam.to_screen(self.player.x, self.player.y)
@@ -1838,6 +1861,8 @@ class GameScene(Scene):
         x, y = self._foot(self.pl.ventilador[0] + 0.5, self.pl.ventilador[1] + 0.5)
         surf.blit(self.fan_img, self.fan_img.get_rect(midbottom=(x, y + 4 * A)))
 
+    player_img: pygame.Surface | None = None          # o quadro dele que está na tela (a sombra tem esse contorno)
+
     def _draw_player(self, surf, _):
         if self.dormindo is not None:
             return
@@ -1862,7 +1887,11 @@ class GameScene(Scene):
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:
             img = self.sprites.idle(p.facing, self.t)
-        surf.blit(img, img.get_rect(midbottom=(x, y + A)))
+        self.player_img = img
+        rect = img.get_rect(midbottom=(x, y + A))
+        surf.blit(img, rect)
+        if luz.NOVA:
+            self.luz.beirada(surf, img, rect)
         k = self.varrendo()
         if k is not None and self.action[0] != "varrer":            # sem a arte de varrer: a vassoura vai e volta na frente dele, levantando pó
             lado = -1 if self.action[3] else 1
@@ -1915,6 +1944,10 @@ class GameScene(Scene):
         k = math.sin(math.pi * (t - 6) / 12) if 6 <= t < 18 and not self.world.janela_fechada else 0.0
         if k <= 0:
             return None
+        return *self._vao(t), min(1.0, k * 1.3)
+
+    def _vao(self, t: float):
+        """(vidro da janela na parede, a mancha dele no piso) com o sol, ou a lua, na posição da hora t (6 a 18)."""
         c0, c1, h0, h1 = self.pl.vao
         slide = (12 - t) * 0.05
         cam = self.camera
@@ -1924,7 +1957,7 @@ class GameScene(Scene):
             x, y = cam.to_screen(c, 0)
             win.append((x, y - hp))
             patch.append(cam.to_screen(c + slide * hp / self.pl.sol_desce, hp / self.pl.sol_desce))
-        return win, patch, min(1.0, k * 1.3)
+        return win, patch
 
     @staticmethod
     def _hull(pts):
@@ -1984,6 +2017,8 @@ class GameScene(Scene):
         """Luz que soma no piso: sol da janela (de dia) e a mancha embaixo da lâmpada (acesa)."""
         w = self.world
         self._draw_sun_floor(surf)
+        if luz.NOVA:
+            self.luz.piso(surf)
         if not (w.has_lamp and w.lamp_on):
             return
         for pot in w.pots:
@@ -2021,27 +2056,28 @@ class GameScene(Scene):
         lamp = self.lamps[key]
         surf.blit(lamp, lamp.get_rect(midtop=(x, topo + 2)))
 
-    def _draw_bulbo(self, surf, noite: float) -> None:
-        """A lâmpada no fio do quartinho, a mesma da cena da chama: acende quando escurece e balança de leve."""
+    def _draw_bulbo(self, surf) -> None:
+        """A luz do teto, no fio: o interruptor do lado da porta acende e apaga. No quartinho é a mesma da cena da chama."""
+        acesa = self.world.luz_acesa
         x, y = self.camera.to_screen(0, 0)
         x, topo = x + 34, y - WALL_H + 17                       # sai do alto da parede da direita, perto do canto
-        bx, by = x + round(math.sin(self.t * 0.9) * 1.2) * A // 2, topo + 62
+        bx, by = x + round(math.sin(self.t * 0.9) * 1.2) * A // 2, topo + (62 if self.pl.espelhada else 40)
         pygame.draw.line(surf, (34, 28, 30), (x, topo), (bx, by - 12), A)
-        if noite > 0.3:
+        if acesa:
             if self.bulbo_luz is None:
                 self.bulbo_luz = procedural.glow(24, (15, 11, 5), 1.0)
             surf.blit(self.bulbo_luz, self.bulbo_luz.get_rect(center=(bx, by)), special_flags=pygame.BLEND_RGB_ADD)
         surf.fill((52, 42, 40), (bx - 3, by - 12, 6, 6))                              # o soquete
-        vidro = (255, 226, 140) if noite > 0.3 else (196, 190, 172)
+        vidro = (255, 226, 140) if acesa else (150, 146, 136)
         surf.fill(vidro, (bx - 4, by - 6, 8, 8))
         surf.fill(vidro, (bx - 2, by + 2, 4, 2))
-        surf.fill((255, 250, 220) if noite > 0.3 else (226, 222, 208), (bx - 2, by - 4, 2, 4))
+        surf.fill((255, 250, 220) if acesa else (186, 182, 170), (bx - 2, by - 4, 2, 4))
 
     def _draw_light(self, surf) -> None:
         w, cam = self.world, self.camera
         on = w.lamp_on
         cor, forca, _ = momentos.luz(w.clock.minutes)
-        if on and w.has_lamp:
+        if on and w.has_lamp or w.luz_acesa:
             forca = round(forca * 0.35)                             # a lâmpada segura a noite
         if forca > 0:
             if self._dark_key != (cor, forca):                      # só o quarto: o entorno da tela fica como está

@@ -44,6 +44,7 @@ class MenuScene(WindowScene):
                     ("efeitos", f"Efeitos sonoros: {'ligados' if v.efeitos else 'desligados'}"),
                     ("texto", f"Texto grande: {'sim' if v.texto_grande else 'não'}"),
                     ("movimento", f"Movimento reduzido: {'sim' if v.movimento_reduzido else 'não'}"),
+                    ("luz", f"Luz do quarto: {'completa' if v.luz_nova else 'simples'}"),
                     ("voltar", "Voltar")]
         if self.pagina == "video":
             v = self.game.video
@@ -126,12 +127,14 @@ class MenuScene(WindowScene):
             self.voltar()
         elif op == "musica":
             self.game.music.toggle()
-        elif op in ("efeitos", "texto", "movimento"):
+        elif op in ("efeitos", "texto", "movimento", "luz"):
             v = self.game.video
             if op == "efeitos":
                 v.efeitos = not v.efeitos
             elif op == "texto":
                 v.texto_grande = not v.texto_grande
+            elif op == "luz":
+                v.luz_nova = not v.luz_nova
             else:
                 v.movimento_reduzido = not v.movimento_reduzido
             self.game.aplicar_acessibilidade()

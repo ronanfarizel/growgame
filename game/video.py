@@ -48,6 +48,7 @@ class Video:
         self.texto_grande = False                       # acessibilidade: legendas e falas em escala 2
         self.efeitos = True                             # efeitos sonoros (a música tem o próprio botão)
         self.movimento_reduzido = False                 # sem tremores nem balanços
+        self.luz_nova = True                            # lâmpadas com cor e sombra (game/luz.py)
 
     @property
     def atual(self) -> tuple[int, int]:
@@ -70,6 +71,7 @@ class Video:
         self.texto_grande = bool(d.get("texto_grande", False))
         self.efeitos = bool(d.get("efeitos", True))
         self.movimento_reduzido = bool(d.get("movimento_reduzido", False))
+        self.luz_nova = bool(d.get("luz_nova", True))
         if janela in disponiveis(False):                 # trocou de monitor: só vale se ainda couber
             self.janela = janela
         if tela in disponiveis(True):
@@ -81,7 +83,7 @@ class Video:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"janela": self.janela, "tela": self.tela, "cheia": self.cheia,
                                        "texto_grande": self.texto_grande, "efeitos": self.efeitos,
-                                       "movimento_reduzido": self.movimento_reduzido}),
+                                       "movimento_reduzido": self.movimento_reduzido, "luz_nova": self.luz_nova}),
                             encoding="utf-8")
         except OSError as e:                             # pasta protegida: vale só para esta vez
             print(f"[video] não deu para guardar as opções: {e}")

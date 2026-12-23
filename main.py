@@ -60,7 +60,8 @@ class Game:
 
     def aplicar_acessibilidade(self) -> None:
         """Texto grande e efeitos sonoros, das Opções (valem já, sem reiniciar)."""
-        from game import sons, ui
+        from game import luz, sons, ui
+        luz.NOVA = self.video.luz_nova
         ui.TEXTO = 2 if self.video.texto_grande else 1
         sons.muted = not self.video.efeitos
         ui.MOVIMENTO = not self.video.movimento_reduzido

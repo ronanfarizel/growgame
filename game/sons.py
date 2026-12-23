@@ -49,6 +49,7 @@ SONS = {
     # uma batida de nó de dedo na madeira: estalo seco + corpo médio (grave puro some em caixa de notebook)
     "porta": [(0, 0, 0.007, "ruido", 1.0, 20), (430, 230, 0.05, "tri", 1.0, 34), (190, 120, 0.09, "sen", 0.8, 28)],
     "trinco": [(0, 0, 0.03, "ruido", 0.5, 50), (0, 0, 0.08, "sen", 0, 0), (140, 90, 0.10, "sen", 0.6, 20)],
+    "interruptor": [(0, 0, 0.006, "ruido", 0.8, 40), (900, 520, 0.05, "tri", 0.5, 60)],      # um clique seco
     "mochila": [(90, 50, 0.16, "sen", 0.9, 16), (0, 0, 0.10, "ruido", 0.3, 30)],
     "rega": [(0, 0, 0.55, "ruido", 0.35, 4)],
     "terra": [(0, 0, 0.14, "ruido", 0.35, 16), (95, 50, 0.10, "sen", 0.6, 18)],      # um punhado caindo no vaso

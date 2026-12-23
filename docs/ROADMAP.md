@@ -152,3 +152,7 @@ Pronta quando tudo isto estiver marcado:
   corrigido em 27 quadros de 7 cenas.
 - 23/12: **o sonho do Ronnie** (`game/sonho.py`, 27 batidas, 83 s, 6 pranchas do Gemini): toca na noite da 2ª visita do síndico pela vaga.
   A conversa nova está em `game/sindico.py`, e a música de cena virou a classe `chama.Trilha`, usada pelas duas cenas.
+
+## Luz moderna (23/12)
+- Feito: mapa de luz, sombras, luar, interruptor.
+- Falta: fumaça e poeira que acendem na luz; corredor; relevo nos objetos (só se o resto agradar).

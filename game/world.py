@@ -198,6 +198,14 @@ class World:
     def janela_fechada(self) -> bool:
         return bool(self.stats.get("janela_fechada"))
 
+    @property
+    def luz_acesa(self) -> bool:
+        """A luz do teto (interruptor do lado da porta). Só ilumina: a planta não liga para ela."""
+        return bool(self.stats.get("luz_teto", True))
+
+    def mexe_luz(self) -> None:
+        self.stats["luz_teto"] = not self.luz_acesa
+
     def mexe_janela(self) -> str:
         """Abre ou fecha a janela com a cortina. Fechada não entra sol: some a luz do piso e a marcação do lugar do vaso."""
         self.stats["janela_fechada"] = not self.janela_fechada
