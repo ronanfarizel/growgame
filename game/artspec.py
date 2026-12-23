@@ -41,6 +41,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
      r"|world/quarto_parede_dir_janela_grande_(?:dia|noite)_[01]|world/quarto_parede_esq_porta_[0-3]",
      (64, 208), "pedaço de parede (esq = luz da janela, dir = sombra)"),
     (r"world/quarto_cama", (192, 160), "cama 2x1"),
+    (r"world/quarto_cama_dormindo", (192, 160), "a mesma cama com o Ronnie dormindo (tools/ronnie_dormir.py)"),
     (r"world/mochila", (53, 42), "mochila jogada na cama (dia 0)"),
     (r"embalar/fundo", (640, 360), "minijogo de embalar: a mesa do PC vista de cima (tools/embalar_arte.py)"),
     (r"embalar/pote", (198, 270), "embalar: pote de vidro com os buds"),

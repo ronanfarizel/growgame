@@ -227,3 +227,34 @@ def test_dormiu_no_domingo_cai_direto_na_cena():
         if isinstance(g.scenes[-1], historia.HistoriaScene):
             break
     assert isinstance(g.scenes[-1], historia.HistoriaScene) and "4h50" in g.scenes[-1].cards[0][1]
+
+
+def test_ele_deita_na_cama_e_levanta_de_manha(tmp_path, monkeypatch):
+    """Uma noite comum: deitado (nunca em pé e deitado ao mesmo tempo), o dia vira uma vez só e o quarto volta ao normal."""
+    from game import historia, roteiro
+    from game import save as savefile
+    from main import Game
+    from game.config import BED_TILES
+    salvou = []
+    monkeypatch.setattr(savefile, "auto", lambda g: salvou.append(g.scenes[0].dormindo) or True)
+    for pula in (False, True):
+        g = Game(headless=True)
+        gs = g.scenes[0]
+        w = gs.world
+        w.roteiro = roteiro.done_state()
+        w.stats["historia"] = True
+        w.clock.day, w.clock.minutes = 3, 23 * 60
+        gs.chegada = None
+        gs.player.x, gs.player.y, gs.pick = 4.2, 1.7, BED_TILES[0]
+        gs.act()
+        assert isinstance(g.scenes[-1], historia.DormirScene) and w.clock.day == 3
+        deitado = quadros = 0
+        while g.scenes[-1] is not gs and quadros < 600:
+            tecla = [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")] if pula else []
+            g.step(tecla, 1 / 60)
+            quadros += 1
+            deitado += gs.dormindo is not None
+        assert w.clock.day == 4 and gs.dormindo is None and not gs.busy()
+        assert quadros < 120 if pula else 200 < quadros < 330 and deitado > 200
+        g.step([], 1 / 60)
+        assert salvou.pop() is None and not salvou               # salva uma vez, já de pé

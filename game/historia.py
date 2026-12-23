@@ -9,10 +9,12 @@ O tempo do jogo para enquanto ela está na tela.
 """
 from __future__ import annotations
 
+import math
+
 import pygame
 
-from game import cenas_anim, pixfont, ui
-from game.config import ASSETS, INTERNAL_W, INTERNAL_H
+from game import cenas_anim, pixfont, sons, ui
+from game.config import ASSETS, INTERNAL_W, INTERNAL_H, PLAYER_SPEED
 from game.hudart import keycap
 from game.scenes import Scene
 
@@ -206,11 +208,62 @@ class TransicaoScene(Scene):
             if self.depois:
                 self.depois()
 
-    def draw(self, surf, hud) -> None:
+    def escuro(self) -> float:
         half = self.SECONDS / 2
-        a = self.t / (half * 0.6) if self.t < half else 1.0 if self.depois else (self.SECONDS - self.t) / (half * 0.6)
+        return self.t / (half * 0.6) if self.t < half else 1.0 if self.depois else (self.SECONDS - self.t) / (half * 0.6)
+
+    def draw(self, surf, hud) -> None:
+        a = self.escuro()
         dark = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
         dark.fill((0, 0, 0, int(255 * max(0.0, min(1.0, a)))))
         hud.blit(dark, (0, 0))
         if a > 0.6:
             ui.text(hud, self.texto, (INTERNAL_W // 2, INTERNAL_H // 2 - 8), ui.CREAM, scale=2, anchor="midtop")
+
+
+class DormirScene(TransicaoScene):
+    """Ele chega na cama, deita, respira um pouco enquanto a luz cai, e a noite passa. De manhã ainda está deitado."""
+    DEITA, LEVANTA, PENUMBRA = 1.2, 0.5, 0.45
+
+    def __init__(self, game, gs, acao) -> None:
+        super().__init__(game, "Zzz...", acao)
+        self.gs, self.andou, self.deitado, self.fim = gs, 0.0, None, 0.0
+
+    def handle(self, ev) -> None:
+        if self.t > 0:
+            super().handle(ev)
+            if self.feito and ev.type == pygame.KEYDOWN:
+                self.fim = self.LEVANTA                       # já é de manhã: levanta assim que clarear
+        elif ev.type == pygame.KEYDOWN and ev.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN, pygame.K_ESCAPE):
+            self.andou, self.deitado = 9.0, max(self.deitado or 0.0, self.DEITA)
+
+    def update(self, dt: float) -> None:
+        gs = self.gs
+        if self.andou < 0.6:                                  # os passos que faltam até a beira da cama
+            p, (c, r) = gs.player, gs.pl.cama[0]
+            x, y = p.x, p.y
+            self.andou += dt
+            if not gs.andar_para(c + 0.5, r + 0.5, PLAYER_SPEED, dt) and math.hypot(p.x - x, p.y - y) > 0.2 * PLAYER_SPEED * dt:
+                return
+            self.andou = 9.0
+        if self.deitado is None or gs.dormindo is None:
+            gs.player.moving = False
+            sons.play("coberta")
+        self.deitado = (self.deitado or 0.0) + dt
+        gs.dormindo = (self.deitado, self.feito)
+        if self.deitado < self.DEITA:
+            return
+        if self.feito and not self.depois and self.t + dt >= self.SECONDS and self.fim < self.LEVANTA:
+            self.fim += dt                                    # já clareou: mais um instante deitado
+            self.t = self.SECONDS
+            return
+        if self.t + dt >= self.SECONDS:
+            gs.dormindo, gs.player.facing = None, "s"
+        super().update(dt)
+
+    def escuro(self) -> float:
+        if self.t <= 0:
+            return self.PENUMBRA * min(1.0, (self.deitado or 0.0) / self.DEITA)
+        a = super().escuro()
+        return self.PENUMBRA + a * (1 - self.PENUMBRA) if not self.feito else a
+

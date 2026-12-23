@@ -129,6 +129,7 @@ class GameScene(Scene):
         self.no_colchao = colchao is not None
         self.bed_img = vira(colchao or procedural.bed())
         self.cama_img = vira(procedural.bed())                       # a "Cama de verdade" da Loja aposenta o colchão
+        self.dormindo_imgs = [vira((img, procedural.bed()[1])) for img in procedural.cama_dormindo()]
         self.desk_img = vira(procedural.desk())
         self.chair_img = vira(procedural.chair())
         sentado = procedural.chair_seated(self.sprites.player_idle["n"][0])
@@ -184,7 +185,7 @@ class GameScene(Scene):
         self.world = world
         self.held = set()                         # o que estava no meio (gesto, porta, vaso na mão) era do outro mundo
         self.door = self.sit = self.walk_to = self.action = self.bancada_t = self.usando = self.chegada = self.missao = None
-        self.movendo = self.pick = None
+        self.movendo = self.pick = self.dormindo = None
         self.smoke_t = -1.0
         self.player = Player(world.player_pos)
         self._unstick()                           # save de antes da geladeira: não acorda dentro de um móvel
@@ -520,7 +521,7 @@ class GameScene(Scene):
             if not ok:
                 self.float_at(why, cx, cy, 46)
                 return
-            from game.historia import TransicaoScene
+            from game.historia import DormirScene, TransicaoScene
 
             def acorda() -> None:
                 dia = self.world.clock.day
@@ -535,7 +536,8 @@ class GameScene(Scene):
                     noite.depois = lambda: self.update(0.0)
                 elif demo.over(self.world) or despejo.devido(self.world):
                     noite.depois = lambda: self.update(0.0)
-            noite = TransicaoScene(self.game, "Zzz...", acorda)
+            deita = self.dormindo_imgs and (casa.tem(w, "cama") or not self.no_colchao)       # no colchão ainda não tem desenho
+            noite = DormirScene(self.game, self, acorda) if deita else TransicaoScene(self.game, "Zzz...", acorda)
             noite.SECONDS = 3.2 if roteiro.etapa(self.world) == "dormir2" else 2.6      # dá para ler o dia que nasceu
             self.game.push(noite)
         elif isinstance(obj, Pot):
@@ -554,6 +556,7 @@ class GameScene(Scene):
                 left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
                 self.play(gesture, flip=left)
 
+    dormindo: tuple | None = None                     # (segundos deitado, já é de manhã): ele está na cama, não em pé
     salvar_ao_acordar = False                         # o dia virou: salva no 1º quadro de volta ao quarto
     SIT_SECONDS = 0.45                                # sentado antes de a tela do PC abrir
     STAND_SECONDS = 0.35                              # ainda sentado depois de fechar o PC
@@ -641,7 +644,7 @@ class GameScene(Scene):
 
     def busy(self) -> bool:
         return self.smoke_t >= 0 or self.action is not None or self.sit is not None or self.walk_to is not None or self.bancada_t is not None \
-            or self.chegada is not None
+            or self.chegada is not None or self.dormindo is not None
 
     bancada_t: list | None = None         # [tile, gesto, duração, no fim, segundos andando, onde pisa]: indo até a pia, o fogão ou o pó
     usando: tuple | None = None           # o tile da bancada em uso enquanto o gesto toca
@@ -1545,6 +1548,9 @@ class GameScene(Scene):
 
     def _draw_bed(self, surf, _):
         colchao = self.no_colchao and not casa.tem(self.world, "cama")
+        if self.dormindo is not None:
+            self._draw_dormindo(surf)
+            return
         rect = self._blit_furniture(surf, self.bed_img if colchao else self.cama_img, *self.pl.cama[0])
         lado, baixo = -1 if self.pl.espelhada else 1, 8 * A if colchao else 0
         x, _y = self._foot(self.pl.cama[0][0] + 0.5, self.pl.cama[0][1] + 0.5)
@@ -1561,6 +1567,26 @@ class GameScene(Scene):
                 and (self.chegada.moletom_na_cama if self.chegada else roteiro.has(self.world, "chegada")):
             img = self.moletom_imgs[1]
             surf.blit(img, img.get_rect(center=self.moletom_pos))
+
+    def _draw_dormindo(self, surf) -> None:
+        """Ele na cama, respirando. O que estava em cima dela dá lugar: a mochila no chão, o gato nos pés."""
+        t, manha = self.dormindo
+        rect = self._blit_furniture(surf, self.dormindo_imgs[1 if ui.MOVIMENTO and t % 2.0 > 1.0 else 0], *self.pl.cama[0])
+        lado = -1 if self.pl.espelhada else 1
+        if self.mochila_na_cama():
+            surf.blit(self.mochila_img, self.mochila_img.get_rect(center=(rect.centerx - 30 * lado, rect.bottom - 18)))
+        self._draw_gato(surf, self.pl.cama[-1], (rect.centerx + 40 * lado, rect.top + 108))
+        for k in range(0 if manha else 2):                          # o "z" sobe da cabeça e some
+            f = (t * 0.55 + k * 0.5) % 1 if ui.MOVIMENTO else 0.3 + k * 0.4
+            if t * 0.55 + 0.5 < k * 0.5 + f * 0.5:
+                continue
+            z = pygame.Surface((10, 10), pygame.SRCALPHA)
+            for y, linha in enumerate(("#####", "...#.", "..#..", ".#...", "#####")):
+                for x, c in enumerate(linha):
+                    if c == "#":
+                        z.fill((240, 240, 250), (x * 2, y * 2, 2, 2))
+            z.set_alpha(round(255 * min(1.0, f * 6, (1 - f) * 3)))
+            surf.blit(z, (rect.centerx - 28 * lado + round(math.sin(f * 7) * 3 + f * 14) * lado, rect.top + 28 - round(f * 34)))
 
     def _draw_desk(self, surf, _):
         rect = self._blit_furniture(surf, self.desk_img, *self.pl.mesa)
@@ -1646,6 +1672,8 @@ class GameScene(Scene):
         surf.blit(self.fan_img, self.fan_img.get_rect(midbottom=(x, y + 4 * A)))
 
     def _draw_player(self, surf, _):
+        if self.dormindo is not None:
+            return
         p = self.player
         x, y = self._foot(p.x, p.y)
         surf.blit(self.shadow_player, self.shadow_player.get_rect(center=(x, y)))
