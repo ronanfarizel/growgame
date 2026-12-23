@@ -200,6 +200,9 @@ class Sprites:
         drawn = [_load_png(PNG / "player" / f"fumar_{i}.png", ACTION_SIZE) for i in range(SMOKE_FRAMES)]
         self.smoke_custom = all(f is not None for f in drawn)
         self.smoke = drawn if self.smoke_custom else [animate.smoke_pose(base, bool(i)) for i in range(2)]
+        if self.smoke_custom and "encher" in self.actions:                # montado com as mãos de encher e de fumar
+            self.actions["louca"] = gestos.louca(self.actions["encher"][0])
+            self.actions["cafe"] = gestos.cafe(self.actions["encher"][0], drawn[1], drawn[3])
         self.fumar: dict[tuple[str, int], pygame.Surface] = {}           # os quadros de fumar retocados (game/gestos.py)
         if self.smoke_custom:
             acende, traga, sopra, fim = self.smoke

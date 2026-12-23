@@ -82,3 +82,27 @@ def test_canto_da_geladeira_fica_livre():
     w.roteiro = roteiro.done_state()
     w.stats["janela_fechada"] = True
     assert (1, 1) not in w.lugares_do_vaso()
+
+
+def test_cafe_e_louca_tem_quadros_som_e_fala_so_no_fim(monkeypatch):
+    from game import gestos, sons
+    from main import Game
+    assert abs(gestos.duracao(gestos.CAFE) - 3.8) < 1e-6 and abs(gestos.duracao(gestos.LOUCA) - 3.0) < 0.01
+    g = Game(headless=True)
+    gs = g.scenes[0]
+    verde = [c for nome in ("cafe", "louca") for q in gs.sprites.actions[nome] for x in range(56, 96) for y in range(56, 80)
+             if (c := q.get_at((x, y))).a and c.g > c.r + 20 and c.g > c.b + 20 and c != pygame.Color("#4f9a4a")]
+    assert not verde                                          # nenhum pedaço do regador na mão
+    tocou = []
+    monkeypatch.setattr(sons, "play", tocou.append)
+    for lugar, nome, som, vezes in (("fogareiro", "cafe", "gole", 1), ("pia", "louca", "tim", 3)):
+        t, fim = gs.pl.lugar(lugar), []
+        gs.player.x, gs.player.y = gs.pl.frente(t)
+        gs.na_bancada(t, nome, gestos.duracao(gestos.GESTOS[nome]), lambda: fim.append(tocou.count(som)))
+        fogo = 0
+        for _ in range(400):
+            g.step([], 1 / 60)
+            fogo += gs.fogo_aceso()
+            if fim:
+                break
+        assert fim == [vezes] and not gs.busy() and (fogo > 60) == (nome == "cafe")

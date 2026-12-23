@@ -458,12 +458,17 @@ class GameScene(Scene):
         if quarto.rotulo(self.world, t):
             if t == self.pl.lugar("pia") and quarto.lava_louca(self.world):
                 tarefas.fazer(self.world, "louca")
-                self.na_bancada(t, "mexer", 2.2, lambda: self.pensar([tarefas.LOUCA_FALA]))
+                self.na_bancada(t, "louca" if "louca" in self.sprites.actions else "mexer", gestos.duracao(gestos.LOUCA),
+                                lambda: self.pensar([tarefas.LOUCA_FALA]))
                 return
             if t == self.pl.lugar("fogareiro") and tarefas.pode_cafe(self.world):
                 falas = tarefas.tomar_cafe(self.world)
-                self.float_at("Café: hoje ele anda mais rápido", cx, cy, 62)
-                self.na_bancada(t, "mexer", 2.2, lambda: falas and self.pensar(falas))
+
+                def tomou() -> None:
+                    self.float_at("Café: hoje ele anda mais rápido", cx, cy, 62)
+                    if falas:
+                        self.pensar(falas)
+                self.na_bancada(t, "cafe" if "cafe" in self.sprites.actions else "mexer", gestos.duracao(gestos.CAFE), tomou)
                 return
             if t == self.pl.lugar("pia") and quarto.pode_encher(self.world):
                 self.float_at(quarto.encher(self.world), cx, cy, 62)
@@ -672,9 +677,8 @@ class GameScene(Scene):
             return
         if self.action is not None:
             self._gesto_step(dt)
-            if tile == self.pl.lugar("fogareiro") and self._rnd.random() < dt * 6:                             # o vapor do café
-                x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
-                self.fx.solta("vapor", x + self._rnd.uniform(-4, 4), y - 46 * A, vy=-20)
+            if tile == self.pl.lugar("fogareiro") and self.fogo_aceso() and self.panela and self._rnd.random() < dt * 12:
+                self.fx.solta("vapor", self.panela[0] + self._rnd.uniform(-5, 5), self.panela[1], vy=-20, abre=4)
             if self.action[1] < self.action[2]:
                 return
         flip = bool(self.action and self.action[3])
@@ -686,6 +690,13 @@ class GameScene(Scene):
         if fim:
             fim()
 
+    panela: tuple | None = None           # a boca da panela na tela
+
+    def fogo_aceso(self) -> bool:
+        if self.usando != self.pl.lugar("fogareiro") or self.action is None:
+            return False
+        return self.action[0] != "cafe" or gestos.CAFE[gestos.batida(gestos.CAFE, self.action[1])[0]].faz == "fogo"
+
     def _gesto_step(self, dt: float) -> None:
         """Anda o gesto; o que tem tabela (gestos.GESTOS) toca o som e solta as partículas de cada batida."""
         nome, antes, _dur, flip = self.action
@@ -694,14 +705,21 @@ class GameScene(Scene):
         if not tabela:
             return
         i = gestos.batida(tabela, agora)[0]
+        if tabela[i].faz == "bebe" and self._rnd.random() < dt * 5:
+            x, y = self._foot(self.player.x, self.player.y)
+            self.fx.solta("vapor", x + (-11 if flip else 11), y - 66, vy=-16, escala=0.6)
         if i == gestos.batida(tabela, antes)[0] and antes > 0:
             return
         b = tabela[i]
         if b.som:
             sons.play(b.som)
-        if b.faz == "contato":                                     # a palha empurra a sujeira: o pó sai dela
-            lado = -1 if flip else 1
-            x, y = self._foot(self.player.x, self.player.y)
+        lado = -1 if flip else 1
+        x, y = self._foot(self.player.x, self.player.y)
+        if b.faz == "esfrega":
+            self.fx.solta("espuma", x + lado * 20, y - 44, lado * 4, -10, n=2, abre=14)
+        elif b.faz == "enxagua":
+            self.fx.solta("gota", x + lado * 28, y - 46, lado * 6, -20, n=5, abre=24)
+        elif b.faz == "contato":                                   # a palha empurra a sujeira: o pó sai dela
             self.fx.solta("po", x + lado * (gestos.PALHA + 6), y - 3, lado * 26, -14, n=4, abre=12)
             self.fx.solta("grao", x + lado * (gestos.PALHA + 8), y - 3, lado * 34, -52, n=3, abre=16)
 
@@ -1628,7 +1646,8 @@ class GameScene(Scene):
                 cx, cy = self.camera.to_screen(0, self.pl.lugar("pia")[1] + 1)          # canto da frente, encostado na parede
                 r = self.bancada.get_rect(bottomleft=(cx + self.BANCADA_DX, cy + self.BANCADA_DY))
                 surf.blit(self.bancada, r)
-                self._draw_pia(surf, (r.x + 88, r.y + 82), (r.x + 66, r.y + 78))
+                self._draw_pia(surf, (r.x + 38, r.y + 91), (r.x + 66, r.y + 78))
+                self._draw_fogo(surf, (r.x + 139, r.y + 42), r.y + 56)
             x, y = self._foot(tile[0] + 0.4, tile[1] + 0.5)
             self._anchors[tile] = (x, y - 31 * A)
             return
@@ -1636,6 +1655,8 @@ class GameScene(Scene):
         x, y = self._foot(tile[0] + 0.5, tile[1] + 0.5)
         rect = img.get_rect(midbottom=(x, y + round(TILE_H * 0.34)))
         surf.blit(img, rect)
+        if nome == "fogareiro":
+            self._draw_fogo(surf, (rect.x + 28, rect.y + 5), rect.y + 26)
         if nome == "pia":
             self._draw_pia(surf, (rect.x + 40, rect.y + 34), (rect.x + 52, rect.y + 20))
         self._anchors[tile] = (x, rect.top - 2 * A)
@@ -1643,8 +1664,10 @@ class GameScene(Scene):
 
     def _draw_pia(self, surf, louca, bica) -> None:
         """Por cima da pia: a louça suja (dia 2) e a torneira aberta, cada uma no seu ponto da arte."""
-        if tarefas.ativa(self.world) == "louca" or (self.usando == self.pl.lugar("pia") and self.action and self.action[0] == "mexer"):
-            for i, (dx, dy, w) in enumerate(((0, 0, 18), (1, -3, 16), (-1, -6, 14))):
+        lavando = self.usando == self.pl.lugar("pia") and self.action is not None and self.action[0] in ("louca", "mexer")
+        if tarefas.ativa(self.world) == "louca" or lavando or (self.bancada_t and self.bancada_t[1] == "louca"):
+            sujos = 3 - (gestos.pratos_lavados(self.action[1]) if lavando else 0)          # cada prato pronto sai da pilha
+            for i, (dx, dy, w) in enumerate(((0, 0, 18), (1, -3, 16), (-1, -6, 14))[:sujos]):
                 prato = pygame.Rect(0, 0, w, 8)
                 prato.center = (louca[0] + dx, louca[1] + dy)
                 pygame.draw.ellipse(surf, pygame.Color("#5a5048"), prato.inflate(2, 2))
@@ -1657,6 +1680,18 @@ class GameScene(Scene):
             for k in range(3):
                 a = (self.t * 3 + k / 3) % 1
                 surf.fill(pygame.Color("#bfe6fb"), (x + round((k - 1) * 8 * a), y + 11 - round(6 * a * (1 - a) * 2), 2, 2))
+
+    def _draw_fogo(self, surf, panela, base: int) -> None:
+        """A chama azul em volta do fundo da panela, enquanto ele passa o café."""
+        self.panela = panela
+        if not self.fogo_aceso():
+            return
+        k = int(self.t * 9) % 2 if ui.MOVIMENTO else 0
+        for i, dx in enumerate((-9, -5, -1, 3, 7)):
+            alto = 3 if (i + k) % 2 else 4
+            y = base - abs(dx + 1) // 4
+            surf.fill(pygame.Color("#3f6fe0"), (panela[0] + dx, y - alto, 2, alto))
+            surf.fill(pygame.Color("#a8d4ff"), (panela[0] + dx, y - 1, 2, 1))
 
     def _draw_gato(self, surf, tile, pe) -> None:
         """O gato escondido neste tile, com as patas em `pe`; de tempo em tempo ele se abaixa um pouco."""
