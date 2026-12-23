@@ -272,3 +272,38 @@ def test_a_saida_anima_o_cracha_ate_a_lata():
             vistos.add(pygame.image.tobytes(g.canvas, "RGB"))
     assert len(vistos) >= 30                              # quase todo instante é diferente
     assert saida.SOLTA < saida.BATE < saida.SOME < v.CENAS["saida"][1][1]
+
+
+@pytest.mark.parametrize("cena", ("colheita", "venda"))
+def test_cena_do_boneco_nao_deforma_nem_mexe_no_jogo(cena, monkeypatch):
+    """Cada batida existe no módulo, desenha igual para o mesmo instante, também com Movimento reduzido, e não muda grama nem dinheiro."""
+    from game import ui
+    g = Game(headless=True)
+    w = g.scenes[0].world
+    antes = (w.inv.money, list(w.inv.harvest))
+    modulo = v.BONECO[cena]
+    assert v.tem_arte(cena) and [b[0] for b in v.CENAS[cena]] == list(modulo.DESENHOS)
+    a, b = pygame.Surface((1280, 720)), pygame.Surface((1280, 720))
+    for mexe in (True, False):
+        monkeypatch.setattr(ui, "MOVIMENTO", mexe)
+        for nome, dur, _f, _s in v.CENAS[cena]:
+            for k in (0.0, 0.2, 0.5, 0.8, 0.999):
+                modulo.desenhar(a, nome, dur * k, dur)
+                modulo.desenhar(b, nome, dur * k, dur)
+                assert pygame.image.tobytes(a, "RGB") == pygame.image.tobytes(b, "RGB")
+    assert antes == (w.inv.money, list(w.inv.harvest))
+
+
+def test_o_olho_vai_ficando_vermelho():
+    from game import colheita as c
+    Game(headless=True)
+    x, y, lx, ly = c.OLHOS["fumar_2"][0]
+    canto = c._na_tela(x, y)
+    area = pygame.Rect(canto, (lx * c.ZC, ly * c.ZC))
+
+    def vermelho(k):
+        s = pygame.Surface((1280, 720))
+        c._close(s, "fumar_2", 0.9, k)
+        m = pygame.mask.from_threshold(s.subsurface(area), (235, 110, 105), (40, 45, 45, 255))
+        return m.count()
+    assert vermelho(0.0) < vermelho(0.9)

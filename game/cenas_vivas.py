@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import saida, sonho, ui
+from game import colheita, saida, sonho, ui, venda
 from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, _suave, brilho, camera,
                         clarao, escurece, estrela, faiscas, linhas, poeira, pose_de, raios)
 from game.historia import legenda
@@ -23,11 +23,16 @@ SOL, LARANJA, VERDE = (255, 226, 160), (255, 150, 50), (120, 220, 90)
 
 # cena -> [(desenho, segundos, fala, sons [(quando, nome)])]
 CENAS = {
-    "colheita": [
-        ("pega", 3.4, "Da sementinha do prensado, no vasinho da janela.", [(0.2, "pedaco")]),
-        ("ergue", 3.4, "Eu, que já matei até *cacto*...", []),
-        ("brilha", 4.4, "...fui *eu* que fiz isso.", [(0.3, "brilho")]),
-        ("ri", 3.4, "Tá linda. Dá até dó de vender. *Quase*.", []),
+    "colheita": [                                          # com o boneco: game/colheita.py. A prova não sai das gramas da colheita
+        ("corta", 3.8, "Da sementinha do prensado, no vasinho da janela.", [(colheita.CORTE, "pedaco")]),
+        ("ergue", 4.8, "Eu, que já matei até *cacto*... fui *eu* que fiz isso.", [(0.2, "brilho")]),
+        ("dichava", 3.4, "Só uma pontinha. *Controle de qualidade*.", [(0.4, "dichava")]),
+        ("acende", 2.6, "", [(0.5, "isqueiro")]),
+        ("puxa", 3.6, "", []),
+        ("solta", 4.4, "", [(colheita.SOPRA, "sopro")]),
+        ("brisa", 5.0, "...", []),
+        ("ri", 3.2, "*Aprovada*.", []),
+        ("esquece", 4.8, "Dá até dó de vender. *Quase*.", []),
     ],
     "saida": [
         ("cabisbaixo", 4.8, "Pediram o crachá de volta.", []),
@@ -63,11 +68,11 @@ CENAS = {
         ("fuligem", 3.4, "...Acho que era pra fazer isso.", []),
         ("pronto", 4.6, "*PERFEITO*. Segura essa coluna, Dona Marta!", [(0.0, "chama"), (0.4, "brilho")]),
     ],
-    "venda": [                                             # o primeiro cliente do DarkChat pagou
-        ("entrega", 3.6, "Meu Deus... Eu conheci esse cara praticamente *ontem*.", [(0.4, "pedaco")]),
-        ("espera", 3.6, "E se ele não voltar? E se ele... *fumar tudo*?", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao")]),
-        ("plim", 2.6, "*PLIM*!", [(0.0, "brilho"), (0.1, "impacto")]),
-        ("festa", 4.2, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.0, "chama")]),
+    "venda": [                                             # o primeiro cliente do DarkChat pagou; com o boneco: game/venda.py
+        ("entrega", 4.6, "Meu Deus... Eu conheci esse cara praticamente *ontem*.", [(venda.PASSA, "pedaco")]),
+        ("espera", 5.0, "E se ele não voltar? E se ele... *fumar tudo*?", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao"), (3.4, "coracao")]),
+        ("plim", 2.8, "*PLIM*!", [(0.0, "brilho")]),
+        ("festa", 4.4, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.0, "chama")]),
     ],
     "vassoura": [                                          # o óleo funcionou
         ("varre", 3.0, "(Música no corredor. A essa hora?)", [(0.3, "brilho")]),
@@ -77,7 +82,10 @@ CENAS = {
     ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
-FOCO = {"colheita": (0.66, 0.31), "saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),
+# as cenas com o boneco do jogo (o resto são as ilustrações): cada módulo desenha em 1280x720
+BONECO = {"colheita": colheita, "venda": venda, "saida": saida}
+ARTES = {"colheita": [colheita.ARTE], "venda": venda.ARTES, "saida": [saida.ARTE]}
+FOCO = {"saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),
         "venda": (0.79, 0.49), "vassoura": (0.50, 0.36)}
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
@@ -89,8 +97,8 @@ CENAS["sonho"] = sonho.BATIDAS                            # toca dentro da noite
 def tem_arte(nome: str) -> bool:
     if nome == "sonho":
         return sonho.tem_arte()
-    if nome == "saida":
-        return saida.ARTE.exists()
+    if nome in BONECO:
+        return all(p.exists() for p in ARTES[nome])
     return all(pose_de(f"{nome}_{n}") is not None for n in range(4))
 
 
@@ -126,34 +134,13 @@ def _ponto(cena: str, zoom: float, foco, alvo=None) -> tuple[float, float]:
     return (alvo[0] * W - x) * zoom, (alvo[1] * H - y) * zoom
 
 
-def _colheita(tela, nome: str, t: float, d: float) -> None:
-    f = FOCO["colheita"]
-    if nome == "pega":
-        _foto(tela, "colheita", 0)
-        poeira(tela, t)
-    elif nome == "ergue":
-        _foto(tela, "colheita", 1)
-        poeira(tela, t)
-    elif nome == "brilha":
-        _foto(tela, "colheita", 2)
-        c, luz = _ponto("colheita", 1.0, f), _solta(_entre(t, 0.2, 1.0))
-        raios(tela, c, t, 14, SOL, 0.22 * luz, 0.2)
-        brilho(tela, c, 150 * luz + 12 * math.sin(t * 4), SOL, 0.30)
-        estrela(tela, c[0] + 26, c[1] - 20, (15 + 5 * math.sin(t * 7)) * luz)
-        estrela(tela, c[0] - 30, c[1] + 10, (8 + 4 * math.sin(t * 6 + 2)) * luz)
-        faiscas(tela, t, int(34 * luz), 5, SOL, 60, c[0], 320)
-        clarao(tela, 0.5 * (1 - _entre(t, 0, 0.4)), SOL)
-    else:
-        _foto(tela, "colheita", 3)
-        faiscas(tela, t, 16, 5, SOL, 50)
-
-
-def _saida(tela, nome: str, t: float, d: float) -> None:
-    """Em miniatura (folhas de conferência); no jogo a CenaViva desenha direto em 1280x720."""
+def _boneco(tela, cena: str, nome: str, t: float, d: float) -> None:
+    """As cenas do boneco, reduzidas para o tamanho das outras (folhas de revisão e testes)."""
     grande = pygame.Surface((W * 2, H * 2))
-    saida.desenhar(grande, nome, t, d)
-    pygame.transform.scale(grande, (W, H), tela)
-    saida.por_cima(tela, nome, t)
+    BONECO[cena].desenhar(grande, nome, t, d)
+    pygame.transform.scale(grande, tela.get_size(), tela)
+    if cena == "saida":
+        saida.por_cima(tela, nome, t)
 
 
 def _cartao(tela, nome: str, t: float, d: float) -> None:
@@ -273,29 +260,6 @@ def _oleo(tela, nome: str, t: float, d: float) -> None:
         clarao(tela, 0.7 * (1 - _entre(t, 0, 0.35)), OURO)
 
 
-def _venda(tela, nome: str, t: float, d: float) -> None:
-    k, f = _suave(_entre(t, 0, d)), FOCO["venda"]
-    if nome == "entrega":                                      # lembrança: mais escuro e quente
-        _foto(tela, "venda", 0)
-        escurece(tela, 0.88, (255, 232, 200))
-        poeira(tela, t)
-    elif nome == "espera":
-        _foto(tela, "venda", 1)
-        escurece(tela, 1 - 0.14 * k)
-    elif nome == "plim":
-        _foto(tela, "venda", 2)
-        c = _ponto("venda", 1.0, f)
-        linhas(tela, c, t, 44, 210, (255, 226, 150), 61)
-        brilho(tela, c, 130 + 10 * math.sin(t * 6), OURO, 0.30)
-        clarao(tela, 0.9 * (1 - _entre(t, 0, 0.4)), OURO)
-    else:
-        _foto(tela, "venda", 3)
-        c = _ponto("venda", 1.0, f)
-        raios(tela, c, t, 14, OURO, 0.08 * _solta(_entre(t, 0, 0.6)), 0.2)
-        faiscas(tela, t, 44, 63, OURO, 130)
-        clarao(tela, 0.6 * (1 - _entre(t, 0, 0.35)), OURO)
-
-
 def _vassoura(tela, nome: str, t: float, d: float) -> None:
     z, f = 1.0, (0.5, 1.0)
     if nome == "varre":
@@ -312,17 +276,19 @@ def _vassoura(tela, nome: str, t: float, d: float) -> None:
         faiscas(tela, t, 12, 67, SOL, 45)
 
 
-DESENHOS = {"sonho": sonho.quadro, "venda": _venda, "vassoura": _vassoura, "oleo": _oleo, "colheita": _colheita, "saida": _saida, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
+DESENHOS = {"sonho": sonho.quadro, "vassoura": _vassoura, "oleo": _oleo, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:
     nome, dur, _f, _s = CENAS[cena][i]
+    if cena in BONECO:
+        return _boneco(tela, cena, nome, t, dur)
     DESENHOS[cena](tela, nome, t, dur)
-    if cena != "saida" and nome not in ("corte", "encara", *sonho.SEM_BARRAS):
+    if nome not in ("corte", "encara", *sonho.SEM_BARRAS):
         _barras(tela, 0.5 if cena == "vassoura" else 1.0)          # na vassoura, a faixa cortaria os pés
     if i == 0:
         escurece(tela, _entre(t, 0, 0.5))
-    if i == len(CENAS[cena]) - 1 and cena != "saida":          # a saída termina no branco do sol
+    if i == len(CENAS[cena]) - 1:
         escurece(tela, 1 - _entre(t, dur - 0.6, dur - 0.05))
 
 
@@ -380,9 +346,10 @@ class CenaViva(Scene):
 
     def draw(self, surf, hud) -> None:
         i = min(self.i, len(self.batidas) - 1)
-        if self.cena == "saida":                                # o boneco do jogo precisa da tela inteira, em 1280x720
-            saida.desenhar(surf, self.batidas[i][0], self.t, self.batidas[i][1])
-            saida.por_cima(hud, self.batidas[i][0], self.t)
+        if self.cena in BONECO:                                 # o boneco do jogo precisa da tela inteira, em 1280x720
+            BONECO[self.cena].desenhar(surf, self.batidas[i][0], self.t, self.batidas[i][1])
+            if self.cena == "saida":
+                saida.por_cima(hud, self.batidas[i][0], self.t)
         else:
             quadro(self.tela, self.cena, i, self.t)
             hud.blit(self.tela, (0, 0))

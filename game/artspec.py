@@ -108,6 +108,8 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"cenas/patio", (640, 360), "o pátio do atacadão sem ninguém: o boneco entra por cima (game/saida.py)"),
     (r"cenas/(?:galpao|vermelhao|elevador_(?:fechado|aberto))", (640, 360), "o atacadão, o ônibus e o elevador sem ninguém: o boneco entra por cima (game/abertura.py)"),
     (r"cenas/(?:salinha|delegacia_vazia|cama_dia|cama_noite|canto_pc)", (640, 360), "os lugares das cenas sentadas, sem ninguém (game/salas.py)"),
+    (r"cenas/antonio_recebe", (96, 96), "o Antonio de corpo inteiro, no tamanho do boneco (game/venda.py)"),
+    (r"cenas/antonio_anda_[0-3]", (64, 96), "o Antonio andando, no tamanho do boneco (game/venda.py)"),
     (r"cenas/sentado_(?:colete(?:_baixo)?|regata(?:_baixo)?|papel|testa|semente(?:_ideia)?|queixo)", (64, 96), "o Ronnie sentado (game/salas.py)"),
     (r"cenas/mesa_(?:gerente(?:_envelope)?|delegada(?:_carimbo)?)", (96, 72), "o gerente e a delegada atrás da mesa (game/salas.py)"),
     (r"cenas/rua", (640, 360), "a calçada sem ninguém: o boneco do jogo entra por cima (game/rua.py)"),
