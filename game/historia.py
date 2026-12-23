@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import cenas_anim, pixfont, rua, sons, ui
+from game import abertura, cenas_anim, pixfont, rua, sons, ui
 from game.config import ASSETS, INTERNAL_W, INTERNAL_H, PLAYER_SPEED
 from game.hudart import keycap
 from game.scenes import Scene
@@ -116,8 +116,14 @@ class HistoriaScene(Scene):
         self.falas = [f for _img, f in self.cards]
         self.imgs = [load_scene(img) for img, _f in self.cards]
         for (img, _f), frames in zip(self.cards, self.imgs):
-            cenas_anim.preparar(img, frames)
+            if abertura.tem_arte(img):
+                abertura.preparar(img)
+            else:
+                cenas_anim.preparar(img, frames)
         self.on_done = on_done
+        self.sonora = any(abertura.tem_arte(img) for img, _f in self.cards)
+        if self.sonora:
+            sons.carregar_efeitos()
         self.rua = rua.Rua(game_scene.sprites) if any(rua.etapa(img) is not None for img, _f in self.cards) else None
         self.overlay = all(img == "_" for img, _f in self.cards)     # pensamento: o quarto aparece atrás
 
@@ -138,13 +144,17 @@ class HistoriaScene(Scene):
         self.t = 0.0
         if self.i < len(self.cards) and not self._mesma_cena():
             self.t_cena = 0.0
+            if self.sonora:
+                sons.calar_efeitos(200)
         if self.i >= len(self.falas):
             self.finish()
         elif self.cards[self.i][0] in SONS_DO_CARTAO:
-            from game import sons
             sons.play(SONS_DO_CARTAO[self.cards[self.i][0]])
 
     def finish(self) -> None:
+        if self.sonora:
+            sons.ambiente(None)
+            sons.calar_efeitos(300)
         self.game.pop()
         if self.on_done is not None:
             self.on_done()
@@ -163,8 +173,12 @@ class HistoriaScene(Scene):
         nome = self.cards[self.i][0] if self.i < len(self.cards) else None
         if rua.etapa(nome) is not None:
             self.rua.update(rua.etapa(nome), dt)
+        if self.sonora:
+            sons.ambiente(abertura.ambiente(nome, self.t_cena) if abertura.tem_arte(nome) else None)
+        if abertura.tem_arte(nome):
+            for s in abertura.sons_entre(nome, antes, self.t_cena):
+                sons.play(s)
         if any(antes < b <= self.t_cena for b in cenas_anim.BIPES.get(nome, ())):      # o despertador
-            from game import sons
             sons.play("bip")
 
     def draw(self, surf, hud) -> None:
@@ -172,6 +186,8 @@ class HistoriaScene(Scene):
         frames = self.imgs[i]
         if rua.etapa(self.cards[i][0]) is not None:
             self.rua.draw(surf)
+        elif abertura.tem_arte(self.cards[i][0]):
+            abertura.desenhar(surf, self.gs.sprites, self.cards[i][0], self.t_cena, self.t)
         elif frames:
             antes = None                     # mesmo lugar, imagem nova: passa de uma para a outra
             if 0 < self.i < len(self.cards) and self._mesma_cena() and self.cards[i][0] != self.cards[i - 1][0]:

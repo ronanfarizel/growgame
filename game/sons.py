@@ -139,9 +139,12 @@ def _sound(name: str, fator: float = 1.0) -> pygame.mixer.Sound | None:
     return _cache[(name, fator)]
 
 
-# os dois sons das cenas fortes, escolhidos de ouvido pelo Ronan (assets/trilha/efeito, CC0, ver LEIA.md lá): nome -> volume
+# gravações de verdade (assets/trilha/efeito, CC0, ver LEIA.md lá): nome -> volume. "grave" e "explosao", das cenas fortes, o Ronan
+# escolheu de ouvido; as outras são da abertura (game/abertura.py)
 PASTA = Path(__file__).resolve().parent.parent / "assets" / "trilha" / "efeito"
-EFEITOS = {"grave": 0.48, "explosao": 0.69}
+EFEITOS = {"grave": 0.48, "explosao": 0.69, "caixa": 0.7, "suspiro": 0.42, "sino": 0.32, "porta_elevador": 0.42, "onibus": 0.5, "cabine": 0.42,
+           **{f"bota_{i}": 0.3 for i in range(4)}, **{f"tenis_{i}": 0.34 for i in range(4)}}
+_ambiente: str | None = None        # o som contínuo que está tocando
 _arquivo: dict[str, pygame.mixer.Sound | None] = {}
 
 
@@ -160,6 +163,22 @@ def carregar_efeitos() -> None:
     if not muted and _ready():
         for n in EFEITOS:
             _efeito(n)
+
+
+def ambiente(name: str | None, some_ms: int = 400) -> None:
+    """Som de fundo que fica dando a volta (o motor do ônibus) até trocar por outro ou por None."""
+    global _ambiente
+    if muted:
+        name = None
+    if name == _ambiente:
+        return
+    velho = _arquivo.get(_ambiente) if _ambiente else None
+    if velho is not None:
+        velho.fadeout(some_ms)
+    _ambiente = name
+    snd = _efeito(name) if name and _ready() else None
+    if snd is not None:
+        snd.play(loops=-1, fade_ms=350)
 
 
 def calar_efeitos(some_ms: int = 0) -> None:

@@ -320,3 +320,84 @@ def test_loja_segura_o_dinheiro_da_missao(jogo):
     assert w.inv.money == 5
     w.roteiro["etapa"], w.inv.money = "livre", 100
     assert buy(w, "semente:lenta").startswith("Comprou")          # fora dessas missões, a Loja é livre
+
+
+# --- a abertura com o boneco do jogo (game/abertura.py) ---------------------------------------------------------
+def _tela(jogo, nome, t, t_fala=None):
+    from game import abertura
+    s = pygame.Surface((1280, 720))
+    abertura.desenhar(s, jogo.scenes[0].sprites, nome, t, t if t_fala is None else t_fala)
+    return s
+
+
+@pytest.mark.parametrize("nome", ("atacadao", "onibus", "onibus_olhos", "elevador"))
+def test_abertura_usa_o_boneco_e_se_mexe(jogo, nome):
+    import time
+    from game import abertura, historia
+    assert abertura.tem_arte(nome)
+    h = historia.HistoriaScene(jogo, jogo.scenes[0], [(nome, "oi")], on_done=lambda: None)
+    vistas, custos = set(), []
+    for i in range(80):
+        h.t = h.t_cena = i / 10
+        ini = time.perf_counter()
+        h.draw(jogo.canvas, jogo.hud)
+        custos.append(time.perf_counter() - ini)
+        vistas.add(pygame.image.tobytes(jogo.canvas, "RGB"))
+    assert len(vistas) > 12
+    assert sorted(custos)[40] < 0.016
+
+
+def test_atacadao_larga_a_caixa_e_continua_no_lugar(jogo):
+    from game import abertura
+    antes, depois = _tela(jogo, "atacadao", 1.0), _tela(jogo, "atacadao", 4.4)
+    assert _onde_mudou(antes, depois).count() > 20000                     # ele andou e a pilha cresceu
+    vaga = pygame.Rect(890, 455, 60, 40)                                  # a caixa largada não sai mais dali
+    a, b = (_tela(jogo, "atacadao", t).subsurface(vaga) for t in (4.4, 30.0))
+    assert _onde_mudou(a, b).count() == 0
+    assert abertura.sons_entre("atacadao", 2.7, 9) == ["caixa", "suspiro"]
+
+
+def test_onibus_fecha_o_olho_na_fala_do_metro_e_os_vidros_mostram_a_rua(jogo):
+    from game import abertura, poses_rua
+    assert _onde_mudou(_tela(jogo, "onibus_olhos", 6.0, 0.2), _tela(jogo, "onibus_olhos", 6.0, 2.0)).count() > 100
+    assert abertura._arte("vermelhao").get_at((600, 200)).a == 0
+    assert abertura._arte("vermelhao").get_at((150, 440)).a == 255        # a manga da passageira não é vidro
+    img = poses_rua.na_alca()
+    rosto = pygame.image.load("assets/png/player/moletom_idle_s_0.png")
+    assert all(img.get_at((x, y)) == rosto.get_at((x, y)) for x in range(22, 42) for y in range(10, 42))
+
+
+def test_elevador_abre_e_ele_sai(jogo):
+    fechada, saiu, depois = (_tela(jogo, "elevador", t) for t in (1.0, 9.5, 20.0))
+    vao = pygame.Rect(790, 200, 220, 300)
+    assert _onde_mudou(fechada.subsurface(vao), saiu.subsurface(vao)).count() > 0.9 * vao.w * vao.h
+    assert _onde_mudou(saiu, depois).count() == 0                         # cabine vazia, porta aberta, seta acesa
+
+
+def test_caixa_e_a_mao_ficam_juntas_em_todo_o_gesto():
+    from game import poses_rua
+    for img in [poses_rua.carrega(n) for n in range(4)] + [poses_rua.larga(k / 10) for k in range(11)]:
+        luva = pygame.mask.from_threshold(img.subsurface((40, 40, 40, 34)), poses_rua.LUVA[2], (3, 3, 3, 255)).count()
+        papel = pygame.mask.from_threshold(img, poses_rua.PAPELAO["frente"], (2, 2, 2, 255)).count()
+        assert luva > 5 and papel > 150
+
+
+def test_sons_da_abertura(jogo, monkeypatch):
+    """Um som por momento, na ordem do desenho; o motor segue de uma fala do ônibus para a outra e para quando a cena acaba."""
+    from game import abertura, historia, sons
+    from game.roteiro import CENAS
+    nomes = {s for lista in abertura.SONS.values() for _t, s in lista} | {"onibus", "cabine"}
+    assert all((sons.PASTA / f"{n}.wav").exists() and n in sons.EFEITOS and n not in sons.SONS for n in nomes)
+    tocou, fundo = [], []
+    monkeypatch.setattr(sons, "play", tocou.append)
+    monkeypatch.setattr(sons, "ambiente", lambda n, ms=0: fundo.append(n) if not fundo or fundo[-1] != n else None)
+    h = historia.HistoriaScene(jogo, jogo.scenes[0], CENAS["intro"], on_done=lambda: None)
+    jogo.push(h)
+    for _ in range(4):
+        for _ in range(9 * 30):
+            h.update(1 / 30)
+        h.next()
+    uma_vez = [n for n in tocou if not n.startswith(("bota", "tenis"))]
+    assert uma_vez == ["caixa", "suspiro", "sino", "porta_elevador"]
+    assert 5 <= sum(n.startswith("bota") for n in tocou) <= 9 and 7 <= sum(n.startswith("tenis") for n in tocou) <= 14
+    assert fundo == [None, "onibus", "cabine", None]

@@ -106,6 +106,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"cenas/intro_[0-3](?:_[0-9])?", (640, 360), "história na janela: intro_<cena> parada ou intro_<cena>_<quadro> animada"),
     (r"cenas/porta_marta_[0-3]", (96, 191), "o vão da porta da Dona Marta no corredor: fresta, fresta com gato, aberta, mão (tools/porta_marta.py)"),
     (r"cenas/patio", (640, 360), "o pátio do atacadão sem ninguém: o boneco entra por cima (game/saida.py)"),
+    (r"cenas/(?:galpao|vermelhao|elevador_(?:fechado|aberto))", (640, 360), "o atacadão, o ônibus e o elevador sem ninguém: o boneco entra por cima (game/abertura.py)"),
     (r"cenas/rua", (640, 360), "a calçada sem ninguém: o boneco do jogo entra por cima (game/rua.py)"),
     (r"cenas/mudanca(?:_[0-3])?", (640, 360), "a calçada, na manhã do despejo (game/despejo.py)"),
     (r"cenas/delegacia_[0-3]", (640, 360), "a delegacia e a Lei Seis Pés (game/despejo.py)"),
