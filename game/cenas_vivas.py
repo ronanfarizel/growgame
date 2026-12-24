@@ -1,5 +1,5 @@
 """As cenas curtas e animadas dos momentos-chave (ideia do Ronan, 22/12): a primeira colheita, a saída do atacadão, o cartão
-quitado, a primeira HPS acesa, o primeiro óleo da Dona Marta, a primeira venda e a Dona Marta curada, na manhã seguinte. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
+quitado, a primeira HPS acesa, o primeiro óleo da Dona Marta, a primeira venda, a Dona Marta curada, na manhã seguinte, e o olho mágico do dia 8. Mesmo jeito da cena da chama (game/chama.py), de onde vêm a câmera, os raios e as faíscas.
 
 As poses são do Gemini (cenas/<cena>_<0..3>.png, 640x360, a mesma câmera nos quatro quadros); o movimento é desenhado aqui em função
 do tempo, sem estado: `quadro(cena, i, t)` sai sempre igual (tools/ver_vivas.py). Cada cena roda uma vez por jogo.
@@ -13,7 +13,7 @@ import math
 
 import pygame
 
-from game import colheita, saida, sonho, ui, venda
+from game import colheita, olho_magico, saida, sonho, ui, vassoura, venda
 from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, brilho, camera,
                         clarao, escurece, estrela, faiscas, linhas, poeira, pose_de, raios)
 from game.historia import legenda
@@ -75,18 +75,31 @@ CENAS = {
         ("festa", 4.8, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.1, "moeda")]),
     ],
     "vassoura": [                                          # o óleo funcionou
-        ("varre", 3.0, "(Música no corredor. A essa hora?)", [(0.3, "brilho")]),
-        ("danca", 3.2, "Ontem ela não abaixava nem pra pegar o *gato*.", []),
-        ("roda", 2.6, "", [(0.6, "impacto")]),
-        ("pisca", 4.2, "Costas, meu filho? *Que costas*?", [(0.2, "brilho")]),
+        ("varre", 3.6, "(Música no corredor. A essa hora?)", [(0.55, "varre"), (1.35, "varre"), (2.15, "varre"), (2.95, "varre")]),
+        ("danca", 4.4, "Ontem ela não abaixava nem pra pegar o *gato*.", []),
+        ("roda", 2.9, "", [(vassoura.ACERTA, "impacto")]),
+        ("pisca", 4.4, "Costas, meu filho? *Que costas*?", [(vassoura.ABRE_OLHO, "miau")]),
+    ],
+    "olho": [                                              # a manhã do dia 8: o fim da demo e o começo do despejo; game/olho_magico.py
+        ("dorme", 5.0, "Sete dias de corre. Pela primeira vez, dormi *bem*.", []),
+        ("batidas", 3.6, "Três batidas secas. Sete da manhã.", [(b, "porta") for b in olho_magico.BATE]),
+        ("pes", 2.8, "(Visita não bate assim.)", []),
+        ("ponta", 3.9, "", []),
+        ("espia", 1.8, "", [(0.3, "coracao"), (1.2, "coracao")]),
+        ("olho", 5.8, "Seu Nivaldo. E dessa vez ele não veio *sozinho*.", [(0.5, "porta"), (0.75, "porta"), (olho_magico.CHEGA, "impacto")]),
+        ("fala", 4.2, "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\"", []),
+        ("aperto", 2.0, "", [(0.2, "coracao"), (1.1, "coracao")]),
+        ("costas", 5.4, "Uma semana inteira pra aprender a plantar. E ninguém me ensinou a *esconder*.", []),
+        ("chave", 2.6, "(Ele tem a *chave*.)", [(olho_magico.GIRA, "trinco")]),
+        ("abre", 2.9, "", [(olho_magico.CORTA, "impacto")]),
     ],
 }
 # onde está a coisa que brilha em cada cena (fração da tela)
 # as cenas com o boneco do jogo (o resto são as ilustrações): cada módulo desenha em 1280x720
-BONECO = {"colheita": colheita, "venda": venda, "saida": saida}
-ARTES = {"colheita": colheita.ARTES, "venda": venda.ARTES, "saida": [saida.ARTE]}
-FOCO = {"saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),
-        "venda": (0.79, 0.49), "vassoura": (0.50, 0.36)}
+BONECO = {"colheita": colheita, "venda": venda, "saida": saida, "vassoura": vassoura, "olho": olho_magico}
+NA_FAIXA = ("colheita", "venda", "vassoura", "olho")      # a legenda mora na faixa preta de baixo
+ARTES = {"colheita": colheita.ARTES, "venda": venda.ARTES, "saida": [saida.ARTE], "vassoura": vassoura.ARTES, "olho": olho_magico.ARTES}
+FOCO = {"saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),}
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
 
 
@@ -260,23 +273,7 @@ def _oleo(tela, nome: str, t: float, d: float) -> None:
         clarao(tela, 0.7 * (1 - _entre(t, 0, 0.35)), OURO)
 
 
-def _vassoura(tela, nome: str, t: float, d: float) -> None:
-    z, f = 1.0, (0.5, 1.0)
-    if nome == "varre":
-        _foto(tela, "vassoura", 0, z, f)
-        poeira(tela, t)
-    elif nome == "danca":
-        _foto(tela, "vassoura", 1, z, f)
-        poeira(tela, t)
-    elif nome == "roda":
-        _foto(tela, "vassoura", 2, z, f)
-        linhas(tela, _ponto("vassoura", z, f), t, 30, 240, (255, 240, 200), 65)
-    else:
-        _foto(tela, "vassoura", 3, z, f)
-        faiscas(tela, t, 12, 67, SOL, 45)
-
-
-DESENHOS = {"sonho": sonho.quadro, "vassoura": _vassoura, "oleo": _oleo, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
+DESENHOS = {"sonho": sonho.quadro, "oleo": _oleo, "cartao": _cartao, "luz": _luz, "luzape": lambda *a: _luz(*a, cena="luzape")}
 
 
 def quadro(tela, cena: str, i: int, t: float) -> None:
@@ -285,7 +282,7 @@ def quadro(tela, cena: str, i: int, t: float) -> None:
         return _boneco(tela, cena, nome, t, dur)
     DESENHOS[cena](tela, nome, t, dur)
     if nome not in ("corte", "encara", *sonho.SEM_BARRAS):
-        _barras(tela, 0.5 if cena == "vassoura" else 1.0)          # na vassoura, a faixa cortaria os pés
+        _barras(tela, 1.0)
     if i == 0:
         escurece(tela, _entre(t, 0, 0.5))
     if i == len(CENAS[cena]) - 1:
@@ -300,6 +297,8 @@ class CenaViva(Scene):
         self.falas = [f for _n, _d, f, _s in self.batidas]
         if cena == "sonho":
             self.falas = sonho.falas(game.scenes[0].world, self.falas)
+        if cena == "olho":
+            olho_magico.olha_vasos(game.scenes[0].world)
         self.i, self.t = 0, 0.0
         self.falta = list(getattr(BONECO.get(cena), "PREPARO", ()))      # o que pintar antes de aparecer, um por quadro, para não engasgar no corte
         self.tela = pygame.Surface((W, H))
@@ -358,5 +357,5 @@ class CenaViva(Scene):
             quadro(self.tela, self.cena, i, self.t)
             hud.blit(self.tela, (0, 0))
         if self.falas[i]:
-            legenda(hud, self.falas[i], min(1.0, max(0.0, self.t - 0.15) / 0.25), base=3 if self.cena in ("colheita", "venda") else 16)
+            legenda(hud, self.falas[i], min(1.0, max(0.0, self.t - 0.15) / 0.25), base=3 if self.cena in NA_FAIXA else 16)
         ui.text(hud, "Esc pula", (W - 8, 6), ui.SOFT, anchor="topright")

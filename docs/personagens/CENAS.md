@@ -19,3 +19,21 @@ Pessoas sem retrato no jogo, desenhadas para uma cena (`game/salas.py`). As outr
 - **Nunca:** óculos, farda, arma, cabelo solto.
 - **Roupa:** camisa clara de botão.
 - **Conferir:** coque baixo grisalho; camisa clara; sem distintivo nem escrita.
+
+## Policial alto (`cenas/policial_a0`)
+
+![Policial alto](../../assets/png/cenas/policial_a0.png)
+
+- **Sempre:** homem alto e magro, sem barba, cabelo castanho curto; braços cruzados. É o que boceja (`policial_a1`).
+- **Nunca:** óculos, bigode, barba, arma, distintivo, escudo, escrita.
+- **Roupa:** boné, camisa de manga curta e calça azul-escuros lisos; coturno preto.
+- **Conferir:** boné sem nada escrito; braços cruzados; corpo de boneco, não de ilustração.
+
+## Policial de rabo de cavalo (`cenas/policial_b0`)
+
+![Policial de rabo de cavalo](../../assets/png/cenas/policial_b0.png)
+
+- **Sempre:** mulher, rabo de cavalo castanho saindo do boné; braços cruzados; séria. Olha de lado para o colega em `policial_b1`.
+- **Nunca:** óculos, cabelo solto, arma, distintivo, escudo, escrita.
+- **Roupa:** a mesma do colega.
+- **Conferir:** rabo de cavalo; boné sem nada escrito; mais baixa que o colega.

@@ -155,18 +155,24 @@ class GameScene(Scene):
 
     def despejar(self) -> None:
         """Manhã do dia 8: o síndico e os policiais no olho mágico, a delegacia, a rua, a chama e o quartinho da borracharia."""
+        from game import cenas_vivas
         from game.historia import HistoriaScene
         self.held.clear()
         self.movendo = self.pick = None
         self.limpar_avisos()
-        sons.play("porta")
 
         def chegou() -> None:
             despejo.aplicar(self.world)
             self.set_world(self.world)
             self.tool = "mao"
             self.chama()
-        self.game.push(HistoriaScene(self.game, self, despejo.cartoes(self.world), on_done=chegou))
+
+        def delegacia() -> None:
+            self.game.push(HistoriaScene(self.game, self, despejo.cartoes(self.world), on_done=chegou))
+        if cenas_vivas.tem_arte("olho"):
+            self.game.push(cenas_vivas.CenaViva(self.game, "olho", delegacia))
+        else:
+            delegacia()
 
     def chama(self) -> None:
         """A última semente da Dona Marta (game/chama.py); depois dela o jogo recomeça."""
@@ -1144,7 +1150,7 @@ class GameScene(Scene):
         from game import demo
         if demo.over(self.world):                                   # acabou a demo: resumo e fim
             self.held.clear()
-            self.game.push(demo.DemoEndScene(self.game, self))
+            demo.acaba(self.game, self)
             return
         if despejo.devido(self.world) and not self.busy() and self.door is None:
             self.despejar()

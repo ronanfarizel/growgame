@@ -9,7 +9,7 @@ O jogo não avisa; só o síndico dá pistas (sindico.PISTAS, os bilhetes e o qu
 está no chão ou na despensa fica para trás. Vai junto o que ele carrega e o que está na mochila (15 bolsos, em cima da cama): vaso e lâmpada guardados (R duas vezes num vaso sem planta),
 sementes e flor. O que vinha da Loja chega no endereço antigo. Sem nada disso, recomeça do zero com um vaso rachado e a moral do Antonio:
 5 g de um pedido que o cara pagou e nunca recebeu.
-Na demo a história para no olho mágico (game/demo.py) e o resumo mostra o que ele salvou.
+Na demo a história para na porta se abrindo (game/olho_magico.py, game/demo.py) e o resumo mostra o que ele salvou.
 
 O recomeço é uma escada de três degraus (PASSOS): o varal usado do Marcão, a HPS e o segundo vaso. Vale mesmo para quem já teve
 tudo isso no prédio. O canto é pequeno: primeiro a flor vale mais, depois vem mais flor (Ronan, 22/12).
@@ -27,7 +27,6 @@ HORA_CHEGADA = 8                  # recomeça na manhã seguinte à delegacia
 MULTA = 5000                      # a Lei Seis Pés
 LIMITE_PES = 6
 MORAL_GRAMS = 5
-OLHO_MAGICO = ["Três batidas secas. Sete da manhã.", "Seu Nivaldo. E dessa vez ele não veio *sozinho*."]
 
 
 def estado(world) -> dict | None:
@@ -92,16 +91,14 @@ def _pes(world) -> str:
 
 
 def cartoes(world) -> list[tuple]:
-    """A cena do jogo completo, até a rua: [(imagem, fala)]. Depois dela vem a chama (game/chama.py)."""
+    """Da delegacia até a rua: [(imagem, fala)]. Antes vem o olho mágico (game/olho_magico.py) e depois a chama (game/chama.py)."""
     c = conta(world)
     pago, resto = moeda.grana(c['multa']), MULTA - c["multa"]
     paga = [("delegacia_3", f"Levaram os {pago} que eu tinha. O resto fica no meu nome.") if resto > 0
             else ("delegacia_3", "Paguei à vista. A delegada contou *duas* vezes.")] if c["multa"] >= 1 \
         else [("delegacia_3", "Eu não tinha um centavo. Ficou tudo no meu nome.")]
     rua = [f"rua_{n}" if (ASSETS / "png" / "cenas" / "rua.png").exists() else "mudanca" for n in range(4)]      # o boneco do jogo: game/rua.py
-    return [*(("fim_demo", f) for f in OLHO_MAGICO),
-            ("fim_demo", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\""),
-            ("delegacia_0", "Duas horas de banco duro. O ventilador fazia mais barulho que eu."),
+    return [("delegacia_0", "Duas horas de banco duro. O ventilador fazia mais barulho que eu."),
             ("delegacia_1", _pes(world)),
             ("delegacia_1", f"\"Lei Seis Pés: até *{LIMITE_PES}*, não é tráfico. O senhor não vai preso.\""),
             ("delegacia_1", "\"Então eu tô livre?\" \"Livre, tá.\""),

@@ -105,6 +105,10 @@ def test_despejo_na_tela_troca_o_quarto(monkeypatch):
     gs = g.scenes[0]
     _dia8(gs.world)
     g.step([], 1 / 60)
+    esc = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)
+    assert g.scenes[-1].cena == "olho"                      # o olho mágico, depois a delegacia
+    g.draw()
+    g.step([esc], 1 / 60)
     assert isinstance(g.scenes[-1], HistoriaScene)
     g.draw()
     g.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)], 1 / 60)

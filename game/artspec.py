@@ -111,9 +111,14 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"cenas/antonio_recebe", (96, 96), "o Antonio de corpo inteiro, no tamanho do boneco (game/venda.py)"),
     (r"cenas/antonio_anda_[0-3]", (64, 96), "o Antonio andando, no tamanho do boneco (game/venda.py)"),
     (r"cenas/sentado_(?:colete(?:_baixo)?|regata(?:_baixo)?|papel|testa|semente(?:_ideia)?|queixo)", (64, 96), "o Ronnie sentado (game/salas.py)"),
-    (r"cenas/pose_(?:joelho_(?:corta|flor|ergue|orgulho)|dichava_[01]|acende|brisa|ri|unha|susto)", (112, 96), "o Ronnie de joelhos e sentado, na primeira colheita e na primeira venda (game/cinema.py)"),
-    (r"cenas/perto_(?:puxa|sopra|meio|brisa|aflito|uau)", (70, 65), "o boneco do peito para cima, para os planos fechados (game/cinema.py)"),
+    (r"cenas/pose_(?:joelho_(?:corta|flor|ergue|orgulho)|dichava_[01]|acende|brisa|ri|unha|susto|dorme|acorda|cotovelo|maos|ponta_[01]|espia|costas)", (112, 96), "o Ronnie nas cenas com o boneco: colheita, venda e olho mágico (game/cinema.py)"),
+    (r"cenas/perto_(?:puxa|sopra|meio|brisa|aflito|uau|susto|adeus)", (70, 65), "o boneco do peito para cima, para os planos fechados (game/cinema.py)"),
     (r"cenas/(?:quarto_(?:tarde|ouro|por|lua|chama)|canto_(?:madrugada|ouro))", (640, 360), "o quarto e o canto do PC com a luz de cada hora (tools/luz_cenas.py)"),
+    (r"cenas/porta_(?:canto|frente|aberta|chave)(?:_aurora)?", (640, 360), "a porta do quarto por dentro: de lado, de frente, abrindo e a fechadura (game/olho_magico.py)"),
+    (r"cenas/(?:quarto_aurora|olho_(?:corredor|aro)|corredor_fresta)", (640, 360), "o quarto na primeira luz, o olho mágico e o corredor com a porta aberta (tools/luz_fim.py)"),
+    (r"cenas/(?:sindico_(?:bate|[0-2])|policial_[ab][01])", (72, 96), "o síndico e os dois policiais, no tamanho do boneco (game/olho_magico.py)"),
+    (r"cenas/marta_(?:varre|valsa_[01]|gira_[0-3]|pisca)", (80, 96), "a Dona Marta dançando, no tamanho do boneco (game/vassoura.py)"),
+    (r"cenas/marta_perto_[0-2]", (70, 92), "a Dona Marta do peito para cima, com a gata (game/vassoura.py)"),
     (r"cenas/mesa_(?:gerente(?:_envelope)?|delegada(?:_carimbo)?)", (96, 72), "o gerente e a delegada atrás da mesa (game/salas.py)"),
     (r"cenas/rua", (640, 360), "a calçada sem ninguém: o boneco do jogo entra por cima (game/rua.py)"),
     (r"cenas/mudanca(?:_[0-3])?", (640, 360), "a calçada, na manhã do despejo (game/despejo.py)"),
@@ -126,7 +131,7 @@ SPEC: list[tuple[str, tuple[int, int], str]] = [
     (r"cenas/onibus_cidade(?:_dia)?", (592, 360), "a rua que rola atrás dos vidros do ônibus"),
     (r"cenas/(?:elevador(?:_[0-2])?|atacadao_[0-5]|contas_[01]|abertura_mesa_vazia|sementes(?:_ideia)?|cama_(?:desarrumada|madrugada)|carta_banco|onibus_(?:[0-2]|olhos)|demissao_(?:gerente|envelope|meio|abatido_[0-2]))", (640, 360),
      "cartões do roteiro: atacadão, ônibus, sementes, demissão, contas (tools/cenas_roteiro.py)"),
-    (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "o despejo: o síndico no olho mágico (game/demo.py, game/despejo.py)"),
+    (r"cenas/fim_demo(?:_[0-9])?", (1280, 720), "o olho mágico desenhado: hoje só a madeira e o aro (tools/luz_fim.py)"),
 ]
 
 # Folha única do personagem (alternativa aos quadros soltos): 4 colunas s, n, l, o.

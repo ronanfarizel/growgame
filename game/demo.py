@@ -1,4 +1,4 @@
-"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o síndico aparece com dois policiais (game/despejo.py) e a demo acaba no resumo.
+"""Fim da demo: quando começa o dia DEMO_DAYS + 1, o síndico aparece com dois policiais (game/olho_magico.py) e a demo acaba no resumo.
 
 Enter ou Esc fecham o jogo. Não dá para voltar a jogar a partir daqui (nem carregando um save depois do corte).
 """
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pygame
 
-from game import cenas_anim, moeda, ui
+from game import moeda, olho_magico, ui
 from game import config
 from game.config import INTERNAL_W, INTERNAL_H, DEMO_DAYS, START_MONEY
 from game.hudart import frame, GOLD, CREAM
@@ -66,54 +66,40 @@ def verdict(world) -> str:
     return "Começo de corre. Ainda tem muito chão."
 
 
-GANCHOS = ("Três batidas secas. Sete da manhã.", "\"Bom dia. Eu *anotei tudo*. Eles vieram ler.\"")
+def acaba(game, game_scene) -> None:
+    """O olho mágico (game/olho_magico.py) e, quando a porta abre, o resumo."""
+    from game import cenas_vivas
+    game.push(DemoEndScene(game, game_scene))
+    if cenas_vivas.tem_arte("olho"):
+        game.push(cenas_vivas.CenaViva(game, "olho"))
 
 
 class DemoEndScene(Scene):
-    """Primeiro o síndico no olho mágico (cenas/fim_demo), depois o resumo da semana.
-    Uma tecla pula a cena; no resumo, Enter/Esc fecha o jogo."""
+    """O resumo da semana, com o síndico ainda no olho mágico ao fundo. Enter/Esc fecha o jogo."""
     overlay = True
-    CENA = 7.0
 
     def __init__(self, game, game_scene) -> None:
         super().__init__(game)
         self.gs = game_scene
         self.t = 0.0
-        p = config.ASSETS / "png" / "cenas" / "fim_demo.png"
-        self.cena = pygame.image.load(str(p)).convert() if p.exists() else None
-        self.cena_t = self.CENA if self.cena is not None else 0.0
+        from game import cenas_vivas
+        self.fundo = cenas_vivas.tem_arte("olho")
 
     def handle(self, ev) -> None:
-        if ev.type != pygame.KEYDOWN or ev.key not in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE):
-            return
-        if self.t < self.cena_t:
-            self.t = self.cena_t                       # pula a cena, vai pro resumo
-        elif self.t - self.cena_t > 1.0:
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_e, pygame.K_SPACE) and self.t > 1.0:
             self.game.running = False
 
     def update(self, dt: float) -> None:
         self.t += dt
 
     def draw(self, surf, hud) -> None:
-        if self.cena is not None:
-            hud.fill((0, 0, 0))                          # ele dormiu no escuro: os textos do quarto não aparecem atrás do síndico
-            img = pygame.transform.scale(self.cena, hud.get_size())
-            img.set_alpha(int(255 * min(1.0, self.t / 0.8)))
-            hud.blit(img, (0, 0))
-            if self.t > 0.8:
-                cenas_anim.giroflex(hud, self.t)
-            if self.t < self.cena_t:
-                if self.t > 1.0:
-                    gancho = GANCHOS[self.t > 3.6].replace("*", "")
-                    w = ui.pixfont.width(gancho) + 30
-                    r = pygame.Rect((INTERNAL_W - w) // 2, INTERNAL_H - 40, w, 26)
-                    hud.blit(frame("placa", r.w, r.h), r)
-                    ui.text(hud, gancho, r.center, CREAM, anchor="center")
-                return
-        t = self.t - self.cena_t
+        t = self.t
+        if self.fundo:
+            hud.fill((0, 0, 0, 0))                       # os textos do quarto não aparecem atrás do síndico
+            olho_magico.desenhar(surf, "fala", 3.4 + t % 60, 99)
         a = min(1.0, t / 0.6)
         dim = pygame.Surface(hud.get_size(), pygame.SRCALPHA)
-        dim.fill((8, 6, 12, int((170 if self.cena is not None else 215) * a)))
+        dim.fill((8, 6, 12, int(255 - (85 if self.fundo else 40) * a)))
         hud.blit(dim, (0, 0))
         if t < 0.3:
             return

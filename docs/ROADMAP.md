@@ -20,7 +20,7 @@ Pronta quando tudo isto estiver marcado:
 - [ ] Jogar os 7 dias do começo ao fim sem erro, no .exe da demo, com uma pessoa jogando. (O bot já termina pelo código.)
 - [x] Introdução curta: atacadão, ônibus, elevador (19/12).
 - [x] Cenas com o boneco do jogo: abertura, rua, demissão, delegacia, sementes, contas, duas passagens, primeira colheita e primeira venda (23/12).
-- [x] Comprador na porta como evento do dia 7 (18/12). A arte `cenas/fim_demo` ainda não é usada.
+- [x] Comprador na porta como evento do dia 7 (18/12). Depois virou o síndico com os policiais no olho mágico.
 - [x] Corrida do Antonio: $ 30 fixos, descontados do pagamento do cliente (18/12).
 - [x] Efeitos sonoros (18/12).
 - [ ] Vídeo de cultivo de verdade, gravado pelo Ronan (`assets/video/cultivo`). Hoje é a planta do jogo num cenário pintado (23/12).
@@ -94,6 +94,8 @@ Pronta quando tudo isto estiver marcado:
 - 21/12: minijogo de embalar na mesa (`game/embalar.py`): saquinho na balança, 1 bud inteiro dentro (1 bud = 1 g = 1 zip lock), zíper, caixa; tempo e
   recorde. E faz um saquinho inteiro. Arte do Gemini em `assets/png/embalar/` (`tools/embalar_arte.py`); `tools/testar_embalar.py`
   abre só o minijogo. Saquinho voa até a caixa, sequência de acertos.
+- 24/12: o fim da demo virou cena com o boneco (`game/olho_magico.py`), e a Dona Marta dança com a vassoura (`game/vassoura.py`). Lugares em
+  `tools/luz_fim.py`. Próximos: gestos no quarto, a primeira colheita jogada, a vida do quarto.
 - 21/12: fim da demo abre com o comprador pelo olho mágico (arte nova do Gemini em `cenas/fim_demo.png`) antes do resumo.
 - 22/12: cartão "Missão nova" no canto (`ui.draw_missao`, textos em `roteiro.EXPLICA`), no lugar da faixa do meio da tela.
 - 22/12: varrer o quarto (`game/quarto.py`, `procedural.montinho` e `vassoura`) e aviso de mensagem nova dentro do PC (`PCScene.avisar`).

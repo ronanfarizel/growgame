@@ -769,20 +769,6 @@ def _misturar(hud, nome, frames, t, fala, t_fala, quanto: float) -> None:
     hud.blit(s, (0, 0))
 
 
-def giroflex(hud, t: float) -> None:
-    """A luz da viatura no olho mágico do fim da demo: vermelha à esquerda, azul à direita, uma de cada vez."""
-    if not ui.MOVIMENTO:
-        return
-    s = pygame.Surface(hud.get_size())
-    k = 0.5 + 0.5 * math.sin(t * 6.0)                      # menos de uma volta por segundo: não pisca forte
-    for x in range(-150, 150, 4):                          # mais forte na parede, sumindo antes do Seu Nivaldo, que está na frente
-        f = max(0.0, min(1.0, (abs(x + 2) - 52) / 70))
-        if f:
-            h = int(math.sqrt(150 ** 2 - x * x)) if x < 0 else int(math.sqrt(max(0, 150 ** 2 - (x + 4) ** 2)))
-            s.fill((int(80 * k * f), 0, int(8 * k * f)) if x < 0 else (0, int(10 * (1 - k) * f), int(92 * (1 - k) * f)), (320 + x, 180 - h, 4, 2 * h))
-    hud.blit(s, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-
-
 def desenhar(hud, nome, frames: list[pygame.Surface], t: float, fala: str = "", t_fala: float = 9.0,
              antes: tuple | None = None) -> None:
     """fala e t_fala (segundos desde que o cartão entrou): para a boca de quem fala. Sem elas, ninguém fala.
@@ -805,5 +791,3 @@ def desenhar(hud, nome, frames: list[pygame.Surface], t: float, fala: str = "", 
         _misturar(hud, nome, frames, t, fala, t_fala, local / DISSOLVE)
         return
     _cena(hud, nome, frames, t, fala, t_fala)
-    if nome == "fim_demo":
-        giroflex(hud, t)

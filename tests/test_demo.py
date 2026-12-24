@@ -53,20 +53,18 @@ def test_fim_da_demo_aparece_no_dia_8(monkeypatch):
     assert len(g.scenes) == 1
     gs.world.clock.day = config.DEMO_DAYS + 1
     g.step([], 1 / 60)
-    end = g.scenes[-1]
-    assert isinstance(end, demo.DemoEndScene)
-    if end.cena is not None:                  # desde o primeiro quadro: nada do quarto atrás do síndico
-        assert all(max(g.hud.get_at((x, y))[:3]) < 24 and g.hud.get_at((x, y)).a == 255
-                   for x in range(0, config.INTERNAL_W, 3) for y in range(0, config.INTERNAL_H, 3))
+    cena = g.scenes[-1]
+    assert cena.cena == "olho" and isinstance(g.scenes[-2], demo.DemoEndScene)      # o síndico no olho mágico; o resumo espera embaixo
     day = gs.world.clock.day
     for _ in range(90):                       # o tempo para por baixo
         g.step([], 1 / 60)
     assert gs.world.clock.day == day and g.running
-    enter = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0, unicode="")
-    if end.cena is not None:                  # a 1ª tecla pula a cena do gancho; o resumo espera 1 s
-        g.step([enter], 1 / 60)
-        assert g.running
-        for _ in range(70):
-            g.step([], 1 / 60)
-    g.step([enter], 1 / 60)
+    tecla = lambda k: pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="")
+    g.step([tecla(pygame.K_ESCAPE)], 1 / 60)  # pula a cena sem fechar o jogo
+    assert isinstance(g.scenes[-1], demo.DemoEndScene) and g.running
+    g.step([tecla(pygame.K_RETURN)], 1 / 60)  # a mesma pressa não pula o resumo
+    assert g.running
+    for _ in range(70):
+        g.step([], 1 / 60)
+    g.step([tecla(pygame.K_RETURN)], 1 / 60)
     assert not g.running

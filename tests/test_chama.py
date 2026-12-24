@@ -81,6 +81,7 @@ def test_a_semente_entra_uma_vez_e_o_jogo_recomeca(monkeypatch):
     w = _dia8(gs.world)
     w.inv.seeds["santa_marta"] = 0
     g.step([], 1 / 60)
+    g.step([_tecla(pygame.K_ESCAPE)], 1 / 60)                                         # pula o olho mágico
     g.step([_tecla(pygame.K_ESCAPE)], 1 / 60)                                         # pula a delegacia
     assert isinstance(g.scenes[-1], chama.ChamaScene)
     total = sum(d for _n, d, _f, _s in chama.BATIDAS)
