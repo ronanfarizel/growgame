@@ -75,7 +75,7 @@ def test_nenhum_pixel_da_planta_some_ate_ser_cortado():
         junta.blit(im, (x, y))
     a, b = pygame.mask.from_surface(planta), pygame.mask.from_surface(junta)
     assert a.overlap_area(b, (0, 0)) == a.count()
-    assert all(im.get_width() <= poda.SACO.w // 2 for im in buds)
+    assert all(im.get_width() <= poda.BANDEJA.w // 4 for im in buds)
 
 
 def test_o_corpo_mexe_e_os_pes_ficam():

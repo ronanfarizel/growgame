@@ -1,8 +1,8 @@
 """A primeira colheita da vida dele, jogada: a planta de perto e a tesoura na mão. Cada E (ou clique) corta um bud, que
-cai dentro do saco do tijolinho com o som um tom acima do anterior. São os 10 buds desenhados na planta = 10 g.
+cai na bandeja com o som um tom acima do anterior. São os 10 buds desenhados na planta = 10 g.
 
 Depois do último, a colheita acontece de verdade (World.use_tool) e a história segue. Esc volta sem cortar nada.
-Tudo é desenhado numa tela de 640x360 e ampliado x2: a planta, o saco e a tesoura ficam na mesma grade de pixel.
+Tudo é desenhado numa tela de 640x360 e ampliado x2: a planta, a bandeja e a tesoura ficam na mesma grade de pixel.
 """
 from __future__ import annotations
 
@@ -18,13 +18,16 @@ from game.hudart import CREAM, keycap
 GEN = "prensado"                   # as posições abaixo são as da arte dela (inspecao/default_pronta.png)
 PLANTA = (116, -2)                  # canto da planta na tela de 640x360
 MESA_Y = 312
-SACO = pygame.Rect(432, 142, 132, 178)
+BANDEJA = pygame.Rect(372, 304, 224, 46)          # em cima da mesa, vista um pouco de cima
+RECUO = 18                         # a beirada de trás é mais curta que a da frente, de cada lado
 # cada bud da arte: (x, y, metade da largura, metade da altura), na ordem de cortar, de baixo para o topo
 BUDS = ((107, 206, 15, 18), (72, 173, 22, 25), (181, 149, 19, 22), (118, 151, 13, 17), (143, 147, 15, 20),
         (116, 110, 17, 18), (141, 95, 16, 17), (117, 72, 19, 19), (140, 62, 18, 17), (126, 27, 23, 28))
+# onde a base de cada um pousa na bandeja (dx, dy): a fileira de trás, a da frente e os dois de cima do monte
+VAGAS = ((50, 22), (86, 22), (124, 22), (164, 22), (66, 34), (104, 35), (142, 34), (92, 14), (128, 15), (110, 3))
 NOTAS = (0, 2, 4, 7, 9, 12, 14, 16, 19, 24)          # a escala que sobe, em semitons
-VOO = 0.42                         # do galho até o saco
-FIM = 1.2                          # o saco cheio, antes de voltar ao quarto
+VOO = 0.42                         # do galho até a bandeja
+FIM = 1.2                          # a bandeja cheia, antes de voltar ao quarto
 
 
 def fator(i: int) -> float:
@@ -86,28 +89,27 @@ def _separa(planta: pygame.Surface) -> tuple[pygame.Surface, list[tuple], list[p
     return caule, galhos, buds
 
 
-def _saco() -> tuple[pygame.Surface, pygame.Surface]:
-    """(o fundo do saco, o plástico da frente): os buds ficam no meio."""
-    w, h = SACO.size
-    tras, frente = pygame.Surface((w, h), pygame.SRCALPHA), pygame.Surface((w, h), pygame.SRCALPHA)
-    for y in range(h):
-        amassa = (0, 1, 2, 2, 1, 0, 0, 1)[y // 9 % 8] if y > 14 else 0
-        folga = max(0, y - h + 5)                              # os cantos de baixo, arredondados
-        a, b = 2 + amassa + folga, w - 2 - (0, 0, 1, 2, 1, 1, 0, 2)[y // 11 % 8] - folga
-        tras.fill((150, 172, 194, 150), (a, y, b - a, 1))
-        frente.fill((206, 222, 236, 46), (a, y, b - a, 1))
-        for x in (a, a + 1, b - 2, b - 1):
-            frente.set_at((x, y), pygame.Color("#dbe6f0" if x in (a + 1, b - 2) else "#4d5b70"))
-        if y >= h - 2:
-            frente.fill("#4d5b70", (a, y, b - a, 1))
-    tras.fill("#5e6e84", (4, 0, w - 8, 12))                     # a boca aberta: dentro é mais escuro
-    for y0, cor in ((0, "#4d5b70"), (1, "#eef4fa"), (3, "#b9c8d8"), (12, "#eef4fa"), (14, "#b9c8d8"), (16, "#4d5b70")):
-        alvo = tras if y0 < 4 else frente
-        alvo.fill(cor, (3, y0, w - 6, 2 if cor != "#4d5b70" else 1))
-    for x, y, a in ((14, 30, 44), (18, 40, 26), (108, 60, 34), (113, 54, 20), (22, 122, 22), (100, 134, 18)):      # os brilhos do plástico
-        for k in range(a):
-            frente.fill((238, 246, 252, 150), (x + k // 5, y + k, 3 if k % 9 else 2, 1))
-    return tras, frente
+def _bandeja() -> pygame.Surface:
+    """A bandeja de metal: o fundo em trapézio, a beirada clara em volta e a parede da frente."""
+    w, h = BANDEJA.size
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    frente = h - 9                                             # daqui para baixo é a parede da frente
+    for y in range(frente):
+        a = round(RECUO * (1 - y / (frente - 1)))
+        b = w - a
+        s.fill("#3c4654", (a, y, b - a, 1))
+        s.fill("#dfe7ee" if y < 3 else "#b8c4d0", (a + 1, y, b - a - 2, 1))              # a beirada
+        if 4 <= y < frente - 3:
+            s.fill("#5d6a7a", (a + 6, y, b - a - 12, 1))
+            if y > 6:                                          # o fundo: mais escuro atrás, na sombra da parede
+                s.fill("#7f8d9d" if y < 13 else "#92a0af", (a + 8, y, b - a - 16, 1))
+                for x0, larg in ((40, 16), (62, 5), (150, 22)):                       # o reflexo, em faixas inclinadas
+                    s.fill("#aab7c4", (a + x0 - y // 2 + 10, y, larg, 1))
+    for y in range(frente, h):
+        s.fill("#3c4654", (0 if y < h - 1 else 2, y, w if y < h - 1 else w - 4, 1))
+        if y < h - 1:
+            s.fill("#eef4f8" if y == frente else "#a3b0be" if y < h - 4 else "#7c8a9a", (1, y, w - 2, 1))
+    return s
 
 
 def _tesoura() -> list[pygame.Surface]:
@@ -131,7 +133,7 @@ class PodaScene:
         self.game, self.gs, self.pot, self.on_done = game, gs, pot, on_done
         self.t = 0.0
         self.cortes = 0                             # quantos já saíram do galho
-        self.no_saco = 0                            # quantos já pousaram
+        self.na_bandeja = 0                            # quantos já pousaram
         self.corte_t = 9.0                          # desde a última tesourada
         self.pouso_t = 9.0
         self.fim_t: float | None = None
@@ -147,7 +149,7 @@ class PodaScene:
             self.fundo_mesa = pygame.Surface((640, 360 - MESA_Y))
             self.fundo_mesa.fill("#a87044")
         self.planta, self.galhos, self.buds = _separa(art.plant_png(GEN, "pronta"))
-        self.tras, self.frente = _saco()
+        self.bandeja = _bandeja()
         self.tesoura = _tesoura()
         self.pos = self._mira(0)
         import threading                            # gerar cada tom na hora de tocar engasgaria o quadro
@@ -182,13 +184,13 @@ class PodaScene:
         pousou = [v for v in self.voos if v[1] >= VOO]
         self.voos = [v for v in self.voos if v[1] < VOO]
         if pousou:
-            self.no_saco += len(pousou)
+            self.na_bandeja += len(pousou)
             self.pouso_t = 0.0
         if self.corte_t > 0.10 and self.cortes < len(BUDS):          # a tesoura vai para o próximo
             ax, ay = self._mira(self.cortes)
             k = min(1.0, dt * 14) if ui.MOVIMENTO else 1.0
             self.pos = (self.pos[0] + (ax - self.pos[0]) * k, self.pos[1] + (ay - self.pos[1]) * k)
-        if self.no_saco >= len(BUDS):
+        if self.na_bandeja >= len(BUDS):
             self.fim_t = (self.fim_t or 0.0) + dt
             if self.fim_t >= FIM:
                 self.game.pop()
@@ -201,12 +203,10 @@ class PodaScene:
         bx, by, rx, ry = BUDS[i]
         return PLANTA[0] + bx + rx // 2, PLANTA[1] + by + ry // 2 - 4
 
-    @staticmethod
-    def _vaga(i: int) -> tuple[int, int]:
-        """Onde o bud i descansa no saco: três por fileira, de baixo para cima."""
-        fila, col = divmod(i, 3)
-        x = SACO.x + 34 + col * 32 + (8 if fila % 2 else 0)
-        return (SACO.centerx if i == len(BUDS) - 1 else x), SACO.bottom - 26 - fila * 32
+    def _vaga(self, i: int) -> tuple[int, int]:
+        """O centro do bud i pousado: de trás para a frente, e o topo da planta por cima do monte."""
+        dx, dy = VAGAS[i]
+        return BANDEJA.x + dx, BANDEJA.y + dy - self.buds[i].get_height() // 2 + 2
 
     def _balanco(self) -> float:
         """A planta sacode com a tesourada e volta."""
@@ -240,22 +240,14 @@ class PodaScene:
         tela.blit(self.fundo_mesa, (0, MESA_Y))
         tela.fill("#5a3418", (0, MESA_Y - 2, 640, 2))
         tela.fill("#d89a5c", (0, MESA_Y, 640, 1))
-        amassa = 2 if self.pouso_t < 0.08 and ui.MOVIMENTO else 0            # o saco sente o peso
-        tela.blit(self.tras, (SACO.x, SACO.y + amassa))
-        for i in range(self.no_saco):
+        tela.fill("#7a4a26", (BANDEJA.x + 4, BANDEJA.bottom, BANDEJA.w - 2, 2))              # a sombra dela na mesa
+        tela.blit(self.bandeja, BANDEJA)
+        quica = 2 if self.pouso_t < 0.07 and ui.MOVIMENTO else 0             # quem acabou de cair afunda e volta
+        for i in range(self.na_bandeja):
             x, y = self._vaga(i)
-            tela.blit(self.buds[i], self.buds[i].get_rect(center=(x, y + (amassa if i == self.no_saco - 1 else 0))))
+            tela.blit(self.buds[i], self.buds[i].get_rect(center=(x, y + (quica if i == self.na_bandeja - 1 else 0))))
         for i, idade in self.voos:
-            k = idade / VOO
-            (x0, y0), (x1, y1) = (PLANTA[0] + BUDS[i][0], PLANTA[1] + BUDS[i][1]), self._vaga(i)
-            if k > 0.62:                                                     # já passou da boca: por trás do plástico
-                self._voando(tela, i, k, x0, y0, x1, y1)
-        tela.blit(self.frente, (SACO.x, SACO.y + amassa))
-        for i, idade in self.voos:
-            k = idade / VOO
-            if k <= 0.62:
-                (x0, y0), (x1, y1) = (PLANTA[0] + BUDS[i][0], PLANTA[1] + BUDS[i][1]), self._vaga(i)
-                self._voando(tela, i, k, x0, y0, x1, y1)
+            self._voando(tela, i, idade / VOO)
         self.fx.draw(tela)
         if self.cortes < len(BUDS) or self.corte_t < 0.2:
             fecha = self.corte_t < 0.10
@@ -266,23 +258,20 @@ class PodaScene:
         pygame.transform.scale(tela, surf.get_size(), surf)
         self._hud(hud)
 
-    def _voando(self, tela, i, k, x0, y0, x1, y1) -> None:
-        """Sobe um pouco, passa por cima da boca do saco e cai dentro dele."""
-        boca = (SACO.centerx, SACO.y - 22)
-        a, b = (1 - k) ** 2, k * k
-        m = 2 * k * (1 - k)
-        topo = (boca[0], boca[1] - 60)
-        x, y = a * x0 + m * topo[0] + b * x1, a * y0 + m * topo[1] + b * y1
+    def _voando(self, tela, i: int, k: float) -> None:
+        """Pula do galho, sobe um pouco e cai no monte."""
+        (x0, y0), (x1, y1) = (PLANTA[0] + BUDS[i][0], PLANTA[1] + BUDS[i][1]), self._vaga(i)
+        x, y = x0 + (x1 - x0) * k, y0 + (y1 - y0) * k * k - (60 + BUDS[i][1] * 0.45) * k * (1 - k)         # os do alto pulam menos: não saem da tela
         tela.blit(self.buds[i], self.buds[i].get_rect(center=(round(x), round(y))))
 
     def _hud(self, hud) -> None:
         hud.fill((0, 0, 0, 0))
         ui.text(hud, "Primeira colheita", (24, 17), CREAM, scale=2)
-        n = self.no_saco
+        n = self.na_bandeja
         pulo = -3 if self.pouso_t < 0.10 and ui.MOVIMENTO else 0
         if n:
             txt = f"{n} g"
-            ui.text(hud, txt, (SACO.centerx - ui.pixfont.width(txt), SACO.y - 34 + pulo), pygame.Color("#ffd75e") if n >= len(BUDS) else CREAM, scale=2)
+            ui.text(hud, txt, (BANDEJA.centerx - ui.pixfont.width(txt), BANDEJA.y - 92 + pulo), pygame.Color("#ffd75e") if n >= len(BUDS) else CREAM, scale=2)
         if self.fim_t is None:
             x, y = 12, INTERNAL_H - 20
             for key, desc in (("E", "cortar"), ("Esc", "voltar")):
