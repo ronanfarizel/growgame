@@ -95,7 +95,9 @@ Pronta quando tudo isto estiver marcado:
   recorde. E faz um saquinho inteiro. Arte do Gemini em `assets/png/embalar/` (`tools/embalar_arte.py`); `tools/testar_embalar.py`
   abre só o minijogo. Saquinho voa até a caixa, sequência de acertos.
 - 24/12: o fim da demo virou cena com o boneco (`game/olho_magico.py`), e a Dona Marta dança com a vassoura (`game/vassoura.py`). Lugares em
-  `tools/luz_fim.py`. Próximos: gestos no quarto, a primeira colheita jogada, a vida do quarto.
+  `tools/luz_fim.py`.
+- 24/12: a primeira colheita jogada, bud por bud (`game/poda.py`); peso nos gestos de regar, plantar, colher e adubar; vento na cortina e
+  manias do Ronnie parado (`game/vida.py`).
 - 21/12: fim da demo abre com o comprador pelo olho mágico (arte nova do Gemini em `cenas/fim_demo.png`) antes do resumo.
 - 22/12: cartão "Missão nova" no canto (`ui.draw_missao`, textos em `roteiro.EXPLICA`), no lugar da faixa do meio da tela.
 - 22/12: varrer o quarto (`game/quarto.py`, `procedural.montinho` e `vassoura`) e aviso de mensagem nova dentro do PC (`PCScene.avisar`).

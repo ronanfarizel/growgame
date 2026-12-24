@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from game import casa, contatos, despejo, embalar, fx, gatos, gestos, inventario, guia, luz, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui
+from game import casa, contatos, despejo, embalar, fx, gatos, gestos, inventario, guia, luz, momentos, oleo, patrimonio, procedural, quarto, tarefas, roteiro, sons, ui, vida
 from game import save as savefile
 from game.assets import Sprites
 from game.camera import Camera
@@ -55,6 +55,7 @@ class GameScene(Scene):
         moletom = [ASSETS / "png" / "world" / f"moletom_{n}.png" for n in ("ar", "cama")]
         self.moletom_imgs = [pygame.image.load(str(p)).convert_alpha() for p in moletom] \
             if all(p.exists() for p in moletom) else None                       # (no ar, caído na cama)
+        self.manias = vida.Manias()
         self.sit: list | None = None        # no PC: [fase ("sentando"|"no_pc"|"levantando"), segundos]
         self.fan_img = procedural.fan()
         self.sujeira = procedural.sujeira()
@@ -595,15 +596,25 @@ class GameScene(Scene):
                     and not roteiro.has(self.world, "ponto1"):
                 self._olhar_planta(obj)                        # 1ª colheita: antes de cortar, vê o ponto na lupa
                 return
-            msg = self.world.use_tool(self.tool_id, obj)
-            self.float_at(msg, cx, cy, 62)
-            gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
-            if gesture not in self.sprites.actions:                 # com gesto, o som sai na batida certa (game/gestos.py)
-                sons.play(sons.for_message(msg))
-            if gesture:
-                left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
-                self.play(gesture, flip=left)
-                self._encosta_no_vaso(t)
+            from game import poda
+            if pronta and self.tool_id == "tesoura" and poda.e_a_primeira(self.world, obj):      # bud por bud, na mão
+                self.held.clear()
+                self.game.push(poda.PodaScene(self.game, self, obj, lambda: self._usa_no_vaso(obj, t)))
+                return
+            self._usa_no_vaso(obj, t)
+
+    def _usa_no_vaso(self, pot, t) -> None:
+        """A ferramenta da mão no vaso, com o gesto."""
+        cx, cy = t[0] + 0.5, t[1] + 0.5
+        msg = self.world.use_tool(self.tool_id, pot)
+        self.float_at(msg, cx, cy, 62)
+        gesture = next((g for pre, g in TOOL_GESTURES if msg.startswith(pre)), None)
+        if gesture not in self.sprites.actions:                     # com gesto, o som sai na batida certa (game/gestos.py)
+            sons.play(sons.for_message(msg))
+        if gesture:
+            left = self._foot(cx, cy)[0] < self._foot(self.player.x, self.player.y)[0]
+            self.play(gesture, flip=left)
+            self._encosta_no_vaso(t)
 
     dormindo: tuple | None = None                     # (segundos deitado, já é de manhã): ele está na cama, não em pé
     salvar_ao_acordar = False                         # o dia virou: salva no 1º quadro de volta ao quarto
@@ -815,6 +826,11 @@ class GameScene(Scene):
             c, r = self.perto_de[0]
             x, y = self._foot(c + 0.5, r + 0.5)
             self.fx.solta("gota", x, y - gestos.BOCA_DO_VASO, 0, -24, n=3, abre=26)
+        elif b.faz in ("corta", "terra") and self.perto_de:        # a folha que cai da tesoura, a terra que pula
+            c, r = self.perto_de[0]
+            x, y = self._foot(c + 0.5, r + 0.5)
+            corta = b.faz == "corta"
+            self.fx.solta("folha" if corta else "grao", x, y - gestos.BOCA_DO_VASO - (24 if corta else 0), 0, -40, n=5 if corta else 4, abre=30)
         elif b.faz == "contato":                                   # a palha empurra a sujeira: o pó sai dela
             self.fx.solta("po", x + lado * (gestos.PALHA + 6), y - 3, lado * 26, -14, n=4, abre=12)
             self.fx.solta("grao", x + lado * (gestos.PALHA + 8), y - 3, lado * 34, -52, n=3, abre=16)
@@ -938,6 +954,7 @@ class GameScene(Scene):
     # ---------- eventos ----------
     def handle(self, ev) -> None:
         if ev.type == pygame.KEYDOWN:
+            self.manias.corta()
             if self.show_help and ev.key in (pygame.K_ESCAPE, pygame.K_e, pygame.K_q, pygame.K_RETURN, pygame.K_SPACE):
                 self.show_help = False                      # a folha dos controles cobre a tela: fechar vem primeiro
                 return
@@ -1100,6 +1117,7 @@ class GameScene(Scene):
 
     def update(self, dt: float) -> None:
         self.t += dt
+        self.manias.update(dt, not self.busy() and not self.player.moving and not self.held and self.door is None)
         if self._minuto() - self.visto > 30:                 # dormiu ou passou horas em outra tela: o que subia aqui já é velho
             self.floaters = [f for f in self.floaters if f.age == 0]
         self._dinheiro_step(dt)
@@ -1536,6 +1554,8 @@ class GameScene(Scene):
             surf.blit(self.bg_night, canto)
         if w.janela_fechada:
             procedural.cortina_fechada(surf, x0, y0, noite, self.pl.janela)
+        elif not self.pl.espelhada:                                 # a cortina do apê com o vento
+            vida.cortina(surf, self.bg if noite < 0.5 else self.bg_night, self.bg, canto, self.t)
         k = self.door_frame()
         if k:                                                       # porta abrindo (o fundo tem ela fechada)
             dx, dy = procedural.door_offset(self.pl.porta)
@@ -1701,7 +1721,7 @@ class GameScene(Scene):
     def _draw_agua(self, surf, pot, x: int, y: int) -> None:
         """O fim do fio de água, por dentro da boca do vaso: passa na frente da borda de trás e some na terra."""
         if self.action is None or self.action[0] != "regar" or self.passo or not self.perto_de \
-                or self.perto_de[0] != (pot.col, pot.row) or gestos.batida(gestos.REGAR, self.action[1])[0] != 2:
+                or self.perto_de[0] != (pot.col, pot.row) or gestos.REGAR[gestos.batida(gestos.REGAR, self.action[1])[0]].faz != "respinga":
             return
         px, py = self._foot(self.player.x, self.player.y)
         if py >= y:                                                 # ele está na frente do vaso: o fio já é desenhado por cima
@@ -1881,8 +1901,8 @@ class GameScene(Scene):
             name, t, dur, flip = self.action
             frames = self.sprites.actions[name]
             tabela = gestos.GESTOS.get(name)
-            img = frames[int(tabela[gestos.batida(tabela, t)[0]].quadro.rsplit("_", 1)[1]) if tabela
-                         else min(len(frames) - 1, int(t / dur * len(frames)))]
+            img = self.sprites.gesto[name][gestos.batida(tabela, t)[0]] if tabela \
+                else frames[min(len(frames) - 1, int(t / dur * len(frames)))]
             if flip:
                 img = pygame.transform.flip(img, True, False)
         elif self.chegada is not None and self.chegada.quadro is not None:
@@ -1892,7 +1912,7 @@ class GameScene(Scene):
         elif p.moving:
             img = self.sprites.player.get((p.facing, p.frame)) or self.sprites.player[("s", 0)]
         else:
-            img = self.sprites.idle(p.facing, self.t)
+            img = self.manias.quadro(self.sprites.idle, self.t) or self.sprites.idle(p.facing, self.t)
         self.player_img = img
         rect = img.get_rect(midbottom=(x, y + A))
         surf.blit(img, rect)

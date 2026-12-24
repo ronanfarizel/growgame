@@ -206,6 +206,12 @@ def play(name: str) -> None:
         snd.play()
 
 
+def nota(name: str, fator: float) -> None:
+    """O mesmo som num tom escolhido: para uma sequência que sobe (game/poda.py)."""
+    if not muted and name in SONS and _ready() and (snd := _sound(name, fator)) is not None:
+        snd.play()
+
+
 def for_message(msg: str) -> str | None:
     """Qual som combina com uma mensagem do jogo (aviso no HUD ou resposta de uma ação)."""
     if msg.startswith("Regou"):

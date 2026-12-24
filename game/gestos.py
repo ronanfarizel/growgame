@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import pygame
 
 CINTURA = 62                       # y do quadro de 96x96 em que o tronco vira perna
+PESCOCO = 43
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,9 @@ class Batida:
     quadro: str                    # "<ação>_<n>"
     som: str = ""                  # toca quando a batida começa
     faz: str = ""                  # o que a cena anima nela: "acende", "traga", "sopra"...
+    dx: int = 0                    # o corpo inclina para a frente (px, na altura da cabeça; os pés não saem do lugar)
+    dy: int = 0                    # e abaixa (positivo) ou se ergue (negativo)
+    corte: int = CINTURA           # até onde ele se mexe: PESCOCO mexe só a cabeça
 
 
 def batida(tabela: list[Batida], t: float) -> tuple[int, float]:
@@ -33,13 +37,41 @@ def duracao(tabela: list[Batida]) -> float:
     return sum(b.dur for b in tabela)
 
 
-def tronco(img: pygame.Surface, dy: int) -> pygame.Surface:
-    """O mesmo quadro com o tronco dy px mais baixo (negativo: mais alto). Os pés não saem do lugar."""
+def tronco(img: pygame.Surface, dy: int, dx: int = 0, corte: int = CINTURA) -> pygame.Surface:
+    """O mesmo quadro com o corpo, do corte para cima, dy px mais baixo e inclinado dx px. Os pés não saem do lugar."""
     w = img.get_width()
     s = img.copy()
-    s.fill((0, 0, 0, 0), (0, 0, w, CINTURA + min(0, dy)))
-    s.blit(img, (0, max(0, dy)), (0, max(0, -dy), w, CINTURA + min(0, dy)))
+    s.fill((0, 0, 0, 0), (0, 0, w, corte + min(0, dy)))
+    s.blit(img, (0, max(0, dy)), (0, max(0, -dy), w, corte + min(0, dy)))
+    if dx:
+        reto, passo = s.copy(), corte / (abs(dx) + 0.5)                  # cada faixa anda 1 px a mais que a de baixo
+        s.fill((0, 0, 0, 0), (0, 0, w, corte))
+        for y in range(corte):
+            anda = min(abs(dx), round((corte - y) / passo + 0.5))
+            s.blit(reto, (anda if dx > 0 else -anda, y), (0, y, w, 1))
     return s
+
+
+def agua(img: pygame.Surface, k: int) -> pygame.Surface:
+    """regar_2 com o fio de água correndo: as faixas claras e escuras descem (k de 0 a 2)."""
+    s = img.copy()
+    for y in range(56, s.get_height()):
+        for x in range(58, s.get_width()):
+            c = s.get_at((x, y))
+            if c.a > 127 and c.b > 140 and c.b > c.r + 50:
+                s.set_at((x, y), pygame.Color(("#8fd0ff", "#5fa8f0", "#cfeaff")[((y - k * 4) % 12) // 4]))
+    return s
+
+
+def quadros(nome: str, frames: list[pygame.Surface]) -> list[pygame.Surface]:
+    """O quadro de cada batida do gesto, já inclinado e com a água correndo. Feito uma vez, ao carregar."""
+    out = []
+    for i, b in enumerate(GESTOS[nome]):
+        img = frames[int(b.quadro.rsplit("_", 1)[1])]
+        if b.quadro == "regar_2":
+            img = agua(img, i % 3)
+        out.append(tronco(img, b.dy, b.dx, b.corte) if b.dx or b.dy else img)
+    return out
 
 
 # ---------------------------------------------------------------- fumar
@@ -99,10 +131,15 @@ def passadas(t: float) -> int:
 # ---------------------------------------------------------------- a lida do dia: curta, porque repete muito
 ALCANCE = 26                       # px do meio do Ronnie até onde a água de regar_2 cai
 BOCA_DO_VASO = 30                  # px do pé do vaso até a terra dele
-REGAR = [Batida(0.15, "regar_0"), Batida(0.12, "regar_1", "rega"), Batida(0.40, "regar_2", "", "respinga"), Batida(0.23, "regar_3")]
-COLHER = [Batida(0.13, "colher_0"), Batida(0.20, "colher_1"), Batida(0.22, "colher_2", "colher"), Batida(0.35, "colher_3")]
-PLANTAR = [Batida(0.12, "plantar_0"), Batida(0.14, "plantar_1"), Batida(0.22, "plantar_2"), Batida(0.22, "plantar_3")]
-ADUBAR = [Batida(0.12, "adubar_0"), Batida(0.16, "adubar_1"), Batida(0.22, "adubar_2", "terra"), Batida(0.10, "adubar_3")]
+REGAR = [Batida(0.09, "regar_0", dy=1, corte=PESCOCO), Batida(0.07, "regar_0"), Batida(0.10, "regar_1", "rega"),
+         *(Batida(0.14, "regar_2", "", "respinga", dy=k % 2, corte=PESCOCO) for k in range(3)),
+         Batida(0.12, "regar_3"), Batida(0.10, "regar_0")]
+COLHER = [Batida(0.08, "colher_0", dy=1), Batida(0.13, "colher_1", dx=1), Batida(0.07, "colher_1", "colher", "corta", dx=2, dy=1),
+          Batida(0.18, "colher_2", dy=-1), Batida(0.07, "colher_3", dy=-2), Batida(0.07, "colher_3", dy=1), Batida(0.30, "colher_3")]
+PLANTAR = [Batida(0.08, "plantar_0", dy=1), Batida(0.12, "plantar_1"), Batida(0.14, "plantar_2"), Batida(0.12, "plantar_3", "", "terra"),
+           Batida(0.07, "plantar_3", "", "", dx=1, dy=1), Batida(0.07, "plantar_3"), Batida(0.10, "plantar_2", dy=-1)]
+ADUBAR = [Batida(0.09, "adubar_0", dy=1), Batida(0.12, "adubar_1"), Batida(0.09, "adubar_2", "terra", "terra", dx=1),
+          Batida(0.16, "adubar_2", dx=2), Batida(0.06, "adubar_3", dy=-1), Batida(0.08, "adubar_3")]
 PEGAR = [Batida(0.30, "plantar_1"), Batida(0.05, "plantar_1", "mochila")]      # abaixa; no fim a peça está na mão
 
 # ---------------------------------------------------------------- passar o café: 3,8 s

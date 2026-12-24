@@ -157,7 +157,13 @@ def test_dias_0_a_3_pela_tela():
     j.quarto()
     j.usa((pot.col, pot.row), "mao")                              # a 1ª vez abre a lupa: "Âmbar. Esse é o ponto."
     assert roteiro.has(w, "ponto1") and w.inv.harvest_grams() == 0
-    j.usa((pot.col, pot.row), "mao")
+    j.usa((pot.col, pot.row), "mao")                              # a 2ª abre a planta de perto: um E por bud
+    assert type(j.g.scenes[-1]).__name__ == "PodaScene" and w.inv.harvest_grams() == 0
+    e = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0, unicode="")
+    for k in range(12 * 14):
+        j.g.step([e] if k % 12 == 11 else [], 1 / 30)
+        if w.inv.harvest_grams():
+            break
     assert w.inv.harvest_grams() == 10 and j.gs.tool == "tesoura"
     j.ate(lambda: w.stats.get("saco") == "cheio", 20)             # ele ensaca sozinho no saco do tijolinho
     s = j.pc("papo", "atravessador")

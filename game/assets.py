@@ -215,6 +215,7 @@ class Sprites:
         if self.smoke_custom and "encher" in self.actions:                # montado com as mãos de encher e de fumar
             self.actions["louca"] = gestos.louca(self.actions["encher"][0])
             self.actions["cafe"] = gestos.cafe(self.actions["encher"][0], drawn[1], drawn[3])
+        self.gesto = {n: gestos.quadros(n, f) for n, f in self.actions.items() if n in gestos.GESTOS}      # um por batida da tabela
         self.fumar: dict[tuple[str, int], pygame.Surface] = {}           # os quadros de fumar retocados (game/gestos.py)
         if self.smoke_custom:
             acende, traga, sopra, fim = self.smoke

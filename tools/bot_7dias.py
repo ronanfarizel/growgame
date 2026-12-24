@@ -663,6 +663,8 @@ class Bot:
                     evs = self.press(k) if frame % (3 if self.jeito == "apressado" else 20) == 0 else []
                 elif isinstance(top, TransicaoScene):
                     pass
+                elif type(top).__name__ == "PodaScene":            # a 1ª colheita: um E por bud, no ritmo de gente
+                    evs = self.press(pygame.K_e) if frame % 14 == 0 else []
                 elif isinstance(top, EmbalarScene):
                     if frame % 4 == 0:
                         evs = self.press(pygame.K_e if can_pack(self.w)[0] else pygame.K_ESCAPE)
