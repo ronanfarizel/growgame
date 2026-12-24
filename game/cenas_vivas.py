@@ -14,7 +14,7 @@ import math
 import pygame
 
 from game import colheita, saida, sonho, ui, venda
-from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, _suave, brilho, camera,
+from game.chama import (FOGO, H, NOITE, OURO, RAPIDO, Trilha, W, _barras, _entre, _grito, _preto_e_branco_de, _solta, brilho, camera,
                         clarao, escurece, estrela, faiscas, linhas, poeira, pose_de, raios)
 from game.historia import legenda
 from game.scenes import Scene
@@ -24,15 +24,15 @@ SOL, LARANJA, VERDE = (255, 226, 160), (255, 150, 50), (120, 220, 90)
 # cena -> [(desenho, segundos, fala, sons [(quando, nome)])]
 CENAS = {
     "colheita": [                                          # com o boneco: game/colheita.py. A prova não sai das gramas da colheita
-        ("corta", 3.8, "Da sementinha do prensado, no vasinho da janela.", [(colheita.CORTE, "pedaco")]),
-        ("ergue", 4.8, "Eu, que já matei até *cacto*... fui *eu* que fiz isso.", [(0.2, "brilho")]),
-        ("dichava", 3.4, "Só uma pontinha. *Controle de qualidade*.", [(0.4, "dichava")]),
-        ("acende", 2.6, "", [(0.5, "isqueiro")]),
+        ("corta", 4.4, "Da sementinha do prensado, no vasinho da janela.", [(colheita.CORTE, "pedaco")]),
+        ("ergue", 5.0, "Eu, que já matei até *cacto*... fui *eu* que fiz isso.", [(0.2, "brilho")]),
+        ("dichava", 3.8, "Só uma pontinha. *Controle de qualidade*.", [(0.4, "dichava")]),
+        ("acende", 3.4, "", [(colheita.RISCA - 0.1, "isqueiro")]),
         ("puxa", 3.6, "", []),
-        ("solta", 4.4, "", [(colheita.SOPRA, "sopro")]),
-        ("brisa", 5.0, "...", []),
-        ("ri", 3.2, "*Aprovada*.", []),
-        ("esquece", 4.8, "Dá até dó de vender. *Quase*.", []),
+        ("solta", colheita.SOLTA, "", [(colheita.SOPRA, "sopro")]),
+        ("brisa", 5.0, "", []),
+        ("ri", 3.4, "*Aprovada*.", []),
+        ("esquece", 5.0, "Dá até dó de vender. *Quase*.", []),
     ],
     "saida": [
         ("cabisbaixo", 4.8, "Pediram o crachá de volta.", []),
@@ -69,10 +69,10 @@ CENAS = {
         ("pronto", 4.6, "*PERFEITO*. Segura essa coluna, Dona Marta!", [(0.0, "chama"), (0.4, "brilho")]),
     ],
     "venda": [                                             # o primeiro cliente do DarkChat pagou; com o boneco: game/venda.py
-        ("entrega", 4.6, "Meu Deus... Eu conheci esse cara praticamente *ontem*.", [(venda.PASSA, "pedaco")]),
-        ("espera", 5.0, "E se ele não voltar? E se ele... *fumar tudo*?", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao"), (3.4, "coracao")]),
-        ("plim", 2.8, "*PLIM*!", [(0.0, "brilho")]),
-        ("festa", 4.4, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.0, "chama")]),
+        ("entrega", 5.0, "Meu Deus... Eu conheci esse cara praticamente *ontem*.", [(venda.PASSA, "pedaco"), (venda.FALHA, "bip")]),
+        ("espera", 5.4, "E se ele não voltar? E se ele... *fumar tudo*?", [(0.4, "coracao"), (1.4, "coracao"), (2.4, "coracao"), (3.4, "coracao"), (4.4, "coracao")]),
+        ("plim", 3.0, "*PLIM*!", [(venda.CAI, "brilho")]),
+        ("festa", 4.8, "Meu primeiro cliente! Agora eu sou uma *empresa*.", [(0.1, "moeda")]),
     ],
     "vassoura": [                                          # o óleo funcionou
         ("varre", 3.0, "(Música no corredor. A essa hora?)", [(0.3, "brilho")]),
@@ -84,7 +84,7 @@ CENAS = {
 # onde está a coisa que brilha em cada cena (fração da tela)
 # as cenas com o boneco do jogo (o resto são as ilustrações): cada módulo desenha em 1280x720
 BONECO = {"colheita": colheita, "venda": venda, "saida": saida}
-ARTES = {"colheita": [colheita.ARTE], "venda": venda.ARTES, "saida": [saida.ARTE]}
+ARTES = {"colheita": colheita.ARTES, "venda": venda.ARTES, "saida": [saida.ARTE]}
 FOCO = {"saida": (0.80, 0.28), "cartao": (0.50, 0.36), "luz": (0.67, 0.34), "luzape": (0.665, 0.30), "oleo": (0.61, 0.66),
         "venda": (0.79, 0.49), "vassoura": (0.50, 0.36)}
 OCULOS, FRASCO = (0.35, 0.30), (0.545, 0.43)          # na cena do óleo: as lentes e o frasco erguido
@@ -301,6 +301,7 @@ class CenaViva(Scene):
         if cena == "sonho":
             self.falas = sonho.falas(game.scenes[0].world, self.falas)
         self.i, self.t = 0, 0.0
+        self.falta = list(getattr(BONECO.get(cena), "PREPARO", ()))      # o que pintar antes de aparecer, um por quadro, para não engasgar no corte
         self.tela = pygame.Surface((W, H))
         from game import sons
         sons.carregar_efeitos()
@@ -337,6 +338,9 @@ class CenaViva(Scene):
     def update(self, dt: float) -> None:
         from game import sons
         antes, self.t = self.t, self.t + dt
+        if self.falta:
+            faz, *com = self.falta.pop(0)
+            faz(*com)
         _n, dur, _f, toques = self.batidas[self.i]
         for quando, som in toques:
             if antes <= quando < self.t:
@@ -354,5 +358,5 @@ class CenaViva(Scene):
             quadro(self.tela, self.cena, i, self.t)
             hud.blit(self.tela, (0, 0))
         if self.falas[i]:
-            legenda(hud, self.falas[i], min(1.0, max(0.0, self.t - 0.15) / 0.25))
+            legenda(hud, self.falas[i], min(1.0, max(0.0, self.t - 0.15) / 0.25), base=3 if self.cena in ("colheita", "venda") else 16)
         ui.text(hud, "Esc pula", (W - 8, 6), ui.SOFT, anchor="topright")

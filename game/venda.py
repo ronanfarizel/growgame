@@ -1,8 +1,8 @@
-"""A primeira venda no DarkChat, com o boneco do jogo (pedido do Ronan, 23/12): o Ronnie entrega o saquinho para o Antonio no corredor,
-espera na frente do PC imaginando o pior, o pagamento cai (PLIM) e ele comemora. As batidas e as falas ficam em game/cenas_vivas.py.
+"""A primeira venda no DarkChat, com o boneco do jogo (pedido do Ronan, 23/12): no corredor o Ronnie entrega o saquinho para o Antonio, que
+vai embora enquanto a luz falha; de madrugada ele espera, iluminado só pela tela; o pagamento cai (PLIM) e o dourado bate no rosto; ele
+levanta da cadeira e comemora.
 
-Lugares: cenas/corredor e cenas/canto_pc, sem ninguém. O Antonio é cenas/antonio_<pose> (o rosto da ficha dele no corpo do boneco). O close
-é o de game/colheita.py. Tudo em função do tempo. Desenha em 1280x720.
+As batidas e as falas ficam em game/cenas_vivas.py; a luz e o boneco, em game/cinema.py. Tudo em função do tempo. Desenha em 1280x720.
 """
 from __future__ import annotations
 
@@ -11,53 +11,56 @@ from functools import lru_cache
 
 import pygame
 
-from game import colheita as col, ui
-from game.colheita import H, PNG, W, _k, _suave
+from game import cinema as c, ui
+from game.cinema import H, PASTA, W, Z, ZP, k
 
-ARTES = [PNG / "cenas" / f"{n}.png" for n in ("corredor", "canto_pc", "antonio_recebe", *(f"antonio_anda_{k}" for k in range(4)))]
+PNG = PASTA.parent
+ARTES = [PASTA / f"{n}.png" for n in ("corredor", "canto_pc", "canto_madrugada", "canto_ouro", "antonio_recebe", "pose_unha", "pose_susto",
+                                      "perto_aflito", "perto_uau", *(f"antonio_anda_{n}" for n in range(4)))]
 CORREDOR = (128, 72, 512, 288)                 # o pedaço que aparece, 2,5x
-Z, CHAO = 5, 664
-RONNIE_X, ANTONIO_X = 960, 610
-PASSA, VIRA = 1.3, 2.5                         # na batida "entrega": o saquinho troca de mão; o Antonio vai embora
+CHAO, RONNIE_X, ANTONIO_X, SACO = 664, 960, 726, (838, 446)
+PASSA, VIRA, FALHA = 1.3, 2.4, 3.3             # na batida "entrega": o saquinho troca de mão; o Antonio vai embora; a luz falha
+PC_X, PC_CHAO = 432, 692
 TELA = pygame.Rect(866, 250, 110, 86)          # a tela do PC em canto_pc, já em 1280x720
-PC_X, PC_CHAO, ZPC = 330, 700, 6
-ROSTO = 1.15                                   # na batida "plim": da tela do PC para o rosto
-OURO = (255, 206, 84)
+APROXIMA = 2.7                                 # na batida "espera": de longe para o rosto
+CAI = 0.45                                     # na batida "plim": o dinheiro entra
+LEVANTA, POUSA = 0.45, 0.95                    # na batida "festa"
+DE_PERTO, ROSTO_X = (150, 40, 320, 180), 130
+OURO, OURO_CLARO = (255, 206, 84), (255, 240, 170)
+GELO = ((22, 30, 34), (52, 128, 92), (62, 72, 82), (150, 164, 172))
 
 
-@lru_cache(maxsize=None)
-def _lugar(nome: str) -> pygame.Surface:
-    img = pygame.image.load(str(PNG / "cenas" / f"{nome}.png"))
-    if nome == "corredor":
-        img = img.subsurface(CORREDOR)
-    return pygame.transform.scale(img, (W, H)).convert()
+@lru_cache(maxsize=2)
+def _corredor(escuro: bool) -> pygame.Surface:
+    img = pygame.transform.scale(pygame.image.load(str(PASTA / "corredor.png")).subsurface(CORREDOR), (W, H)).convert()
+    if escuro:
+        img.fill((92, 90, 126), special_flags=pygame.BLEND_RGB_MULT)
+    return img
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=48)
 def _figura(nome: str, z: int, esquerda: bool, luz: tuple) -> pygame.Surface:
     if nome == "entrega":                                     # o colher_1 sem a tesoura
-        img = col._pose("colher_1").copy()
+        img = pygame.image.load(str(PNG / "player" / "colher_1.png")).convert_alpha()
         for y in range(38, 62):
             for x in range(64, img.get_width()):
-                c = img.get_at((x, y))
-                if x >= 66 and (y < 49 or c.b > c.r - 20) or c.r > 150 and c.g < 90 and c.b < 60:
+                p = img.get_at((x, y))
+                if x >= 66 and (y < 49 or p.b > p.r - 20) or p.r > 150 and p.g < 90 and p.b < 60:
                     img.set_at((x, y), (0, 0, 0, 0))
-    elif nome.startswith("antonio"):
-        img = pygame.image.load(str(PNG / "cenas" / f"{nome}.png")).convert_alpha()
     else:
-        img = col._pose(nome)
+        img = pygame.image.load(str((PASTA if nome.startswith("antonio") else PNG / "player") / f"{nome}.png")).convert_alpha()
     img = pygame.transform.scale_by(pygame.transform.flip(img, True, False) if esquerda else img, z)
     img.fill((*luz, 255), special_flags=pygame.BLEND_RGBA_MULT)
     return img
 
 
-def _poe(tela, nome: str, x: float, chao: float, z: int = Z, esquerda: bool = False, luz=(255, 250, 240), dy: float = 0) -> None:
+def _poe(tela, nome: str, x: float, chao: int, z: int = Z, esquerda: bool = False, luz=(255, 250, 240), dy: float = 0, larga: int = 34) -> None:
     img = _figura(nome, z, esquerda, luz)
-    col._sombra(tela, round(x), round(chao) - 5, 34 * z)
-    tela.blit(img, (round(x) - img.get_width() // 2, round(chao) - img.get_height() + z + round(dy)))
+    c.sombra(tela, round(x), chao - z, max(12, larga - round(abs(dy) / 12)), z)
+    tela.blit(img, (round(x) - img.get_width() // 2, chao - img.get_height() + z + round(dy / z) * z))
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=8)
 def _peca(nome: str, z: int) -> pygame.Surface:
     return pygame.transform.scale_by(pygame.image.load(str(PNG / f"{nome}.png")).convert_alpha(), z)
 
@@ -67,179 +70,162 @@ def _saquinho(tela, x: float, y: float) -> None:
     tela.blit(s, s.get_rect(center=(round(x), round(y))))
 
 
-# ---------------------------------------------------------------- a entrega
+# ---------------------------------------------------------------- o corredor
 def _entrega(tela, t: float, d: float) -> None:
-    tela.blit(_lugar("corredor"), (0, 0))
+    f = t - FALHA                                             # a lâmpada pisca duas vezes e apaga: ele fica no escuro, sozinho
+    apagada = 0 <= f < 0.09 or 0.24 <= f < 0.36 or f >= 0.75
+    luz = (112, 110, 156) if apagada else (255, 250, 240)
+    tela.blit(_corredor(apagada), (0, 0))
     vai = t - VIRA
     if vai < 0:
-        _poe(tela, "antonio_recebe", ANTONIO_X, CHAO)
+        _poe(tela, "antonio_recebe", ANTONIO_X, CHAO, luz=luz)
     else:
-        _poe(tela, f"antonio_anda_{int(vai * 6) % 4}", ANTONIO_X - 250 * vai, CHAO, esquerda=True)
+        _poe(tela, f"antonio_anda_{int(vai * 6) % 4}", ANTONIO_X - 250 * vai, CHAO, esquerda=True, luz=luz)
     if t < PASSA + 0.45:
-        solta = _suave(_k(t, PASSA - 0.5, PASSA))             # ele demora para largar
-        treme = math.sin(t * 26) * 2 * (1 - solta) if ui.MOVIMENTO else 0
-        _poe(tela, "entrega", RONNIE_X, CHAO, esquerda=True)
-        _saquinho(tela, RONNIE_X - 128 - 92 * solta + treme, 446)
+        puxa = ui.MOVIMENTO and 0.6 < t < PASSA and int(t * 7) % 2      # os dois segurando: ele demora para largar
+        _poe(tela, "entrega", RONNIE_X - (Z if puxa else 0), CHAO, esquerda=True, luz=luz)
+        _saquinho(tela, SACO[0] - (Z if puxa else 0) - (Z * 2 if t >= PASSA else 0), SACO[1])
     else:
-        _poe(tela, "ansioso_0" if t < d - 1.0 else "ansioso_1", RONNIE_X, CHAO, esquerda=True)
+        _poe(tela, "ansioso_0" if t < FALHA + 0.75 else "ansioso_1", RONNIE_X, CHAO, esquerda=True, luz=luz)
         if vai < 0:
-            _saquinho(tela, ANTONIO_X + 130, 446)
+            _saquinho(tela, SACO[0] - Z * 2, SACO[1])
 
 
-# ---------------------------------------------------------------- a espera
-def _tela_pc(tela, t: float, pago: bool) -> None:
-    antes = tela.get_clip()
-    tela.set_clip(TELA)
+# ---------------------------------------------------------------- a madrugada
+def _na_tela(t: float, pago: bool) -> pygame.Surface:
+    """O que o monitor mostra: o DarkChat sem resposta ou o pagamento."""
+    s = pygame.Surface(TELA.size)
     if pago:
-        tela.fill((250, 190, 60), TELA)
-        for n in range(10):
-            a = n * math.tau / 10 + col._t(t) * 0.8
-            pts = [TELA.center] + [(TELA.centerx + math.cos(a + e) * 90, TELA.centery + math.sin(a + e) * 90) for e in (0, 0.3)]
-            pygame.draw.polygon(tela, (255, 226, 130), pts)
-    else:                                                     # o DarkChat, sem resposta
-        tela.fill((22, 30, 34), TELA)
-        for y, w, meu in ((8, 52, False), (26, 66, True), (44, 44, True)):
-            r = pygame.Rect(TELA.right - w - 8 if meu else TELA.x + 8, TELA.y + y, w, 12)
-            pygame.draw.rect(tela, (52, 128, 92) if meu else (62, 72, 82), r, border_radius=4)
-        for n in range(3):
-            alto = 4 if ui.MOVIMENTO and int(t * 3) % 3 == n else 0
-            pygame.draw.circle(tela, (150, 164, 172), (TELA.x + 16 + n * 12, TELA.y + 70 - alto), 4)
-    tela.set_clip(antes)
+        s.fill((250, 190, 60))
+        for n in range(0, 5, 2):                              # faixas correndo para cima
+            s.fill((255, 226, 130), (0, (n * 18 - int(c.anda(t) * 30)) % 90, TELA.w, 10))
+        m = _peca("hud/moeda", 3)
+        s.blit(m, m.get_rect(center=(TELA.w // 2, TELA.h // 2)))
+        return s
+    s.fill(GELO[0])
+    for y, w, meu in ((8, 52, False), (26, 66, True), (44, 44, True)):
+        s.fill(GELO[1] if meu else GELO[2], (TELA.w - w - 8 if meu else 8, y, w, 12))
+    for n in range(3):
+        s.fill(GELO[3], (12 + n * 14, 66 - (4 if c.passo(t, 3) % 3 == n else 0), 8, 8))
+    return s
 
 
-def _pensamento(tela, t: float) -> None:
-    """O balão: o Antonio, de óculos espelhado, fumando a encomenda inteira."""
-    k = _suave(_k(t, 0, 0.35))
-    cx, cy = 742, 172
-    for (x, y, r), q in (((470, 262, 11), 0.05), ((506, 240, 17), 0.15), ((552, 216, 24), 0.25)):
-        if t > q:
-            pygame.draw.circle(tela, (58, 54, 74), (x, y), r + 4)
-            pygame.draw.circle(tela, (236, 238, 246), (x, y), r)
-    if k <= 0.02:
-        return
-    bolas = [(-150, 10, 66), (-88, -48, 76), (0, -62, 84), (88, -46, 76), (152, 8, 66), (92, 54, 72), (0, 66, 80), (-92, 56, 72), (0, 0, 118)]
-    for cor, mais in (((58, 54, 74), 4), ((236, 238, 246), 0)):
-        for x, y, r in bolas:
-            pygame.draw.circle(tela, cor, (cx + x * k, cy + y * k), r * k + mais)
-    if k < 1:
-        return
-    x, y = cx - 236, cy - 112
-    quem = pygame.Surface((440, 330), pygame.SRCALPHA)         # recortado pelo balão, sem os braços
-    quem.blit(_figura("antonio_recebe", 4, False, (255, 255, 255)), (x - cx + 220, y - cy + 165))
-    quem.fill((0, 0, 0, 0), (x - cx + 220 + 61 * 4, y - cy + 165 + 45 * 4, 200, 200))
-    dentro = pygame.Surface(quem.get_size(), pygame.SRCALPHA)
-    for bx, by, r in bolas:
-        pygame.draw.circle(dentro, (255, 255, 255, 255), (bx + 220, by + 165), r)
-    quem.blit(dentro, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    tela.blit(quem, (cx - 220, cy - 165))
-    ponta = (x + 70 * 4, y + 39 * 4)
-    pygame.draw.line(tela, (96, 74, 60), (x + 58 * 4 - 3, y + 40 * 4), (ponta[0] + 3, ponta[1]), 15)
-    pygame.draw.line(tela, (246, 240, 214), (x + 58 * 4, y + 40 * 4), ponta, 9)
-    pygame.draw.circle(tela, (240, 96, 34) if int(t * 5) % 2 else (255, 176, 72), ponta, 7)
-    nuvem = [(ponta[0] + (n * 31 % 70) - 26 + 8 * math.sin(col._t(t) * 2 + n), ponta[1] - 16 - ((n * 23 + col._t(t) * 60) % 130), 10 + n * 7 % 16)
-             for n in range(12)]
-    col.fumaca(tela, nuvem, 0.8)
+def _tela_pc(tela, t: float, pago: bool, de_perto: bool = False) -> None:
+    img = _na_tela(t, pago)
+    if de_perto:
+        tela.blit(pygame.transform.scale_by(img, 2), (TELA.x * 2 - DE_PERTO[0] * 4, TELA.y * 2 - DE_PERTO[1] * 4))
+    else:
+        tela.blit(img, TELA)
 
 
 def _espera(tela, t: float, d: float) -> None:
-    tela.blit(_lugar("canto_pc"), (0, 0))
-    _tela_pc(tela, t, False)
-    if t < 1.8:                                               # de um lado para o outro
-        volta = t >= 0.9
-        x = PC_X + (110 * _k(t, 0, 0.9) if not volta else 110 - 110 * _k(t, 0.9, 1.8))
-        _poe(tela, f"l_{int(t * 8) % 4}", x, PC_CHAO, ZPC, esquerda=volta)
+    if t < APROXIMA:
+        tela.blit(c.lugar("canto_madrugada"), (0, 0))
+        _tela_pc(tela, t, False)
+        c.sombra(tela, PC_X + 8, PC_CHAO - 6, 40)
+        perna = c.passo(t, 9) % 2 if t % 1.5 < 1.0 else 0     # não consegue ficar quieto
+        c.pose(tela, "unha", PC_X, PC_CHAO, "monitor", ar=perna)
         return
-    _poe(tela, "ansioso_0" if t < 2.3 or t > 3.9 else "ansioso_1", PC_X, PC_CHAO, ZPC)
-    _pensamento(tela, t - 2.1)
+    f = t - APROXIMA
+    tela.blit(c.lugar("canto_madrugada", DE_PERTO), (0, 0))
+    _tela_pc(tela, t, False, True)
+    canto = c.perto(tela, "aflito", ROSTO_X, "monitor_perto", dy=-1 if c.passo(f, 1.4) % 2 else 0)
+    c.pisca(tela, canto, "aflito", "monitor_perto", f + 2.2, 1.55)
+    _suor(tela, canto, f)
+
+
+def _suor(tela, canto, t: float) -> None:
+    """Uma gota desce pela têmpora."""
+    if not ui.MOVIMENTO or t < 0.5:
+        return
+    y = 20 + int((t - 0.5) * 7)
+    if y < 34:
+        x = canto[0] + 24 * ZP
+        tela.fill((150, 214, 240), (x, canto[1] + y * ZP, ZP, ZP * 2))
+        tela.fill((236, 250, 255), (x, canto[1] + y * ZP, ZP, ZP))
 
 
 # ---------------------------------------------------------------- o pagamento
-def _luz_da_tela(tela, t: float, forca: float) -> None:
-    from game import cenas_vivas as cv
-    c = (TELA.centerx / 2, TELA.centery / 2)
-
-    def luz(s):
-        cv.raios(s, c, col._t(t), 14, cv.OURO, 0.30 * forca, 0.3)
-        cv.brilho(s, c, 170 * forca, cv.OURO, 0.55 * forca)
-    col._na_metade(tela, luz)
-    m = _peca("hud/moeda", 3)                                 # por cima da luz, para não estourar
-    tela.blit(m, m.get_rect(center=TELA.center))
-
-
-def _moeda_no_olho(tela, x: float, y: float, k: float) -> None:
-    m = _peca("hud/moeda", 1)
-    lado = round(46 * k)
-    if lado > 4:
-        m = pygame.transform.scale(m, (lado, lado))
-        tela.blit(m, m.get_rect(center=(round(x), round(y))))
-
-
 def _plim(tela, t: float, d: float) -> None:
-    if t < ROSTO:
-        tela.blit(_lugar("canto_pc"), (0, 0))
-        forte = _suave(_k(t, 0, 0.2))
-        _tela_pc(tela, t, True)
-        _luz_da_tela(tela, t, forte)
-        _poe(tela, "ansioso_0", PC_X, PC_CHAO, ZPC, luz=(255, 240, 200))
+    pago = t >= CAI
+    tela.blit(c.lugar("canto_ouro" if pago else "canto_madrugada", DE_PERTO), (0, 0))
+    _tela_pc(tela, t, pago, True)
+    if not pago:
+        c.perto(tela, "aflito", ROSTO_X, "monitor_perto")
         return
-    f = t - ROSTO
-    tela.blit(_onde_brilha(), (0, 0))
-    if ui.MOVIMENTO:
-        from game import cenas_vivas as cv
-        col._na_metade(tela, lambda s: cv.raios(s, (W / 2 + 150, 170), t, 16, cv.OURO, 0.22, 0.4))
-    abre = 0.45 + 0.55 * _suave(_k(f, 0.1, 0.4))
-    col._close(tela, "fumar_3", abre, 0, 0, (255, 238, 196))
-    brilha = _suave(_k(f, 0.45, 0.75))
-    for x, y, w, h in col.OLHOS["fumar_3"]:
-        _moeda_no_olho(tela, *col._na_tela(x + w * 0.52, y + h * 0.5), brilha)
-
-
-@lru_cache(maxsize=1)
-def _onde_brilha() -> pygame.Surface:
-    img = pygame.transform.smoothscale(_lugar("canto_pc").subsurface((0, 0, 640, 360)), (160, 90))
-    img = pygame.transform.smoothscale(img, (W, H)).convert()
-    img.fill((255, 214, 140), special_flags=pygame.BLEND_RGB_MULT)
-    return img
+    f = t - CAI
+    x, y = c.perto(tela, "aflito" if f < 0.35 else "uau", ROSTO_X, "ouro_perto", dy=-1 if 0.35 <= f < 0.5 else 0)
+    if f >= 0.6:                                              # a moeda no fundo do olho
+        for ox, oy, w in ((31, 26, 4), (44, 26, 3)):
+            tela.fill((196, 116, 24), (x + ox * ZP, y + oy * ZP, w * ZP, 4 * ZP))
+            tela.fill(OURO, (x + ox * ZP, y + oy * ZP, (w - 1) * ZP, 3 * ZP))
+            tela.fill((255, 255, 230), (x + ox * ZP, y + oy * ZP, ZP, ZP))
+    for n, (a, b) in enumerate(((760, 130), (930, 250), (820, 420), (1080, 160), (1130, 380))):
+        q = (f * 1.1 - n * 0.16) % 1.3 if ui.MOVIMENTO else 0.3
+        if f > n * 0.16 and q < 0.6:
+            c.estrela(tela, a, b, 2 if 0.15 < q < 0.42 else 1, OURO_CLARO, ZP)
 
 
 # ---------------------------------------------------------------- a festa
-def _festa(tela, t: float, d: float) -> None:
-    from game import cenas_vivas as cv
-    tela.blit(_lugar("canto_pc"), (0, 0))
-    _tela_pc(tela, t + 2, True)
-    _luz_da_tela(tela, t + 2, 0.7)
-    c = (PC_X / 2, 220)
-    col._na_metade(tela, lambda s: cv.raios(s, c, col._t(t), 14, cv.OURO, 0.16 * _suave(_k(t, 0, 0.4)), 0.25))
-    _moedas(tela, t, False)
-    pulo = (t * 1.9) % 1 if ui.MOVIMENTO and t < 3.0 else 0
-    _poe(tela, "comemora_0" if pulo or t >= 3.0 else "comemora_1", PC_X, PC_CHAO, ZPC, dy=-84 * math.sin(pulo * math.pi) if 0.12 < pulo else 0)
-    _moedas(tela, t, True)
-
-
-def _moedas(tela, t: float, frente: bool) -> None:
-    """Chuva de moedas: as de trás pequenas, as da frente maiores e mais rápidas."""
+def _moedas(tela, t: float) -> None:
+    """As moedas saltam da tela em arco, quicam uma vez no piso e param."""
     if not ui.MOVIMENTO:
         return
     base = _peca("hud/moeda", 1)
-    for n in range(8 if frente else 16):
-        lado, vel = (48, 520) if frente else (24, 330)
-        y = -80 - (n * 137 % 620) + t * vel * (0.85 + n % 4 * 0.1)
-        if not -60 < y < H + 60:
+    for n in range(14):
+        f = t - 0.1 - n * 0.09
+        if f < 0:
             continue
-        x = (n * 331 + (90 if frente else 0)) % W
-        larg = max(6, round(lado * abs(math.cos(t * 5 + n))))
-        m = pygame.transform.scale(base, (larg, lado))
-        tela.blit(m, m.get_rect(center=(round(x), round(y))))
+        vx, vy = -60 - n * 47 % 420 if n % 4 else 90 + n * 9, 520 + n * 61 % 260
+        piso = 640 + n * 17 % 56
+        cai = (vy + math.sqrt(vy * vy + 2 * 1500 * (piso - 300))) / 1500
+        if f < cai:
+            x, y, gira = TELA.centerx + vx * f, 300 - vy * f + 750 * f * f, True
+        else:
+            q = min(1.0, (f - cai) / 0.35)
+            x, y, gira = TELA.centerx + vx * (cai + 0.25 * q), piso - 46 * math.sin(q * math.pi), q < 1
+        larg = (48, 32, 12, 32)[int(f * 14 + n) % 4] if gira else 48
+        m = pygame.transform.scale(base, (larg, 48 if gira else 16))
+        tela.blit(m, m.get_rect(midbottom=(round(x / 2) * 2, round(y / 2) * 2)))
+
+
+def _festa(tela, t: float, d: float) -> None:
+    tela.blit(c.lugar("canto_ouro"), (0, 0))
+    _tela_pc(tela, t, True)
+    if t < LEVANTA:
+        c.sombra(tela, PC_X + 8, PC_CHAO - 6, 40)
+        c.pose(tela, "susto", PC_X, PC_CHAO, "pago", ar=int(t < 0.12))
+        _moedas(tela, t)
+        return
+    x = 330                                                   # ele pula para a frente da cadeira; os pés voltam sempre à mesma linha
+    f = t - LEVANTA
+    pulos = ((0.0, POUSA - LEVANTA, 78), (0.75, 1.2, 60), (1.35, 1.75, 42))
+    dy = next((-alto * math.sin(k(f, a, b) * math.pi) for a, b, alto in pulos if a <= f < b), 0) if ui.MOVIMENTO else 0
+    agacha = ui.MOVIMENTO and any(b <= f < b + 0.13 for _a, b, _h in pulos)
+    _poe(tela, "comemora_1" if agacha or f > 1.75 and int(t * 2.2) % 2 else "comemora_0", x, 704, 6, luz=(255, 226, 172), dy=dy, larga=32)
+    for _a, b, _h in pulos:                                   # a poeira do piso quando ele cai
+        q = f - b
+        if ui.MOVIMENTO and 0 <= q < 0.3:
+            for lado in (-1, 1):
+                for n in range(3):
+                    tela.fill((214, 170, 112), (round((x + lado * (70 + n * 22 + q * 150)) / 6) * 6, 692 - (n * 6 if q < 0.15 else 0), 12 if q < 0.15 else 6, 6))
+    _moedas(tela, t)
 
 
 DESENHOS = {"entrega": _entrega, "espera": _espera, "plim": _plim, "festa": _festa}
 
 
+PREPARO = [(_corredor, True), (c.lugar, "canto_madrugada"), (c.iluminado, "pose_unha", "monitor", Z), (c.lugar, "canto_madrugada", DE_PERTO),
+           (c.iluminado, "perto_aflito", "monitor_perto", ZP), (c.lugar, "canto_ouro", DE_PERTO), (c.iluminado, "perto_aflito", "ouro_perto", ZP),
+           (c.iluminado, "perto_uau", "ouro_perto", ZP), (c.lugar, "canto_ouro"), (c.iluminado, "pose_susto", "pago", Z)]
+
+
 def desenhar(tela: pygame.Surface, nome: str, t: float, d: float) -> None:
     DESENHOS[nome](tela, t, d)
-    if nome == "entrega" and t < 0.5:
-        k = round(255 * _k(t, 0, 0.5))
-        tela.fill((k, k, k), special_flags=pygame.BLEND_RGB_MULT)
-    if nome == "festa" and t > d - 0.6:
-        k = round(255 * (1 - _k(t, d - 0.6, d - 0.05)))
-        tela.fill((k, k, k), special_flags=pygame.BLEND_RGB_MULT)
+    if nome == "entrega":
+        c.escuro(tela, min(k(t, 0, 0.6), 1 - k(t, d - 0.4, d)))
+    elif nome == "espera":
+        c.escuro(tela, k(t, 0, 0.5))
+    elif nome == "festa":
+        c.escuro(tela, 1 - k(t, d - 0.7, d - 0.05))
+    c.barras(tela, {"entrega": 24, "festa": 52, "espera": 52 if t < APROXIMA else 0}.get(nome, 0))

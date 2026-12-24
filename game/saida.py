@@ -10,7 +10,7 @@ from functools import lru_cache
 
 import pygame
 
-from game import colete, ui
+from game import chama, colete, ui
 from game.config import ASSETS
 
 ARTE = ASSETS / "png" / "cenas" / "patio.png"
@@ -136,7 +136,7 @@ def desenhar(tela: pygame.Surface, nome: str, t: float, d: float) -> None:
     from game import cenas_vivas as cv
     base = _fundo().copy()
     if nome == "anda":                                        # o sol toma conta do quadro enquanto ele anda
-        forte = cv._suave(cv._entre(t, 0, 3.0))
+        forte = chama._suave(cv._entre(t, 0, 3.0))
         c = cv._ponto("saida", 1.0, cv.FOCO["saida"])
         cv.raios(base, c, t, 12, cv.SOL, 0.20 * forte, 0.10)
         cv.brilho(base, c, 200 + 120 * forte, cv.SOL, 0.32 * forte)

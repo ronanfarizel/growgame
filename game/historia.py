@@ -78,7 +78,7 @@ def linha_com_destaque(hud, linha: str, centro: tuple[int, int], escala: int, al
 LEGENDA_W = 400          # largura máxima do texto da legenda (camada do HUD, 640 de largura)
 
 
-def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Rect:
+def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "", base: int = 16) -> pygame.Rect:
     """A fala como legenda de filme: centralizada embaixo, num fundo escuro translúcido do tamanho do texto,
     sem placa. O E (e o 1/4, se tiver) ficam pequenos à direita da última linha."""
     s = ui.TEXTO
@@ -88,7 +88,7 @@ def legenda(hud, fala: str, alpha: float = 1.0, contador: str = "") -> pygame.Re
     extra = k.get_width() + 6 + (pixfont.width(contador) + 6 if contador else 0)
     h = 13 * s * len(lines) + 10
     r = pygame.Rect(0, 0, larg + 24 + extra, h)
-    r.midbottom = (INTERNAL_W // 2, INTERNAL_H - 16)
+    r.midbottom = (INTERNAL_W // 2, INTERNAL_H - base)
     fundo = pygame.Surface(r.size, pygame.SRCALPHA)
     pygame.draw.rect(fundo, (6, 6, 10, int(165 * alpha)), fundo.get_rect(), border_radius=6)
     hud.blit(fundo, r)

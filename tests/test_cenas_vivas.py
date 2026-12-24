@@ -295,15 +295,37 @@ def test_cena_do_boneco_nao_deforma_nem_mexe_no_jogo(cena, monkeypatch):
 
 
 def test_o_olho_vai_ficando_vermelho():
-    from game import colheita as c
+    """Na batida "brisa": de olho fechado, depois rosado, depois vermelho. E o vermelho continua vivo no escuro do quarto."""
+    from game import cinema, colheita as c
     Game(headless=True)
-    x, y, lx, ly = c.OLHOS["fumar_2"][0]
-    canto = c._na_tela(x, y)
-    area = pygame.Rect(canto, (lx * c.ZC, ly * c.ZC))
+    dur = next(d for n, d, _f, _s in v.CENAS["colheita"] if n == "brisa")
+    olho = pygame.Rect(c.ROSTO_X + 27 * cinema.ZP, 720 - 640 + 27 * cinema.ZP, 9 * cinema.ZP, 4 * cinema.ZP)
 
-    def vermelho(k):
+    def conta(t, cor):
         s = pygame.Surface((1280, 720))
-        c._close(s, "fumar_2", 0.9, k)
-        m = pygame.mask.from_threshold(s.subsurface(area), (235, 110, 105), (40, 45, 45, 255))
-        return m.count()
-    assert vermelho(0.0) < vermelho(0.9)
+        c.desenhar(s, "brisa", t, dur)
+        return pygame.mask.from_threshold(s.subsurface(olho), cor, (24, 34, 34, 255)).count()
+    vermelho = (226, 70, 72)
+    assert conta(0.4, vermelho) == 0 and conta(c.VERMELHO - 0.6, vermelho) == 0
+    assert conta(c.VERMELHO + 0.6, vermelho) >= 4 * cinema.ZP ** 2
+
+
+def test_ninguem_flutua():
+    """Pedido do Ronan: o boneco alinhado no chão. Em toda batida de corpo inteiro, a sola fica na mesma linha, com a sombra embaixo."""
+    from game import cinema, colheita, venda
+    Game(headless=True)
+    for p in (*colheita.POSES, "unha", "susto"):
+        img = cinema.quadro(f"pose_{p}")
+        assert img.get_bounding_rect().bottom == img.get_height(), p
+    for cena, modulo, nomes in (("colheita", colheita, ("corta", "ergue", "dichava", "acende", "ri", "esquece")), ("venda", venda, ("espera",))):
+        for nome, dur, _f, _s in v.CENAS[cena]:
+            if nome not in nomes:
+                continue
+            for k in (0.25, 0.4, 0.45):
+                vistos, real = [], cinema.pose
+                cinema.pose = lambda tela, n, x, chao, luz, *a, **b: (vistos.append(chao), real(tela, n, x, chao, luz, *a, **b))[1]
+                try:
+                    modulo.desenhar(pygame.Surface((1280, 720)), nome, dur * k, dur)
+                finally:
+                    cinema.pose = real
+                assert vistos == [692], (nome, k)
